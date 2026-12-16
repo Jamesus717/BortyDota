@@ -1,0 +1,78 @@
+/* Match report card on /me/ (site/static/reportcard.js). Colours come from site.css tokens. */
+.rc-grade {
+  display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 10px;
+  font: 800 1.45rem/1 var(--display); border: 2px solid currentColor; background: var(--abyss);
+}
+.rc-grade.g-a, .rc-grade.g-b { color: var(--helps-text); }
+.rc-grade.g-c { color: var(--gold-text); }
+.rc-grade.g-d, .rc-grade.g-f { color: var(--hurts-text); }
+.rc-grade.g-none { color: var(--dusk); border-style: dashed; font-size: 1.1rem; }
+
+.rc-box { margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--abyss); }
+.rc-sub { margin: 0; font-size: 0.85rem; }
+.rc-lines { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+.rc-line { padding-left: 12px; border-left: 4px solid var(--gold); line-height: 1.5; overflow-wrap: anywhere; }
+.rc-line.rc-swap { border-left-color: var(--ember); }
+.rc-line.rc-best { border-left-color: var(--arcane); }
+.rc-tag {
+  display: inline-block; margin-right: 6px; padding: 0 7px; border-radius: 6px; font-size: 0.72rem; font-weight: 700;
+  border: 1px solid var(--fog); color: var(--haze); vertical-align: 1px;
+}
+.rc-share { margin-top: 12px; min-height: 44px; }
+.rc-share:disabled { opacity: 0.6; cursor: progress; }
+
+.rc-season { margin-bottom: 14px; padding: 16px; border-radius: 14px; border: 1px solid var(--gold-dim); background: var(--slate); }
+.rc-season-head { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
+.rc-season-head .rc-grade { width: 64px; height: 64px; font-size: 2.1rem; border-radius: 14px; }
+.rc-season-head h3 { font-size: 1.1rem; }
+.rc-season-head p { margin: 4px 0 0; font-size: 0.9rem; }
+.rc-season .rg-tiles { margin-bottom: 0; }
+
+/* ---- Jarvis pass: result and grade first, takeaways, then a compact buy timeline (report.js timeline()) ---- */
+.rg .rg-head .rc-grade { width: 52px; height: 52px; font-size: 1.7rem; border-radius: 8px; }
+.rg-result { font-size: 0.875rem; padding: 4px 12px; }
+.rg .rc-box { margin-top: 14px; border-radius: 6px; background: transparent; }
+.rg-key { margin: 0 0 14px; padding: 10px 14px; max-width: 80ch; border-left: 2px solid var(--arcane); border-radius: 0 6px 6px 0;
+  background: var(--slate); color: var(--haze); font-size: 0.9rem; line-height: 1.5; }
+.rg-key b { color: var(--bone); }
+
+.tl { margin-top: 14px; }
+.tl-h { margin: 0 0 8px; font-size: 0.875rem; color: var(--haze); }
+.tl-h b { color: var(--bone); font-weight: 600; }
+.tl-scroll { overflow-x: auto; }
+/* under the timeline's 600px, the cut-off end fades out so the line reads as one that scrolls */
+@media (max-width: 680px) {
+  .tl-scroll { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+                       mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+}
+.tl-in { position: relative; min-width: 600px; padding: 4px 24px 0; }
+.tl-track { --row: 50px; list-style: none; margin: 0; padding: 0; position: relative; height: calc(var(--lanes, 1) * var(--row));
+  border-bottom: 1px solid var(--line); }
+.tl-buy { --tlc: var(--arcane); position: absolute; left: calc(var(--x) * 1%); top: calc(var(--lane) * var(--row)); transform: translateX(-50%);
+  display: grid; justify-items: center; gap: 1px; }
+.tl-buy.late { --tlc: var(--ember); }
+.tl-buy.na { --tlc: var(--fog); }
+.tl-buy img { display: block; width: 36px; height: 26px; border-radius: 4px; object-fit: cover; box-shadow: 0 0 0 2px var(--tlc); }
+.tl-buy.na img { box-shadow: none; outline: 2px dashed var(--fog); outline-offset: 0; opacity: 0.8; }
+/* a stem from each mark down to its minute on the axis */
+.tl-buy::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1px;
+  height: calc((var(--lanes, 1) - var(--lane)) * var(--row) - 46px); background: var(--tlc); opacity: 0.55; }
+.tl-m { position: relative; padding: 0 2px; border-radius: 3px; background: var(--slate); font-size: 0.75rem; line-height: 1.2; color: var(--haze); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tl-m b { color: var(--hurts-text); font-weight: 700; }
+.tl-axis { position: relative; height: 20px; }
+.tl-axis span { position: absolute; top: 3px; left: calc(var(--x) * 1%); transform: translateX(-50%); font-size: 0.72rem; color: var(--dusk);
+  font-variant-numeric: tabular-nums; }
+.tl-key { margin: 4px 0 0; font-size: 0.8125rem; }
+.tl-sw { display: inline-block; width: 14px; height: 3px; margin: 0 2px 0 10px; border-radius: 2px; vertical-align: middle; background: var(--arcane); }
+.tl-sw:first-child { margin-left: 0; }
+.tl-sw.late { background: var(--ember); }
+.tl-sw.na { height: 0; background: none; border-top: 2px dashed var(--fog); }
+
+.rb-adj-k { font-size: 0.8125rem; align-self: center; }
+.rg-gets { margin: 10px 0 8px; padding-left: 1.1em; display: grid; gap: 4px; max-width: 70ch; }
+.rg-gets b { color: var(--bone); }
+.rg-price { margin: 0; color: var(--haze); }
+.yb-wrap { margin: 18px 0 6px; }
+.yb-wrap > summary { font-size: 1rem; color: var(--bone); font-weight: 600; min-height: 48px; }
+.yb-wrap > summary .faint { font-weight: 400; font-size: 0.875rem; }
+.yb-wrap .yb { margin-top: 6px; }

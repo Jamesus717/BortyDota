@@ -1,0 +1,29 @@
+/* Hero pool coach on /me/ (site/static/heropool.js). Colours come from site.css tokens. */
+.hpc { margin: 4px 0 18px; padding: 16px; border-radius: 14px; background: var(--slate); }
+.hpc-title { margin: 0 0 4px; font-size: 1.15rem; }
+.hpc-lead, .hpc-source { max-width: 72ch; margin: 0 0 8px; }
+.hpc-source { font-size: 0.9rem; }
+.hpc-note { max-width: 72ch; margin: 12px 0 0; font-size: 0.85rem; }
+.hpc-rows { list-style: none; margin: 0; padding: 0; }
+.hpc-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); }
+.hpc-row > img { border-radius: 6px; }
+.hpc-text { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.hpc-why { font-size: 0.95rem; line-height: 1.5; overflow-wrap: anywhere; }
+.hpc-sample { font-size: 0.8rem; }
+.hpc-verdict { padding: 2px 10px; border-radius: 999px; font-weight: 700; font-size: 0.8rem; border: 1px solid var(--fog); color: var(--haze); white-space: nowrap; }
+.hpc-verdict.keep { color: var(--on-gold); background: var(--gold); border-color: var(--gold); }
+.hpc-verdict.fix { color: var(--hurts-text); border-color: currentColor; }
+.hpc-verdict.role { color: var(--helps-text); border-color: currentColor; }
+.hpc-verdict.fine { color: inherit; }
+.hpc-verdict.few, .hpc-verdict.unknown { border-style: dashed; }
+.hpc-row.hpc-example { grid-template-columns: auto minmax(0, 1fr) auto; opacity: 0.85; }
+.hpc-ex-tag { align-self: start; justify-self: start; padding: 1px 8px; border-radius: 6px; border: 1px dashed var(--dusk); color: var(--haze); font-size: 0.75rem; font-weight: 700; }
+.hpc-lock { margin-top: 12px; }
+@media (max-width: 560px) {
+  .hpc { padding: 14px 12px; }
+  .hpc-row { grid-template-columns: 48px minmax(0, 1fr); }
+  .hpc-row > img { width: 48px; height: 27px; }
+  .hpc-row.hpc-example { grid-template-columns: auto minmax(0, 1fr); }
+  .hpc-verdict { grid-column: 2; justify-self: start; }
+  .hpc-lock { grid-template-columns: 1fr; }
+}

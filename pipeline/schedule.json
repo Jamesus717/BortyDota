@@ -1,0 +1,9 @@
+{
+  "target_matches": 20000,
+  "matches_per_run": 1000,
+  "min_new_to_rebuild": 200,
+  "min_start_age_hours": 4,
+  "split_plan": "data/phase1_5k_split.json",
+  "run_at": "05:00",
+  "note": "Not scheduled (Borty, 2026-10-18): run pipeline/run_daily.py by hand for one big pull once the model and data are sorted, then once per major patch. Free tier pulls about 1,000 matches a day; use --keyed --budget N for a big pull in one go."
+}

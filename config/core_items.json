@@ -1,0 +1,12 @@
+{
+  "min_cost": 2000,
+  "include": [],
+  "exclude": [],
+  "note": "The site's 'core items' rule (src/core_items.py, used by src/export_build.py). A buy counts as core if the item costs min_cost or more, or is in include, and is not in exclude. Each player's core items are then ranked 1st/2nd/3rd by purchase time. This can only tighten the extraction rule in config/phase1.json (1,900+ plus its include list): cheaper items were never extracted or scored. Override per run with: python src/export_build.py --min-cost 2500",
+  "grades": {
+    "a_min_dw": 1.5,
+    "f_max_dw": -1.5,
+    "min_buys": null,
+    "note": "Item report card grades (site/build_site.py grade(), explained in docs/report-card-grades.md). All numbers are win chance points over the 5 minutes after the buy, any core slot, all heroes. A = whole likely range above 0 and dW >= a_min_dw. B = range above 0, smaller dW. C = range crosses 0. D = range below 0. F = range below 0 and dW <= f_max_dw. ? = fewer than min_buys buys (null = the site's usual floor, totals.min_support in site.json). Change them and rerun python site/build_site.py: no data export needed."
+  }
+}

@@ -1,0 +1,34 @@
+[Unit]
+Description=Dota WPA 24/7 match collector (free tier: STRATZ + OpenDota free calls)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=dotawpa
+Group=dotawpa
+WorkingDirectory=/opt/dotawpa
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+# A stale lock from a crash or power cut would block the start; systemd already runs only one copy.
+ExecStartPre=/bin/rm -f /opt/dotawpa/data/pull.lock
+# Normal all-heroes sweep (2026-12-15, Borty). Hero focus on Bex & Bogg (hero 150, 2026-12-09 22:00 UTC to
+# 2026-12-15) is off: it now has more games than any other hero. To focus on one hero again, add
+# --focus-hero ID --focus-since ISO-TIME and set --min-start-age-hours to 3.
+# 400 STRATZ calls a day stay unspent for the site's /me/ relay.
+# Free tier only (2026-12-15, Borty: Bex & Bogg has more games than any other hero, so paid pulls
+# stopped). No --paid-daily-cap here, so pull_until passes --free-tier and the collector drops any
+# OPENDOTA_API_KEY: OpenDota free = 60 calls/min, 3,000/day (it runs at 55/min, stops 25 short).
+ExecStart=/opt/dotawpa/.venv/bin/python -u pipeline/pull_until.py --continuous \
+    --min-start-age-hours 8 --opendota-fallback --opendota-first 1000 --spread-per-hour 450 \
+    --stratz-reserve 400 \
+    --env-file /opt/dotawpa/.env
+Restart=always
+RestartSec=300
+Nice=10
+# Safety: read-only system, writes only to the data folder.
+ProtectSystem=full
+ReadWritePaths=/srv/dotawpa
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

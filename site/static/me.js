@@ -1,0 +1,208 @@
+/* /me/: sign-in state, profile and friends, from the Pages Functions /api/me and /api/friends. */
+"use strict";
+(() => {
+  const $ = s => document.querySelector(s);
+  const show = state => document.querySelectorAll("[data-me-state]").forEach(el => { el.hidden = el.dataset.meState !== state; });
+  const safeImg = url => (typeof url === "string" && url.startsWith("https://") ? url : "");
+  const err = $("[data-me-error]");
+  function note(text) { err.textContent = text; err.hidden = false; }
+
+  if (new URLSearchParams(location.search).get("error") === "steam") {
+    note("Steam sign-in didn't go through. Try again.");
+    history.replaceState(null, "", location.pathname);
+  }
+  // ?founder=signin: a founder link was clicked while signed out. ?founder=1: back from Stripe after paying.
+  const founderParam = new URLSearchParams(location.search).get("founder");
+  let founderRetries = founderParam === "1" ? 5 : 0;
+
+  function friendRow(f) {
+    const li = document.createElement("li");
+    const a = document.createElement("a");
+    a.href = `https://steamcommunity.com/profiles/${encodeURIComponent(f.steam_id)}`;
+    a.rel = "noopener";
+    const img = document.createElement("img");
+    img.src = safeImg(f.avatar_url) || "data:,"; img.alt = ""; img.width = 40; img.height = 40; img.loading = "lazy";
+    const name = document.createElement("span");
+    name.textContent = f.display_name || "Steam player";
+    a.append(img, name);
+    li.append(a);
+    return li;
+  }
+
+  async function loadFriends() {
+    const list = $("[data-me-friends]"), empty = $("[data-me-friends-empty]");
+    list.replaceChildren();
+    empty.textContent = "Loading your Steam friends…";   // Steam can take a second
+    empty.hidden = false;
+    let data = null, status = null;
+    try {
+      const r = await fetch("/api/friends", { credentials: "same-origin" });
+      data = await r.json();
+      if (!r.ok) { status = data && data.status; data = null; }
+    } catch { /* data stays null */ }
+    if (!data) {
+      empty.textContent = "Couldn't load your Steam friends right now. Try again in a minute." +
+        (status ? ` (Steam error ${status})` : "");
+      empty.hidden = false;
+      return;
+    }
+    const friends = data.friends || [];
+    if (friends.length) { empty.hidden = true; list.append(...friends.map(friendRow)); return; }
+    empty.textContent = data.private
+      ? "Your Steam friends list is private. Make your Steam friends list public to see friends who use the site."
+      : "None of your Steam friends have signed in yet. If they have, make your Steam friends list public so we can see them.";
+    empty.hidden = false;
+  }
+
+  /* Founder membership: next payment, cancel and undo (/api/subscription). If that has nothing to show
+     (no Stripe key, a hand-made founder, Stripe down) the portal link stays "Manage or cancel your plan". */
+  const day = secs => (secs ? new Date(secs * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "");
+  const subBox = $("[data-me-sub]");
+  let membership = null;
+
+  function drawMembership(m) {
+    membership = m;
+    $("[data-me-confirm]").hidden = true;
+    $("[data-me-sub-text]").textContent = m.cancelling
+      ? `Cancelled: no more payments. Active until ${day(m.until) || "the end of the paid month"}.`
+      : `Membership active.${m.renews ? ` Next payment on ${day(m.renews)}.` : ""}`;
+    $("[data-me-cancel]").hidden = m.cancelling;
+    $("[data-me-resume]").hidden = !m.cancelling;
+    subBox.hidden = false;
+    const portal = $("[data-me-manage]");
+    if (portal) portal.textContent = "Update card (Stripe)";
+  }
+
+  async function loadMembership() {
+    if (!subBox) return;
+    try {
+      const r = await fetch("/api/subscription", { credentials: "same-origin" });
+      const m = await r.json();
+      if (r.ok && m.member) drawMembership(m);
+    } catch { /* leave the portal link */ }
+  }
+
+  async function changeMembership(action) {
+    const buttons = [...subBox.querySelectorAll("button")];
+    buttons.forEach(b => { b.disabled = true; });
+    try {
+      const r = await fetch("/api/subscription", { method: "POST", credentials: "same-origin",
+        headers: { "content-type": "application/json" }, body: JSON.stringify({ action }) });
+      const m = await r.json();
+      if (!r.ok || !m.member) throw new Error();
+      err.hidden = true;
+      buttons.forEach(b => { b.disabled = false; });
+      drawMembership(m);
+      $(m.cancelling ? "[data-me-resume]" : "[data-me-cancel]").focus();
+    } catch {
+      buttons.forEach(b => { b.disabled = false; });
+      $("[data-me-confirm]").hidden = true;
+      $("[data-me-cancel]").hidden = !membership || membership.cancelling;
+      note("That didn't go through. Check what your membership says below, then try again in a minute.");
+      await loadMembership();   // show what Stripe really has now
+    }
+  }
+
+  if (subBox) {
+    const confirmBox = $("[data-me-confirm]"), cancel = $("[data-me-cancel]");
+    cancel.addEventListener("click", () => {
+      $("[data-me-confirm-text]").textContent = `You keep founder features until ${day(membership && membership.renews) || "the end of the paid month"}, then your account goes back to free. If you cancel, you may not get a founder spot again later.`;
+      confirmBox.hidden = false;
+      cancel.hidden = true;
+      $("[data-me-confirm-no]").focus();
+    });
+    $("[data-me-confirm-no]").addEventListener("click", () => { confirmBox.hidden = true; cancel.hidden = false; cancel.focus(); });
+    $("[data-me-confirm-yes]").addEventListener("click", () => changeMembership("cancel"));
+    $("[data-me-resume]").addEventListener("click", () => changeMembership("resume"));
+  }
+
+  /* Back from a payment method that left the page: did the payment go through? */
+  async function paymentFailed() {
+    const id = new URLSearchParams(location.search).get("session_id");
+    if (!id) return false;
+    try {
+      const r = await fetch(`/api/checkout?session_id=${encodeURIComponent(id)}`, { credentials: "same-origin" });
+      return r.ok && (await r.json()).status !== "complete";
+    } catch { return false; }
+  }
+
+  async function load() {
+    let data;
+    try {
+      const r = await fetch("/api/me", { credentials: "same-origin" });
+      data = await r.json();
+      if (!r.ok) throw new Error(data && data.error);
+    } catch {
+      show("out");
+      note("Sign-in isn't working right now. Try again later.");
+      return;
+    }
+    try { sessionStorage.removeItem("dotawpa-me"); } catch { /* storage off */ }
+    if (!data.signedIn) {
+      show("out");
+      if (founderParam) note("Sign in with Steam first, so your payment is linked to your account. The payment form opens straight after.");
+      return;
+    }
+    let failed = false;
+    if (founderParam === "1" && data.user.plan !== "premium" && await paymentFailed()) {
+      failed = true;
+      founderRetries = 0;
+      note("That payment didn't go through. You can try again below.");
+      history.replaceState(null, "", location.pathname);
+    } else if (founderParam === "1" && data.user.plan !== "premium" && founderRetries > 0) {
+      // Stripe's webhook can land a few seconds after the redirect: check again before giving up.
+      founderRetries--;
+      note("Payment received. Turning on your founder status…");
+      setTimeout(load, 3000);
+      return;
+    }
+    if (founderParam === "1" && !failed) {
+      note(data.user.plan === "premium" ? "You're a founder. Thank you!" : "Payment received, but founder status hasn't shown up yet. Refresh in a minute; if it's still missing, message us.");
+      history.replaceState(null, "", location.pathname);
+    }
+    const u = data.user;
+    try { sessionStorage.setItem("dotawpa-me", JSON.stringify({ t: Date.now(), user: u })); } catch { /* storage off */ }
+    $("[data-me-name]").textContent = u.display_name || "Steam player";
+    if (data.steam_error !== undefined) {
+      note("Signed in, but Steam didn't send your name and avatar" + (data.steam_error ? ` (Steam error ${data.steam_error})` : "") + ". We'll try again next visit.");
+    }
+    const isPremium = u.plan === "premium";
+    const planEl = $("[data-me-plan]");
+    planEl.textContent = isPremium ? "Founder ✓" : "Free plan";
+    planEl.classList.toggle("is-founder", isPremium);
+    if (isPremium) {
+      const m = $("[data-me-manage]"); if (m) m.hidden = false;   // only rendered when founders.manage_url is set
+      loadMembership();
+    }
+    // Tag the payment link with the Steam ID so a founder payment can be matched to this account.
+    document.querySelectorAll("a[data-founder-link]").forEach(a => {
+      try { const url = new URL(a.href); url.searchParams.set("client_reference_id", u.steam_id); a.href = url.toString(); } catch { /* leave it */ }
+    });
+    $("[data-me-steam]").href = `https://steamcommunity.com/profiles/${encodeURIComponent(u.steam_id)}`;
+    const av = $("[data-me-avatar]");
+    const src = safeImg(u.avatar_url);
+    if (src) av.src = src; else av.hidden = true;
+    show("in");
+    const intro = $("[data-me-intro]"); if (intro) intro.hidden = true;   // "Sign in with Steam to see…" is for signed-out visitors
+    if (window.dotawpaReport) window.dotawpaReport(u);   // report.js: the "your games" report
+    loadFriends();
+    resumeFounderClick(isPremium, u.steam_id);
+  }
+
+  /* They pressed the founder button while signed out: carry on to the payment form now they're in. */
+  function resumeFounderClick(isPremium, steamId) {
+    let at = 0;
+    try { at = Number(sessionStorage.getItem("dotawpa-founder-intent")); sessionStorage.removeItem("dotawpa-founder-intent"); } catch { /* storage off */ }
+    if (isPremium || founderParam === "1" || !at || Date.now() - at > 15 * 60 * 1000) return;
+    const click = () => {
+      const a = document.querySelector("a[data-founder-link]");
+      if (!a) return;
+      // Tag the link here: site.js bounces an untagged link back to /me/?founder=signin, and its own tagging waits on /api/me.
+      if (steamId) { try { const url = new URL(a.href); url.searchParams.set("client_reference_id", steamId); a.href = url.toString(); } catch { /* leave it */ } }
+      a.click();
+    };
+    // founders.js is a later deferred script: it must be listening before the click.
+    if (document.readyState === "complete") click(); else window.addEventListener("load", click, { once: true });
+  }
+  load();
+})();

@@ -1,0 +1,4 @@
+{
+  "stale_after_days": 14,
+  "note": "The site shows a 'data is X days old' notice when the newest match in the stats is older than this many days at build time."
+}

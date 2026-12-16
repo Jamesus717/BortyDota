@@ -1,0 +1,98 @@
+/* /go-premium/ (site/go_premium.py). Colours and type come from site.css tokens; the previews copy the look of
+   the real report card (reportcard.css), hero pool (heropool.css) and guide file (guide.css). */
+.gp-row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(24px, 4vw, 56px); align-items: start; }
+.gp-text { max-width: 60ch; }
+.gp-text > p { color: var(--haze); }
+.gp-text h2 { margin-bottom: 14px; }
+.gp-hero .page-title { font-size: clamp(2.1rem, 5.4vw, 3.3rem); margin-bottom: 18px; max-width: 14ch; }
+.gp-hero .lede { max-width: 46ch; }
+.gp-cta { display: grid; justify-items: start; gap: 10px; margin-top: 26px; }
+.gp-cta p { margin: 0; }
+.gp-cta .btn.primary, .gp-also .premium .btn { min-height: 48px; }
+
+/* grade badges: A/B helps, C neutral, D/F hurts (the report card's colours) */
+.gp-g { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 10px;
+  border: 2px solid currentColor; background: var(--abyss); }
+.gp-g b { font: 800 1.45rem/1 var(--display); }
+.gp-g.up { color: var(--helps-text); } .gp-g.mid { color: var(--gold-text); } .gp-g.down { color: var(--hurts-text); }
+.gp-g.big { width: 72px; height: 72px; border-radius: 16px; }
+.gp-g.big b { font-size: 2.4rem; }
+
+/* the hero: one made-up season, a grade per game */
+.gp-season { margin: 0; padding: 20px; border-radius: 16px; border: 1px solid var(--gold-dim); background: var(--slate); }
+.gp-season-head { display: flex; gap: 16px; align-items: center; margin-bottom: 18px; }
+.gp-season-head p { margin: 0; }
+.gp-season-title { font: 600 1.15rem/1.2 var(--display); letter-spacing: -0.02em; }
+.gp-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.gp-strip li { width: auto; height: auto; aspect-ratio: auto; display: grid; justify-items: center; gap: 2px; padding: 10px 2px 8px;
+  border-width: 1px; border-top-width: 4px; font-size: 0.78rem; text-align: center; }
+.gp-strip li b { font-size: 1.5rem; margin-bottom: 4px; }
+.gp-strip li span { color: var(--bone); overflow-wrap: break-word; hyphens: auto; line-height: 1.25; max-width: 100%; }
+.gp-strip li span.faint { color: var(--dusk); font-size: 0.72rem; }
+.gp-ex { margin-top: 14px; display: inline-block; padding: 1px 8px; border-radius: 6px; border: 1px dashed var(--dusk);
+  color: var(--haze); font-size: 0.75rem; font-weight: 700; }
+
+/* feature sections */
+.gp-feat .gp-text { padding-top: 6px; }
+.gp-plans { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 22px 0; }
+.gp-plans div { padding: 4px 0 4px 14px; border-left: 3px solid var(--line); }
+.gp-plans div.f { border-left-color: var(--gold); }
+.gp-plans dt { font-weight: 600; font-size: 0.875rem; color: var(--dusk); }
+.gp-plans div.f dt { color: var(--gold-text); }
+.gp-plans dd { margin: 2px 0 0; color: var(--bone); line-height: 1.45; }
+.gp-feat .btn.line { min-height: 44px; }
+.gp-soon { display: inline-block; padding: 4px 12px; border-radius: 999px; border: 1px dashed var(--gold-dim); color: var(--gold-text);
+  font-weight: 600; font-size: 0.9rem; }
+
+.gp-mock { margin: 0; padding: 18px; border-radius: 14px; border: 1px solid var(--line); background: var(--slate); min-width: 0; }
+.gp-mock p { margin: 0; }
+.gp-mock-title { font-weight: 600; color: var(--bone); }
+.gp-card-head { display: flex; gap: 14px; align-items: center; }
+.gp-sub { margin-top: 12px !important; font-size: 0.85rem; }
+.gp-lines { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.gp-line { padding-left: 12px; border-left: 4px solid var(--gold); line-height: 1.5; color: var(--haze); overflow-wrap: anywhere; }
+.gp-line strong { color: var(--bone); }
+.gp-line.swap { border-left-color: var(--ember); } .gp-line.best { border-left-color: var(--arcane); }
+.gp-share { margin-top: 14px !important; color: var(--dusk); font-size: 0.85rem; }
+
+.gp-pool { list-style: none; margin: 10px 0 0; padding: 0; }
+.gp-pool-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 12px 0;
+  border-top: 1px solid var(--line); }
+.gp-why { font-size: 0.95rem; line-height: 1.5; color: var(--haze); overflow-wrap: anywhere; }
+.gp-pool .faint { font-size: 0.8rem; }
+.gp-verdict { padding: 2px 10px; border-radius: 999px; font-weight: 700; font-size: 0.8rem; border: 1px solid var(--fog);
+  color: var(--haze); white-space: nowrap; }
+.gp-verdict.keep { color: var(--on-gold); background: var(--gold); border-color: var(--gold); }
+.gp-verdict.fix { color: var(--hurts-text); border-color: currentColor; }
+.gp-verdict.role { color: var(--helps-text); border-color: currentColor; }
+.gp-verdict.few { border-style: dashed; }
+
+.gp-file { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin-bottom: 14px; padding-bottom: 12px;
+  border-bottom: 1px dashed var(--line); }
+.gp-file-name { font-weight: 600; color: var(--gold-text); overflow-wrap: anywhere; }
+.gp-cat { margin-top: 12px; }
+.gp-cat > p { font-size: 0.85rem; font-weight: 600; color: var(--dusk); margin-bottom: 6px; overflow-wrap: anywhere; }
+.gp-cat ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.gp-cat li { padding: 3px 10px; border-radius: 7px; background: var(--slate-2); color: var(--bone); font-size: 0.875rem; }
+.gp-cat.vs { margin-left: -10px; margin-right: -10px; padding: 10px; border-radius: 10px; border: 1px solid var(--gold-dim); background: var(--tint); }
+.gp-cat.vs > p { color: var(--bone); }
+
+/* also for founders + the closing button */
+.gp-also-list { margin: 0; padding-left: 1.2em; color: var(--haze); max-width: 64ch; display: grid; gap: 6px; }
+.gp-also-list strong { color: var(--bone); }
+.gp-how { margin-top: 18px; max-width: 64ch; }
+.gp-also .premium + .faint { margin-top: 14px; }
+
+@media (max-width: 900px) {
+  .gp-row { grid-template-columns: minmax(0, 1fr); }
+  .gp-hero .page-title { max-width: 18ch; }
+}
+@media (max-width: 560px) {
+  .gp-strip { gap: 6px; }
+  .gp-season, .gp-mock { padding: 14px 12px; }
+  .gp-plans { grid-template-columns: minmax(0, 1fr); }
+  .gp-pool-row { grid-template-columns: minmax(0, 1fr); }
+  .gp-verdict { justify-self: start; }
+  .gp-cat.vs { margin-left: -6px; margin-right: -6px; }
+  .gp-also .premium { grid-template-columns: minmax(0, 1fr); }
+}

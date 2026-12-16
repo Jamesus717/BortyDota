@@ -1,0 +1,162 @@
+"""Item page section: mock sweep, empty timing, hero links, chip-before-buys order, missing file."""
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "site"))
+
+from herobuild import data, itempage  # noqa: E402
+
+MOCK = Path(__file__).resolve().parents[1] / "site" / "mock" / "out" / "742a" / "all"
+
+
+def bucket(a, b, dw=1.0, lo=0.2, hi=1.8):
+    return {"from": a, "to": b, "n": 300, "wr": 55.0, "wr_lo": 52.0, "wr_hi": 58.0, "w0": 54.0,
+            "dw5": dw, "lo": lo, "hi": hi, "tier": "solid"}
+
+
+class FakeStats:
+    def __init__(self, files):
+        self.files = files
+
+    def item_file(self, key):
+        return self.files.get(key)
+
+    def item_name(self, key):
+        return key.replace("_", " ").title() + " <b>"
+
+    def item(self, key):
+        return {"name": self.item_name(key), "img": ""}
+
+    def hero_meta(self, hid):
+        return {"1": {"name": "Anti-Mage", "slug": "antimage", "img": ""}}.get(hid, {})
+
+
+def item(**kw):
+    base = {"key": "blink", "buys": 900, "dw5": 1.0, "lo": 0.2, "hi": 1.8, "median_min": 14.0,
+            "timing": [bucket(10, 15), bucket(15, 20, 0.5, -0.2, 1.2)], "good_window": {"from": 10, "to": 15},
+            "context": [], "by_order": [{"order": 1, "n": 50, "dw5": 1.2}, {"order": 2, "n": 40, "dw5": -0.4}],
+            "heroes": {"best": [{"hero": "1", "n": 120, "dw5": 2.0, "lo": 1.0, "hi": 3.0}], "worst": []}}
+    base.update(kw)
+    return base
+
+
+def test_missing_item_file():
+    assert itempage.render(FakeStats({}), "nope") == ""
+
+
+def test_empty_timing_sentence():
+    html = itempage.render(FakeStats({"blink": item(timing=[], good_window=None)}), "blink")
+    assert "Not enough games to read timing yet." in html
+    assert 'id="when"' in html
+
+
+def test_hero_links_and_chip_before_buys():
+    html = itempage.render(FakeStats({"blink": item()}), "blink")
+    assert 'href="/heroes/antimage/"' in html
+    row = re.search(r"<tr><th scope=\"row\"><a class=\"hcell\".*?</tr>", html).group(0)
+    assert row.index("dwchip") < row.index('class="num"')
+    assert "1st core item" in html and "−0.4%" in html
+
+
+def test_wide_layout_puts_chart_and_slots_beside_numbers():
+    html = itempage.render(FakeStats({"blink": item()}), "blink")
+    a = html.index('class="iwhen"')
+    assert a < html.index('class="tchart"') < html.index('class="iorder"') < html.index('class="tnums"') < html.index('class="iheroes"')
+    assert html.count("ΔW (win chance added)") == 1
+    empty = itempage.render(FakeStats({"blink": item(timing=[], good_window=None)}), "blink")
+    assert 'class="iwhen"' not in empty and 'class="iorder"' in empty
+
+
+def test_escapes_name_and_unknown_hero_no_crash():
+    f = item(heroes={"best": [{"hero": "999", "n": 5, "dw5": None}], "worst": None}, by_order=None, timing=None)
+    html = itempage.render(FakeStats({"blink": f}), "blink")
+    assert "<b>" not in html.split("<h2>")[1].split("</h2>")[0]
+    assert "Hero 999" in html
+
+
+def test_head_assets():
+    assert itempage.head_assets() == ["hb-base.css", "hb-timing.css", "hb-item.css"]
+
+
+def test_mock_sweep():
+    if not (MOCK / "meta.json").exists():
+        pytest.skip("mock missing")
+    st = data.Stats(MOCK)
+    keys = [p.stem for p in (MOCK / "items").glob("*.json")]
+    assert keys
+    for k in keys:
+        html = itempage.render(st, k)
+        assert html == "" or 'id="when"' in html
+
+
+class TopStats(FakeStats):
+    def __init__(self, f, rows=()):
+        super().__init__({"blink": f})
+        self.rows = list(rows)
+
+    def item_heroes(self, key):
+        return self.rows
+
+
+def row(hero="1", n=400, dw=2.0, lo=1.0, hi=3.0):
+    return {"hero": hero, "n": n, "dw5": dw, "lo": lo, "hi": hi}
+
+
+@pytest.mark.parametrize("kw, word", [
+    ({}, "Clearly helps"),
+    ({"dw5": -1.0, "lo": -1.8, "hi": -0.2}, "Clearly hurts"),
+    ({"dw5": 0.1, "lo": -0.5, "hi": 0.7}, "Not sure yet"),
+    ({"buys": 40}, "Too few games"),
+])
+def test_top_block_verdict_states(kw, word):
+    html = itempage.top_block(TopStats(item(w0=50.0, **kw)), "blink")
+    assert f">{word}</span>" in html.split("</p>")[0]
+    assert ("likely" in html.split('class="iv-eg"')[0]) == (word != "Too few games")
+    assert html.count('href="/how-dw-works/"') == 1
+
+
+def test_top_block_only_shows_what_the_data_supports():
+    thin_ctx = [{"state": "behind", "n": 20, "dw5": 3.0, "lo": 1.0, "hi": 5.0}]
+    f = item(timing=[bucket(10, 15, 0.1, -0.5, 0.7)], context=thin_ctx)
+    unsure = [row(dw=2.0, lo=-1.0, hi=5.0), row(n=50, dw=4.0)]
+    html = itempage.top_block(TopStats(f, unsure), "blink")
+    assert "No hero clearly stands out yet." in html and "Anti-Mage" not in html
+    assert "When it has helped" not in html
+    assert "Behind, even or ahead" not in html
+
+
+def test_top_block_heroes_timing_and_split_with_buys():
+    ctx = [{"state": "behind", "n": 500, "dw5": 1.7, "lo": 0.4, "hi": 3.0}]
+    html = itempage.top_block(TopStats(item(context=ctx), [row()]), "blink")
+    assert "Anti-Mage" in html and "likely +1.0% to +3.0%, 400 buys" in html
+    assert "between <b class=\"num\">10 and 15 min</b>" in html and "300 buys</span> in that window" in html
+    assert "Behind, even or ahead" in html
+    assert '<a href="#by-hero">All heroes</a>' in html
+    new = itempage.top_block(TopStats(item(), [row()]), "blink", heroes_anchor="#when")
+    assert '<a href="#when">Best and worst heroes</a>' in new
+    assert "Behind, even or ahead" not in itempage.render(FakeStats({"blink": item(context=ctx)}), "blink", split=False)
+    unsure = [{"state": "even", "n": 500, "dw5": 0.2, "lo": -0.4, "hi": 0.8}]
+    assert "Behind, even or ahead" not in itempage.top_block(TopStats(item(context=unsure)), "blink")
+    assert "Behind, even or ahead" in itempage.render(FakeStats({"blink": item(context=unsure)}), "blink", split=False)
+
+
+def test_pays_off_late_badge_only_with_contract_v13_field():
+    """Contract v1.3 adds pays_off_late + dw_end_adj; the item page shows a badge and a sentence only when set."""
+    f = {"buys": 900, "dw5": 0.4, "lo": -0.2, "hi": 1.0}
+    assert "Pays off late" not in itempage.top_block(TopStats(f), "blink")
+    f = dict(f, pays_off_late=True, dw_end_adj=2.1, end_lo=1.2, end_hi=3.0)
+    html = itempage.top_block(TopStats(f), "blink")
+    assert 'class="latebadge">Pays off late</span> Counted until the game ends it adds +2.1% (likely +1.2% to +3.0%)' in html
+    assert itempage.top_block(TopStats(None), "blink") == ""
+
+
+def test_behind_even_ahead_split_and_open_numbers():
+    ctx = [{"state": "behind", "n": 500, "dw5": 1.7, "lo": 0.4, "hi": 3.0},
+           {"state": "ahead", "n": 40, "dw5": -1.0, "lo": -3.0, "hi": 1.0}]
+    html = itempage.render(FakeStats({"blink": item(context=ctx)}), "blink")
+    assert "Bought while behind</span> <b class=\"num\">+1.7%</b> win chance" in html and "Clearly helps, likely +0.4% to +3.0%" in html
+    assert "Bought while ahead" in html and "Too few buys to say</span>" in html and "Bought while even" not in html
+    assert '<details class="tnums" open>' in html

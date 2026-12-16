@@ -1,0 +1,92 @@
+"""Hero compare: Wilson ranges, no verdict on thin heroes, head-to-head only with enough games, works without JS."""
+
+import json
+import re
+
+import pytest
+
+import build_site as bs
+
+
+@pytest.fixture
+def out(tmp_path, monkeypatch):
+    monkeypatch.setattr(bs, "OUT", tmp_path)
+    return tmp_path
+
+
+def hero_list(n):
+    return [h for h in bs.S["heroes"] if bs.S["by_hero"].get(h["id"])][:n]
+
+
+def fake(monkeypatch, heroes, all_rows, vs):
+    """all_rows: [games, win rate] per hero; vs: {(i, j): [games, wr, lo, hi]} meaning hero i against hero j."""
+    m = {h["id"]: {"all": all_rows[i], "vs": {}} for i, h in enumerate(heroes)}
+    for (i, j), row in vs.items():
+        m[heroes[i]["id"]]["vs"][heroes[j]["id"]] = row
+    monkeypatch.setattr(bs, "MATCHUPS", {"hero": m})
+
+
+def test_facts_have_wilson_range_and_thin_hero_has_none(monkeypatch):
+    a, b = hero_list(2)
+    fake(monkeypatch, [a, b], [[5000, 55.0], [60, 90.0]], {})
+    fa, fb = bs.compare_facts(a), bs.compare_facts(b)
+    assert fa["lo"] < 55.0 < fa["hi"] and fa["hi"] - fa["lo"] < 3
+    assert fb["wr"] is None and fb["lo"] is None          # under the minimum: no rate, no range
+    assert len(fa["items"]) <= bs.COMPARE_ITEMS
+
+
+def test_head_to_head_needs_enough_games(monkeypatch):
+    a, b, c = hero_list(3)
+    fake(monkeypatch, [a, b, c], [[5000, 50.0]] * 3, {(0, 1): [300, 54.0, 48.0, 60.0], (0, 2): [40, 80.0, 60.0, 95.0]})
+    assert bs.compare_h2h(a, b)["n"] == 300
+    assert bs.compare_h2h(a, c) is None
+    assert bs.compare_h2h(b, a) is None                   # b has no row of its own
+
+
+def test_verdict_only_when_ranges_separate(monkeypatch):
+    a, b, c = hero_list(3)
+    fake(monkeypatch, [a, b, c], [[20000, 55.0], [20000, 45.0], [150, 53.0]], {})
+    fa, fb, fc = (bs.compare_facts(x) for x in (a, b, c))
+    assert "real difference" in bs.compare_verdict(fa, fb)
+    assert "overlap" in bs.compare_verdict(fa, fc)
+
+
+def test_pairs_are_unique_and_capped(monkeypatch):
+    hs = hero_list(6)
+    vs = {(i, j): [200 + i + j, 50.0, 45.0, 55.0] for i in range(6) for j in range(6) if i != j}
+    fake(monkeypatch, hs, [[5000, 50.0]] * 6, vs)
+    monkeypatch.setattr(bs, "COMPARE_PAIRS", 5)
+    pairs = bs.compare_pairs(hs)
+    assert len(pairs) == 5 and len({(a["id"], b["id"]) for a, b, _ in pairs}) == 5
+    assert all(a["slug"] < b["slug"] for a, b, _ in pairs)
+
+
+def test_pages_work_without_js_and_ship_aggregates_only(out, monkeypatch):
+    hs = hero_list(4)
+    vs = {(0, 1): [300, 54.0, 48.0, 60.0], (1, 0): [300, 46.0, 40.0, 52.0], (2, 3): [200, 50.0, 43.0, 57.0]}
+    fake(monkeypatch, hs, [[5000, 52.0], [5000, 48.0], [5000, 50.0], [50, 70.0]], vs)
+    paths = bs.build_compare(hs)
+    assert paths[0] == "/compare/" and len(paths) == 3
+    hub = (out / "compare" / "index.html").read_text(encoding="utf-8")
+    for p in paths[1:]:
+        assert f'href="{p}"' in hub                        # plain links, no JS needed
+        assert (out / p.strip("/") / "index.html").exists()
+    for h in hs:
+        assert f'href="/heroes/{h["slug"]}/"' in hub       # plain list of every hero
+    pair = (out / paths[1].strip("/") / "index.html").read_text(encoding="utf-8")
+    assert "95% range" in pair and "Games" in pair and "Most-bought core items" in pair and "Head to head" in pair
+    data = json.loads((out / "assets" / "compare-data.json").read_text(encoding="utf-8"))
+    assert set(data) == {"min", "heroes", "h2h"} and not re.search(r"match_id|steam|account", json.dumps(data))
+    assert data["heroes"][hs[3]["id"]][3] is None          # thin hero: no win rate shipped
+
+
+def test_nav_search_sitemap_and_a11y_sample_include_compare(tmp_path, monkeypatch):
+    monkeypatch.setattr(bs, "OUT", tmp_path)
+    monkeypatch.setattr(bs, "SHARE_IMAGES", False)
+    bs.main()
+    sitemap = (tmp_path / "sitemap.xml").read_text(encoding="utf-8")
+    assert f"{bs.BASE}/compare/</loc>" in sitemap and len(re.findall(r"/compare/[a-z0-9_-]+-vs-[a-z0-9_-]+/</loc>", sitemap)) >= 1
+    assert '["Compare heroes","/compare/","Page"]' in (tmp_path / "assets" / "search-index.json").read_text(encoding="utf-8")
+    assert 'href="/compare/">Compare heroes</a>' in (tmp_path / "index.html").read_text(encoding="utf-8")  # footer (main nav has 4 tabs)
+    js = (bs.ROOT / "web" / "scripts" / "check-a11y-mobile.mjs").read_text(encoding="utf-8")
+    assert '"/compare/"' in js

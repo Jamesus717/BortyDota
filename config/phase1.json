@@ -1,0 +1,14 @@
+{
+  "min_avg_rank_tier": 62,
+  "min_avg_rank_tier_note": "OpenDota rank_tier: tens digit = medal (6 = Ancient), units = star. 62 = Ancient 2, about 4,000 MMR.",
+  "core_items": {
+    "min_cost": 1900,
+    "include": ["blink", "ancient_janggo", "vanguard", "veil_of_discord", "essence_distiller", "mekansm"],
+    "exclude": [],
+    "note": "A core item is an assembled, non-consumable item costing min_cost or more, plus anything in include, minus anything in exclude. Keys are OpenDota item keys (data/constants/items.json)."
+  },
+  "focus_heroes": [
+    "Ember Spirit", "Legion Commander", "Io", "Dark Willow", "Necrophos",
+    "Puck", "Zeus", "Outworld Devourer", "Dragon Knight", "Sniper"
+  ]
+}

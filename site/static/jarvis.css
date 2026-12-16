@@ -1,0 +1,416 @@
+/* Jarvis pass (2026-12-15): one small visual system on top of site.css. Linked last on every page.
+   - Dark is graphite, not black. Light keeps its audited AA tokens (the light rules in site.css win on specificity).
+   - Yellow is for the brand, the one main action, the current nav item, focus and the answer bar's corner brackets.
+   - Cyan = helps, ember = hurts, grey outline = not sure, dashed = too few games. Colour is never the only signal.
+   - Motion only explains state, 150-200ms on opacity/transform, and is off under prefers-reduced-motion. */
+
+:root {
+  --abyss: #121417; --slate: #1b1e22; --slate-2: #262a2f; --line: #3a3f46;
+  --bone: #eceef0; --haze: #b3b9c0; --dusk: #8f969e; --fog: #5b6169;
+  --arcane: #2fbfcc; --ember: #ff7246; --helps-text: #2fbfcc; --hurts-text: #ff7246;
+  --glass: rgba(18, 20, 23, 0.9); --logo-tile: #121417;
+  --hud: var(--gold);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --t-fast: 160ms; --t-mid: 200ms;
+  --fs-cap: 0.8125rem; --fs-sm: 0.875rem; --fs-lead: 1.125rem;
+}
+
+/* ---- Verdict marks: drawn, not font glyphs (✗ and ★ are missing from some system fonts) ---- */
+.vm { display: inline-block; flex: none; width: 0.8em; height: 0.8em; overflow: hidden; text-indent: 200%; white-space: nowrap; vertical-align: -0.05em;
+  background: currentColor; -webkit-mask: var(--vm) center / contain no-repeat; mask: var(--vm) center / contain no-repeat; }
+.vm-helps { --vm: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1.5 6.5 4.6 9.5 10.5 2.5' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.vm-hurts { --vm: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 2.5l7 7m0-7-7 7' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.vm-unsure { --vm: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1.5 7c1.5-2.4 3-2.4 4.5 0s3 2.4 4.5 0' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.vm-thin { --vm: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='1.8' fill='%23000'/%3E%3C/svg%3E"); }
+.vm-star { --vm: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 .8l1.6 3.4 3.7.4-2.8 2.5.8 3.7L6 9 2.7 10.8l.8-3.7L.7 4.6l3.7-.4z' fill='%23000'/%3E%3C/svg%3E"); }
+.dwchip { align-items: center; }
+
+/* ---- HUD frame: thin yellow corner brackets. Used on the answer bar only, so it always means "the answer". ---- */
+.hud { position: relative; }
+.hud::before { content: ""; position: absolute; inset: -1px; pointer-events: none; border-radius: inherit;
+  --a: 18px; --w: 2px;
+  background:
+    linear-gradient(var(--hud), var(--hud)) left top / var(--a) var(--w),
+    linear-gradient(var(--hud), var(--hud)) left top / var(--w) var(--a),
+    linear-gradient(var(--hud), var(--hud)) right top / var(--a) var(--w),
+    linear-gradient(var(--hud), var(--hud)) right top / var(--w) var(--a),
+    linear-gradient(var(--hud), var(--hud)) left bottom / var(--a) var(--w),
+    linear-gradient(var(--hud), var(--hud)) left bottom / var(--w) var(--a),
+    linear-gradient(var(--hud), var(--hud)) right bottom / var(--a) var(--w),
+    linear-gradient(var(--hud), var(--hud)) right bottom / var(--w) var(--a);
+  background-repeat: no-repeat; }
+
+/* ---- Evidence strip: labelled facts in one row (patch, games, confidence). Wraps, never scrolls. ---- */
+.ev { display: flex; flex-wrap: wrap; gap: 0; margin: 0; padding: 0; font-size: var(--fs-sm); }
+.ev > div { display: flex; flex-direction: column; gap: 1px; padding: 0 16px; border-left: 1px solid var(--line); min-width: 0; }
+.ev > div:first-child { padding-left: 0; border-left: 0; }
+.ev dt { color: var(--dusk); font-size: var(--fs-cap); }
+.ev dd { margin: 0; color: var(--bone); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ev dd.ok { color: var(--helps-text); } .ev dd.bad { color: var(--hurts-text); }
+.ev dd.thin { color: var(--haze); }
+
+/* ---- Expandable details: the evidence and method sit behind these ---- */
+.xp { border-top: 1px solid var(--line); }
+.xp > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; min-height: 40px; color: var(--haze); font-size: var(--fs-sm); font-weight: 500; }
+.xp > summary::-webkit-details-marker { display: none; }
+.xp > summary::before { content: ""; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform var(--t-fast) var(--ease); flex: none; }
+.xp[open] > summary::before { transform: rotate(45deg); }
+.xp > summary:hover { color: var(--bone); }
+
+/* ---- Thin data: dashed, labelled, hazard edge (the stripe only ever means "careful") ---- */
+.thinbox { position: relative; padding: 12px 14px 12px 22px; border: 1px dashed var(--fog); border-radius: 8px; color: var(--bone); background: var(--slate); }
+.thinbox::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 8px; border-radius: 8px 0 0 8px;
+  background: repeating-linear-gradient(-45deg, var(--gold) 0 4px, transparent 4px 8px); opacity: 0.85; }
+.thinbox b { color: var(--bone); }
+
+/* ======================================================================================
+   Answer bar (hero pages): what to build next, when, why, how sure. The page's first answer.
+   ====================================================================================== */
+main section.ans-wrap { padding: 14px 0 22px; border-top: 0; }
+.ans { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px 32px; padding: 20px 24px 16px;
+  background: var(--slate); border: 1px solid var(--line); border-radius: 6px; }
+.ans-k { margin: 0 0 8px; color: var(--haze); font-size: var(--fs-sm); font-weight: 500; }
+.ans-k b { color: var(--gold-text); font-weight: 600; }
+.ans-next { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.ans-next .iicon { width: 72px; height: auto; border-radius: 6px; box-shadow: 0 0 0 1px var(--line); }
+.ans-item { margin: 0; font: 700 clamp(1.5rem, 2.4vw, 2rem)/1.05 var(--display); letter-spacing: -0.025em; }
+.ans-item a { color: var(--bone); text-decoration: none; }
+.ans-item a:hover { color: var(--gold-text); text-decoration: underline; text-decoration-thickness: 2px; }
+.ans-when { display: block; margin-top: 6px; font: 600 1.05rem var(--body); color: var(--bone); font-variant-numeric: tabular-nums; }
+.ans-when span { color: var(--haze); font-weight: 400; }
+.ans-why { margin: 14px 0 0; color: var(--haze); max-width: 62ch; }
+.ans-why b { color: var(--bone); font-weight: 600; }
+.ans-why .dwchip { margin-right: 4px; }
+.ans-side { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.ans-h { margin: 0 0 6px; color: var(--haze); font-size: var(--fs-sm); font-weight: 500; }
+/* game state readout: behind / even / ahead for the next item */
+.gs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.gs li { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--line); border-top-width: 3px; border-radius: 4px; background: var(--abyss); min-width: 0; }
+.gs li.v-helps { border-top-color: var(--arcane); } .gs li.v-hurts { border-top-color: var(--ember); }
+.gs li.v-thin { border-style: dashed; border-top-style: dashed; }
+.gs li.top { box-shadow: inset 0 0 0 1px var(--arcane); }
+.gs .gs-l { font-size: var(--fs-cap); color: var(--haze); }
+.gs .gs-l b { color: var(--bone); font-weight: 600; }
+.gs .gs-n { font-size: var(--fs-cap); color: var(--dusk); font-variant-numeric: tabular-nums; }
+.gs-say { margin: 6px 0 0; font-size: var(--fs-sm); color: var(--haze); }
+/* the build in order, one rail: Start, Core 1-3, Late */
+.rail { grid-column: 1 / -1; display: flex; align-items: stretch; gap: 0; margin: 2px 0 0; padding: 14px 0 0; list-style: none; border-top: 1px solid var(--line); min-width: 0; }
+.rail li { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 0 12px 0 0; }
+.rail li + li { padding-left: 14px; }
+.rail li + li::before { content: ""; position: absolute; left: 0; top: 22px; width: 8px; height: 8px; border-top: 1.5px solid var(--dusk); border-right: 1.5px solid var(--dusk); transform: translate(-50%, -50%) rotate(45deg); }
+.rail .r-k { font-size: var(--fs-cap); color: var(--haze); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rail .r-k b { color: var(--bone); font-weight: 600; }
+.rail .r-i { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--bone); text-decoration: none; font-weight: 600; font-size: 0.95rem; line-height: 1.2; }
+.rail a.r-i:hover .r-n { color: var(--gold-text); text-decoration: underline; }
+.rail .r-i .iicon { width: 40px; height: auto; flex: none; }
+.rail .r-n { overflow-wrap: anywhere; }
+.rail .r-icons { display: flex; flex-wrap: wrap; gap: 4px; }
+.rail .r-icons .iicon { width: 34px; height: auto; }
+.rail li.now .r-k b { color: var(--gold-text); }
+.rail li.now .r-i .iicon { box-shadow: 0 0 0 2px var(--gold); }
+.rail .dwchip { align-self: flex-start; font-size: 0.8rem; }
+.ans .ev { grid-column: 1 / -1; padding-top: 12px; border-top: 1px solid var(--line); }
+.ans .thinbox { margin: 0 0 14px; }
+.ans-more { grid-column: 1 / -1; margin: -6px 0 0; font-size: var(--fs-sm); color: var(--haze); }
+.ans-more a { color: var(--haze); }
+.ans-more a:hover { color: var(--gold-text); }
+/* sub-pages (items, skills, timing): the one-line build answer, framed the same way */
+.hbanswer.hud { margin: 12px 0 0; padding: 10px 16px; background: var(--slate); border: 1px solid var(--line); border-radius: 6px; max-width: 100ch; }
+.hbanswer.hud b { color: var(--bone); }
+.hbanswer.hud a { white-space: nowrap; }
+.hbhead-q:has(.hbanswer) { align-items: flex-start; }
+.hbhead-q:has(.hbanswer) .hbport { margin-top: 6px; }
+/* thin data and early data notes in the hero header: dashed, labelled, hazard edge */
+.hbearly { position: relative; width: calc(100% - 2 * var(--gutter)); max-width: calc(1440px - 2 * var(--gutter)); margin: 0 auto 12px;
+  border: 1px dashed var(--fog); border-left: 0; border-radius: 8px; padding: 10px 14px 10px 22px; background: var(--slate); }
+.hbearly::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 8px; border-radius: 8px 0 0 8px;
+  background: repeating-linear-gradient(-45deg, var(--gold) 0 4px, transparent 4px 8px); }
+
+@media (max-width: 1100px) {
+  .ans { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .ans { padding: 16px 14px 12px; }
+  .ans-next .iicon { width: 56px; }
+  .rail { flex-direction: column; gap: 10px; }
+  .rail li, .rail li + li { padding: 0; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .rail li + li::before { display: none; }
+  .rail .r-k { min-width: 7.5em; }
+  .ev > div { padding: 4px 12px 4px 0; border-left: 0; }
+  .gs li { padding: 6px 8px; }
+}
+
+/* ======================================================================================
+   Hero section nav: one horizontal tab bar under the header at every width (no right rail),
+   so the main column keeps its full width at 1280.
+   ====================================================================================== */
+.hbnav-wrap { margin-top: 6px; }
+.hbnav-wrap .hbnav { position: static; margin: 0; padding: 0; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+.hbnav-wrap .hbnav-t { display: none; }
+.hbnav-wrap .hbnav-list { flex-direction: row; flex-wrap: wrap; gap: 0 2px; }
+.hbnav-wrap .hbnav-list > li > a { position: relative; min-height: 46px; padding: 10px 14px; border: 0; border-radius: 0; background: none; white-space: nowrap; }
+.hbnav-wrap .hbnav-list > li > a::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 3px; background: var(--gold); transform: scaleX(0); transform-origin: left; transition: transform var(--t-mid) var(--ease); }
+.hbnav-wrap .hbnav-list > li > a[aria-current="page"] { background: none; color: var(--bone); }
+.hbnav-wrap .hbnav-list > li > a[aria-current="page"]::after, .hbnav-wrap .hbnav-list > li > a:hover::after { transform: scaleX(1); }
+.hbnav-wrap .hbnav-list > li > a:hover::after { background: var(--fog); }
+.hbnav-wrap .hbnav-list > li > a[aria-current="page"]:hover::after { background: var(--gold); }
+.hbnav-wrap .hbnav-h { display: none; }
+/* this page's own blocks: a quiet "On this page" row under the tabs */
+.hbnav-wrap .hbnav-sub { display: none; }
+.hbonpage { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 10px 0 0; font-size: var(--fs-sm); color: var(--dusk); }
+.hbonpage a { color: var(--haze); text-decoration: none; }
+.hbonpage a:hover { color: var(--gold-text); text-decoration: underline; }
+.hbl, .hbl.hbl { grid-template-columns: minmax(0, 1fr); }
+.hbl .hbmain { grid-column: 1; }
+@media (max-width: 600px) {
+  .hbnav-wrap .hbnav-list { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter);
+    /* the cut-off tab fades out, so the row reads as one that scrolls */
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+            mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
+  .hbnav-wrap .hbnav-list > li > a { padding: 10px 10px; }
+}
+
+/* ---- Quiet the yellow: section edges become neutral, yellow stays for the answer and actions ---- */
+.hbblock { border-left-color: var(--line); border-left-width: 1px; border-radius: 6px; }
+.hbblock > h2 { color: var(--bone); }
+
+/* ---- Chart axis text: readable (was --fog, under 4.5:1) ---- */
+.curve text.axis { fill: var(--dusk); }
+
+/* ======================================================================================
+   Motion. Everything below only runs when the visitor has not asked for less motion.
+   ====================================================================================== */
+@media (prefers-reduced-motion: no-preference) {
+  /* answer bar: brackets close in, then the build rail fills left to right (item progression) */
+  .ans.hud::before { animation: hud-in 420ms var(--ease) both; }
+  .ans .rail li { animation: step-in 320ms var(--ease) both; animation-delay: calc(120ms + var(--i, 0) * 70ms); }
+  /* opened details: the content settles in, so it is clear what just appeared */
+  details[open] > :not(summary) { animation: open-in var(--t-mid) var(--ease) both; }
+  /* games report reveal: cards rise in order once the report has loaded, then each card's buys drop onto its timeline */
+  .rg-in > .rg { animation: rg-in 420ms var(--ease) both; animation-delay: calc(var(--i, 0) * 70ms); }
+  .rg-in .tl-buy { animation: tl-in 280ms var(--ease) both; animation-delay: calc(160ms + var(--i, 0) * 70ms + var(--j, 0) * 40ms); }
+  .hbtoggle button, .view-toggle button, .tool-chips button { transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+}
+@keyframes hud-in { from { opacity: 0; transform: scale(1.015); } to { opacity: 1; transform: none; } }
+@keyframes step-in { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+@keyframes rg-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes tl-in { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translateX(-50%); } }
+@keyframes open-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .hbnav-wrap .hbnav-list > li > a::after, .xp > summary::before { transition: none; }
+}
+
+/* ---- New hero (Bex & Bogg): Start / Core / Late rows of wrapping cards, answer bar on top ---- */
+.nh-ans { margin: 6px 0 18px; }
+.nhq { display: grid; gap: 14px; }
+.nhq-h { margin: 0 0 8px; font: 600 var(--fs-sm) var(--body); color: var(--haze); letter-spacing: 0; }
+.nhq-row { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.nhq-row > .hbq-step { min-width: 0; }
+.nhq-row .hbq-k:empty { display: none; }
+
+/* text for screen readers only (the timeline marks carry a full sentence each) */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ======================================================================================
+   Premium pages (/premium/, /go-premium/, /founders/): live or coming soon on every feature, an example, plain limits
+   ====================================================================================== */
+.st { display: inline-block; vertical-align: middle; margin-left: .4em; padding: 1px 8px; border-radius: 999px;
+  font: 700 0.72rem/1.5 var(--body); letter-spacing: 0; white-space: nowrap; }
+.st.live { color: var(--helps-text); border: 1px solid currentColor; }
+.st.soon { color: var(--haze); border: 1px dashed var(--fog); }
+h2 > .st { position: relative; top: -0.15em; }
+.pl-ex { display: block; margin-top: 3px; max-width: 46ch; font-size: var(--fs-sm); color: var(--haze); white-space: normal; }
+
+/* ---- Founder feature nav (/go-premium/ and /premium/): the 3 features, Live or Coming soon in words on each.
+   Desktop (1180+): a sticky left rail beside the content, the feature in view marked (gold bar + aria-current, site.js).
+   Narrower: one row of pills; on /go-premium/ the row sticks under the header while the features scroll past. ---- */
+.pg-wide .wrap { max-width: 1320px; }
+.fnav-h { margin: 0 0 8px; font-size: var(--fs-cap); font-weight: 600; color: var(--dusk); }
+.fnav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.fnav li > a { position: relative; display: grid; grid-template-columns: 1.4em minmax(0, 1fr); gap: 3px 8px; padding: 10px 12px 11px 12px;
+  border-radius: 8px; color: var(--haze); text-decoration: none; }
+.fnav .fn-n { grid-row: span 2; font: 700 0.85rem/1.65 var(--display); color: var(--dusk); font-variant-numeric: tabular-nums; }
+.fnav .fn-t { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.fnav .fn-t b { color: var(--bone); font-weight: 600; line-height: 1.3; }
+.fnav .fn-t .st { margin-left: 0; }
+.fnav .fn-d { grid-column: 2; font-size: var(--fs-sm); line-height: 1.4; color: var(--dusk); }
+.fnav li > a:hover { background: var(--slate-2); }
+.fnav li > a:hover .fn-t b { color: var(--gold-text); }
+.fnav li > a:focus-visible { outline-offset: 0; }
+.fnav li > a[aria-current] { background: var(--slate); box-shadow: inset 0 0 0 1px var(--line); }
+.fnav li > a[aria-current]::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 4px; border-radius: 0 3px 3px 0; background: var(--gold); }
+.fnav li > a[aria-current] .fn-n { color: var(--gold-text); }
+.fnav li > a[aria-current] .fn-d { color: var(--haze); }
+.fnav-foot { margin: 10px 0 0; padding: 12px 12px 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); }
+
+/* /go-premium/: rail + feature sections */
+.gp-body { display: grid; grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--line); }
+.gp-body + section { border-top: 1px solid var(--line); }
+/* a jump lands with the feature's heading level with the top of the rail (the section's own top padding scrolls off) */
+.gp-feat { scroll-margin-top: calc(20px - clamp(36px, 6vw, 72px)); }
+.gp-feat:focus { outline: none; } /* focus lands here after a nav jump, so Tab carries on from the feature */
+/* /premium/: rail + plans table */
+.pl-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.pl-main { min-width: 0; }
+
+@media (min-width: 1180px) {
+  .gp-body { grid-template-columns: 252px minmax(0, 1fr); column-gap: clamp(28px, 3vw, 52px); }
+  .gp-body > .fnav { position: sticky; top: 20px; align-self: start; margin-top: clamp(36px, 6vw, 72px); }
+  .fnav .fn-t b { font-size: 1rem; }
+  /* 1180-1399: beside the rail there's room for one readable column, so the text sits above its example */
+  .gp-feats .gp-row { grid-template-columns: minmax(0, 1fr); }
+  .gp-feats .gp-text { max-width: 62ch; }
+  .gp-feats .gp-mock { max-width: 640px; }
+  .pl-nav { grid-template-columns: 252px minmax(0, 1fr); column-gap: clamp(28px, 3vw, 52px); }
+  .pl-nav > .fnav { position: sticky; top: 20px; align-self: start; }
+}
+@media (min-width: 1400px) {
+  .gp-feats .gp-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: clamp(24px, 3vw, 44px); }
+  .gp-feats .gp-mock { max-width: none; }
+}
+@media (max-width: 1179px) {
+  .fnav ol { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+    margin: 0 calc(-1 * var(--gutter)); padding: 2px var(--gutter);
+    /* a cut-off pill fades out, so the row reads as one that scrolls */
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+            mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .fnav ol::-webkit-scrollbar { display: none; }
+  .fnav ol[data-end] { -webkit-mask-image: none; mask-image: none; }
+  .fnav li { flex: none; }
+  .fnav li > a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px; border: 1px solid var(--line);
+    border-radius: 999px; background: var(--slate); white-space: nowrap; }
+  .fnav .fn-n, .fnav .fn-d { display: none; }
+  .fnav .fn-t { flex-wrap: nowrap; }
+  .fnav li > a[aria-current] { border-color: var(--gold); background: var(--tint); box-shadow: none; }
+  .fnav li > a[aria-current]::before { display: none; }
+  .fnav-foot { padding: 10px 0 0; border-top: 0; }
+  /* /go-premium/: the pill row sticks while the features scroll past; the heading and the closing link stay out of it */
+  .fnav-here { position: sticky; top: 0; z-index: 15; margin: 0 calc(-1 * var(--gutter)); padding: 8px var(--gutter);
+    background: var(--glass); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .fnav-here .fnav-h, .fnav-here .fnav-foot { display: none; }
+  .gp-feat { scroll-margin-top: calc(76px - clamp(36px, 6vw, 72px)); }
+}
+@media (max-width: 1023px) {
+  .fnav-here { top: 61px; } /* under the sticky phone header */
+  .gp-feat { scroll-margin-top: calc(136px - clamp(36px, 6vw, 72px)); }
+}
+
+/* /founders/: the price and the button first, then what you get as a scannable list */
+.fd > * { max-width: 78ch; } /* left aligned in the page column like the other pages, lines kept short */
+.fd > .head { margin-bottom: 14px; }
+.fd > h2 { margin: 1.6em 0 .5em; }
+.fd-cta { margin: 0 0 26px; }
+.fd-gets { list-style: none; margin: 0 0 8px; padding: 0; }
+.fd-gets > li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.fd-gets b { color: var(--bone); font-weight: 600; }
+.fd-gets > li > span:last-child { display: block; margin-top: 3px; color: var(--haze); }
+.fd p, .fd li { color: var(--haze); }
+.fd strong { color: var(--bone); }
+
+/* Timing tab: whose games a chart uses, when it isn't this role's (hero over all roles, or all heroes) */
+.tsrc { margin: 8px 0 4px; padding-left: 10px; border-left: 2px dashed var(--fog); color: var(--haze); font-size: var(--fs-cap); }
+.tsrc b { color: var(--bone); font-weight: 600; }
+
+/* Items tab: Early items and Boots side by side only when each table fits (they clipped Win % at 1280–1440) */
+.hbt-two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); gap: 8px 28px; }
+
+/* Situational ("When you're behind"): columns wide enough that a name never runs under its chip (768 collided) */
+@media (min-width: 640px) { .hbsit-g ul { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); } }
+
+/* ---- Text pages (.wrap.prose): left edge lines up with the page title; lines stay short ---- */
+.wrap.prose { max-width: 1120px; }
+.wrap.prose > * { max-width: 70ch; }
+
+/* ---- Talent cards: the labelled share stays on one line ---- */
+.tshare .num { white-space: nowrap; }
+
+/* ---- Hero tiers: on desktop the answer box sits beside the intro, so the tiers start near the top ---- */
+@media (min-width: 1200px) {
+  .head.tiers-head { max-width: none; grid-template-columns: minmax(0, 68ch) minmax(340px, 420px);
+    grid-template-rows: repeat(6, auto) 1fr; column-gap: 36px; align-items: start; }
+  .tiers-head > * { grid-column: 1; }
+  .tiers-head > .qa { grid-column: 2; grid-row: 1 / -1; margin: 0; }
+  /* mouse-sized rows here (the 9px tap padding stays on phones), caveat note kept, one step smaller */
+  .tiers-head .qa-list .name { padding: 2px 0; }
+  .tiers-head .qa-note { font-size: var(--fs-cap); }
+  /* the answer box sets this section's height: tighter rows, and a smaller gap before the first tier, so at 1440x900
+     the first tier's heading and table start on screen (DX) */
+  .tiers-head .qa-list li { padding: 5px 0; row-gap: 0; line-height: 1.3; }
+  .tiers-head .qa-roles { margin-top: 0; font-size: 0.875rem; }
+  main section:has(> .wrap > .tiers-head) { padding-bottom: 28px; }
+  main section:has(> .wrap > .tiers-head) + section { padding-top: 32px; }
+}
+
+/* ---- Hero matchups: best and worst tables share one set of column widths ---- */
+@media (min-width: 900px) {
+  table.mu { table-layout: fixed; width: 100%; }
+  table.mu > thead th:nth-child(1) { width: 26%; }
+  table.mu > thead th:nth-child(3) { width: 17%; }
+  table.mu > thead th:nth-child(4) { width: 10%; }
+  table.mu > thead th:nth-child(5) { width: 9%; }
+}
+
+/* ---- Site tour button (sidebar foot, the drawer on phones): beside the theme switch. The home replays the intro
+   and the tour (intro.js); other pages link to /?guide=1. ---- */
+.side-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.side-duo .theme { min-width: 0; padding: 0 8px; }
+.tourbtn { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; padding: 0 8px;
+  border: 1px solid var(--line); border-radius: 9px; color: var(--haze); font-size: 0.9rem; text-decoration: none; white-space: nowrap; }
+.tourbtn::before { content: "?" / ""; display: inline-grid; place-items: center; width: 17px; height: 17px; flex: none;
+  border: 1.5px solid currentColor; border-radius: 50%; font: 700 0.7rem/1 var(--body); }
+.tourbtn:hover { color: var(--bone); border-color: var(--fog); }
+
+/* ======================================================================================
+   Counter build (/draft/): a sample-size meter you can tell apart without colour, the buy minute on every row,
+   and a labelled example result beside the empty form (gone once a real result shows).
+   ====================================================================================== */
+.conf::before { width: 13px; height: 10px; border: 0; border-radius: 0; background: var(--gold-text);
+  -webkit-mask: var(--bars) center / contain no-repeat; mask: var(--bars) center / contain no-repeat;
+  --bars: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 10'%3E%3Crect x='.5' y='6' width='3' height='3.5'/%3E%3Crect x='5' y='3.5' width='3' height='6'/%3E%3Crect x='9.5' y='.5' width='3' height='9'/%3E%3C/svg%3E"); }
+.conf.fair::before { background: var(--gold-text);
+  --bars: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 10'%3E%3Crect x='.5' y='6' width='3' height='3.5'/%3E%3Crect x='5' y='3.5' width='3' height='6'/%3E%3Crect x='10' y='1' width='2' height='8' fill='none' stroke='%23000'/%3E%3C/svg%3E"); }
+.conf.early::before { border: 0; background: var(--dusk);
+  --bars: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 10'%3E%3Crect x='.5' y='6' width='3' height='3.5'/%3E%3Crect x='5.5' y='4' width='2' height='5' fill='none' stroke='%23000'/%3E%3Crect x='10' y='1' width='2' height='8' fill='none' stroke='%23000'/%3E%3C/svg%3E"); }
+.rnm { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
+.rnm .when { color: var(--haze); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.draft-lay { display: grid; gap: 28px; }
+.draft-eg { min-width: 0; padding: 4px 16px 14px; border: 1px dashed var(--fog); border-radius: 12px; }
+.draft-eg .eg-tag { display: inline-block; margin: 12px 0 8px; padding: 1px 8px; border: 1px dashed var(--dusk); border-radius: 6px; color: var(--haze); font-size: 0.75rem; font-weight: 700; }
+.draft-eg h2 { margin: 0 0 12px; font-size: 1.05rem; line-height: 1.3; color: var(--bone); }
+.draft-eg .recs { gap: 6px; }
+.draft-eg .rec { grid-template-columns: 16px 40px minmax(0, 1fr) auto; gap: 6px 10px; padding: 10px; }
+.draft-eg .rec > img { width: 40px; height: 29px; }
+.draft-eg .faint { margin: 12px 0 0; font-size: var(--fs-sm); }
+.draft-eg .rk { font-size: 0.95rem; }
+section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
+@media (min-width: 1200px) {
+  .draft-lay { grid-template-columns: minmax(0, 1fr) minmax(320px, 390px); gap: 36px; align-items: start; }
+  .draft-eg { margin-top: 4px; }
+}
+
+/* ---- /me/ signed out: what the games report looks like (made-up example, tagged) ---- */
+.me-eg { margin-top: 8px; }
+.me-eg .head p { max-width: 70ch; color: var(--haze); }
+.me-eg-row { display: grid; gap: 16px; align-items: start; }
+@media (min-width: 1100px) { .me-eg-row { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 24px; } }
+/* /me/ buy rows: a ΔW inside a sentence reads at text size (the big display number is the row's score on the right) */
+.rb-text > span .dw { font: 700 1em/1 var(--body); font-variant-numeric: tabular-nums; }
+
+/* ---- /items/ table: one line of item blurb per row from 900px, two below that. The full text stays in
+   the page for search and screen readers, and in full on each item's own page. ---- */
+@media (max-width: 899px) {
+  .table-wrap .item .ib { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+}
+@media (min-width: 900px) {
+  .table-wrap .item .ib { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden; max-width: 60ch; }
+}
+
+/* ---- Compare pair pages (heroes and items): from 1200px the answer box and the "where these numbers come from" text sit
+   side by side, so the comparison table starts higher and the right half isn't empty. ---- */
+@media (min-width: 1200px) {
+  .head:has(> .cmp-top) { max-width: 1120px; }
+  .cmp-why { max-width: 62ch; }
+  .cmp-top { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 32px; align-items: start; margin: 16px 0 4px; }
+  .cmp-top .qa { margin: 0; max-width: none; }
+  .cmp-why > p:first-child { margin-top: 0; }
+}

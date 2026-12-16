@@ -1,0 +1,30 @@
+.env
+data/
+__pycache__/
+.venv/
+*.pyc
+build/
+dist/
+site/.card-cache/
+
+# Mock 7.42a stats (regenerate: python site/mock/make_mock.py)
+site/mock/out/
+site/herobuild/_preview/
+
+# Profiles (Pages Functions): local secrets, wrangler state, root node_modules
+.dev.vars
+.wrangler/
+/node_modules/
+
+# STRATZ relay: local secrets, state and logs (relay/README.md)
+relay/relay.env
+relay/relay-state.json*
+relay/*.log*
+relay/cloudflared.yml
+
+# Published aggregates are not in this repo yet (see web/public/stats/README.md)
+web/public/stats/*
+!web/public/stats/README.md
+*.env
+.dev.vars
+node_modules/

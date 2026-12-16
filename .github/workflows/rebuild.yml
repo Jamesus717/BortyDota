@@ -1,0 +1,78 @@
+name: Rebuild site from fresh data
+
+# Pulls a capped batch of public OpenDota matches (free tier, no API key),
+# reruns the model + WPA pipeline, rebuilds site/dist and uploads it as a build
+# artifact. Nothing is deployed and nothing is committed. See
+# the private companion repo.
+
+on:
+  workflow_dispatch:
+    inputs:
+      matches:
+        description: "New matches to pull (stop early once reached)"
+        default: "300"
+      max_calls:
+        description: "Hard cap on OpenDota calls (free tier is 3,000/day, ~55/min)"
+        default: "1500"
+  # Daily run. Off until Borty turns it on: remove the # from the next two lines.
+  # schedule:
+  #   - cron: "0 5 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rebuild-site
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    # 1,500 calls at 55/min is about 28 min of pulling; the rebuild on a few
+    # hundred matches takes minutes. The cap leaves plenty of room.
+    timeout-minutes: 120
+    env:
+      MATCHES: ${{ inputs.matches || '300' }}
+      MAX_CALLS: ${{ inputs.max_calls || '1500' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - name: Install Python dependencies
+        run: pip install -r requirements-dev.txt
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install site fonts (web/node_modules)
+        run: npm ci --prefix web
+      - name: Tests
+        run: pytest -q
+      - name: Plan (dry run, offline)
+        run: python pipeline/run_daily.py --dry-run --add "$MATCHES" --budget "$MAX_CALLS"
+      - name: Pull, rebuild, build site
+        run: python pipeline/run_daily.py --add "$MATCHES" --budget "$MAX_CALLS"
+      - name: Show the pipeline log
+        if: always()
+        run: tail -n 200 data/logs/pipeline-*.log || true
+      - name: Check the site was built
+        run: |
+          if [ ! -f site/dist/index.html ]; then
+            echo "::error::No site/dist. Too few new matches came in to rebuild (see the log); raise max_calls or matches."
+            exit 1
+          fi
+          echo "Pages built: $(find site/dist -name '*.html' | wc -l)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-dist
+          path: site/dist
+          retention-days: 7
+          if-no-files-found: error

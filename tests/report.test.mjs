@@ -1,0 +1,156 @@
+// Run with: node --test tests/*.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const { coreBuys, compareGame, summarize, buildsByHero, paceText, timelineMarks } = createRequire(import.meta.url)("../site/static/report.js");
+
+// draft.json shape: item = [name, img, cost]; hero row = [base, buys, raw, wr, w0, typical minute].
+const D = {
+  items: { blink: ["Blink", "", 2250], bkb: ["BKB", "", 4050], yasha: ["Yasha", "", 2050], manta: ["Manta", "", 4650],
+           good: ["Good", "", 2300], thin: ["Thin", "", 2200], rare: ["Rare", "", 2200], late: ["Late", "", 2200],
+           treads: ["Treads", "", 2100] },
+  item_all: { blink: [18, 9000], bkb: [14, 9000], yasha: [10, 9000], manta: [8, 9000], good: [20, 9000], thin: [30, 9000],
+              rare: [30, 499], late: [30, 9000], treads: [30, 9000] },
+  hero: { 8: { blink: [5, 800, 0, 0, 0, 15], bkb: [20, 700, 0, 0, 0, 24], yasha: [9, 600, 0, 0, 0, 14],
+               manta: [11, 900, 0, 0, 0, 20], good: [18, 400, 0, 0, 0, 16], thin: [60, 99, 0, 0, 0, 15],
+               rare: [60, 900, 0, 0, 0, 15], late: [60, 900, 0, 0, 0, 40], treads: [60, 900, 0, 0, 0, 15] } },
+  vs: { good: { 14: [7, 300] }, blink: { 14: [-3, 50] } },
+};
+const R = {
+  min_item_buys: 500, min_hero_buys: 100, small_hero_buys: 500, parts: { manta: ["yasha"] },
+  roles: { blink: "x", good: "x", thin: "x", rare: "x", late: "x", bkb: "x", yasha: "x", manta: "x", treads: "boots" },
+  ids: { 1: "blink", 2: "bkb", 3: "yasha", 4: "manta", 5: "good" },
+  curves: { item: { blink: [[12, 30, 900], [16, 12, 900], [30, 90, 20]] }, hero_item: {} },
+};
+const game = (buys, extra = {}) => ({ id: 1, hero: 8, enemies: [14], won: true, buys, ...extra });
+
+test("only core items, and a part built straight into its item shows as the item", () => {
+  assert.deepEqual(coreBuys(D, R, game([[99, 10], [3, 600], [4, 700]])).map(b => b.key), ["manta"]);
+  assert.deepEqual(coreBuys(D, R, game([[3, 600], [4, 900]])).map(b => b.key), ["yasha", "manta"]);
+});
+
+test("a buy is scored against the enemies, with a swap only from a similar, well-sampled item", () => {
+  const r = compareGame(D, R, game([[1, 16 * 60]]));
+  const b = r.buys[0];
+  assert.equal(b.score, 2);              // 5 base - 3 against hero 14
+  assert.deepEqual(b.adj, []);           // 50 buys is too few to cite
+  // thin (99 hero buys), rare (499 overall), late (usually min 40), treads (boots) and bkb (price) are all out
+  assert.deepEqual(b.swap, { key: "good", score: 25, gap: 23, typical: 16, small: true });
+  assert.equal(b.small, false);          // 800 buys on the hero
+  assert.equal(r.worst, b);
+  assert.equal(r.best, null);            // the same buy isn't both
+  assert.deepEqual(b.timing, { onHero: false, here: { minute: 16, dw: 12 }, top: { minute: 12, dw: 30 } });
+});
+
+test("a swap must be usually bought within 5 minutes of the buy", () => {
+  assert.equal(compareGame(D, R, game([[1, 21 * 60]])).buys[0].swap.key, "good");   // usual 16: 5 min away
+  assert.equal(compareGame(D, R, game([[1, 22 * 60]])).buys[0].swap, null);
+});
+
+// The case that looked random: Juggernaut's Aghanim's Scepter -> Monkey King Bar (similar price and minute).
+test("Aghanim's Scepter is never swapped for Monkey King Bar", () => {
+  const jugg = {
+    items: { ultimate_scepter: ["Aghanim's Scepter", "", 4200], monkey_king_bar: ["Monkey King Bar", "", 5000] },
+    item_all: { ultimate_scepter: [10, 90000], monkey_king_bar: [10, 9000] },
+    hero: { 8: { ultimate_scepter: [1, 1694, 1, 0, 0, 30.4], monkey_king_bar: [12, 876, 12, 0, 0, 32.1] } },
+    vs: {},
+  };
+  const rules = { ...R, ids: { 108: "ultimate_scepter" }, parts: {}, roles: { monkey_king_bar: "damage" } };
+  const r = compareGame(jugg, rules, game([[108, 31 * 60]]));
+  assert.equal(r.buys[0].compared, true);
+  assert.equal(r.buys[0].swap, null);
+  assert.equal(r.worst, null);
+  // Nor across two listed jobs.
+  const mixed = { ...rules, roles: { ultimate_scepter: "defence", monkey_king_bar: "damage" } };
+  assert.equal(compareGame(jugg, mixed, game([[108, 31 * 60]])).buys[0].swap, null);
+});
+
+test("items already bought in that game aren't suggested", () => {
+  const r = compareGame(D, R, game([[1, 960], [5, 1000]]));
+  assert.ok(r.buys.every(b => !b.swap || b.swap.key !== "good"));
+  assert.equal(r.best.key, "good");
+});
+
+test("a hero with no data compares nothing", () => {
+  const r = compareGame(D, R, game([[1, 960]], { hero: 999 }));
+  assert.equal(r.compared.length, 0);
+  assert.equal(r.buys[0].compared, false);
+  assert.equal(r.worst, null);
+});
+
+test("the summary counts repeated swaps and timing", () => {
+  const one = compareGame(D, R, game([[1, 19 * 60]]));
+  const s = summarize([one, compareGame(D, R, game([[1, 21 * 60]], { won: false }))]);
+  assert.equal(s.swaps[0].small, true);
+  assert.equal(s.games, 2);
+  assert.equal(s.wins, 1);
+  assert.equal(s.buys, 2);
+  assert.equal(s.swappable, 2);
+  assert.equal(s.late, 5);
+  assert.deepEqual(s.swaps.map(w => [w.key, w.other, w.times]), [["blink", "good", 2]]);
+  assert.deepEqual(s.slow.map(i => i.key), ["blink"]);
+  assert.equal(summarize([]).buys, 0);
+});
+
+test("pace wording", () => {
+  assert.equal(paceText(0.2), "about when");
+  assert.equal(paceText(3.4), "3 min later than");
+  assert.equal(paceText(-2), "2 min earlier than");
+});
+
+test("builds vs ΔW: grouped by hero, verdicts agree with the game cards", () => {
+  const results = [
+    compareGame(D, R, game([[1, 19 * 60], [2, 24 * 60]])),                 // blink (swap: good), bkb
+    compareGame(D, R, game([[1, 16 * 60], [2, 25 * 60]], { won: false })),
+    compareGame(D, R, game([[5, 16 * 60], [99, 60]], { hero: 999 })),     // a hero with no data
+  ];
+  const b = buildsByHero(D, R, results);
+  assert.deepEqual(b.map(h => [h.hero, h.games, h.wins]), [[8, 2, 1], [999, 1, 1]]);
+  assert.deepEqual(b[0].items.map(i => i.key), ["bkb", "blink"]);   // same count: higher ΔW first
+  const [bkb, blink] = b[0].items;
+  assert.equal(blink.times, 2);
+  assert.equal(blink.heroDw, 5);          // the hero page number
+  assert.equal(blink.score, 2);           // 5 - 3 against hero 14, in both games
+  assert.equal(blink.verdict, "weak");    // the same-job swap came up in both games
+  assert.deepEqual(blink.swap, { key: "good", times: 2, score: 25 });
+  assert.equal(bkb.verdict, "good");      // +2.0 and never swapped
+  assert.equal(bkb.swap, null);
+  assert.equal(b[1].items[0].verdict, "unknown");
+  assert.equal(b[1].items[0].heroDw, null);
+});
+
+test("builds vs ΔW: a buy is never 'good' if a card flagged a swap, and a loss is weak", () => {
+  const D2 = { ...D, hero: { 8: { ...D.hero[8], blink: [12, 800, 0, 0, 0, 15] } }, vs: {} };
+  const once = buildsByHero(D2, R, [
+    compareGame(D2, R, game([[1, 16 * 60], [5, 16 * 60]])),   // owns good: no swap
+    compareGame(D2, R, game([[1, 16 * 60]])),                  // good (+1.8) beats +1.2: swap
+    compareGame(D2, R, game([[1, 16 * 60], [5, 15 * 60]])),
+  ])[0].items.find(i => i.key === "blink");
+  assert.equal(once.score, 12);
+  assert.equal(once.swap.times, 1);
+  assert.equal(once.verdict, "ok");       // one swap in three games: not good, not weak
+  const twice = buildsByHero(D2, R, [compareGame(D2, R, game([[1, 16 * 60]])), compareGame(D2, R, game([[1, 16 * 60]]))])[0].items[0];
+  assert.equal(twice.swap.times, 2);
+  assert.equal(twice.verdict, "ok");      // +1.2 is a clear gain: a swap alone doesn't make it weak
+  const D3 = { ...D, hero: { 8: { yasha: [-4, 600, 0, 0, 0, 14] } }, vs: {}, items: { ...D.items } };
+  const R3 = { ...R, parts: {} };
+  assert.equal(buildsByHero(D3, R3, [compareGame(D3, R3, game([[3, 14 * 60]]))])[0].items[0].verdict, "weak");
+});
+
+test("timeline marks: position in the game, pace against the usual minute, lanes so close buys don't overlap", () => {
+  const game = { duration: 40 * 60 };
+  const marks = timelineMarks(game, [
+    { key: "a", minute: 10, compared: true, typical: 9.6 },     // about the usual time
+    { key: "b", minute: 11, compared: true, typical: 6.8 },     // 11 vs 7: 4 min later, and close to "a"
+    { key: "c", minute: 30, compared: false },                  // not compared
+    { key: "d", minute: 44, compared: true, typical: 41.2 },    // 44 vs 41: late; past the game's end, so the line stretches
+  ]);
+  assert.deepEqual(marks.map(m => [m.key, m.pace, m.diff, m.lane]),
+    [["a", "ok", 0, 0], ["b", "late", 4, 1], ["c", "na", null, 0], ["d", "late", 3, 0]]);
+  assert.equal(marks[3].x, 100);
+  assert.ok(Math.abs(marks[0].x - (10 / 44) * 100) < 1e-9);
+  // more buys than lanes at one minute: reuse the lane that ended furthest left, never a 4th lane
+  const crowd = timelineMarks(game, ["a", "b", "c", "d"].map(key => ({ key, minute: 20, compared: false })));
+  assert.ok(crowd.every(m => m.lane < 3));
+});

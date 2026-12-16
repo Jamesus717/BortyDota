@@ -1,0 +1,1141 @@
+{
+ "_source": "OpenDota public hero constants, https://api.opendota.com/api/constants/heroes (field: roles). Copied from the local constants file fetched 2026-10-18; committed 2026-11-09. Names and roles only, no match data.",
+ "roles": [
+  "Carry",
+  "Disabler",
+  "Durable",
+  "Escape",
+  "Initiator",
+  "Nuker",
+  "Pusher",
+  "Support"
+ ],
+ "heroes": {
+  "1": {
+   "name": "Anti-Mage",
+   "roles": [
+    "Carry",
+    "Escape",
+    "Nuker"
+   ]
+  },
+  "2": {
+   "name": "Axe",
+   "roles": [
+    "Initiator",
+    "Durable",
+    "Disabler",
+    "Carry"
+   ]
+  },
+  "3": {
+   "name": "Bane",
+   "roles": [
+    "Support",
+    "Disabler",
+    "Nuker",
+    "Durable"
+   ]
+  },
+  "4": {
+   "name": "Bloodseeker",
+   "roles": [
+    "Carry",
+    "Disabler",
+    "Nuker",
+    "Initiator"
+   ]
+  },
+  "5": {
+   "name": "Crystal Maiden",
+   "roles": [
+    "Support",
+    "Disabler",
+    "Nuker"
+   ]
+  },
+  "6": {
+   "name": "Drow Ranger",
+   "roles": [
+    "Carry",
+    "Disabler",
+    "Pusher"
+   ]
+  },
+  "7": {
+   "name": "Earthshaker",
+   "roles": [
+    "Support",
+    "Initiator",
+    "Disabler",
+    "Nuker"
+   ]
+  },
+  "8": {
+   "name": "Juggernaut",
+   "roles": [
+    "Carry",
+    "Pusher",
+    "Escape"
+   ]
+  },
+  "9": {
+   "name": "Mirana",
+   "roles": [
+    "Carry",
+    "Support",
+    "Escape",
+    "Nuker",
+    "Disabler"
+   ]
+  },
+  "10": {
+   "name": "Morphling",
+   "roles": [
+    "Carry",
+    "Escape",
+    "Durable",
+    "Nuker",
+    "Disabler"
+   ]
+  },
+  "11": {
+   "name": "Shadow Fiend",
+   "roles": [
+    "Carry",
+    "Nuker"
+   ]
+  },
+  "12": {
+   "name": "Phantom Lancer",
+   "roles": [
+    "Carry",
+    "Escape",
+    "Pusher",
+    "Nuker"
+   ]
+  },
+  "13": {
+   "name": "Puck",
+   "roles": [
+    "Initiator",
+    "Disabler",
+    "Escape",
+    "Nuker"
+   ]
+  },
+  "14": {
+   "name": "Pudge",
+   "roles": [
+    "Disabler",
+    "Initiator",
+    "Durable",
+    "Nuker"
+   ]
+  },
+  "15": {
+   "name": "Razor",
+   "roles": [
+    "Carry",
+    "Durable",
+    "Nuker",
+    "Pusher"
+   ]
+  },
+  "16": {
+   "name": "Sand King",
+   "roles": [
+    "Initiator",
+    "Disabler",
+    "Support",
+    "Nuker",
+    "Escape"
+   ]
+  },
+  "17": {
+   "name": "Storm Spirit",
+   "roles": [
+    "Carry",
+    "Escape",
+    "Nuker",
+    "Initiator",
+    "Disabler"
+   ]
+  },
+  "18": {
+   "name": "Sven",
+   "roles": [
+    "Carry",
+    "Disabler",
+    "Initiator",
+    "Durable",
+    "Nuker"
+   ]
+  },
+  "19": {
+   "name": "Tiny",
+   "roles": [
+    "Carry",
+    "Nuker",
+    "Pusher",
+    "Initiator",
+    "Durable",
+    "Disabler"
+   ]
+  },
+  "20": {
+   "name": "Vengeful Spirit",
+   "roles": [
+    "Support",
+    "Initiator",
+    "Disabler",
+    "Nuker",
+    "Escape"
+   ]
+  },
+  "21": {
+   "name": "Windranger",
+   "roles": [
+    "Carry",
+    "Support",
+    "Disabler",
+    "Escape",
+    "Nuker"
+   ]
+  },
+  "22": {
+   "name": "Zeus",
+   "roles": [
+    "Nuker",
+    "Carry"
+   ]
+  },
+  "23": {
+   "name": "Kunkka",
+   "roles": [
+    "Carry",
+    "Support",
+    "Disabler",
+    "Initiator",
+    "Durable",
+    "Nuker"
+   ]
+  },
+  "25": {
+   "name": "Lina",
+   "roles": [
+    "Support",
+    "Carry",
+    "Nuker",
+    "Disabler"
+   ]
+  },
+  "26": {
+   "name": "Lion",
+   "roles": [
+    "Support",
+    "Disabler",
+    "Nuker",
+    "Initiator"
+   ]
+  },
+  "27": {
+   "name": "Shadow Shaman",
+   "roles": [
+    "Support",
+    "Pusher",
+    "Disabler",
+    "Nuker",
+    "Initiator"
+   ]
+  },
+  "28": {
+   "name": "Slardar",
+   "roles": [
+    "Carry",
+    "Durable",
+    "Initiator",
+    "Disabler",
+    "Escape"
+   ]
+  },
+  "29": {
+   "name": "Tidehunter",
+   "roles": [
+    "Initiator",
+    "Durable",
+    "Disabler",
+    "Nuker",
+    "Carry"
+   ]
+  },
+  "30": {
+   "name": "Witch Doctor",
+   "roles": [
+    "Support",
+    "Nuker",
+    "Disabler"
+   ]
+  },
+  "31": {
+   "name": "Lich",
+   "roles": [
+    "Support",
+    "Nuker"
+   ]
+  },
+  "32": {
+   "name": "Riki",
+   "roles": [
+    "Carry",
+    "Escape",
+    "Disabler"
+   ]
+  },
+  "33": {
+   "name": "Enigma",
+   "roles": [
+    "Disabler",
+    "Initiator",
+    "Pusher"
+   ]
+  },
+  "34": {
+   "name": "Tinker",
+   "roles": [
+    "Carry",
+    "Nuker",
+    "Pusher"
+   ]
+  },
+  "35": {
+   "name": "Sniper",
+   "roles": [
+    "Carry",
+    "Nuker"
+   ]
+  },
+  "36": {
+   "name": "Necrophos",
+   "roles": [
+    "Carry",
+    "Nuker",
+    "Durable",
+    "Disabler"
+   ]
+  },
+  "37": {
+   "name": "Warlock",
+   "roles": [
+    "Support",
+    "Initiator",
+    "Disabler"
+   ]
+  },
+  "38": {
+   "name": "Beastmaster",
+   "roles": [
+    "Initiator",
+    "Disabler",
+    "Durable",
+    "Nuker"
+   ]
+  },
+  "39": {
+   "name": "Queen of Pain",
+   "roles": [
+    "Carry",
+    "Nuker",
+    "Escape"
+   ]
+  },
+  "40": {
+   "name": "Venomancer",
+   "roles": [
+    "Support",
+    "Nuker",
+    "Initiator",
+    "Pusher",
+    "Disabler"
+   ]
+  },
+  "41": {
+   "name": "Faceless Void",
+   "roles": [
+    "Carry",
+    "Initiator",
+    "Disabler",
+    "Escape",
+    "Durable"
+   ]
+  },
+  "42": {
+   "name": "Wraith King",
+   "roles": [
+    "Carry",
+    "Support",
+    "Durable",
+    "Disabler",
+    "Initiator"
+   ]
+  },
+  "43": {
+   "name": "Death Prophet",
+   "roles": [
+    "Carry",
+    "Pusher",
+    "Nuker",
+    "Disabler"
+   ]
+  },
+  "44": {
+   "name": "Phantom Assassin",
+   "roles": [
+    "Carry",
+    "Escape"
+   ]
+  },
+  "45": {
+   "name": "Pugna",
+   "roles": [
+    "Nuker",
+    "Pusher"
+   ]
+  },
+  "46": {
+   "name": "Templar Assassin",
+   "roles": [
+    "Carry",
+    "Escape"
+   ]
+  },
+  "47": {
+   "name": "Viper",
+   "roles": [
+    "Carry",
+    "Durable",
+    "Initiator",
+    "Disabler"
+   ]
+  },
+  "48": {
+   "name": "Luna",
+   "roles": [
+    "Carry",
+    "Nuker",
+    "Pusher"
+   ]
+  },
+  "49": {
+   "name": "Dragon Knight",
+   "roles": [
+    "Carry",
+    "Pusher",
+    "Durable",
+    "Disabler",
+    "Initiator",
+    "Nuker"
+   ]
+  },
+  "50": {
+   "name": "Dazzle",
+   "roles": [
+    "Support",
+    "Nuker",
+    "Disabler"
+   ]
+  },
+  "51": {
+   "name": "Clockwerk",
+   "roles": [
+    "Initiator",
+    "Disabler",
+    "Durable",
+    "Nuker"
+   ]
+  },
+  "52": {
+   "name": "Leshrac",
+   "roles": [
+    "Carry",
+    "Support",
+    "Nuker",
+    "Pusher",
+    "Disabler"
+   ]
+  },
+  "53": {
+   "name": "Nature's Prophet",
+   "roles": [
+    "Carry",
+    "Pusher",
+    "Escape",
+    "Nuker"
+   ]
+  },
+  "54": {
+   "name": "Lifestealer",
+   "roles": [
+    "Carry",
+    "Durable",
+    "Escape",
+    "Disabler"
+   ]
+  },
+  "55": {
+   "name": "Dark Seer",
+   "roles": [
+    "Initiator",
+    "Escape",
+    "Disabler"
+   ]
+  },
+  "56": {
+   "name": "Clinkz",
+   "roles": [
+    "Carry",
+    "Escape",
+    "Pusher"
+   ]
+  },
+  "57": {
+   "name": "Omniknight",
+   "roles": [
+    "Support",
+    "Durable",
+    "Nuker"
+   ]
+  },
+  "58": {
+   "name": "Enchantress",
+   "roles": [
+    "Support",
+    "Pusher",
+    "Durable",
+    "Disabler"
+   ]
+  },
+  "59": {
+   "name": "Huskar",
+   "roles": [
+    "Carry",
+    "Durable",
+    "Initiator"
+   ]
+  },
+  "60": {
+   "name": "Night Stalker",
+   "roles": [
+    "Carry",
+    "Initiator",
+    "Durable",
+    "Disabler",
+    "Nuker"
+   ]
+  },
+  "61": {
+   "name": "Broodmother",
+   "roles": [
+    "Carry",
+    "Pusher",
+    "Escape",
+    "Nuker"
+   ]
+  },
+  "62": {
+   "name": "Bounty Hunter",
+   "roles": [
+    "Escape",
+    "Nuker"
+   ]
+  },
+  "63": {
+   "name": "Weaver",
+   "roles": [
+    "Carry",
+    "Escape"
+   ]
+  },
+  "64": {
+   "name": "Jakiro",
+   "roles": [
+    "Support",
+    "Nuker",
+    "Pusher",
+    "Disabler"
+   ]
+  },
+  "65": {
+   "name": "Batrider",
+   "roles": [
+    "Initiator",
+    "Disabler",
+    "Escape"
+   ]
+  },
+  "66": {
+   "name": "Chen",
+   "roles": [
+    "Support",
+    "Pusher"
+   ]
+  },
+  "67": {
+   "name": "Spectre",
+   "roles": [
+    "Carry",
+    "Durable",
+    "Escape"
+   ]
+  },
+  "68": {
+   "name": "Ancient Apparition",
+   "roles": [
+    "Support",
+    "Disabler",
+    "Nuker"
+   ]
+  },
+  "69": {
+   "name": "Doom",
+   "roles": [
+    "Carry",
+    "Disabler",
+    "Initiator",
+    "Durable",
+    "Nuker"
+   ]
+  },
+  "70": {
+   "name": "Ursa",
+   "roles": [
+    "Carry",
+    "Durable",
+    "Disabler"
+   ]
+  },
+  "71": {
+   "name": "Spirit Breaker",
+   "roles": [
+    "Carry",
+    "Initiator",
+    "Disabler",
+    "Durable",
+    "Escape"
+   ]
+  },
+  "72": {
+   "name": "Gyrocopter",
+   "roles": [
+    "Carry",
+    "Nuker",
+    "Disabler"
+   ]
+  },
+  "73": {
+   "name": "Alchemist",
+   "roles": [
+    "Carry",
+    "Support",
+    "Durable",
+    "Disabler",
+    "Initiator",
+    "Nuker"
+   ]
+  },
+  "74": {
+   "name": "Invoker",
+   "roles": [
+    "Carry",
+    "Nuker",
+    "Disabler",
+    "Escape",
+    "Pusher"
+   ]
+  },
+  "75": {
+   "name": "Silencer",
+   "roles": [
+    "Carry",
+    "Support",
+    "Disabler",
+    "Initiator",
+    "Nuker"
+   ]
+  },
+  "76": {
+   "name": "Outworld Devourer",
+   "roles": [
+    "Carry",
+    "Nuker",
+    "Disabler"
+   ]
+  },
+  "77": {
+   "name": "Lycan",
+   "roles": [
+    "Carry",
+    "Pusher",
+    "Durable",
+    "Escape"
+   ]
+  },
+  "78": {
+   "name": "Brewmaster",
+   "roles": [
+    "Carry",
+    "Initiator",
+    "Durable",
+    "Disabler",
+    "Nuker"
+   ]
+  },
+  "79": {
+   "name": "Shadow Demon",
+   "roles": [
+    "Support",
+    "Disabler",
+    "Initiator",
+    "Nuker"
+   ]
+  },
+  "80": {
+   "name": "Lone Druid",
+   "roles": [
+    "Carry",
+    "Pusher",
+    "Durable"
+   ]
+  },
+  "81": {
+   "name": "Chaos Knight",
+   "roles": [
+    "Carry",
+    "Disabler",
+    "Durable",
+    "Pusher",
+    "Initiator"
+   ]
+  },
+  "82": {
+   "name": "Meepo",
+   "roles": [
+    "Carry",
+    "Escape",
+    "Nuker",
+    "Disabler",
+    "Initiator",
+    "Pusher"
+   ]
+  },
+  "83": {
+   "name": "Treant Protector",
+   "roles": [
+    "Support",
+    "Initiator",
+    "Durable",
+    "Disabler",
+    "Escape"
+   ]
+  },
+  "84": {
+   "name": "Ogre Magi",
+   "roles": [
+    "Support",
+    "Nuker",
+    "Disabler",
+    "Durable",
+    "Initiator"
+   ]
+  },
+  "85": {
+   "name": "Undying",
+   "roles": [
+    "Support",
+    "Durable",
+    "Disabler",
+    "Nuker"
+   ]
+  },
+  "86": {
+   "name": "Rubick",
+   "roles": [
+    "Support",
+    "Disabler",
+    "Nuker"
+   ]
+  },
+  "87": {
+   "name": "Disruptor",
+   "roles": [
+    "Support",
+    "Disabler",
+    "Nuker",
+    "Initiator"
+   ]
+  },
+  "88": {
+   "name": "Nyx Assassin",
+   "roles": [
+    "Disabler",
+    "Nuker",
+    "Initiator",
+    "Escape"
+   ]
+  },
+  "89": {
+   "name": "Naga Siren",
+   "roles": [
+    "Carry",
+    "Support",
+    "Pusher",
+    "Disabler",
+    "Initiator",
+    "Escape"
+   ]
+  },
+  "90": {
+   "name": "Keeper of the Light",
+   "roles": [
+    "Support",
+    "Nuker",
+    "Disabler"
+   ]
+  },
+  "91": {
+   "name": "Io",
+   "roles": [
+    "Support",
+    "Escape",
+    "Nuker"
+   ]
+  },
+  "92": {
+   "name": "Visage",
+   "roles": [
+    "Support",
+    "Nuker",
+    "Durable",
+    "Disabler",
+    "Pusher"
+   ]
+  },
+  "93": {
+   "name": "Slark",
+   "roles": [
+    "Carry",
+    "Escape",
+    "Disabler",
+    "Nuker"
+   ]
+  },
+  "94": {
+   "name": "Medusa",
+   "roles": [
+    "Carry",
+    "Disabler",
+    "Durable"
+   ]
+  },
+  "95": {
+   "name": "Troll Warlord",
+   "roles": [
+    "Carry",
+    "Pusher",
+    "Disabler",
+    "Durable"
+   ]
+  },
+  "96": {
+   "name": "Centaur Warrunner",
+   "roles": [
+    "Durable",
+    "Initiator",
+    "Disabler",
+    "Nuker",
+    "Escape"
+   ]
+  },
+  "97": {
+   "name": "Magnus",
+   "roles": [
+    "Initiator",
+    "Disabler",
+    "Nuker",
+    "Escape"
+   ]
+  },
+  "98": {
+   "name": "Timbersaw",
+   "roles": [
+    "Nuker",
+    "Durable",
+    "Escape"
+   ]
+  },
+  "99": {
+   "name": "Bristleback",
+   "roles": [
+    "Carry",
+    "Durable",
+    "Initiator",
+    "Nuker"
+   ]
+  },
+  "100": {
+   "name": "Tusk",
+   "roles": [
+    "Initiator",
+    "Disabler",
+    "Nuker"
+   ]
+  },
+  "101": {
+   "name": "Skywrath Mage",
+   "roles": [
+    "Support",
+    "Nuker",
+    "Disabler"
+   ]
+  },
+  "102": {
+   "name": "Abaddon",
+   "roles": [
+    "Support",
+    "Carry",
+    "Durable"
+   ]
+  },
+  "103": {
+   "name": "Elder Titan",
+   "roles": [
+    "Initiator",
+    "Disabler",
+    "Nuker",
+    "Durable"
+   ]
+  },
+  "104": {
+   "name": "Legion Commander",
+   "roles": [
+    "Carry",
+    "Disabler",
+    "Initiator",
+    "Durable",
+    "Nuker"
+   ]
+  },
+  "105": {
+   "name": "Techies",
+   "roles": [
+    "Nuker",
+    "Disabler"
+   ]
+  },
+  "106": {
+   "name": "Ember Spirit",
+   "roles": [
+    "Carry",
+    "Escape",
+    "Nuker",
+    "Disabler",
+    "Initiator"
+   ]
+  },
+  "107": {
+   "name": "Earth Spirit",
+   "roles": [
+    "Nuker",
+    "Escape",
+    "Disabler",
+    "Initiator",
+    "Durable"
+   ]
+  },
+  "108": {
+   "name": "Underlord",
+   "roles": [
+    "Support",
+    "Nuker",
+    "Disabler",
+    "Durable",
+    "Escape"
+   ]
+  },
+  "109": {
+   "name": "Terrorblade",
+   "roles": [
+    "Carry",
+    "Pusher",
+    "Nuker"
+   ]
+  },
+  "110": {
+   "name": "Phoenix",
+   "roles": [
+    "Support",
+    "Nuker",
+    "Initiator",
+    "Escape",
+    "Disabler"
+   ]
+  },
+  "111": {
+   "name": "Oracle",
+   "roles": [
+    "Support",
+    "Nuker",
+    "Disabler",
+    "Escape"
+   ]
+  },
+  "112": {
+   "name": "Winter Wyvern",
+   "roles": [
+    "Support",
+    "Disabler",
+    "Nuker"
+   ]
+  },
+  "113": {
+   "name": "Arc Warden",
+   "roles": [
+    "Carry",
+    "Escape",
+    "Nuker"
+   ]
+  },
+  "114": {
+   "name": "Monkey King",
+   "roles": [
+    "Carry",
+    "Escape",
+    "Disabler",
+    "Initiator"
+   ]
+  },
+  "119": {
+   "name": "Dark Willow",
+   "roles": [
+    "Support",
+    "Nuker",
+    "Disabler",
+    "Escape"
+   ]
+  },
+  "120": {
+   "name": "Pangolier",
+   "roles": [
+    "Carry",
+    "Nuker",
+    "Disabler",
+    "Durable",
+    "Escape",
+    "Initiator"
+   ]
+  },
+  "121": {
+   "name": "Grimstroke",
+   "roles": [
+    "Support",
+    "Nuker",
+    "Disabler",
+    "Escape"
+   ]
+  },
+  "123": {
+   "name": "Hoodwink",
+   "roles": [
+    "Support",
+    "Nuker",
+    "Escape",
+    "Disabler"
+   ]
+  },
+  "126": {
+   "name": "Void Spirit",
+   "roles": [
+    "Carry",
+    "Escape",
+    "Nuker",
+    "Disabler"
+   ]
+  },
+  "128": {
+   "name": "Snapfire",
+   "roles": [
+    "Support",
+    "Nuker",
+    "Disabler",
+    "Escape"
+   ]
+  },
+  "129": {
+   "name": "Mars",
+   "roles": [
+    "Carry",
+    "Initiator",
+    "Disabler",
+    "Durable"
+   ]
+  },
+  "131": {
+   "name": "Ring Master",
+   "roles": [
+    "Support",
+    "Nuker",
+    "Escape",
+    "Disabler"
+   ]
+  },
+  "135": {
+   "name": "Dawnbreaker",
+   "roles": [
+    "Carry",
+    "Durable"
+   ]
+  },
+  "136": {
+   "name": "Marci",
+   "roles": [
+    "Support",
+    "Carry",
+    "Initiator",
+    "Disabler",
+    "Escape"
+   ]
+  },
+  "137": {
+   "name": "Primal Beast",
+   "roles": [
+    "Initiator",
+    "Durable",
+    "Disabler"
+   ]
+  },
+  "138": {
+   "name": "Muerta",
+   "roles": [
+    "Carry",
+    "Nuker",
+    "Disabler"
+   ]
+  },
+  "145": {
+   "name": "Kez",
+   "roles": [
+    "Carry",
+    "Escape",
+    "Disabler"
+   ]
+  },
+  "155": {
+   "name": "Largo",
+   "roles": [
+    "Durable",
+    "Disabler",
+    "Support"
+   ]
+  }
+ }
+}

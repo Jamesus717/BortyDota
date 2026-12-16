@@ -1,0 +1,12 @@
+{
+  "note": "What each core item is mostly bought for, hand-written, used by the 'your games' report (site/report_data.py). The report only suggests swapping an item for another in the same group. An item in no group is never swapped out and never suggested: Aghanim's Scepter, Blessing and Refresher do something different on every hero, and the Blinks only upgrade each other. Boots are their own group automatically. Keys are item keys.",
+  "roles": {
+    "damage": ["abyssal_blade", "armlet", "basher", "butterfly", "desolator", "devastator", "diffusal_blade", "disperser", "dragon_lance", "echo_sabre", "greater_crit", "harpoon", "hydras_breath", "invis_sword", "lesser_crit", "mage_slayer", "manta", "monkey_king_bar", "rapier", "silver_edge", "skadi", "specialists_array", "witch_blade"],
+    "farm": ["bfury", "hand_of_midas", "maelstrom", "mjollnir", "radiance"],
+    "defence": ["aeon_disk", "assault", "black_king_bar", "blade_mail", "heart", "heavens_halberd", "sange", "sange_and_yasha", "satanic", "shivas_guard", "sphere", "vanguard"],
+    "team": ["ancient_janggo", "crimson_guard", "helm_of_the_dominator", "holy_locket", "mekansm", "pipe", "solar_crest", "spirit_vessel", "vladmir"],
+    "save": ["cyclone", "force_staff", "glimmer_cape", "hurricane_pike", "lotus_orb", "wind_waker"],
+    "control": ["bloodthorn", "ethereal_blade", "gungir", "nullifier", "orchid", "rod_of_atos", "sheepstick"],
+    "magic": ["aether_lens", "bloodstone", "dagon", "dagon_2", "dagon_3", "dagon_4", "dagon_5", "kaya", "kaya_and_sange", "octarine_core", "phylactery", "veil_of_discord", "yasha_and_kaya"]
+  }
+}

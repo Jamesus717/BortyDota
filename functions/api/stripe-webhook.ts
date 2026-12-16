@@ -1,0 +1,56 @@
+import { json, type Handler } from "../_lib/env";
+import { PAID_STATUSES, verifyStripeSignature } from "../_lib/stripe";
+
+// POST /api/stripe-webhook: Stripe tells us about founder payments. Sets users.plan to 'premium' or 'free'.
+//  - checkout.session.completed: client_reference_id is the buyer's SteamID64 (me.js adds it to the payment link).
+//    Upserts the user (they may pay before their first sign-in finishes) and stores the Stripe customer ID.
+//  - customer.subscription.updated / .deleted: no Steam ID in these, so match on the stored customer ID.
+// Secret: STRIPE_WEBHOOK_SECRET (whsec_...) in Cloudflare Pages env vars, never in the repo.
+// Any 2xx tells Stripe to stop retrying, so return 400 only for bad signatures and 500 only for real failures.
+
+type Obj = Record<string, unknown>;
+type Event = { id?: string; type?: string; data?: { object?: Obj } };
+
+const STEAM_ID = /^\d{17}$/;
+const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+// customer can be an ID or an expanded object.
+const customerId = (o: Obj) => str(o.customer) ?? str((o.customer as Obj | null)?.id);
+
+export const onRequestPost: Handler = async ({ request, env }) => {
+  const secret = env.STRIPE_WEBHOOK_SECRET;
+  if (!secret || !env.DB) return json({ error: "server not configured" }, 500);
+  const body = await request.text();
+  if (!(await verifyStripeSignature(body, request.headers.get("stripe-signature"), secret))) {
+    return json({ error: "bad signature" }, 400);
+  }
+  let event: Event;
+  try { event = JSON.parse(body); } catch { return json({ error: "bad json" }, 400); }
+  const o = event.data?.object ?? {};
+
+  if (event.type === "checkout.session.completed") {
+    const steamId = str(o.client_reference_id);
+    const paid = o.payment_status === "paid" || o.payment_status === "no_payment_required";
+    if (!steamId || !STEAM_ID.test(steamId)) {
+      console.warn("stripe-webhook: checkout without a Steam ID", event.id);  // the buyer wasn't signed in: fix by hand
+      return json({ ok: true, matched: false });
+    }
+    if (!paid) return json({ ok: true, matched: false, reason: "not paid" });
+    await env.DB.prepare(
+      `INSERT INTO users (steam_id, plan, stripe_customer_id) VALUES (?1, 'premium', ?2)
+       ON CONFLICT(steam_id) DO UPDATE SET plan = 'premium', stripe_customer_id = COALESCE(?2, stripe_customer_id)`,
+    ).bind(steamId, customerId(o)).run();
+    return json({ ok: true, matched: true, plan: "premium" });
+  }
+
+  if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
+    const cust = customerId(o);
+    if (!cust) return json({ ok: true, matched: false });
+    const plan = event.type === "customer.subscription.updated" && PAID_STATUSES.has(String(o.status)) ? "premium" : "free";
+    const r = await env.DB.prepare("UPDATE users SET plan = ?2 WHERE stripe_customer_id = ?1").bind(cust, plan).run();
+    const matched = ((r as { meta?: { changes?: number } }).meta?.changes ?? 0) > 0;
+    if (!matched) console.warn("stripe-webhook: no user for customer", cust, event.id);
+    return json({ ok: true, matched, plan });
+  }
+
+  return json({ ok: true, ignored: event.type ?? null });
+};

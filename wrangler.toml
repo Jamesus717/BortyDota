@@ -1,0 +1,10 @@
+# Local tooling only: lets `wrangler d1 execute wpa-profiles` find the database.
+# There's no pages_build_output_dir on purpose, so Cloudflare Pages skips this file and the
+# dashboard keeps the bindings and secrets (Pages → dotawpa → Settings).
+name = "dotawpa"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "wpa-profiles"
+database_id = "efb8b2b7-70f3-4b0d-a539-0cf7fd875b47"

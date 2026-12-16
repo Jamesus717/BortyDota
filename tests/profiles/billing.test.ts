@@ -1,0 +1,248 @@
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { onRequestPost as checkout, onRequestGet as sessionStatus } from "../../functions/api/checkout";
+import { onRequestGet as membership, onRequestPost as change } from "../../functions/api/subscription";
+import { onRequestPost as webhook } from "../../functions/api/stripe-webhook";
+import { FOUNDER_PRICE, OLD_FOUNDER_PRICES } from "../../functions/_lib/billing";
+import { makeSession } from "../../functions/_lib/session";
+import { signStripePayload } from "../../functions/_lib/stripe";
+
+// Stripe is mocked: every fetch is recorded and answered by the test. No network, no real keys.
+const SECRET = "s".repeat(32);
+const KEY = "rk_test_not_a_real_key";
+const ID = "7656119" + "8000000001";
+const END = 1_798_931_216;
+
+type Row = { plan: string; stripe_customer_id: string | null } | null;
+
+function fakeDb(row: Row, founders = 2) {
+  const writes: unknown[][] = [];
+  const db = {
+    prepare: (sql: string) => ({
+      bind: (...params: unknown[]) => ({
+        first: async () => (/COUNT\(\*\)/.test(sql) ? { n: founders } : row),
+        run: async () => { writes.push(params); return { meta: { changes: 1 } }; },
+      }),
+    }),
+  };
+  return { db: db as unknown as D1Database, writes };
+}
+
+type Call = { method: string; url: URL; body: URLSearchParams; headers: Record<string, string> };
+
+function fakeStripe(answer: (c: Call) => [number, unknown]) {
+  const calls: Call[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    const c = { method: init.method!, url: new URL(url), body: new URLSearchParams(String(init.body ?? "")), headers: init.headers as Record<string, string> };
+    calls.push(c);
+    const [status, body] = answer(c);
+    return new Response(JSON.stringify(body), { status });
+  });
+  return calls;
+}
+
+const env = (row: Row, extra: Record<string, unknown> = {}, founders = 2) =>
+  ({ DB: fakeDb(row, founders).db, SESSION_SECRET: SECRET, STEAM_WEB_API_KEY: "k", STRIPE_SECRET_KEY: KEY, ...extra });
+
+async function req(path: string, { method = "GET", signedIn = true, body, origin }: { method?: string; signedIn?: boolean; body?: unknown; origin?: string } = {}) {
+  const headers: Record<string, string> = {};
+  if (signedIn) headers.cookie = `wpa_session=${await makeSession(SECRET, ID)}`;
+  if (origin) headers.origin = origin;
+  return new Request(`https://x.test${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+}
+
+const run = (handler: unknown, request: Request, e: unknown) =>
+  (handler as (ctx: unknown) => Promise<Response>)({ request, env: e });
+
+const free: Row = { plan: "free", stripe_customer_id: null };
+const founder: Row = { plan: "premium", stripe_customer_id: "cus_1" };
+
+const sub = (extra: Record<string, unknown> = {}, price = FOUNDER_PRICE) => ({
+  id: "sub_1", status: "active", cancel_at: null, cancel_at_period_end: false,
+  items: { data: [{ price: { id: price }, current_period_end: END }] }, ...extra,
+});
+
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe("POST /api/checkout", () => {
+  const post = async (e: unknown, opts: Parameters<typeof req>[1] = {}) => run(checkout, await req("/api/checkout", { method: "POST", ...opts }), e);
+
+  it("creates an embedded-form Managed Payments subscription session for the signed-in Steam ID", async () => {
+    const calls = fakeStripe(() => [200, { client_secret: "cs_secret_abc" }]);
+    const r = await post(env(free), { origin: "https://x.test", body: { client_reference_id: "7656119" + "8999999999" } });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ client_secret: "cs_secret_abc" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url.pathname).toBe("/v1/checkout/sessions");
+    expect(calls[0].headers.authorization).toBe(`Bearer ${KEY}`);
+    expect(calls[0].headers["stripe-version"]).toMatch(/endive$/);
+    const b = Object.fromEntries(calls[0].body);
+    const expires = Number(b.expires_at) - Date.now() / 1000;
+    expect(expires).toBeGreaterThan(30 * 60);
+    expect(expires).toBeLessThan(32 * 60);
+    delete b.expires_at;
+    // Exactly these: Managed Payments refuses automatic_tax, tax_id_collection and friends.
+    expect(b).toEqual({
+      mode: "subscription", ui_mode: "form",
+      "line_items[0][price]": FOUNDER_PRICE, "line_items[0][quantity]": "1",
+      "managed_payments[enabled]": "true",
+      client_reference_id: ID,
+      "metadata[project]": "dotawpa", "metadata[tier]": "founder", "metadata[steam_id]": ID,
+      "subscription_data[metadata][project]": "dotawpa", "subscription_data[metadata][steam_id]": ID,
+      return_url: "https://x.test/me/?founder=1&session_id={CHECKOUT_SESSION_ID}",
+      integration_identifier: "dotawpa_founders",
+    });
+  });
+  it("reuses a stored customer, and drops it if Stripe no longer has it", async () => {
+    const calls = fakeStripe(c => {
+      if (c.method === "GET") return [200, { data: [] }];
+      return c.body.has("customer") ? [400, { error: { type: "invalid_request_error", code: "resource_missing", param: "customer" } }] : [200, { client_secret: "ok" }];
+    });
+    const r = await post(env({ plan: "free", stripe_customer_id: "cus_1" }));
+    expect(r.status).toBe(200);
+    expect(calls.map(c => c.body.get("customer"))).toEqual([null, "cus_1", null]);
+  });
+  it("test mode can swap the price", async () => {
+    const calls = fakeStripe(() => [200, { client_secret: "x" }]);
+    await post(env(free, { STRIPE_FOUNDER_PRICE_ID: "price_test" }));
+    expect(calls[0].body.get("line_items[0][price]")).toBe("price_test");
+  });
+  it("refuses without touching Stripe: no key 503, signed out 401, other origin 403, founder or full 409", async () => {
+    const calls = fakeStripe(() => [200, { client_secret: "x" }]);
+    expect((await post(env(free, { STRIPE_SECRET_KEY: undefined }))).status).toBe(503);
+    expect((await post(env(free), { signedIn: false })).status).toBe(401);
+    expect((await post(env(null))).status).toBe(401);
+    expect((await post(env(free), { origin: "https://evil.test" })).status).toBe(403);
+    const already = await post(env(founder));
+    expect([already.status, await already.json()]).toEqual([409, { error: "already" }]);
+    const full = await post(env(free, {}, 50));
+    expect([full.status, await full.json()]).toEqual([409, { error: "full" }]);
+    expect(calls).toHaveLength(0);
+    expect((await post(env(free, {}, 49))).status).toBe(200);
+  });
+  it("doesn't sell a second subscription while the webhook is still on its way", async () => {
+    const calls = fakeStripe(() => [200, { data: [sub()] }]);
+    const r = await post(env({ plan: "free", stripe_customer_id: "cus_1" }));
+    expect(r.status).toBe(409);
+    expect(calls).toHaveLength(1);
+  });
+  it("a Stripe error is a 502, and neither the key nor Stripe's message reaches the log or the page", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    fakeStripe(() => [401, { error: { type: "invalid_request_error", message: `Invalid API Key: ${KEY}` } }]);
+    const r = await post(env(free));
+    expect(r.status).toBe(502);
+    expect(await r.text()).not.toContain(KEY);
+    expect(JSON.stringify(log.mock.calls)).not.toContain(KEY);
+    expect(JSON.stringify(log.mock.calls)).toContain("401");
+  });
+});
+
+describe("GET /api/checkout", () => {
+  it("tells you the status of your own session only", async () => {
+    fakeStripe(() => [200, { status: "open", client_reference_id: ID }]);
+    const mine = await run(sessionStatus, await req("/api/checkout?session_id=cs_test_1"), env(free));
+    expect(await mine.json()).toEqual({ status: "open" });
+    vi.unstubAllGlobals();
+    const calls = fakeStripe(() => [200, { status: "complete", client_reference_id: "7656119" + "8999999999" }]);
+    expect((await run(sessionStatus, await req("/api/checkout?session_id=cs_test_2"), env(free))).status).toBe(404);
+    expect((await run(sessionStatus, await req("/api/checkout?session_id=../customers"), env(free))).status).toBe(400);
+    expect(calls).toHaveLength(1);
+  });
+});
+
+describe("/api/subscription", () => {
+  const get = async (e: unknown) => run(membership, await req("/api/subscription"), e);
+  const act = async (action: unknown, e: unknown, opts: Parameters<typeof req>[1] = {}) =>
+    run(change, await req("/api/subscription", { method: "POST", body: { action }, ...opts }), e);
+  /** One subscription that takes the updates the way Stripe would. */
+  function stripeWith(start: ReturnType<typeof sub>) {
+    let s: Record<string, unknown> = start;
+    return fakeStripe(c => {
+      if (c.method === "GET") return [200, { data: [s, sub({ id: "sub_other" }, "price_something_else")] }];
+      if (c.body.get("cancel_at_period_end") === "true") s = { ...s, cancel_at_period_end: true, cancel_at: END };
+      if (c.body.get("cancel_at_period_end") === "false" || c.body.get("cancel_at") === "") s = { ...s, cancel_at_period_end: false, cancel_at: null };
+      return [200, s];
+    });
+  }
+
+  it("shows the next payment date for a running membership, looked up by the stored customer", async () => {
+    const calls = stripeWith(sub());
+    const r = await get(env(founder));
+    expect(await r.json()).toEqual({ member: true, cancelling: false, until: null, renews: END });
+    expect(calls[0].url.searchParams.get("customer")).toBe("cus_1");
+  });
+  it("is not a member without a customer, with only other products, or with a customer Stripe lost", async () => {
+    const calls = fakeStripe(() => [200, { data: [sub({}, "price_something_else"), sub({ status: "incomplete" })] }]);
+    expect(await (await get(env({ plan: "premium", stripe_customer_id: null }))).json()).toEqual({ member: false });
+    expect(calls).toHaveLength(0);
+    expect(await (await get(env(founder))).json()).toEqual({ member: false });
+    vi.unstubAllGlobals();
+    fakeStripe(() => [400, { error: { code: "resource_missing" } }]);
+    expect(await (await get(env(founder))).json()).toEqual({ member: false });
+  });
+  it.each([FOUNDER_PRICE, ...OLD_FOUNDER_PRICES])("%s is a founder membership: shown, and never sold twice", async price => {
+    fakeStripe(() => [200, { data: [sub({}, price)] }]);
+    expect(await (await get(env(founder))).json()).toMatchObject({ member: true, renews: END });
+    const again = await run(checkout, await req("/api/checkout", { method: "POST" }), env({ plan: "free", stripe_customer_id: "cus_1" }));
+    expect(again.status).toBe(409);
+  });
+  it("cancel ends at the period end, only for the founder price", async () => {
+    const calls = stripeWith(sub());
+    const r = await act("cancel", env(founder));
+    expect(await r.json()).toEqual({ member: true, cancelling: true, until: END, renews: null });
+    const posts = calls.filter(c => c.method === "POST");
+    expect(posts.map(c => [c.url.pathname, Object.fromEntries(c.body)])).toEqual([["/v1/subscriptions/sub_1", { cancel_at_period_end: "true" }]]);
+  });
+  it("resume undoes our cancel", async () => {
+    const calls = stripeWith(sub({ cancel_at_period_end: true, cancel_at: END }));
+    const r = await act("resume", env(founder));
+    expect(await r.json()).toMatchObject({ cancelling: false, renews: END });
+    expect(Object.fromEntries(calls.at(-1)!.body)).toEqual({ cancel_at_period_end: "false" });
+  });
+  it("sees and undoes a cancel made in the Stripe portal (cancel_at only)", async () => {
+    const calls = stripeWith(sub({ cancel_at: END }));
+    expect(await (await get(env(founder))).json()).toEqual({ member: true, cancelling: true, until: END, renews: null });
+    const r = await act("resume", env(founder));
+    expect(await r.json()).toMatchObject({ cancelling: false });
+    expect(Object.fromEntries(calls.at(-1)!.body)).toEqual({ cancel_at: "", proration_behavior: "none" });
+  });
+  it("says so if Stripe still has it cancelling after a resume", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fakeStripe(c => (c.method === "GET" ? [200, { data: [sub({ cancel_at: END })] }] : [200, sub({ cancel_at: END })]));
+    expect((await act("resume", env(founder))).status).toBe(502);
+  });
+  it("refuses signed out, other origins, unknown actions and non-members without changing anything", async () => {
+    const calls = fakeStripe(() => [200, { data: [] }]);
+    expect((await act("cancel", env(founder), { signedIn: false })).status).toBe(401);
+    expect((await act("cancel", env(founder), { origin: "https://evil.test" })).status).toBe(403);
+    expect((await act("delete", env(founder))).status).toBe(400);
+    expect((await act("cancel", env(founder, { STRIPE_SECRET_KEY: undefined }))).status).toBe(503);
+    expect(calls).toHaveLength(0);
+    expect((await act("cancel", env(founder))).status).toBe(404);
+    expect(calls.every(c => c.method === "GET")).toBe(true);
+  });
+});
+
+describe("the webhook with the embedded form's events", () => {
+  const WHSEC = "whsec_test_" + "a".repeat(24);
+  async function send(type: string, object: unknown) {
+    const { db, writes } = fakeDb(null);
+    const body = JSON.stringify({ id: "evt", type, data: { object } });
+    const r = await run(webhook, new Request("https://x.test/api/stripe-webhook", {
+      method: "POST", body, headers: { "stripe-signature": await signStripePayload(body, WHSEC) },
+    }), { DB: db, STRIPE_WEBHOOK_SECRET: WHSEC });
+    return { out: await r.json(), writes };
+  }
+
+  it("a paid form session unlocks premium for the Steam ID", async () => {
+    const { out, writes } = await send("checkout.session.completed",
+      { ui_mode: "form", mode: "subscription", client_reference_id: ID, customer: "cus_9", payment_status: "paid", metadata: { steam_id: ID } });
+    expect(out).toMatchObject({ matched: true, plan: "premium" });
+    expect(writes).toEqual([[ID, "cus_9"]]);
+  });
+  it("cancelling keeps premium until the subscription is deleted", async () => {
+    const pending = await send("customer.subscription.updated", sub({ customer: "cus_1", cancel_at_period_end: true, cancel_at: END }));
+    expect(pending.writes).toEqual([["cus_1", "premium"]]);
+    const ended = await send("customer.subscription.deleted", sub({ customer: "cus_1", status: "canceled" }));
+    expect(ended.writes).toEqual([["cus_1", "free"]]);
+  });
+});

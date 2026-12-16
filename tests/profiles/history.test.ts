@@ -1,0 +1,187 @@
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import { onRequestGet as history } from "../../functions/api/history";
+import { onRequestGet as games } from "../../functions/api/games";
+import { HISTORY_MAX, parseRows, pruneHistory, saveHistory } from "../../functions/_lib/history";
+import { makeSession } from "../../functions/_lib/session";
+import { DEV_STEAM_ID } from "../../functions/_lib/dev";
+import type { Game } from "../../functions/_lib/stratz";
+import fixture from "../../functions/_lib/dev_games.json";
+import patch from "../../config/patch_window.json";
+
+// Hero pool coach history (premium feature 2). The SQL runs for real on Node's built-in SQLite (node:sqlite),
+// through a small D1-shaped wrapper, with db/schema.sql loaded. No Stripe, no STRATZ, no relay.
+// require, not import: vite can't resolve node:sqlite (too new for its built-in list).
+const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as typeof import("node:sqlite");
+const SECRET = "x".repeat(32);
+const ID = "7656119" + "8000000001";
+const OTHER = "7656119" + "8000000002";
+const since: number = patch.min_start_time;
+
+/** D1's prepare/bind/first/all/run/batch on top of node:sqlite. D1's ?1 params become SQLite's ?1 too. */
+function sqliteD1(schema = true) {
+  const raw = new DatabaseSync(":memory:");
+  if (schema) raw.exec(readFileSync("db/schema.sql", "utf-8"));
+  const stmt = (sql: string, params: unknown[] = []) => ({
+    sql, params,
+    bind: (...p: unknown[]) => stmt(sql, p),
+    first: async <T>() => (raw.prepare(sql).get(...params) ?? null) as T | null,
+    all: async <T>() => ({ results: raw.prepare(sql).all(...params) as T[] }),
+    run: async () => ({ meta: { changes: Number(raw.prepare(sql).run(...params).changes) } }),
+  });
+  const db = {
+    prepare: (sql: string) => stmt(sql),
+    batch: async (list: ReturnType<typeof stmt>[]) => {
+      raw.exec("BEGIN");
+      try {
+        const out = [];
+        for (const s of list) out.push(await s.run());
+        raw.exec("COMMIT");
+        return out;
+      } catch (err) {
+        raw.exec("ROLLBACK");
+        throw err;
+      }
+    },
+  };
+  return { db: db as unknown as D1Database, raw };
+}
+
+const game = (id: number, start: number, hero = 8): Game =>
+  ({ id, start, duration: 2400, won: id % 2 === 0, hero, position: 1, kda: [1, 2, 3], enemies: [1, 2, 3, 4, 5], buys: [[1, 900]] });
+const user = (raw: InstanceType<typeof DatabaseSync>, id: string, plan: string) =>
+  raw.prepare("INSERT INTO users (steam_id, plan) VALUES (?1, ?2)").run(id, plan);
+const count = (raw: InstanceType<typeof DatabaseSync>, id = ID) =>
+  (raw.prepare("SELECT COUNT(*) AS n FROM game_history WHERE steam_id = ?1").get(id) as { n: number }).n;
+
+const env = (db: D1Database, extra: Record<string, unknown> = {}) => ({ DB: db, SESSION_SECRET: SECRET, STEAM_WEB_API_KEY: "k", ...extra });
+async function ask(h: unknown, db: D1Database, opts: { id?: string | null; url?: string; extra?: Record<string, unknown> } = {}) {
+  const id = opts.id === undefined ? ID : opts.id;
+  const headers = id ? { cookie: `wpa_session=${await makeSession(SECRET, id)}` } : undefined;
+  const r = await (h as (c: unknown) => Promise<Response>)({
+    request: new Request(opts.url ?? "https://x.test/api/history", { headers }), env: env(db, opts.extra),
+  });
+  return { status: r.status, body: (await r.json()) as any };
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("saveHistory / pruneHistory", () => {
+  it("upserts games, so a refetched game is one row, not two", async () => {
+    const { db, raw } = sqliteD1();
+    expect(await saveHistory(db, ID, [game(1, since + 10), game(2, since + 20)], since)).toBe(true);
+    expect(await saveHistory(db, ID, [game(2, since + 20), game(3, since + 30)], since)).toBe(true);
+    expect(count(raw)).toBe(3);
+  });
+  it("keeps only this patch and the newest 200 per player, and leaves other players alone", async () => {
+    const { db, raw } = sqliteD1();
+    await saveHistory(db, OTHER, [game(9, since + 5)], since);
+    for (let i = 0; i < 11; i++) {
+      await saveHistory(db, ID, Array.from({ length: 20 }, (_, j) => game(i * 20 + j + 100, since + i * 20 + j)), since);
+    }
+    await saveHistory(db, ID, [game(1, since - 1)], since);   // before the patch: never kept
+    expect(count(raw)).toBe(HISTORY_MAX);
+    const oldest = raw.prepare("SELECT MIN(start) AS s FROM game_history WHERE steam_id = ?1").get(ID) as { s: number };
+    expect(oldest.s).toBe(since + 20);   // 220 saved, the 20 oldest went
+    expect(count(raw, OTHER)).toBe(1);
+  });
+  it("prune drops everything of a player whose report row is gone (30 days without a visit)", async () => {
+    const { db, raw } = sqliteD1();
+    raw.prepare("INSERT INTO report_cache (steam_id, tried_at) VALUES (?1, 1)").run(ID);
+    await saveHistory(db, ID, [game(1, since + 1)], since);
+    await saveHistory(db, OTHER, [game(2, since + 1)], since);
+    await pruneHistory(db, since);
+    expect([count(raw), count(raw, OTHER)]).toEqual([1, 0]);
+  });
+  it("never throws when the table is missing (migration 0003 not run)", async () => {
+    const { db } = sqliteD1(false);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await saveHistory(db, ID, [game(1, since + 1)], since)).toBe(false);
+    await expect(pruneHistory(db, since)).resolves.toBeUndefined();
+  });
+  it("parseRows skips a broken row and sorts newest first", () => {
+    const rows = [{ data: JSON.stringify(game(1, 10)) }, { data: "{" }, { data: JSON.stringify(game(2, 20)) }];
+    expect(parseRows(rows).map((g) => g.id)).toEqual([2, 1]);
+  });
+});
+
+describe("GET /api/history", () => {
+  it("signed out → 401", async () => {
+    const { db } = sqliteD1();
+    expect((await ask(history, db, { id: null })).status).toBe(401);
+  });
+  it("free → 403 premium, and never reads the history table", async () => {
+    const { db, raw } = sqliteD1();
+    user(raw, ID, "free");
+    await saveHistory(db, ID, [game(1, since + 1)], since);   // e.g. kept from when they were premium
+    const r = await ask(history, db);
+    expect(r).toEqual({ status: 403, body: { error: "premium" } });
+  });
+  it("premium → their games this patch, newest first, nobody else's", async () => {
+    const { db, raw } = sqliteD1();
+    user(raw, ID, "premium");
+    await saveHistory(db, ID, [game(1, since + 1), game(3, since + 3), game(2, since + 2)], since);
+    await saveHistory(db, OTHER, [game(4, since + 4)], since);
+    const r = await ask(history, db);
+    expect(r.status).toBe(200);
+    expect(r.body.plan).toBe("premium");
+    expect(r.body.games.map((g: Game) => g.id)).toEqual([3, 2, 1]);
+  });
+  it("a missing table → 503 (the panel falls back to /api/games)", async () => {
+    const { db, raw } = sqliteD1(false);
+    raw.exec("CREATE TABLE users (steam_id TEXT PRIMARY KEY, plan TEXT)");
+    user(raw, ID, "premium");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await ask(history, db)).status).toBe(503);
+  });
+  it("dev mode: the 24-game fixture locally, but only for premium and only on localhost", async () => {
+    const { db, raw } = sqliteD1();
+    user(raw, DEV_STEAM_ID, "premium");
+    const local = await ask(history, db, { id: DEV_STEAM_ID, url: "http://localhost:8788/api/history", extra: { DEV_TEST_MODE: "1" } });
+    expect(local.body.total).toBe(24);
+    expect(local.body.games.length).toBe(fixture.games.length);
+    const deployed = await ask(history, db, { id: DEV_STEAM_ID, url: "https://secretstats.co.uk/api/history", extra: { DEV_TEST_MODE: "1" } });
+    expect(deployed.body.total).toBe(0);   // the real (empty) table, not the fixture
+    raw.prepare("UPDATE users SET plan = 'free'").run();
+    const free = await ask(history, db, { id: DEV_STEAM_ID, url: "http://localhost:8788/api/history", extra: { DEV_TEST_MODE: "1" } });
+    expect(free.status).toBe(403);
+  });
+});
+
+describe("/api/games keeps history for premium only", () => {
+  const stratz = () => {
+    const m = (id: number) => ({
+      id, startDateTime: since + id, durationSeconds: 2400, didRadiantWin: false,
+      players: [{ heroId: 8, isRadiant: false, position: "POSITION_1", kills: 1, deaths: 1, assists: 1,
+                  stats: { itemPurchases: [{ itemId: 1, time: 900 }] } }],
+    });
+    const sides = [{ heroId: 8, isRadiant: false }, { heroId: 14, isRadiant: true }];
+    const matches = [m(3), m(2), m(1)];
+    return vi.fn(async () => new Response(JSON.stringify({ data: {
+      mine: { steamAccount: { isAnonymous: false }, matches },
+      sides: { matches: matches.map((x) => ({ id: x.id, players: sides })) },
+    } })));
+  };
+  for (const [plan, kept] of [["premium", 3], ["free", 0]] as const) {
+    it(`${plan}: a fresh fetch keeps ${kept} games`, async () => {
+      const { db, raw } = sqliteD1();
+      user(raw, ID, plan);
+      vi.stubGlobal("fetch", stratz());
+      const r = await ask(games, db, { url: "https://x.test/api/games", extra: { STRATZ_TOKEN: "t" } });
+      vi.unstubAllGlobals();
+      expect(r.status).toBe(200);
+      expect(count(raw)).toBe(kept);
+    });
+  }
+  it("still answers when the history table is missing", async () => {
+    const { db, raw } = sqliteD1();
+    raw.exec("DROP TABLE game_history");
+    user(raw, ID, "premium");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", stratz());
+    const r = await ask(games, db, { url: "https://x.test/api/games", extra: { STRATZ_TOKEN: "t" } });
+    vi.unstubAllGlobals();
+    expect([r.status, r.body.games.length]).toEqual([200, 3]);
+  });
+});

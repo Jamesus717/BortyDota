@@ -1,0 +1,9 @@
+[Unit]
+Description=Dota WPA nightly tidy before sync (gzip leftover raw files, disk check, Syncthing rescan)
+
+[Service]
+Type=oneshot
+User=dotawpa
+WorkingDirectory=/opt/dotawpa
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/bin/bash /opt/dotawpa/deploy/pi/sync.sh

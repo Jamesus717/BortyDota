@@ -1,0 +1,16 @@
+/* "Build to Dota 2": the hero page button + install popover (site/guide_data.py) and the draft page box (guide.js). */
+.hbg { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 16px; margin-top: 14px; margin-bottom: 14px; }
+.hbg-get { border: 1px solid var(--gold-dim); color: var(--gold-text); background: none; font: 600 0.95rem var(--body); border-radius: 10px; padding: 11px 16px; }
+.hbg-get:hover { border-color: var(--gold); }
+.hbg-how { flex: 1 1 260px; min-width: 0; padding-top: 10px; }
+.hbg-how summary { cursor: pointer; color: var(--gold-text); font-weight: 600; }
+.hbg-how ol { margin: 10px 0 8px; padding-left: 1.3em; }
+.hbg-how li { margin: 4px 0; }
+.hbg-how code, .dg code { overflow-wrap: anywhere; }
+.hbg-how p { margin: 6px 0 0; }
+.dg { margin-top: 22px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--slate); }
+.dg h3 { margin: 0 0 10px; }
+.dg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 10px 0; }
+.dg select { font: inherit; color: inherit; background: var(--abyss); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; max-width: 100%; }
+.dg-lock { border-style: dashed; }
+.dg-note { margin: 6px 0; min-height: 1.2em; }

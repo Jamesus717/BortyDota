@@ -1,0 +1,55 @@
+/* Click-to-sort table headers (sort.js). Selectors mirror sort.js SELECTOR and start with .js (set in <head>
+   before paint), so the space for the arrow and the phone sort chips are there from the first frame: no shift
+   when sort.js turns the header text into buttons. */
+
+/* the header text becomes a button that looks exactly like the text it replaced */
+.sort-btn { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; text-align: inherit;
+  letter-spacing: inherit; text-transform: inherit; cursor: pointer; white-space: inherit; }
+.sort-btn:hover { color: var(--gold-text); }
+.sort-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 4px; }
+th.sortable { position: relative; }
+.sort-btn::after { content: ""; position: absolute; inset: 0; }   /* the whole cell is the hit area */
+.sort-btn[data-dir="asc"], .sort-btn[data-dir="desc"] { color: var(--gold-text); }
+th[aria-sort] { color: var(--gold-text); }
+
+/* arrow: out of flow, it sits in the cell's right padding, so headers are no wider than before (no table
+   overflow, no shift when sort.js runs). Faint until the column is sorted. */
+.sort-mark { position: absolute; display: inline-block; width: 0.9em; margin-left: 0.15em; text-align: center; }
+.sort-mark.before { margin-left: -1.05em; }
+.sort-mark::before { content: "\2195"; opacity: 0.4; }
+.sort-btn[data-dir="asc"] .sort-mark::before { content: "\25B2"; opacity: 1; font-size: 0.75em; }
+.sort-btn[data-dir="desc"] .sort-mark::before { content: "\25BC"; opacity: 1; font-size: 0.75em; }
+
+.sort-note { margin: 8px 0 0; font-size: 0.8rem; }
+
+/* phones: these tables show rows as cards and hide the header row, so it comes back as a row of sort chips */
+@media (max-width: 640px) {
+  .js .table-wrap:not(.pair):not(.plans-wrap) > table > thead { position: static; width: auto; height: auto; overflow: visible; clip-path: none; display: block; }
+}
+@media (max-width: 600px) {
+  .js table.hbt.all > thead { position: static; width: auto; height: auto; overflow: visible; clip: auto; display: block; }
+}
+@media (max-width: 640px) {
+  .js .table-wrap:not(.pair):not(.plans-wrap) > table > thead > tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 0 10px; }
+  .js .table-wrap:not(.pair):not(.plans-wrap) > table > thead th { display: flex; align-items: center; min-height: 44px; padding: 0 12px;
+    border: 1px solid var(--line); border-radius: 999px; background: var(--slate); font-size: 0.8rem; white-space: nowrap; text-align: left; }
+  .js .table-wrap:not(.pair):not(.plans-wrap) > table > thead th.col-bar { display: none; }
+  .js .table-wrap:not(.pair):not(.plans-wrap) > table:not(.has-tools) > thead > tr::before { content: "Sort"; color: var(--dusk); font-size: 0.8rem; margin-right: 2px; }
+}
+@media (max-width: 600px) {
+  .js table.hbt.all > thead > tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 0 10px; }
+  .js table.hbt.all > thead th { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border: 1px solid var(--line);
+    border-radius: 999px; background: var(--slate); white-space: nowrap; text-align: left; }
+  .js table.hbt.all > thead th .sort-mark { position: static; }
+  .js table.hbt.all > thead th .sort-mark.before { margin: 0 0.2em 0 0; }
+  .js table.hbt.all:not(.has-tools) > thead > tr::before { content: "Sort"; color: var(--dusk); font-size: 0.8rem; margin-right: 2px; }
+  .js table.hbt.all > thead th[aria-sort], .js .table-wrap > table > thead th[aria-sort] { border-color: var(--gold-dim); }
+}
+@media (max-width: 640px) {
+  /* phone chips: the arrow goes back in flow, inside the chip */
+  .js .table-wrap:not(.pair):not(.plans-wrap) > table > thead th .sort-mark { position: static; }
+  .js .table-wrap:not(.pair):not(.plans-wrap) > table > thead th .sort-mark.before { margin: 0 0.2em 0 0; }
+  .js .table-wrap:not(.pair):not(.plans-wrap) > table > thead th[aria-sort] { border-color: var(--gold-dim); }
+  /* small plain tables (item page heroes) stay tables: just give the header a phone-sized tap target */
+  .js .ihero table thead th { height: 44px; }
+}

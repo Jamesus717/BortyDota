@@ -1,0 +1,9 @@
+[Unit]
+Description=Dota WPA collector health check (stale status -> ntfy alert if NTFY_TOPIC is set)
+
+[Service]
+Type=oneshot
+User=dotawpa
+WorkingDirectory=/opt/dotawpa
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/dotawpa/.venv/bin/python pipeline/pull_health.py --max-age 150 --env-file /opt/dotawpa/.env

@@ -1,0 +1,468 @@
+/* "Your games" report on /me/. The maths is plain functions so node can test it
+   (tests/report.test.mjs); the rest draws the page.
+
+   D = /data/draft.json (the counter build tool's ΔW per hero + item, with enemy adjustments),
+   R = /data/report.json (site/report_data.py), game = one entry from /api/games.
+   ΔW values are tenths of a win chance point, like draft.json. */
+"use strict";
+(() => {
+  const draft = typeof scoreDraft === "function" ? { scoreDraft, signedTenths } : require("./draft.js");
+
+  const PART_SECONDS = 180;   // a part built straight into its bigger item shows as the bigger item (site rule)
+  const MIN_GAP = 5;          // tenths: a smaller difference isn't worth pointing out
+  const COST_RANGE = [0.6, 1.25];  // a swap has to be a similar price...
+  const MINUTE_RANGE = 5;     // ...that players on this hero usually buy around then, for a similar job
+  const CITE_BUYS = 100;      // an enemy adjustment is only shown with this many buys behind it
+  const CITE_SIZE = 3;        // tenths
+  const LATE_MINUTES = 3;
+
+  /* The player's core item buys in this game, in order. */
+  function coreBuys(D, R, game) {
+    const buys = game.buys
+      .map(([id, t]) => ({ key: R.ids[String(id)], t }))
+      .filter(b => b.key && D.items[b.key]);
+    return buys.filter(b => !buys.some(big =>
+      (R.parts[big.key] || []).includes(b.key) && big.t >= b.t && big.t - b.t <= PART_SECONDS));
+  }
+
+  /* Hero + item scores against these enemies, only where the sample is big enough. */
+  function eligibleScores(D, R, hero, enemies) {
+    return new Map(draft.scoreDraft(D, hero, enemies)
+      .filter(r => r.n >= R.min_hero_buys && (D.item_all[r.key] || [0, 0])[1] >= R.min_item_buys)
+      .map(r => [r.key, r]));
+  }
+
+  /* The timing curve point nearest the minute bought, and the curve's highest point. Points: [minute, dW, buys]. */
+  function timing(R, hero, key, minute) {
+    const own = R.curves.hero_item[`${hero}:${key}`];
+    const points = own || R.curves.item[key];
+    if (!points || !points.length) return null;
+    const near = points.reduce((a, b) => (Math.abs(b[0] - minute) < Math.abs(a[0] - minute) ? b : a));
+    const solid = points.filter(p => p[2] >= CITE_BUYS);
+    const top = solid.length ? solid.reduce((a, b) => (b[1] > a[1] ? b : a)) : null;
+    return { onHero: !!own, here: { minute: near[0], dw: near[1] }, top: top && { minute: top[0], dw: top[1] } };
+  }
+
+  /* An item for the same job that the player didn't get, linked to a bigger ΔW against the same enemies, or null.
+     An item with no job listed (config/item_roles.json) is never swapped: no swap beats a strange one. */
+  function swapFor(D, R, scores, buy, owned) {
+    const cost = D.items[buy.key][2] || 0;
+    const role = R.roles[buy.key];
+    if (!role) return null;
+    let best = null;
+    for (const r of scores.values()) {
+      const price = D.items[r.key][2] || 0;
+      if (owned.has(r.key) || R.roles[r.key] !== role) continue;
+      if ((R.parts[r.key] || []).includes(buy.key)) continue;   // an upgrade of it isn't a swap
+      if (price < cost * COST_RANGE[0] || price > cost * COST_RANGE[1]) continue;
+      if (Math.abs(r.minute - buy.minute) > MINUTE_RANGE) continue;
+      if (r.score - buy.score < MIN_GAP) continue;
+      if (!best || r.score > best.score) best = r;
+    }
+    return best && { key: best.key, score: best.score, gap: best.score - buy.score, typical: best.minute,
+                     small: best.n < R.small_hero_buys };
+  }
+
+  function compareGame(D, R, game) {
+    const core = coreBuys(D, R, game);
+    const scores = eligibleScores(D, R, game.hero, game.enemies);
+    const owned = new Set(core.flatMap(b => [b.key, ...(R.parts[b.key] || [])]));
+    const buys = core.map(b => {
+      const minute = Math.max(0, b.t / 60), s = scores.get(b.key);
+      if (!s) return { key: b.key, minute, compared: false };
+      const buy = { key: b.key, minute, compared: true, score: s.score, base: s.base, n: s.n, typical: s.minute,
+                    small: s.n < R.small_hero_buys,
+                    adj: s.adj.filter(a => a.n >= CITE_BUYS && Math.abs(a.v) >= CITE_SIZE),
+                    timing: timing(R, game.hero, b.key, minute) };
+      buy.swap = swapFor(D, R, scores, buy, owned);
+      return buy;
+    });
+    const compared = buys.filter(b => b.compared);
+    const worst = compared.filter(b => b.swap).sort((a, b) => b.swap.gap - a.swap.gap)[0] || null;
+    const top = compared.slice().sort((a, b) => b.score - a.score)[0] || null;
+    return { game, buys, compared, worst, best: top && top !== worst && top.score > 0 ? top : null };
+  }
+
+  const mean = list => (list.length ? list.reduce((s, v) => s + v, 0) / list.length : 0);
+
+  function summarize(results) {
+    const buys = results.flatMap(r => r.compared.map(b => ({ ...b, hero: r.game.hero })));
+    const group = (list, id) => {
+      const out = new Map();
+      for (const x of list) { const k = id(x); if (!out.has(k)) out.set(k, []); out.get(k).push(x); }
+      return [...out.values()];
+    };
+    const items = group(buys, b => b.key).map(g => ({
+      key: g[0].key, times: g.length, score: mean(g.map(b => b.score)), late: mean(g.map(b => b.minute - b.typical)),
+      small: g.some(b => b.small),
+    }));
+    return {
+      games: results.length,
+      wins: results.filter(r => r.game.won).length,
+      comparedGames: results.filter(r => r.compared.length).length,
+      buys: buys.length,
+      average: mean(buys.map(b => b.score)),
+      swappable: buys.filter(b => b.swap).length,
+      late: mean(buys.map(b => b.minute - b.typical)),
+      strongest: items.filter(i => i.score > 0).sort((a, b) => b.score - a.score || b.times - a.times).slice(0, 3),
+      swaps: group(buys.filter(b => b.swap), b => `${b.hero}:${b.key}:${b.swap.key}`)
+        .filter(g => g.length > 1)
+        .map(g => ({ hero: g[0].hero, key: g[0].key, other: g[0].swap.key, times: g.length, gap: mean(g.map(b => b.swap.gap)),
+                     small: g.some(b => b.small || b.swap.small) }))
+        .sort((a, b) => b.times - a.times || b.gap - a.gap).slice(0, 3),
+      slow: items.filter(i => i.times > 1 && i.late >= LATE_MINUTES).sort((a, b) => b.late - a.late).slice(0, 3),
+    };
+  }
+
+  /* "Your builds vs ΔW": the core items bought on each hero across these games, next to the hero's ΔW
+     (the hero page number, D.hero) and the average enemy-adjusted ΔW the game cards show. The verdict uses
+     those same scores and swaps, so it never calls a buy "good" that a card above flagged with a swap.
+       good: average ΔW against your enemies GOOD_BUY or more, and no swap in any game.
+       weak: average ΔW below 0, or under GOOD_BUY with a same-job swap in at least half the games it was bought in.
+       ok:   everything in between. unknown: too few buys on the hero to compare. */
+  const GOOD_BUY = 10;        // tenths: +1.0
+  const BUILD_ITEMS = 10;     // per hero, the most-bought first
+
+  function buildsByHero(D, R, results) {
+    const heroes = new Map();
+    for (const r of results) {
+      const h = r.game.hero;
+      if (!heroes.has(h)) heroes.set(h, { hero: h, games: 0, wins: 0, items: new Map() });
+      const g = heroes.get(h);
+      g.games += 1; g.wins += r.game.won ? 1 : 0;
+      const seen = new Set();
+      for (const b of r.buys) {
+        if (seen.has(b.key)) continue;
+        seen.add(b.key);
+        if (!g.items.has(b.key)) g.items.set(b.key, []);
+        g.items.get(b.key).push(b);
+      }
+    }
+    return [...heroes.values()].map(g => {
+      const items = [...g.items.entries()].map(([key, buys]) => {
+        const compared = buys.filter(b => b.compared);
+        const row = (D.hero[g.hero] || {})[key];
+        const out = { key, times: buys.length, minute: mean(buys.map(b => b.minute)),
+                      heroDw: row ? row[0] : null, compared: compared.length };
+        if (!compared.length) return { ...out, verdict: "unknown" };
+        const swaps = compared.filter(b => b.swap);
+        const common = group => [...group.reduce((m, b) => m.set(b.swap.key, (m.get(b.swap.key) || 0) + 1), new Map())]
+          .sort((a, b) => b[1] - a[1])[0];
+        const top = swaps.length ? common(swaps) : null;
+        const score = mean(compared.map(b => b.score));
+        const swap = top && { key: top[0], times: swaps.length,
+                              score: mean(swaps.filter(b => b.swap.key === top[0]).map(b => b.swap.score)) };
+        const verdict = score < 0 || (score < GOOD_BUY && swaps.length * 2 >= compared.length) ? "weak"
+          : score >= GOOD_BUY && !swaps.length ? "good" : "ok";
+        return { ...out, score, typical: mean(compared.map(b => b.typical)), n: compared[0].n,
+                 small: compared.some(b => b.small), swap, verdict };
+      }).sort((a, b) => b.times - a.times || (b.score ?? -1e9) - (a.score ?? -1e9));
+      return { hero: g.hero, games: g.games, wins: g.wins, items: items.slice(0, BUILD_ITEMS),
+               more: Math.max(0, items.length - BUILD_ITEMS) };
+    }).sort((a, b) => b.games - a.games);
+  }
+
+  /* "3 min later than", "2 min earlier than", "about when" */
+  function paceText(diff) {
+    const m = Math.round(Math.abs(diff));
+    return m < 1 ? "about when" : `${m} min ${diff > 0 ? "later" : "earlier"} than`;
+  }
+
+  /* The compact minute timeline on each game card: where each buy sits (0–100 % of the game), its pace against
+     the usual minute on the hero ("late" LATE_MINUTES+ later, "ok", or "na" when not compared), and a lane so
+     buys close together stack instead of overlapping. gap is in % of the track. */
+  const TL_LANES = 3;
+  function timelineMarks(game, buys, gap = 7) {
+    const end = Math.max(game.duration / 60, ...buys.map(b => b.minute), 1);
+    const lanes = [];
+    return buys.map(b => {
+      const x = Math.min(100, (b.minute / end) * 100);
+      let lane = lanes.findIndex(last => x - last >= gap);
+      if (lane < 0) lane = lanes.length < TL_LANES ? lanes.length : lanes.indexOf(Math.min(...lanes));
+      lanes[lane] = x;
+      const diff = b.compared ? Math.round(b.minute) - Math.round(b.typical) : null;   // as shown, in whole minutes
+      return { key: b.key, minute: b.minute, x, lane, diff, pace: diff == null ? "na" : diff >= LATE_MINUTES ? "late" : "ok" };
+    });
+  }
+
+  if (typeof module !== "undefined") module.exports = { coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks };
+  if (typeof window === "undefined") return;
+
+  /* ---- drawing ---- */
+  function el(tag, cls, ...kids) {
+    const x = document.createElement(tag);
+    if (cls) x.className = cls;
+    x.append(...kids.filter(k => k != null && k !== false));
+    return x;
+  }
+  function img(src, w, h, alt = "") {
+    const i = el("img");
+    i.src = src; i.alt = alt; i.width = w; i.height = h; i.loading = "lazy";
+    return i;
+  }
+  const dwText = v => el("b", v > 0 ? "dw helps" : v < 0 ? "dw hurts" : "dw", draft.signedTenths(v));
+  const date = t => new Date(t * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
+  function draw(D, R, root, data) {
+    const H = new Map(D.heroes.map(h => [h[0], { name: h[1], img: h[3] }]));
+    const hero = id => H.get(id) || { name: "Unknown hero", img: "data:," };
+    const item = key => ({ name: D.items[key][0], img: D.items[key][1] });
+    const itemImg = key => img(item(key).img, 40, 29);
+    // Marks a comparison resting on fewer than R.small_hero_buys buys on the hero.
+    const tag = small => (small ? el("span", "rg-small", "smaller sample") : null);
+    const add = (node, small) => { if (small) node.append(" ", tag(true)); return node; };
+    const results = data.games.map(g => compareGame(D, R, g));
+
+    function callouts(r) {
+      const box = el("div", "rg-calls");
+      if (r.best) {
+        box.append(add(el("p", "rg-call good", el("span", "rg-tag", "Strongest buy"),
+          ` ${item(r.best.key).name} at ${Math.round(r.best.minute)} min: against these heroes it was linked to ΔW `,
+          dwText(r.best.score), "."), r.best.small));
+      }
+      if (r.worst) {
+        box.append(add(el("p", "rg-call swap", el("span", "rg-tag", "Biggest gap"),
+          ` You bought ${item(r.worst.key).name} at ${Math.round(r.worst.minute)} min (`, dwText(r.worst.score),
+          `). Against these heroes ${item(r.worst.swap.key).name} was linked to a bigger ΔW: `, dwText(r.worst.swap.score), "."), r.worst.small || r.worst.swap.small));
+      } else if (r.compared.length) {
+        box.append(el("p", "rg-call faint", "No item for the same job was linked to a clearly bigger ΔW than what you bought."));
+      }
+      if (!r.compared.length) {
+        box.append(el("p", "rg-call faint", `No buys in this game have enough data on ${H.get(r.game.hero)?.name || "this hero"} to compare.`));
+      }
+      return box;
+    }
+
+    function buyRow(r, b) {
+      const li = el("li", "rb", itemImg(b.key));
+      const text = el("div", "rb-text", el("b", null, item(b.key).name));
+      li.append(text);
+      if (!b.compared) {
+        text.append(el("span", "faint", `Bought at ${Math.round(b.minute)} min · not enough games to compare`));
+        return li;
+      }
+      text.append(el("span", "faint",
+        `Bought at ${Math.round(b.minute)} min, ${paceText(b.minute - b.typical)} usual on ${hero(r.game.hero).name} ` +
+        `(${Math.round(b.typical)} min) · ${b.n.toLocaleString("en-GB")} buys`));
+      if (b.small) text.append(tag(true));
+      if (b.timing) {
+        const who = b.timing.onHero ? `on ${hero(r.game.hero).name}` : "across all heroes";
+        const line = el("span", "faint", `Timing ${who}: bought around ${Math.round(b.timing.here.minute)} min it was linked to `,
+          dwText(b.timing.here.dw));
+        if (b.timing.top && b.timing.top.minute !== b.timing.here.minute) {
+          line.append(`, highest around ${Math.round(b.timing.top.minute)} min (`, dwText(b.timing.top.dw), ")");
+        }
+        line.append(".");
+        text.append(line);
+      }
+      if (b.adj.length) {
+        const chips = el("span", "rb-adj", el("span", "faint rb-adj-k", "Against single enemies:"));
+        b.adj.forEach(a => {
+          const e = hero(Number(a.id)), chip = el("span", `ac ${a.v > 0 ? "helps" : "hurts"}`, img(e.img, 28, 16, `against ${e.name}`), draft.signedTenths(a.v));
+          chip.title = `Against ${e.name}: ${a.n.toLocaleString("en-GB")} buys`;
+          chips.append(chip);
+        });
+        text.append(chips);
+      }
+      if (b.swap) {
+        text.append(add(el("span", "rb-swap", `${item(b.swap.key).name} does the same job and was linked to a bigger ΔW against these enemies: `, dwText(b.swap.score)), b.swap.small));
+      }
+      const score = el("div", "rb-score", dwText(b.score), el("span", "faint", "vs your enemies"));
+      li.append(score);
+      return li;
+    }
+
+    /* Every buy on one minute line: cyan when within LATE_MINUTES of the usual minute on the hero, ember when
+       later, grey dashed when there's too little data to compare. Text in each mark, so it reads without colour. */
+    function timeline(r) {
+      if (!r.buys.length) return null;
+      const g = r.game, end = Math.round(g.duration / 60), name = hero(g.hero).name;
+      const marks = timelineMarks(g, r.buys);
+      const lanes = Math.max(...marks.map(m => m.lane)) + 1;
+      const track = el("ol", "tl-track", ...marks.map((m, i) => {
+        const pace = m.pace === "late" ? `${m.diff} min later than usual on ${name}`
+          : m.pace === "ok" ? (m.diff <= -LATE_MINUTES ? `${-m.diff} min earlier than usual` : "about the usual time")
+          : "not enough games to compare";
+        const li = el("li", `tl-buy ${m.pace}`, itemImg(m.key),
+          el("span", "tl-m", `${Math.round(m.minute)}′`, m.pace === "late" ? el("b", null, ` +${m.diff}`) : null),
+          el("span", "sr-only", `${item(m.key).name} at ${Math.round(m.minute)} min, ${pace}.`));
+        li.title = `${item(m.key).name}: ${Math.round(m.minute)} min, ${pace}`;
+        li.style.cssText = `--x:${m.x.toFixed(2)};--lane:${m.lane};--j:${i}`;
+        return li;
+      }));
+      track.setAttribute("aria-label", "Your item buys by minute");
+      track.style.setProperty("--lanes", lanes);
+      const ticks = el("div", "tl-axis", ...[0, 10, 20, 30, 40, 50, 60].filter(t => t < end - 3).concat(end).map(t => {
+        const s = el("span", null, `${t}`);
+        s.style.setProperty("--x", ((t / Math.max(end, 1)) * 100).toFixed(2));
+        return s;
+      }));
+      ticks.setAttribute("aria-hidden", "true");
+      const late = marks.filter(m => m.pace === "late").length;
+      const key = el("p", "tl-key faint", el("span", "tl-sw ok"), " within 3 min of the usual time ",
+        el("span", "tl-sw late"), " 3+ min later (+min) ", el("span", "tl-sw na"), " too few games to compare");
+      return el("div", "tl", el("p", "tl-h", el("b", null, "Buy timeline"), ` · ${late ? `${late} of ${marks.length} buys` : "no buys"} 3+ min later than usual, minutes into the game`),
+        el("div", "tl-scroll", el("div", "tl-in", track, ticks)), key);
+    }
+
+    function gameCard(r, open, i) {
+      const g = r.game, h = hero(g.hero);
+      const enemies = el("span", "rg-vs", el("span", "faint", "vs"), ...g.enemies.map(id => img(hero(id).img, 36, 20, hero(id).name)));
+      const head = el("div", "rg-head", el("span", `rg-result ${g.won ? "won" : "lost"}`, g.won ? "Won" : "Lost"), img(h.img, 64, 36),
+        el("div", "rg-who", el("h3", null, h.name),
+          el("span", "faint", `${date(g.start)} · ${Math.round(g.duration / 60)} min · ${g.kda.join("/")}${g.position ? ` · pos ${g.position}` : ""}`)),
+        enemies);
+      const card = el("article", "rg", head, timeline(r), callouts(r));
+      card.style.setProperty("--i", Math.min(i, 6));
+      if (r.buys.length) {
+        const more = el("details", "rg-more", el("summary", null, `All item buys (${r.buys.length})`),
+          el("ol", "rg-buys", ...r.buys.map(b => buyRow(r, b))));
+        more.open = open;
+        card.append(more);
+      } else {
+        card.append(el("p", "faint", "No core item buys recorded in this game."));
+      }
+      return card;
+    }
+
+    function summary() {
+      const s = summarize(results);
+      const tile = (big, small) => el("div", "rg-tile", el("b", null, big), el("span", "faint", small));
+      const tiles = el("div", "rg-tiles",
+        tile(String(s.games), `ranked games, ${s.wins} won`),
+        tile(String(s.buys), "item buys compared"),
+        tile(s.buys ? draft.signedTenths(s.average) : "–", "average ΔW of your buys, vs your enemies"),
+        tile(s.buys ? `${s.swappable} of ${s.buys}` : "–", "buys where an item for the same job was linked to a bigger ΔW"));
+      const box = el("div", "rg-summary", tiles);
+      if (!s.buys) return box;
+      const list = (title, rows, none) => el("div", "rg-list", el("h3", null, title),
+        rows.length ? el("ul", null, ...rows) : el("p", "faint", none));
+      box.append(el("div", "rg-lists",
+        list("Your strongest buys", s.strongest.map(i => el("li", null, itemImg(i.key),
+          add(el("span", null, `${item(i.key).name}, bought ${i.times}×: linked to `, dwText(i.score)), i.small))), "Nothing stood out yet."),
+        list("Swaps that keep coming up", s.swaps.map(w => el("li", null, itemImg(w.other),
+          add(el("span", null, `On ${hero(w.hero).name} you bought ${item(w.key).name} in ${w.times} games where ${item(w.other).name} was linked to a bigger ΔW (by `,
+            dwText(w.gap), " on average)."), w.small))), "No swap came up more than once."),
+        list("Timings", [
+          el("li", null, el("span", null, `On average you buy your core items ${paceText(s.late)} other players on the same hero.`)),
+          ...(s.slow.length ? s.slow.map(i => el("li", null, itemImg(i.key),
+            el("span", null, `${item(i.key).name}: ${paceText(i.late)} usual across ${i.times} games.`)))
+            : [el("li", null, el("span", "faint", "No item was 3+ min later than usual in more than one game."))]),
+        ], "")));
+      return box;
+    }
+
+    const VERDICT = { good: "Good buy", weak: "Weak buy", ok: "Fine", unknown: "Not enough data" };
+    function buildsWhy(h, i) {
+      const name = hero(h).name;
+      if (i.verdict === "unknown") return `Too few buys on ${name} to judge it yet.`;
+      const vs = ["Against your enemies it was linked to ", dwText(Math.round(i.score)), " on average"];
+      if (i.swap) {
+        const n = i.swap.times === i.compared ? (i.compared === 1 ? "that game" : i.compared === 2 ? "both games" : `all ${i.compared} games`)
+          : `${i.swap.times} of ${i.compared} games`;
+        return [...vs, `. ${item(i.swap.key).name} does the same job and was linked to a bigger ΔW (`, dwText(Math.round(i.swap.score)), `) in ${n}.`];
+      }
+      if (i.verdict === "good") return [...vs, ", a clear gain, and nothing for the same job did clearly better."];
+      if (i.verdict === "weak") return [...vs, ", so it tended to cost you win chance there."];
+      return [...vs, ": no clear gain or loss."];
+    }
+
+    function builds() {
+      const list = buildsByHero(D, R, results);
+      const box = el("div", "yb");
+      box.append(el("p", "faint yb-lead", "The core items you bought on each hero in these games. On this hero is the ΔW on the hero's page; " +
+          "vs your enemies is the same number averaged over your games, taking the enemy heroes you faced into account. The verdict goes by that second number."));
+      if (!list.length) return null;
+      list.forEach(b => {
+        const h = hero(b.hero);
+        const head = el("div", "yb-head", img(h.img, 64, 36),
+          el("div", null, el("h4", null, h.name), el("span", "faint", `${b.games} ${b.games === 1 ? "game" : "games"}, ${b.wins} won`)));
+        const rows = b.items.map(i => {
+          const text = el("div", "yb-text", el("b", null, item(i.key).name),
+            el("span", "faint", `Bought in ${i.times} of ${b.games} ${b.games === 1 ? "game" : "games"}, around ${Math.round(i.minute)} min` +
+              (i.typical != null ? ` (usual ${Math.round(i.typical)} min)` : "")),
+            add(el("span", "yb-why", ...[].concat(buildsWhy(b.hero, i))), i.small));
+          const nums = el("div", "yb-nums",
+            el("span", null, i.heroDw == null ? el("b", "dw", "–") : dwText(i.heroDw), el("span", "faint", "on this hero")),
+            el("span", null, i.score == null ? el("b", "dw", "–") : dwText(Math.round(i.score)), el("span", "faint", "vs your enemies")));
+          return el("li", `yb-row ${i.verdict}`, itemImg(i.key), text, nums, el("span", `yb-verdict ${i.verdict}`, VERDICT[i.verdict]));
+        });
+        const card = el("div", "yb-hero", head, el("ul", "yb-items", ...rows));
+        if (b.more) card.append(el("p", "faint", `Plus ${b.more} more ${b.more === 1 ? "item" : "items"} you bought less often.`));
+        box.append(card);
+      });
+      return box;
+    }
+
+    const premium = data.plan === "premium";
+    let buildsBox = root.querySelector("[data-report-builds]");
+    if (!buildsBox) {
+      buildsBox = el("details", "yb-wrap xp", el("summary", null, "Your builds vs ΔW"), el("div", null));
+      buildsBox.setAttribute("data-report-builds", "");
+      buildsBox.lastChild.setAttribute("data-report-builds-body", "");
+      (root.querySelector("[data-report-note]") || root.querySelector("[data-report-games]")).before(buildsBox);
+    }
+    const buildsView = builds();
+    const buildsBody = buildsBox.querySelector("[data-report-builds-body]") || buildsBox;
+    buildsBody.replaceChildren(...(buildsView ? [buildsView] : []));
+    buildsBox.hidden = !buildsView;
+    const heroes = new Set(results.map(r => r.game.hero)).size;
+    const hint = buildsBox.querySelector("[data-report-builds-n]");
+    if (hint) hint.textContent = `${heroes} ${heroes === 1 ? "hero" : "heroes"}, item by item`;
+    const sum = root.querySelector("[data-report-summary]"), games = root.querySelector("[data-report-games]");
+    sum.replaceChildren();
+    games.replaceChildren(...results.map((r, i) => gameCard(r, false, i)));
+    if (premium && results.length) { sum.append(summary()); sum.hidden = false; }
+    root.querySelector("[data-report-note]").hidden = !results.length;
+    const key = root.querySelector("[data-report-key]");
+    if (key) key.hidden = !results.length;
+    games.classList.add("rg-in");   // the report reveal (motion in jarvis.css, none with reduced motion)
+    if (!premium && data.total > 1) {
+      root.querySelector("[data-report-locked-title]").textContent = `${data.total - results.length} more games are in your full report`;
+    }
+    // Match report card (reportcard.js). An add-on: if it ever throws, the report above still counts as loaded.
+    try { window.dotawpaCard?.(results, D, R, data); } catch (e) { console.error("[report card]", e); }
+    window.dotawpaPool?.({ results, D, R, data, root, compareGame });   // hero pool coach (heropool.js)
+  }
+
+  function statusText(data) {
+    if (data.private) {
+      return "STRATZ can't see your matches. In Dota 2, open Settings → Options → Advanced Options and turn on Expose Public Match Data, " +
+        "play a ranked game, then check back in half an hour.";
+    }
+    if (!data.total) return "No analysed ranked All Pick games on this patch yet. Play one, then check back in about six hours.";
+    const at = new Date(data.fetched_at * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const saved = data.stale ? ` We couldn't refresh just now, so this is your saved report from ${at}.` : ` Fetched ${at}; new games show up after about six hours.`;
+    if (data.plan === "premium") return `Your last ${data.total} analysed ranked games, newest first.${saved}`;
+    return `Free preview: one of your recent games.${saved}`;
+  }
+
+  window.dotawpaReport = async user => {
+    const root = document.querySelector("[data-report]");
+    if (!root) return;
+    const status = root.querySelector("[data-report-status]"), locked = root.querySelector("[data-report-locked]");
+    const premium = user && user.plan === "premium";
+    locked.hidden = premium;
+    status.textContent = "Loading your games…";
+    try {
+      const [d, r, g] = await Promise.all([
+        fetch("/data/draft.json"), fetch("/data/report.json"), fetch("/api/games", { credentials: "same-origin" }),
+      ]);
+      const data = await g.json();
+      if (!g.ok) {
+        status.textContent = data.error === "busy"
+          ? "Couldn't get your games just now. Try again in a few minutes."
+          : data.error === "offline"
+            ? "The games report is offline right now. We're on it: check back later."
+            : "The games report isn't available right now. Try again later.";
+        return;
+      }
+      if (!d.ok || !r.ok) throw new Error("data");
+      locked.hidden = data.plan === "premium";
+      draw(await d.json(), await r.json(), root, data);
+      status.textContent = statusText(data);
+    } catch {
+      status.textContent = "Your games report didn't load. Refresh the page to try again.";
+    }
+  };
+})();

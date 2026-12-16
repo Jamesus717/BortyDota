@@ -1,0 +1,18 @@
+{
+  "name": "bortydota",
+  "private": true,
+  "description": "Sign-in and profiles for the BortyDota site: Cloudflare Pages Functions in functions/, D1 schema in db/.",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "functions:build": "wrangler pages functions build --outdir .wrangler/functions-check",
+    "db:local": "wrangler d1 execute wpa-profiles --local --file=db/schema.sql",
+    "dev": "wrangler pages dev site/dist --d1 DB=efb8b2b7-70f3-4b0d-a539-0cf7fd875b47 --port 8788"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "4.20260702.1",
+    "typescript": "5.6.3",
+    "vitest": "2.1.9",
+    "wrangler": "3.114.17"
+  }
+}

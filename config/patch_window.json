@@ -1,0 +1,21 @@
+{
+  "name": "7.42a",
+  "opendota_patch_id": 61,
+  "min_start_time": 1795564800,
+  "min_start_time_iso": "2026-11-25T00:00:00Z",
+  "max_start_time": null,
+  "released_iso": "2026-11-24T23:39:00Z",
+  "removed_items": [
+    "helm_of_the_overlord",
+    "angels_demise"
+  ],
+  "new_items": [
+    "bloodslinger",
+    "berserkers_sabatons",
+    "caduceus",
+    "ristuls_devotion",
+    "skypiercer",
+    "starforge"
+  ],
+  "note": "Only games that started in [min_start_time, max_start_time) count. OpenDota's patch id 61 covers 7.42 and 7.42a, and STRATZ labels 7.42a games as 7.41f (gameVersionId 190), so the window is by start time. min_start_time is about 20 minutes after Valve's 7.42a post. removed_items: any buy of these in window data means older games leaked in (angels_demise = Khanda). Set max_start_time when 7.42b ships. Delete this file to go back to newest-patch-only. javelin taken off removed_items 2026-11-26 (Borty): 7.42a games still buy it. new_items: items added in 7.42 (constants is_new). STRATZ leaves them out of itemPurchases, playbackData.purchaseEvents and inventoryReport (checked 2026-11-26), so their stats come from OpenDota-parsed games only."
+}

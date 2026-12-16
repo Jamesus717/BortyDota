@@ -1,0 +1,11 @@
+# Ruff config for CI. Only rule groups that pass on the code today, so CI is
+# green from day one without a mass reformat. Widen `select` later on purpose.
+# The list is explicit so newer ruff releases (which change the default set)
+# can't turn CI red on their own.
+[lint]
+select = ["E4", "E7", "E9", "F", "W"]
+
+[lint.per-file-ignores]
+# One-line `a; b` statements in existing report/export scripts. Style only.
+
+"web/scripts/export_data.py" = ["E702"]

@@ -1,0 +1,162 @@
+"""/data/builds/<hero id>.json: what GET /api/build needs to write an in-game Dota 2 guide (.build file).
+
+One small file per hero, so the Pages Function never parses the 17 MB of hero files or the full draft.json.
+Per position ('all', '1'..'5') it keeps one pick per guide category:
+  start: the starting set with the best lane ΔW and 100+ games;
+  early: solid early items with ΔW 0 or more, best first (a guide shouldn't suggest a buy linked to losing);
+  core:  the solid core path with the best mean ΔW and 300+ games. Without one, the best solid core items
+         (core_from = "items"), so thin roles still get a usable guide;
+  boots: the solid boots with the best ΔW;
+  situational: the export's situational list.
+It also keeps the hero's draft.json rows and the enemy rows (`vs`) for those items, so the premium
+"vs this lineup" variant can use the counter build tool's maths (site/static/draft.js scoreDraft).
+
+Item keys are dotaconstants keys, which are the game's item names without "item_".
+Hero names are the game's internal names without npc_dota_hero_ (guide.ts adds it), NOT the site slug.
+"""
+
+from __future__ import annotations
+
+from html import escape
+
+import brand
+
+START_MIN_GAMES = 100
+CORE_MIN_GAMES = 300
+SOLID = 100            # hb data.SOLID: buys before an item gets a verdict
+VS_MIN_BUYS = 100      # draft.js SOLID_BUYS: the "vs" category only uses items with this many buys on the hero
+EARLY_MAX = 6
+CORE_ITEMS_MAX = 4
+ITEM_MIN_RATE = 5.0    # hb data.ITEM_MIN_RATE: a fallback core item must be bought in 5%+ of games
+
+
+def _solid(rows: list[dict] | None) -> list[dict]:
+    return [r for r in rows or [] if r.get("tier") == "solid" and r.get("dw5") is not None]
+
+
+def _mean(xs: list) -> float | None:
+    xs = [x for x in xs if x is not None]
+    return sum(xs) / len(xs) if xs else None
+
+
+def _tip(r: dict | None) -> list | None:
+    """[ΔW 5 min in points, minute, buys] for the in-game tooltip, or None."""
+    if not r or r.get("dw5") is None:
+        return None
+    return [round(r["dw5"], 1), round(r.get("avg_min") or r.get("median_min") or 0), r.get("n") or 0]
+
+
+def position_guide(block: dict, items: dict) -> dict:
+    """One position block of a 7.42a hero file -> the guide's categories (item keys) and tooltips."""
+    by_key = {r["key"]: r for r in block.get("items") or [] if r.get("key")}
+    known = lambda k: k in items  # noqa: E731  only keys the game knows go in the file
+
+    sets = [s for s in (block.get("starting_items") or {}).get("sets") or []
+            if (s.get("n") or 0) >= START_MIN_GAMES and s.get("lane_dw") is not None]
+    start = max(sets, key=lambda s: s["lane_dw"]) if sets else None
+
+    paths = [p for p in block.get("core_builds") or []
+             if p.get("tier") == "solid" and (p.get("n") or 0) >= CORE_MIN_GAMES and _mean(p.get("dw5") or [])]
+    path = max(paths, key=lambda p: _mean(p["dw5"])) if paths else None
+    if path:
+        core, core_from = [k for k in path["path"] if known(k)], "path"
+    else:
+        rows = [r for r in _solid(block.get("items")) if (items.get(r["key"]) or {}).get("is_core")
+                and (r.get("buy_rate") or 0) >= ITEM_MIN_RATE]
+        core, core_from = [r["key"] for r in sorted(rows, key=lambda r: -r["dw5"])[:CORE_ITEMS_MAX]], "items"
+
+    boots_rows = _solid(block.get("boots"))
+    boots = max(boots_rows, key=lambda r: r["dw5"])["key"] if boots_rows else None
+    early = [r["key"] for r in sorted(_solid(block.get("early")), key=lambda r: -r["dw5"])
+             if known(r["key"]) and r["dw5"] >= 0 and r["key"] not in core and r["key"] != boots][:EARLY_MAX]
+    taken = set(core) | set(early) | {boots}
+    situational = [k for k in block.get("situational") or [] if known(k) and k not in taken]
+
+    tips = {}
+    for k in early + core + situational + ([boots] if boots else []):
+        t = _tip(by_key.get(k) or next((r for r in (block.get("boots") or []) + (block.get("early") or [])
+                                        if r.get("key") == k), None))
+        if t:
+            tips[k] = t
+    if path:  # the path's own numbers: games with this exact order
+        for i, k in enumerate(path["path"]):
+            dw, mins = (path.get("dw5") or [None] * 3)[i], (path.get("avg_min") or [None] * 3)[i]
+            if dw is not None and known(k):
+                tips[k] = [round(dw, 1), round(mins or 0), path["n"]]
+    return {
+        "games": block.get("games") or 0,
+        "start": [k for k in (start or {}).get("items") or [] if known(k)],
+        "start_n": (start or {}).get("n") or 0,
+        "early": early,
+        "core": core,
+        "core_from": core_from,
+        "core_n": path["n"] if path else 0,
+        "boots": boots if boots and known(boots) else None,
+        "situational": situational,
+        "tips": tips,
+    }
+
+
+def guide_data(hero_id: str, hero_file: dict, constants: dict, draft: dict, meta: dict) -> dict | None:
+    """constants: the raw 7.42a constants.json (its hero slug is the game's internal name).
+    meta: the 7.42a meta.json (patch, rank floor). None when the hero has no position blocks."""
+    hero = (constants.get("heroes") or {}).get(str(hero_id)) or {}
+    items = constants.get("items") or {}
+    positions = {p: position_guide(b, items) for p, b in (hero_file.get("positions") or {}).items()}
+    positions = {p: g for p, g in positions.items() if g["start"] or g["core"] or g["early"]}
+    if not positions or not hero.get("slug"):
+        return None
+    rows = {k: [r[0], r[1]] for k, r in (draft.get("hero") or {}).get(str(hero_id), {}).items()
+            if r[1] >= VS_MIN_BUYS and k in items}
+    vs = {k: {e: v for e, v in (draft.get("vs") or {}).get(k, {}).items()} for k in rows}
+    return {
+        "id": int(hero_id),
+        "hero": hero["slug"].replace("-", "_"),     # internal name: never the site's hyphenated slug
+        "name": hero.get("name") or hero["slug"],
+        "patch": meta.get("patch") or "",
+        "rank": meta.get("rank_floor") or "",
+        "positions": positions,
+        "draft": rows,
+        "vs": {k: v for k, v in vs.items() if v},
+        "heroes": {str(i): h.get("name") or "" for i, h in (constants.get("heroes") or {}).items()},
+    }
+
+
+# --- HTML (hero pages, /how-it-works/) ---------------------------------------------------------------------
+# Not yet checked in-game (Borty's test step 1): where the client reads local guide files from.
+GUIDE_FOLDER = r"Steam\steamapps\common\dota 2 beta\game\dota\guides"
+HOW_ANCHOR = "dota-guide"
+
+
+def install_steps(title: str) -> str:
+    return (f'<ol><li>Press the button: a <code>.build</code> file downloads.</li>'
+            f'<li>Move it into <code>{GUIDE_FOLDER}</code> (make the <code>guides</code> folder if it isn\'t there).</li>'
+            f'<li>Restart Dota 2. Open the hero\'s guides in the shop and pick <b>{escape(title)}</b>.</li></ol>')
+
+
+def button_html(hero_id: str, hero_name: str, slug: str, pos: str) -> str:
+    """The "Get this build in Dota 2" button for one role page, with a no-JS "How to install" popover."""
+    role = "all roles" if pos == "all" else f"pos {pos}"
+    title = f"{brand.NAME} {hero_name} {role}"
+    return (f'<div class="wrap hbg"><a class="btn hbg-get" href="/api/build?hero={escape(str(hero_id))}&amp;pos={escape(pos)}" '
+            f'download rel="nofollow">Get this build in Dota 2</a>'
+            f'<details class="hbg-how"><summary>How to install</summary>{install_steps(title)}'
+            f'<p class="faint">An in-game guide file with this page\'s {escape(role)} build: start, early, core order, boots '
+            f'and situational items, each with its ΔW and sample. Free for every hero and role. Founders can also get one '
+            f'tuned to the enemy lineup in the <a href="/draft/?hero={escape(slug)}">Counter build</a>. '
+            f'<a href="/how-it-works/#{HOW_ANCHOR}">More</a></p></details></div>')
+
+
+def how_section() -> str:
+    """The "Use a build in Dota 2" section for /how-it-works/."""
+    return (f'<section><div class="wrap prose"><h2 class="bone" id="{HOW_ANCHOR}">Use a build in Dota 2</h2>'
+            f'<p>Every hero page has a <b>Get this build in Dota 2</b> button. It downloads an in-game guide file '
+            f'(<code>.build</code>), the same kind the game\'s own guide editor saves, so our build shows in the shop\'s '
+            f'guide panel. Nothing runs during your match: it\'s a list of items.</p>'
+            f'{install_steps(f"{brand.NAME} <hero> <role>")}'
+            f'<p>Items are picked by ΔW: the starting set with the best lane ΔW (100+ games), early items with ΔW of 0 or more, '
+            f'the core order with the best average ΔW (300+ games), the best boots and the hero\'s situational items. '
+            f'Hover an item in game to see its ΔW, usual minute and number of buys.</p>'
+            f'<p>Founders can also download a build tuned to five enemies from the <a href="/draft/">Counter build</a>. '
+            f'It adds a "Vs …" list and reorders the situational items. The enemy effects are each item\'s ΔW against those heroes '
+            f'across all heroes in our data, not just yours: per-hero enemy data isn\'t ready yet.</p></div></section>')

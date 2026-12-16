@@ -1,0 +1,42 @@
+/* When to buy panel (site/herobuild/timing.py). Tokens from site.css; no gradients, no hover lifts. */
+#timing { padding: 24px 0; }
+#timing .tintro { max-width: 68ch; color: var(--haze); margin: 10px 0 8px; }
+#timing .tintro .g { color: var(--gold-text); font-weight: 600; }
+#timing .tintro .gr { color: var(--bone); font-weight: 600; }
+.tlegend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 16px; }
+.tlegend .k::before { content: ""; display: inline-block; width: 18px; height: 0; border-top: 3px solid var(--gold); margin-right: 6px; vertical-align: middle; }
+.tlegend .kb::before { height: 10px; border: 0; background: var(--gold); opacity: 0.3; }
+.tlegend .kg::before { border-top: 2px solid var(--haze); }
+.tlegend .kz::before { border-top: 2px dashed var(--haze); }
+.tnote { color: var(--bone); font-weight: 500; margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--gold); background: var(--slate); }
+.tempty { color: var(--haze); }
+.tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 16px; }
+.tmore { margin-top: 16px; }
+.tmore > summary, .tnums > summary { cursor: pointer; color: var(--gold-text); padding: 8px 0; }
+.tcard { background: var(--slate); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; scroll-margin-top: 120px; }
+.thead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.thead h3 { font-size: 1rem; flex: 1 1 auto; min-width: 0; }
+.tverdict { margin: 10px 0 8px; font-weight: 600; color: var(--bone); }
+.tchart { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+.tchart text { font-family: var(--body); fill: var(--haze); font-size: 15px; }
+.tchart .ptitle { fill: var(--bone); font-size: 15px; }
+.tchart .wtext { fill: var(--helps-text); font-size: 14px; }
+.tchart .grid { stroke: var(--line); stroke-width: 1; }
+.tchart .zero { stroke: var(--haze); stroke-width: 1.2; }
+.tchart .xt { stroke: var(--haze); stroke-width: 1; }
+.tchart .win { fill: var(--arcane); opacity: 0.2; }
+.tchart .dwband { fill: var(--gold); opacity: 0.28; }
+.tchart .dwline { fill: none; stroke: var(--gold); stroke-width: 2.5; stroke-linejoin: round; }
+.tchart .dot { fill: var(--gold); stroke: var(--gold); stroke-width: 2; }
+.tchart .dot.thin { fill: var(--slate); }
+.tchart .wrband { fill: var(--haze); opacity: 0.16; }
+.tchart .wrline { fill: none; stroke: var(--haze); stroke-width: 1.5; }
+.tchart .w0line { fill: none; stroke: var(--haze); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.tchart .wrline-dot, .tchart .w0line-dot { fill: var(--haze); }
+.tnums { margin-top: 4px; }
+.tscroll { overflow-x: auto; }
+.tnums table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+.tnums th, .tnums td { text-align: left; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--line); font-weight: 400; }
+.tnums thead th { color: var(--haze); }
+.tctx { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 8px 0 0; }
+.tstate { display: inline-flex; align-items: center; gap: 6px; }

@@ -1,0 +1,58 @@
+/* Item page "When to buy" (site/herobuild/itempage.py). Tokens from site.css; no gradients, no hover lifts. */
+.hbitem { padding: 24px 0; min-width: 0; }
+.hbitem .ihead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.hbitem .ihead h2 { flex: 1 1 auto; min-width: 0; margin: 0; }
+.hbitem .tverdict { margin: 10px 0 8px; font-weight: 600; color: var(--bone); }
+.hbitem .tempty { color: var(--haze); }
+.hbitem .tchart { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+.hbitem .iheroes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; margin-top: 20px; }
+.hbitem .ihero, .hbitem .iorder { min-width: 0; margin-top: 4px; }
+.hbitem .iwhen-a .iorder { margin-top: 16px; }
+/* desktop: the chart (and core slots) beside the by-minute numbers, so the width is used */
+/* item pages get the same wider column as hero pages on desktop (hb-card.css) */
+@media (min-width: 1200px) { :root:has(.itop, .hbitem) main .wrap { max-width: 1440px; } }
+@media (min-width: 1100px) {
+  .hbitem .iwhen { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+  .hbitem .iwhen .tchart { max-width: none; }
+  .hbitem .iwhen .tnums { margin-top: 0; }
+}
+.hbitem h3 { font-size: 1rem; margin: 0 0 8px; }
+.hbitem table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+.hbitem th, .hbitem td { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); font-weight: 400; }
+.hbitem thead th { color: var(--haze); }
+.hbitem td.num { text-align: right; padding-right: 0; }
+:is(.hbitem, .itop) .hcell { display: inline-flex; align-items: center; gap: 8px; color: var(--bone); min-width: 0; }
+:is(.hbitem, .itop) a.hcell { text-decoration: underline; text-underline-offset: 3px; }
+:is(.hbitem, .itop) .hicon { border-radius: 3px; flex: none; height: auto; }
+.hbitem .iorder { margin-top: 20px; max-width: 420px; }
+.hbitem .tnums > summary { cursor: pointer; color: var(--gold-text); padding: 8px 0; }
+.hbitem .tnums table { font-size: 0.85rem; }
+.hbitem .tscroll { overflow-x: auto; }
+.hbitem .tctx { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 8px 0 0; }
+.hbitem .tstate { display: inline-flex; align-items: center; gap: 6px; }
+/* Item page "When to buy" panel as a yellow-edged block, like the hero pages */
+.hbitem { margin: 18px 0; padding: clamp(16px, 2.4vw, 24px); background: var(--slate); border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 12px; }
+/* behind / even / ahead split, one row each */
+.istate-h { margin: 12px 0 6px; }
+.istate { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.istate li { padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; min-width: 0; }
+.istate li.v-helps { border-left-color: var(--arcane); }
+.istate li.v-hurts { border-left-color: var(--ember); }
+.istate-l, .istate-v, .istate .sub { display: block; }
+.istate b { font-size: 1.25rem; margin-right: 4px; }
+/* the answer at the top of the page */
+.ifrom { margin: 0 0 4px; }
+.ifrom a { display: inline-block; padding: 10px 0; text-decoration: underline; text-underline-offset: 3px; }
+.itop { margin-top: 16px; min-width: 0; }
+.itop .iv { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin: 0; }
+.itop .iv b { font-family: var(--display); font-size: 2.2rem; line-height: 1.1; }
+.itop .iv-sub { margin: 4px 0 0; color: var(--haze); }
+.itop .iv-eg, .itop .ilate { margin: 10px 0 0; max-width: 68ch; }
+.itop .ians { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; margin: 14px 0 4px; align-items: start; }
+.itop .ians > div { min-width: 0; padding: 12px; background: var(--slate); border: 1px solid var(--line); border-radius: 10px; }
+.itop h2 { font-size: 1rem; margin: 0 0 8px; }
+.itop .istate-h { margin: 12px 0 8px; }
+.itop .iclear { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 10px; }
+.itop .iclear .sub, .itop .ians > div > .sub { display: block; color: var(--haze); font-size: 0.875rem; }
+.itop .ians p { margin: 0 0 6px; }
+.itop .iclear .hcell, .itop .ians > div > .sub a { display: inline-flex; align-items: center; min-height: 44px; }

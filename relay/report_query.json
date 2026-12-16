@@ -1,0 +1,20 @@
+{
+  "_note": "The one STRATZ query behind the \"your games\" report. Used by functions/_lib/stratz.ts (direct calls) and relay/stratz-relay.mjs (the only query the relay will send). lobbyTypeIds 7 = ranked, gameModeIds 22 = All Pick. Two roots on purpose: asking for players twice inside one match makes STRATZ apply the filter to both, and asking for all ten players stats times out.",
+  "variables": {
+    "id": "Long! (32-bit account id)",
+    "since": "Long! (unix seconds)",
+    "take": "Int! (1..20)"
+  },
+  "lines": [
+    "query($id: Long!, $since: Long!, $take: Int!) {",
+    "  mine: player(steamAccountId: $id) {",
+    "    steamAccount { isAnonymous }",
+    "    matches(request: {take: $take, isParsed: true, lobbyTypeIds: [7], gameModeIds: [22], startDateTime: $since}) {",
+    "      id startDateTime durationSeconds didRadiantWin",
+    "      players(steamAccountId: $id) { heroId isRadiant position kills deaths assists stats { itemPurchases { time itemId } } }",
+    "    }",
+    "  }",
+    "  sides: player(steamAccountId: $id) { matches(request: {take: $take, isParsed: true, lobbyTypeIds: [7], gameModeIds: [22], startDateTime: $since}) { id players { heroId isRadiant } } }",
+    "}"
+  ]
+}

@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use BortyDota, please cite it as below."
+title: "BortyDota"
+type: software
+abstract: "Dota 2 item builds ranked by win probability added (WPA), not raw win rate."
+authors:
+  - alias: "Borty"
+    website: "https://github.com/Jamesus717"
+repository-code: "https://github.com/Jamesus717/BortyDota"
+url: "https://secretstats.co.uk/"
+license: AGPL-3.0-only
+references:
+  - type: thesis
+    thesis-type: "Master's thesis"
+    title: "Win probability estimation for strategic decision-making in esports"
+    authors:
+      - family-names: Jalovaara
+        given-names: Perttu
+    year: 2024
+    institution:
+      name: "Aalto University"
+    url: "https://sal.aalto.fi/publications/pdf-files/theses/mas/tjal24a_public.pdf"

@@ -1,0 +1,677 @@
+{
+"_note": "Item -> tracked items that build into it (from OpenDota constants, 7.42a). Used by the Best 6-slot build until the export ships components.",
+"parts": {
+"abyssal_blade": [
+"basher",
+"belt_of_strength",
+"mithril_hammer",
+"ogre_axe",
+"sange"
+],
+"aeon_disk": [
+"energy_booster",
+"vitality_booster"
+],
+"aether_lens": [
+"energy_booster",
+"void_stone"
+],
+"ancient_janggo": [
+"belt_of_strength",
+"headdress",
+"ring_of_regen",
+"wind_lace"
+],
+"angels_demise": [
+"diadem",
+"energy_booster",
+"pers",
+"phylactery",
+"point_booster",
+"ring_of_health",
+"soul_booster",
+"vitality_booster",
+"void_stone"
+],
+"arcane_blink": [
+"blink",
+"mystic_staff"
+],
+"arcane_boots": [
+"boots",
+"ring_of_basilius",
+"sobi_mask",
+"wizard_hat"
+],
+"armlet": [
+"blades_of_attack",
+"gloves",
+"helm_of_iron_will"
+],
+"assault": [
+"buckler",
+"hyperstone",
+"platemail",
+"ring_of_protection"
+],
+"basher": [
+"belt_of_strength",
+"mithril_hammer"
+],
+"bfury": [
+"broadsword",
+"pers",
+"quelling_blade",
+"ring_of_health",
+"void_stone"
+],
+"black_king_bar": [
+"mithril_hammer",
+"ogre_axe"
+],
+"blade_mail": [
+"broadsword",
+"splintmail"
+],
+"bloodstone": [
+"energy_booster",
+"fluffy_hat",
+"point_booster",
+"robe",
+"soul_booster",
+"veil_of_discord",
+"vitality_booster",
+"voodoo_mask"
+],
+"bloodthorn": [
+"blitz_knuckles",
+"claymore",
+"javelin",
+"oblivion_staff",
+"orchid",
+"robe",
+"sobi_mask"
+],
+"boots_of_bearing": [
+"ancient_janggo",
+"belt_of_strength",
+"boots",
+"headdress",
+"ring_of_regen",
+"ring_of_tarrasque",
+"tranquil_boots",
+"wind_lace"
+],
+"bracer": [
+"circlet",
+"gauntlets"
+],
+"buckler": [
+"ring_of_protection"
+],
+"butterfly": [
+"claymore",
+"eagle",
+"talisman_of_evasion"
+],
+"consecrated_wraps": [
+"crown",
+"shawl",
+"vitality_booster"
+],
+"crellas_crozier": [
+"energy_booster",
+"ghost",
+"point_booster",
+"soul_booster",
+"vitality_booster"
+],
+"crimson_guard": [
+"helm_of_iron_will",
+"ring_of_health",
+"vanguard",
+"vitality_booster"
+],
+"cyclone": [
+"staff_of_wizardry",
+"void_stone",
+"wind_lace"
+],
+"dagon": [
+"crown",
+"point_booster",
+"wizard_hat"
+],
+"desolator": [
+"blight_stone",
+"mithril_hammer"
+],
+"devastator": [
+"blitz_knuckles",
+"chainmail",
+"mystic_staff",
+"oblivion_staff",
+"orb_of_venom",
+"robe",
+"sobi_mask",
+"witch_blade"
+],
+"diffusal_blade": [
+"blade_of_alacrity",
+"robe"
+],
+"diffusal_blade_2": [
+"blade_of_alacrity",
+"diffusal_blade",
+"recipe_diffusal_blade",
+"robe"
+],
+"disperser": [
+"blade_of_alacrity",
+"diffusal_blade",
+"eagle",
+"robe"
+],
+"dragon_lance": [
+"belt_of_strength",
+"blade_of_alacrity"
+],
+"echo_sabre": [
+"broadsword",
+"ogre_axe",
+"void_stone"
+],
+"essence_distiller": [
+"chainmail",
+"circlet",
+"ring_of_protection",
+"sobi_mask",
+"urn_of_shadows",
+"wizard_hat"
+],
+"eternal_shroud": [
+"cloak",
+"ogre_axe",
+"vitality_booster"
+],
+"ethereal_blade": [
+"ghost",
+"ultimate_orb"
+],
+"falcon_blade": [
+"blades_of_attack",
+"fluffy_hat",
+"sobi_mask"
+],
+"force_staff": [
+"fluffy_hat",
+"staff_of_wizardry"
+],
+"glimmer_cape": [
+"shadow_amulet",
+"shawl"
+],
+"great_famango": [
+"famango"
+],
+"greater_crit": [
+"blades_of_attack",
+"claymore",
+"demon_edge",
+"lesser_crit"
+],
+"greater_famango": [
+"famango",
+"great_famango"
+],
+"guardian_greaves": [
+"arcane_boots",
+"boots",
+"chainmail",
+"headdress",
+"mekansm",
+"ring_of_basilius",
+"ring_of_regen",
+"sobi_mask",
+"wizard_hat"
+],
+"gungir": [
+"chasm_stone",
+"point_booster",
+"rod_of_atos",
+"staff_of_wizardry",
+"vitality_booster"
+],
+"hand_of_midas": [
+"gloves"
+],
+"harpoon": [
+"broadsword",
+"diadem",
+"echo_sabre",
+"ogre_axe",
+"void_stone"
+],
+"headdress": [
+"ring_of_regen"
+],
+"heart": [
+"reaver",
+"ring_of_tarrasque"
+],
+"heavens_halberd": [
+"ring_of_health",
+"splintmail",
+"talisman_of_evasion"
+],
+"helm_of_the_dominator": [
+"crown",
+"helm_of_iron_will"
+],
+"helm_of_the_overlord": [
+"crown",
+"helm_of_iron_will",
+"helm_of_the_dominator",
+"ultimate_orb"
+],
+"holy_locket": [
+"branches",
+"crown",
+"magic_stick",
+"magic_wand"
+],
+"hurricane_pike": [
+"belt_of_strength",
+"blade_of_alacrity",
+"dragon_lance",
+"fluffy_hat",
+"force_staff",
+"staff_of_wizardry"
+],
+"hydras_breath": [
+"belt_of_strength",
+"blade_of_alacrity",
+"broadsword",
+"dragon_lance",
+"orb_of_venom",
+"specialists_array"
+],
+"invis_sword": [
+"blitz_knuckles",
+"claymore",
+"shadow_amulet"
+],
+"iron_talon": [
+"quelling_blade",
+"ring_of_protection"
+],
+"kaya": [
+"robe",
+"staff_of_wizardry"
+],
+"kaya_and_sange": [
+"belt_of_strength",
+"kaya",
+"ogre_axe",
+"robe",
+"sange",
+"staff_of_wizardry"
+],
+"lesser_crit": [
+"blades_of_attack",
+"claymore"
+],
+"lotus_orb": [
+"energy_booster",
+"pers",
+"platemail",
+"ring_of_health",
+"void_stone"
+],
+"maelstrom": [
+"gloves",
+"javelin",
+"mithril_hammer"
+],
+"mage_slayer": [
+"blades_of_attack",
+"cloak",
+"orb_of_venom",
+"pers",
+"ring_of_health",
+"void_stone"
+],
+"magic_wand": [
+"branches",
+"magic_stick"
+],
+"manta": [
+"blade_of_alacrity",
+"boots_of_elves",
+"diadem",
+"yasha"
+],
+"mask_of_madness": [
+"broadsword",
+"lifesteal"
+],
+"medallion_of_courage": [
+"blight_stone",
+"chainmail",
+"sobi_mask"
+],
+"mekansm": [
+"chainmail",
+"headdress",
+"ring_of_regen"
+],
+"meteor_hammer": [
+"crown",
+"kaya",
+"robe",
+"staff_of_wizardry"
+],
+"mjollnir": [
+"gloves",
+"hyperstone",
+"javelin",
+"maelstrom",
+"mithril_hammer"
+],
+"monkey_king_bar": [
+"blitz_knuckles",
+"demon_edge",
+"javelin"
+],
+"moon_shard": [
+"hyperstone"
+],
+"necronomicon": [
+"belt_of_strength",
+"sobi_mask"
+],
+"necronomicon_2": [
+"belt_of_strength",
+"necronomicon",
+"recipe_necronomicon",
+"sobi_mask"
+],
+"necronomicon_3": [
+"belt_of_strength",
+"necronomicon",
+"necronomicon_2",
+"recipe_necronomicon",
+"sobi_mask"
+],
+"null_talisman": [
+"circlet",
+"mantle"
+],
+"nullifier": [
+"relic",
+"splintmail"
+],
+"oblivion_staff": [
+"blitz_knuckles",
+"robe",
+"sobi_mask"
+],
+"octarine_core": [
+"energy_booster",
+"point_booster",
+"soul_booster",
+"tiara_of_selemene",
+"vitality_booster"
+],
+"orb_of_corrosion": [
+"blight_stone",
+"boots_of_elves",
+"orb_of_frost"
+],
+"orchid": [
+"blitz_knuckles",
+"claymore",
+"oblivion_staff",
+"robe",
+"sobi_mask"
+],
+"overwhelming_blink": [
+"blink",
+"reaver"
+],
+"pavise": [
+"fluffy_hat",
+"ring_of_protection",
+"wizard_hat"
+],
+"pers": [
+"ring_of_health",
+"void_stone"
+],
+"phase_boots": [
+"blades_of_attack",
+"boots",
+"chainmail"
+],
+"phylactery": [
+"diadem",
+"pers",
+"ring_of_health",
+"void_stone"
+],
+"pipe": [
+"cloak",
+"ring_of_tarrasque",
+"shawl"
+],
+"power_treads": [
+"belt_of_strength",
+"boots",
+"gloves"
+],
+"radiance": [
+"relic",
+"talisman_of_evasion"
+],
+"rapier": [
+"demon_edge",
+"relic"
+],
+"refresher": [
+"ring_of_tarrasque",
+"tiara_of_selemene"
+],
+"revenants_brooch": [
+"blades_of_attack",
+"claymore",
+"lesser_crit",
+"voodoo_mask"
+],
+"ring_of_basilius": [
+"sobi_mask"
+],
+"rod_of_atos": [
+"staff_of_wizardry",
+"vitality_booster"
+],
+"sange": [
+"belt_of_strength",
+"ogre_axe"
+],
+"sange_and_yasha": [
+"belt_of_strength",
+"blade_of_alacrity",
+"boots_of_elves",
+"ogre_axe",
+"sange",
+"yasha"
+],
+"satanic": [
+"claymore",
+"lifesteal",
+"reaver"
+],
+"sheepstick": [
+"mystic_staff",
+"tiara_of_selemene"
+],
+"shivas_guard": [
+"chasm_stone",
+"platemail",
+"splintmail"
+],
+"silver_edge": [
+"blitz_knuckles",
+"claymore",
+"demon_edge",
+"invis_sword",
+"shadow_amulet"
+],
+"skadi": [
+"orb_of_frost",
+"ultimate_orb"
+],
+"solar_crest": [
+"chainmail",
+"fluffy_hat",
+"pavise",
+"ring_of_protection",
+"wind_lace",
+"wizard_hat"
+],
+"soul_booster": [
+"energy_booster",
+"point_booster",
+"vitality_booster"
+],
+"soul_ring": [
+"gauntlets",
+"ring_of_protection"
+],
+"specialists_array": [
+"blade_of_alacrity",
+"broadsword"
+],
+"sphere": [
+"pers",
+"ring_of_health",
+"ultimate_orb",
+"void_stone"
+],
+"spirit_vessel": [
+"circlet",
+"diadem",
+"ring_of_protection",
+"sobi_mask",
+"urn_of_shadows"
+],
+"swift_blink": [
+"blink",
+"eagle"
+],
+"tranquil_boots": [
+"boots",
+"ring_of_regen",
+"wind_lace"
+],
+"travel_boots": [
+"boots"
+],
+"travel_boots_2": [
+"boots",
+"recipe_travel_boots",
+"travel_boots"
+],
+"trident": [
+"belt_of_strength",
+"blade_of_alacrity",
+"boots_of_elves",
+"kaya",
+"ogre_axe",
+"robe",
+"sange",
+"staff_of_wizardry",
+"yasha"
+],
+"ultimate_scepter": [
+"blade_of_alacrity",
+"ogre_axe",
+"point_booster",
+"staff_of_wizardry"
+],
+"ultimate_scepter_2": [
+"blade_of_alacrity",
+"ogre_axe",
+"point_booster",
+"staff_of_wizardry",
+"ultimate_scepter"
+],
+"urn_of_shadows": [
+"circlet",
+"ring_of_protection",
+"sobi_mask"
+],
+"vanguard": [
+"ring_of_health",
+"vitality_booster"
+],
+"veil_of_discord": [
+"fluffy_hat",
+"robe",
+"voodoo_mask"
+],
+"vladmir": [
+"blades_of_attack",
+"buckler",
+"lifesteal",
+"ring_of_basilius",
+"ring_of_protection",
+"sobi_mask"
+],
+"ward_dispenser": [
+"ward_observer",
+"ward_sentry"
+],
+"wind_waker": [
+"cyclone",
+"mystic_staff",
+"staff_of_wizardry",
+"void_stone",
+"wind_lace"
+],
+"witch_blade": [
+"blitz_knuckles",
+"chainmail",
+"oblivion_staff",
+"orb_of_venom",
+"robe",
+"sobi_mask"
+],
+"wraith_band": [
+"circlet",
+"slippers"
+],
+"wraith_pact": [
+"blades_of_attack",
+"buckler",
+"lifesteal",
+"point_booster",
+"ring_of_basilius",
+"ring_of_protection",
+"sobi_mask",
+"vladmir"
+],
+"yasha": [
+"blade_of_alacrity",
+"boots_of_elves"
+],
+"yasha_and_kaya": [
+"blade_of_alacrity",
+"boots_of_elves",
+"kaya",
+"robe",
+"staff_of_wizardry",
+"yasha"
+]
+}
+}

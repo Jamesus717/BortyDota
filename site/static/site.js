@@ -1,0 +1,575 @@
+/* BortyDota public site: hero search and the table filter/sort. Pages work without it. */
+
+"use strict";
+
+/* /assets/ is cached for a year, and these data files keep one name: always ask the server
+   whether the copy changed (a 304 when it did not), or visitors keep old numbers. */
+const FRESH = { cache: "no-cache" };
+
+/* Accessible search box. options(text) gives the matches, draw(option) the row's
+   content, choose(option) acts on a pick. Arrow keys move, Enter picks, Esc closes. */
+function combo(input, list, { options, draw, choose, empty = "No match" }) {
+  let active = -1, shown = [];
+  input.setAttribute("role", "combobox");
+  input.setAttribute("aria-autocomplete", "list");
+  input.setAttribute("aria-expanded", "false");
+  input.setAttribute("aria-controls", list.id);
+  list.setAttribute("role", "listbox");
+
+  function close() {
+    list.innerHTML = ""; shown = []; active = -1;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+  }
+  function mark(i) {
+    active = i;
+    [...list.children].forEach((li, n) => li.setAttribute("aria-selected", String(n === i)));
+    if (i >= 0) input.setAttribute("aria-activedescendant", list.children[i].id);
+    else input.removeAttribute("aria-activedescendant");
+    if (i >= 0) list.children[i].scrollIntoView({ block: "nearest" });
+  }
+  function pick(option) { close(); choose(option); }
+  function open() {
+    const text = input.value.trim().toLowerCase();
+    close();
+    if (!text) return;
+    shown = options(text).slice(0, 7);
+    if (!shown.length) {
+      const li = document.createElement("li");
+      li.className = "none"; li.textContent = empty;
+      list.append(li);
+      return;
+    }
+    shown.forEach((option, i) => {
+      const li = document.createElement("li");
+      li.id = `${list.id}-${i}`;
+      li.setAttribute("role", "option");
+      li.setAttribute("aria-selected", "false");
+      li.append(...draw(option));
+      li.addEventListener("mousedown", ev => ev.preventDefault());  // keep focus on the input
+      li.addEventListener("click", () => pick(option));
+      list.append(li);
+    });
+    input.setAttribute("aria-expanded", "true");
+  }
+  input.addEventListener("input", open);
+  input.addEventListener("blur", close);
+  input.addEventListener("keydown", ev => {
+    if (ev.key === "ArrowDown" && shown.length) { ev.preventDefault(); mark((active + 1) % shown.length); }
+    else if (ev.key === "ArrowUp" && shown.length) { ev.preventDefault(); mark((active - 1 + shown.length) % shown.length); }
+    else if (ev.key === "Escape") close();
+    else if (ev.key === "Enter") {
+      ev.preventDefault();
+      if (shown.length) pick(shown[Math.max(active, 0)]);
+    }
+  });
+}
+
+function heroRow(hero) {
+  const img = document.createElement("img");
+  img.src = hero.img; img.alt = ""; img.width = 44; img.height = 25;
+  return [img, hero.name];
+}
+
+/* Filter chips, name search and sort for a table the build marked data-tools. */
+function tableTools(tools) {
+  const body = document.getElementById(tools.dataset.tools).querySelector("tbody");
+  const rows = [...body.rows];
+  const count = tools.querySelector("[data-count]");
+  const text = tools.querySelector("input");
+  const sort = tools.querySelector("select");
+  const chips = [...tools.querySelectorAll("[data-v]")];
+  let verdict = "all";
+
+  function apply() {
+    const term = text ? text.value.trim().toLowerCase() : "";
+    let seen = 0;
+    rows.forEach(row => {
+      const show = (verdict === "all" || row.dataset.v === verdict) && row.dataset.name.includes(term);
+      row.hidden = !show;
+      seen += show;
+    });
+    count.textContent = `${seen} of ${rows.length}`;
+  }
+  function order() {
+    const [key, sign] = sort.value.split(":");
+    const value = row => Number(row.dataset[key]);
+    // Thin rows stay under the rest on the default sort, like the built page.
+    const thin = key === "dw" ? row => row.dataset.v === "thin" : () => false;
+    body.append(...[...rows].sort((a, b) => thin(a) - thin(b) || (value(b) - value(a)) * Number(sign)));
+  }
+  // A filter that would leave the table empty is not offered.
+  chips.forEach(c => { c.hidden = c.dataset.v !== "all" && !rows.some(r => r.dataset.v === c.dataset.v); });
+  chips.forEach(chip => chip.addEventListener("click", () => {
+    verdict = chip.dataset.v;
+    chips.forEach(c => c.setAttribute("aria-pressed", String(c === chip)));
+    apply();
+  }));
+  if (text) text.addEventListener("input", apply);
+  sort.addEventListener("change", order);
+  tools.hidden = false;
+  apply();
+}
+
+document.querySelectorAll("[data-hero-search]").forEach(box => {
+  const heroes = JSON.parse(document.getElementById("hero-index").textContent)
+    .map(([name, slug, img]) => ({ name, slug, img }));
+  combo(box.querySelector("input"), box.querySelector("ul"), {
+    options: text => heroes.filter(h => h.name.toLowerCase().includes(text)),
+    draw: heroRow,
+    choose: hero => { location.href = `/heroes/${hero.slug}/`; },
+    empty: "No hero by that name",
+  });
+});
+/* Header search over heroes and items. The index (names and URLs only) loads on first use.
+   Without JS the form submits to /search/, a plain list of every page. */
+document.querySelectorAll("[data-site-search]").forEach(form => {
+  const input = form.querySelector("input"), list = form.querySelector("ul");
+  let index = [], loading = null;
+  function load() {
+    loading = loading || fetch("/assets/search-index.json", FRESH).then(r => r.json())
+      .then(rows => {
+        index = rows.map(([name, url, kind]) => ({ name, url, kind }));
+        // Typed before the index arrived: redraw the list for what is in the box now.
+        if (document.activeElement === input && input.value.trim()) input.dispatchEvent(new Event("input"));
+      })
+      .catch(() => { loading = null; });
+    return loading;
+  }
+  input.addEventListener("focus", load);
+  combo(input, list, {
+    options: text => index.filter(o => o.name.toLowerCase().includes(text)),
+    draw: o => { const k = document.createElement("small"); k.textContent = o.kind; return [o.name, " ", k]; },
+    choose: o => { location.href = o.url; },
+    empty: "No hero or item by that name",
+  });
+  input.addEventListener("input", load);
+  // Enter picks a suggestion in combo(); the Search button falls through to /search/?q=.
+  const q = new URLSearchParams(location.search).get("q");
+  const page = document.querySelector("[data-search-page]");
+  if (q && page) {
+    input.value = q;
+    const term = q.trim().toLowerCase();
+    let n = 0;
+    page.querySelectorAll("li").forEach(li => { const hit = li.dataset.name.includes(term); li.hidden = !hit; n += hit; });
+    document.getElementById("search-note").textContent = `${n} match${n === 1 ? "" : "es"} for "${q}"`;
+  }
+});
+document.querySelectorAll("[data-tools]").forEach(tableTools);
+
+/* Item pages opened from a hero's quick guide (?from=<hero>[/all|/pos-n]) get one link back to that build,
+   named for the hero. Only a hero in the search index counts; anything else shows nothing. */
+document.querySelectorAll("[data-from]").forEach(box => {
+  const from = new URLSearchParams(location.search).get("from") || "";
+  const m = /^([a-z0-9-]+)(\/(all|pos-[1-5]))?$/.exec(from);
+  if (!m) return;
+  fetch("/assets/search-index.json", FRESH).then(r => r.json()).then(rows => {
+    const hero = rows.find(row => row[1] === `/heroes/${m[1]}/`);
+    if (!hero) return;
+    const a = document.createElement("a");
+    a.href = `/heroes/${from}/`;
+    a.textContent = `← Back to ${hero[0]}`;
+    box.append(a);
+    box.hidden = false;
+  }).catch(() => {});
+});
+
+/* Core items / first item bought toggle. The pick is remembered across pages
+   (per browser only). Without JS both views show, one under the other. */
+const VIEW_KEY = "dotawpa.view";
+function savedView() { try { return localStorage.getItem(VIEW_KEY); } catch { return null; } }
+function viewToggle(toggle) {
+  const buttons = [...toggle.querySelectorAll("[data-show]")];
+  const views = [...toggle.parentElement.querySelectorAll(":scope > [data-view]")];
+  function show(name, save) {
+    if (!views.some(v => v.dataset.view === name)) name = views[0].dataset.view;
+    buttons.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.show === name)));
+    views.forEach(v => { v.hidden = v.dataset.view !== name; });
+    if (save) { try { localStorage.setItem(VIEW_KEY, name); } catch { /* private mode */ } }
+  }
+  buttons.forEach(b => b.addEventListener("click", () => show(b.dataset.show, true)));
+  toggle.hidden = false;
+  show(savedView() || "core", false);
+}
+document.querySelectorAll("[data-view-toggle]").forEach(viewToggle);
+/* Hero compare: the form is hidden until JS runs. Any two heroes, drawn from /assets/compare-data.json
+   (aggregates only). Without JS the page links to pre-built popular pairs. */
+document.querySelectorAll("[data-compare]").forEach(form => {
+  const out = document.querySelector("[data-compare-result]");
+  let data = null;
+  const el = (tag, text, cls) => { const x = document.createElement(tag); if (text != null) x.textContent = text; if (cls) x.className = cls; return x; };
+  const rate = h => h[3] == null ? `Not enough games yet (${h[2].toLocaleString()}; we need ${data.min}+)` : `${h[3].toFixed(1)}% (${h[4].toFixed(1)}% to ${h[5].toFixed(1)}%)`;
+  const items = h => h[6].length ? h[6].map(i => `${i[0]} (${i[1].toLocaleString()} buys, ΔW ${i[2] >= 0 ? "+" : "−"}${Math.abs(i[2]).toFixed(1)}%)`).join("; ") : "No core item data";
+  function draw(a, b) {
+    const A = data.heroes[a], B = data.heroes[b];
+    out.replaceChildren();
+    if (a === b) { out.append(el("p", "Pick two different heroes.")); return; }
+    const row = (label, x, y) => { const tr = el("tr"); tr.append(el("th", label)); tr.firstChild.scope = "row"; tr.append(el("td", x), el("td", y)); tr.children[1].dataset.l = A[0]; tr.children[2].dataset.l = B[0]; return tr; };
+    const table = el("table"), head = el("tr"), body = el("tbody");
+    ["Measure", A[0], B[0]].forEach(t => { const th = el("th", t); th.scope = "col"; head.append(th); });
+    const thead = el("thead"); thead.append(head);
+    body.append(row("Win rate (95% range)", rate(A), rate(B)), row("Games", A[2].toLocaleString(), B[2].toLocaleString()), row("Most-bought core items", items(A), items(B)));
+    const h = data.h2h[`${a}|${b}`], tr = el("tr"), th = el("th", "Head to head"), td = el("td",
+      h ? `${A[0]} wins ${h[1].toFixed(1)}% of games with ${B[0]} on the other team (likely range ${h[2].toFixed(1)}% to ${h[3].toFixed(1)}%, ${h[0].toLocaleString()} games).`
+        : `Fewer than ${data.min} games with these two on opposite teams, so we show no matchup.`);
+    th.scope = "row"; td.colSpan = 2; tr.append(th, td); body.append(tr);
+    table.append(thead, body);
+    const wrap = el("div", null, "table-wrap pair"); wrap.append(table);
+    /* Same verdict rule as compare_verdict() in build_site.py: a real difference only when the ranges don't overlap. */
+    const verdict = A[3] == null || B[3] == null ? "At least one hero has too few games for a win rate, so there is no verdict."
+      : A[4] > B[5] ? `${A[0]}'s whole range is above ${B[0]}'s: a real difference in overall win rate.`
+      : B[4] > A[5] ? `${B[0]}'s whole range is above ${A[0]}'s: a real difference in overall win rate.`
+      : "The two ranges overlap, so we can't say either hero wins more overall.";
+    const lead = el("p", null, "qa-note"), strong = el("strong", verdict);
+    lead.append(strong, " Items are the most bought, not the best: the ΔW next to each says how it did.");
+    const title = el("h2", `${A[0]} vs ${B[0]}`);
+    out.append(title, lead, wrap);
+  }
+  fetch("/assets/compare-data.json", FRESH).then(r => r.json()).then(d => {
+    data = d;
+    form.hidden = false;
+    const sels = form.querySelectorAll("select");
+    if (sels[1].options.length > 1) sels[1].selectedIndex = 1;
+    form.addEventListener("submit", ev => { ev.preventDefault(); draw(sels[0].value, sels[1].value); });
+  }).catch(() => {});
+});
+
+/* Counter picks: up to 5 enemy heroes, best combined matchups from /assets/compare-data.json (aggregates only).
+   Same rule as counter_scores() in build_site.py: average the per-enemy edges, need data on at least half the picks. */
+document.querySelectorAll("[data-counter]").forEach(form => {
+  const out = document.querySelector("[data-counter-result]");
+  const ROWS = 10;
+  let data = null;
+  const el = (tag, text, cls) => { const x = document.createElement(tag); if (text != null) x.textContent = text; if (cls) x.className = cls; return x; };
+  const sg = v => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}`;
+  function scores(enemies) {
+    const need = Math.floor((enemies.length + 1) / 2), res = [];
+    for (const hid in data.heroes) {
+      const H = data.heroes[hid];
+      if (enemies.includes(hid) || H[3] == null) continue;
+      const rows = enemies.map(e => data.h2h[`${hid}|${e}`]).filter(Boolean);
+      if (!rows.length || rows.length < need) continue;
+      const avg = i => rows.reduce((t, r) => t + r[i], 0) / rows.length - H[3];
+      const edge = Math.round(avg(1) * 10) / 10, lo = avg(2), hi = avg(3);
+      res.push({ id: hid, name: H[0], slug: H[1], edge, lo: Math.round(lo * 10) / 10, hi: Math.round(hi * 10) / 10, k: rows.length, n: rows.reduce((t, r) => t + r[0], 0), v: lo > 0 ? "helps" : hi < 0 ? "hurts" : "unsure" });
+    }
+    return res.sort((a, b) => b.edge - a.edge || (a.id < b.id ? -1 : 1));
+  }
+  function draw(enemies) {
+    out.replaceChildren();
+    if (!enemies.length) { out.append(el("p", "Pick at least one enemy hero.")); return; }
+    const names = enemies.map(e => data.heroes[e][0]).join(", ");
+    const res = scores(enemies).slice(0, ROWS);
+    out.append(el("h2", `Best against ${names}`));
+    if (!res.length) { out.append(el("p", `Not sure yet. We need ${data.min}+ games against at least half of these enemies for any hero, and no hero has that.`)); return; }
+    /* Answer first: the top 3 clear counters with edge, range and games. Only "Clearly good" heroes are called counters. */
+    const good = res.filter(r => r.v === "helps").slice(0, 3), box = el("div", null, "qa"), list = el("ol", null, "qa-list");
+    box.append(el("h3", good.length ? "Best picks" : "No clear counter yet", "qa-h"));
+    for (const r of good.length ? good : res.slice(0, 3)) {
+      const li = el("li"), a = el("a", r.name, "name");
+      a.href = `/heroes/${r.slug}/matchups/`;
+      li.append(a, el("b", sg(r.edge), "num"), el("span", `range ${sg(r.lo)} to ${sg(r.hi)}`, "range"), el("span", `${r.n.toLocaleString()} games`, "qa-n num"),
+        el("span", r.v === "helps" ? "Clearly good" : "Not sure yet", `v ${r.v === "helps" ? "helps" : "unsure"}`));
+      list.append(li);
+    }
+    box.append(list, el("p", good.length ? "Edge = points more often the hero wins against these enemies than usual. Win rate, not ΔW." : "These are the closest, but every range still includes 0.", "qa-note"));
+    out.append(box);
+    const table = el("table"), head = el("tr"), body = el("tbody");
+    ["Hero", "Combined edge (likely range)", "Enemies counted", "Verdict"].forEach(t => { const th = el("th", t); th.scope = "col"; head.append(th); });
+    const thead = el("thead"); thead.append(head);
+    for (const r of res) {
+      const tr = el("tr", null, r.v), a = el("a", r.name, "name"), td = el("td"), verdict = el("td"), tag = el("span", r.v === "helps" ? "Clearly good" : "Not sure yet", `v ${r.v === "helps" ? "helps" : "unsure"}`);
+      a.href = `/heroes/${r.slug}/matchups/`;
+      td.append(a);
+      verdict.append(tag);
+      tr.append(td, el("td", `${sg(r.edge)} (${sg(r.lo)} to ${sg(r.hi)})`, "r"), el("td", `${r.k} of ${enemies.length}`, "r"), verdict);
+      ["Hero", "Combined edge (likely range)", "Enemies counted", "Verdict"].forEach((l, i) => { tr.children[i].dataset.l = l; });
+      body.append(tr);
+    }
+    table.append(thead, body);
+    const wrap = el("div", null, "table-wrap pair"); wrap.append(table);
+    out.append(wrap);
+  }
+  fetch("/assets/compare-data.json", FRESH).then(r => r.json()).then(d => {
+    data = d;
+    form.hidden = false;
+    form.addEventListener("submit", ev => {
+      ev.preventDefault();
+      draw([...new Set([...form.querySelectorAll("select")].map(s => s.value).filter(Boolean))]);
+    });
+  }).catch(() => {});
+});
+
+/* Item compare: any two items, drawn from /assets/compare-items-data.json (aggregates only).
+   Without JS the page links to pre-built pairs of the most-bought items. */
+document.querySelectorAll("[data-icompare]").forEach(form => {
+  const out = document.querySelector("[data-icompare-result]");
+  let data = null;
+  const el = (tag, text, cls) => { const x = document.createElement(tag); if (text != null) x.textContent = text; if (cls) x.className = cls; return x; };
+  const sg = v => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}`;
+  const end = v => v !== 0 && Math.abs(v) < 0.05 ? `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}` : sg(v);
+  const dw = i => i[5] == null ? `Not enough games yet (${i[2].toLocaleString()}; we need ${data.min}+)` : `${sg(i[4])}% (${span(i[5], i[6])})`;
+  /* Same as dw_range() in build_site.py: ends that print alike at one decimal get two. */
+  const span = (lo, hi) => end(lo) === end(hi) ? `${lo >= 0 ? "+" : "−"}${Math.abs(lo).toFixed(2)}% to ${hi >= 0 ? "+" : "−"}${Math.abs(hi).toFixed(2)}%` : `${end(lo)}% to ${end(hi)}%`;
+  const best = i => i[8] ? `${i[8]} (ΔW ${sg(i[9])}%)` : "No hero has enough games";
+  function draw(a, b) {
+    const A = data.items[a], B = data.items[b];
+    out.replaceChildren();
+    if (a === b) { out.append(el("p", "Pick two different items.")); return; }
+    const row = (label, x, y) => { const tr = el("tr"), th = el("th", label); th.scope = "row"; tr.append(th, ...[x, y].map((v, n) => { const td = el("td", v); td.dataset.l = [A, B][n][0]; return td; })); return tr; };
+    const table = el("table"), head = el("tr"), body = el("tbody"), thead = el("thead");
+    ["Measure", A[0], B[0]].forEach(t => { const th = el("th", t); th.scope = "col"; head.append(th); });
+    thead.append(head);
+    body.append(row("Win chance added (ΔW, 95% range)", dw(A), dw(B)), row("Win rate", `${A[3].toFixed(1)}%`, `${B[3].toFixed(1)}%`),
+      row("Buys", A[2].toLocaleString(), B[2].toLocaleString()), row("Best hero", best(A), best(B)));
+    table.append(thead, body);
+    const wrap = el("div", null, "table-wrap pair"); wrap.append(table);
+    let note = "At least one item has too few buys for a verdict.";
+    if (A[5] != null && B[5] != null) note = A[5] > B[6] ? `${A[0]}'s whole range is above ${B[0]}'s: a real difference.`
+      : B[5] > A[6] ? `${B[0]}'s whole range is above ${A[0]}'s: a real difference.` : "The two ranges overlap, so we can't say either adds more win chance.";
+    out.append(el("h2", `${A[0]} vs ${B[0]}`), el("p", note), wrap);
+  }
+  fetch("/assets/compare-items-data.json", FRESH).then(r => r.json()).then(d => {
+    data = d;
+    form.hidden = false;
+    const sels = form.querySelectorAll("select");
+    if (sels[1].options.length > 1) sels[1].selectedIndex = 1;
+    form.addEventListener("submit", ev => { ev.preventDefault(); draw(sels[0].value, sels[1].value); });
+  }).catch(() => {});
+});
+
+/* Embed card: add a copy button. Without JS the code is still in the <pre>. */
+document.addEventListener("DOMContentLoaded", () => {
+  const pre = document.querySelector("pre.embed-code");
+  if (!pre || !navigator.clipboard) return;
+  const btn = document.createElement("button");
+  btn.type = "button"; btn.className = "btn line"; btn.textContent = "Copy code";
+  btn.addEventListener("click", () => {
+    navigator.clipboard.writeText(pre.textContent).then(() => { btn.textContent = "Copied"; }, () => { btn.textContent = "Press Ctrl+C to copy"; });
+    setTimeout(() => { btn.textContent = "Copy code"; }, 2000);
+  });
+  pre.after(btn);
+});
+
+
+/* Shell: the drawer menu below 1024px. Esc closes it and puts focus back on the button. */
+document.querySelectorAll("[data-search-open]").forEach(link => {
+  link.addEventListener("click", ev => {
+    const side = link.closest(".side"), menu = side.querySelector("[data-menu]");
+    ev.preventDefault();
+    if (!side.classList.contains("open")) menu.click();
+    side.querySelector("[data-site-search] input").focus();
+  });
+});
+
+document.querySelectorAll("[data-menu]").forEach(btn => {
+  const side = btn.closest(".side");
+  function set(open) {
+    side.classList.toggle("open", open);
+    btn.setAttribute("aria-expanded", String(open));
+    btn.textContent = open ? "Close" : "Menu";
+  }
+  btn.addEventListener("click", () => set(!side.classList.contains("open")));
+  document.addEventListener("keydown", ev => {
+    if (ev.key === "Escape" && side.classList.contains("open")) { set(false); btn.focus(); }
+  });
+});
+
+/* Theme: light or dark, saved in localStorage. With nothing saved the system setting decides. */
+const THEME_KEY = "dotawpa-theme";
+function currentTheme() {
+  const set = document.documentElement.dataset.theme;
+  if (set) return set;
+  return matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+}
+document.querySelectorAll("[data-theme-toggle]").forEach(btn => {
+  function label() {
+    const light = currentTheme() === "light";
+    btn.textContent = light ? "Dark theme" : "Light theme";
+    btn.setAttribute("aria-pressed", String(light));
+  }
+  btn.addEventListener("click", () => {
+    const next = currentTheme() === "light" ? "dark" : "light";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem(THEME_KEY, next); } catch { /* private mode: the choice lasts this page only */ }
+    label();
+  });
+  label();
+});
+
+/* Nav: "Sign in", or your avatar once signed in. The wpa_hint cookie (no id or secret in it) says a session
+   exists, so signed-out visitors never call /api/me. The answer is kept for 5 minutes in sessionStorage. */
+/* Founder links: the webhook matches a payment to an account by client_reference_id (the Steam ID).
+   Until a link carries it, clicking sends you to /me/ to sign in first, so no payment arrives unmatched. */
+document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest("a[data-founder-link]");
+  if (!a) return;
+  try { if (new URL(a.href).searchParams.get("client_reference_id")) return; } catch { return; }
+  e.preventDefault();
+  // Steam sign-in drops the query string, so remember the click: me.js opens the payment form afterwards.
+  try { sessionStorage.setItem("dotawpa-founder-intent", String(Date.now())); } catch { /* storage off */ }
+  location.href = "/me/?founder=signin";
+});
+function tagFounderLinks(user) {
+  if (!user || !user.steam_id) return;
+  document.querySelectorAll("a[data-founder-link]").forEach(a => {
+    try { const url = new URL(a.href); url.searchParams.set("client_reference_id", user.steam_id); a.href = url.toString(); } catch { /* leave it */ }
+  });
+}
+
+(async () => {
+  const link = document.querySelector("[data-signin]");
+  if (!/(?:^|;\s*)wpa_hint=1/.test(document.cookie)) return;
+  let user = null;
+  try {
+    const c = JSON.parse(sessionStorage.getItem("dotawpa-me") || "null");
+    if (c && Date.now() - c.t < 5 * 60 * 1000) user = c.user;
+  } catch { /* storage off */ }
+  if (!user) {
+    try {
+      const r = await fetch("/api/me", { credentials: "same-origin" });
+      const d = await r.json();
+      if (!d.signedIn) return;
+      user = d.user;
+      try { sessionStorage.setItem("dotawpa-me", JSON.stringify({ t: Date.now(), user })); } catch { /* storage off */ }
+    } catch { return; }
+  }
+  tagFounderLinks(user);
+  // Home: signed-in visitors go straight to their games, not back through Steam.
+  document.querySelectorAll("a[data-games-cta]").forEach(a => {
+    a.href = "/me/";
+    const label = a.querySelector("span");
+    if (label) label.textContent = "See your games";
+  });
+  if (user.plan === "premium") {
+    // Founders don't need the "Founder: £2/mo" button: the profile button below shows their Founder tag.
+    const prem = document.querySelector("[data-nav-prem]");
+    if (prem) prem.hidden = true;
+    // Nothing left to sell them: the other founder buttons become a way to their profile.
+    document.querySelectorAll("a[data-founder-link], main a.btn[href='/founders/']").forEach(a => {
+      a.removeAttribute("data-founder-link");
+      a.href = "/me/";
+      a.textContent = "Founder ✓ Your profile";
+    });
+  }
+  if (!link) return;
+  const span = document.createElement("span");
+  span.textContent = user.display_name || "Your profile";
+  link.replaceChildren();
+  if (typeof user.avatar_url === "string" && user.avatar_url.startsWith("https://")) {
+    const img = document.createElement("img");
+    img.src = user.avatar_url; img.alt = ""; img.width = 26; img.height = 26;
+    link.append(img);
+  }
+  link.append(span);
+  if (user.plan === "premium") {
+    const tag = document.createElement("small");
+    tag.className = "founder-tag"; tag.textContent = "Founder";
+    link.append(tag);
+  }
+  link.classList.add("signed-in");
+  link.setAttribute("aria-label", `Your profile: ${span.textContent}`);
+})();
+
+/* Home: numbers count up once on load. The real number is in the HTML, so no JS or reduced motion shows it as is. */
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+document.querySelectorAll("[data-count]").forEach(el => {
+  const end = Number(el.dataset.count), suffix = el.dataset.suffix || "";
+  // an empty data-count is the table filter's row count (filled by sort.js), not a number to count up: Number("") is 0
+  if (calm || el.dataset.count === "" || !Number.isFinite(end)) return;
+  const fmt = n => Math.round(n).toLocaleString("en-GB") + suffix, t0 = performance.now(), ms = 900;
+  function step(t) {
+    const k = Math.min(1, (t - t0) / ms);
+    el.textContent = fmt(end * (1 - Math.pow(1 - k, 3)));
+    if (k < 1) requestAnimationFrame(step);
+  }
+  el.textContent = fmt(0);
+  requestAnimationFrame(step);
+});
+
+/* Founder feature nav (/go-premium/): a jump scrolls to the feature (instantly under reduced motion) and moves focus
+   there; while reading, the feature in view is marked with aria-current. Without JS the links are plain anchors. */
+(() => {
+  const nav = document.querySelector("[data-fnav]");
+  if (!nav) return;
+  const links = [...nav.querySelectorAll('a[href^="#"]')];
+  const secs = links.map(a => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+  if (!links.length || secs.some(s => !s)) return;
+  const row = nav.querySelector("ol");
+  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let current = -1, hold = 0, raf = 0;
+
+  function mark(i) {
+    if (i === current) return;
+    current = i;
+    links.forEach((a, n) => { if (n === i) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current"); });
+    // phones: the marked pill stays visible in its scrolling row
+    if (row.scrollWidth > row.clientWidth + 1) {
+      const r = links[i].getBoundingClientRect(), box = row.getBoundingClientRect();
+      if (r.left < box.left + 8 || r.right > box.right - 28)
+        row.scrollBy({ left: r.left - box.left - 16, behavior: still() ? "auto" : "smooth" });
+    }
+  }
+  function spy() {
+    raf = 0;
+    if (Date.now() < hold) return;
+    // a feature counts as current once its top passes a line under the sticky pill bar (or 30% down on desktop,
+    // where the nav is a rail beside the features, so its bottom says nothing about what is being read)
+    const r = nav.getBoundingClientRect();
+    const beside = r.right <= secs[0].getBoundingClientRect().left;
+    const bar = !beside && getComputedStyle(nav).position === "sticky" ? r.bottom : 0;
+    const line = Math.max(bar, 0) + Math.min(innerHeight * 0.3, 280);
+    let i = 0;
+    secs.forEach((s, n) => { if (s.getBoundingClientRect().top <= line) i = n; });
+    mark(i);
+  }
+  const later = () => { if (!raf) raf = requestAnimationFrame(spy); };
+
+  nav.addEventListener("click", ev => {
+    const a = ev.target.closest('a[href^="#"]');
+    const i = links.indexOf(a);
+    if (i < 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    ev.preventDefault();
+    mark(i);
+    hold = Date.now() + 1200; // a smooth scroll passes the other features: keep the clicked one marked until it lands
+    secs[i].scrollIntoView({ behavior: still() ? "auto" : "smooth", block: "start" });
+    history.replaceState(null, "", a.hash);
+    secs[i].focus({ preventScroll: true });
+  });
+  // the row's fade-out edge says "more to the right": drop it once the row is scrolled to its end
+  const edge = () => row.toggleAttribute("data-end", row.scrollLeft + row.clientWidth >= row.scrollWidth - 2);
+  row.addEventListener("scroll", edge, { passive: true });
+  addEventListener("resize", edge);
+  edge();
+  addEventListener("scrollend", () => { hold = 0; later(); });
+  addEventListener("scroll", later, { passive: true });
+  addEventListener("resize", later);
+  spy();
+})();
+
+// Home: what to build next. Pointing at a hero tile (a short pause, so sweeping across the grid doesn't flicker) or
+// tabbing to it shows that hero's build in the panel beside the grid. The tiles stay plain links to the hero page.
+(() => {
+  const box = document.querySelector("[data-hp-box]");
+  if (!box) return;
+  const tiles = [...document.querySelectorAll("a[data-hp]")];
+  let shown = box.querySelector(".hp-pane:not([hidden])"), timer = 0;
+  function show(slug) {
+    const pane = document.getElementById("hp-" + slug);
+    if (!pane || pane === shown) return;
+    if (shown) shown.hidden = true;
+    pane.hidden = false;
+    shown = pane;
+    box.setAttribute("data-swapped", "");
+    tiles.forEach(t => t.classList.toggle("on", t.dataset.hp === slug));
+  }
+  tiles.forEach(t => {
+    t.addEventListener("pointerenter", ev => {
+      if (ev.pointerType !== "mouse") return; // touch: a tap opens the hero page
+      clearTimeout(timer);
+      timer = setTimeout(() => show(t.dataset.hp), 90);
+    });
+    t.addEventListener("pointerleave", () => clearTimeout(timer));
+    t.addEventListener("focus", () => show(t.dataset.hp));
+  });
+})();

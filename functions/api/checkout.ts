@@ -1,0 +1,72 @@
+import { FOUNDER_LIMIT, founderPrice, founderSubs, logStripeError, requireMember, stripeApi, StripeError } from "../_lib/billing";
+import { json, sameOrigin, type Handler } from "../_lib/env";
+
+// POST /api/checkout → { client_secret } for Stripe's embedded checkout form on our own page (static/founders.js).
+//   409 { error: "already" | "full" }, 401 signed out, 503 no key (the page then uses the payment link).
+// The paid session reaches /api/stripe-webhook with client_reference_id = the signed-in Steam ID, same as the link.
+// Managed Payments (Stripe is the seller and handles tax) as on the payment link. It rejects automatic_tax,
+// tax_id_collection and friends on a Checkout Session, so they are not sent.
+//
+// GET /api/checkout?session_id=cs_... → { status: "open" | "complete" | "expired" }, for your own session only.
+
+const SESSION_MINUTES = 31;   // Stripe's minimum is 30: short, so an old open form can't be paid long after the spots filled
+
+export const onRequestPost: Handler = async ({ request, env }) => {
+  if (!sameOrigin(request)) return json({ error: "wrong origin" }, 403);
+  const me = await requireMember(request, env);
+  if (me instanceof Response) return me;
+  if (me.plan === "premium") return json({ error: "already" }, 409);
+  // The payment link's 50-checkout limit doesn't cover sessions made here, so count founders ourselves.
+  const taken = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE plan = 'premium'").bind().first<{ n: number }>();
+  if ((taken?.n ?? 0) >= FOUNDER_LIMIT) return json({ error: "full" }, 409);
+  try {
+    // Paid but the webhook hasn't landed yet: don't sell a second subscription.
+    if (me.customer && (await founderSubs(env, me.customer)).length) return json({ error: "already" }, 409);
+    const origin = new URL(request.url).origin;
+    const params: Record<string, string> = {
+      mode: "subscription",
+      ui_mode: "form",
+      "line_items[0][price]": founderPrice(env),
+      "line_items[0][quantity]": "1",
+      "managed_payments[enabled]": "true",
+      client_reference_id: me.steamId,
+      "metadata[project]": "dotawpa",
+      "metadata[tier]": "founder",
+      "metadata[steam_id]": me.steamId,
+      "subscription_data[metadata][project]": "dotawpa",
+      "subscription_data[metadata][steam_id]": me.steamId,
+      return_url: `${origin}/me/?founder=1&session_id={CHECKOUT_SESSION_ID}`,
+      integration_identifier: "dotawpa_founders",
+      expires_at: String(Math.floor(Date.now() / 1000) + SESSION_MINUTES * 60),
+    };
+    const create = (extra: Record<string, string>) =>
+      stripeApi<{ client_secret?: string }>(env, "POST", "/checkout/sessions", { ...params, ...extra });
+    let session: { client_secret?: string };
+    try {
+      session = await create(me.customer ? { customer: me.customer } : {});
+    } catch (err) {
+      if (!(me.customer && err instanceof StripeError && err.code === "resource_missing" && err.param === "customer")) throw err;
+      session = await create({});
+    }
+    if (!session.client_secret) throw new Error("no client_secret");
+    return json({ client_secret: session.client_secret });
+  } catch (err) {
+    logStripeError("checkout", err);
+    return json({ error: "payment form unavailable" }, 502);
+  }
+};
+
+export const onRequestGet: Handler = async ({ request, env }) => {
+  const me = await requireMember(request, env);
+  if (me instanceof Response) return me;
+  const id = new URL(request.url).searchParams.get("session_id") ?? "";
+  if (!/^cs_[A-Za-z0-9_]{1,250}$/.test(id)) return json({ error: "bad session" }, 400);
+  try {
+    const s = await stripeApi<{ status: string; client_reference_id: string | null }>(env, "GET", `/checkout/sessions/${id}`);
+    if (s.client_reference_id !== me.steamId) return json({ error: "not found" }, 404);
+    return json({ status: s.status });
+  } catch (err) {
+    logStripeError("session lookup", err);
+    return json({ error: "unavailable" }, 502);
+  }
+};

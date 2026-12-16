@@ -1,0 +1,11 @@
+BortyDota
+Copyright (C) 2026 Borty (GitHub: Jamesus717). Licensed under the GNU AGPL-3.0 (see LICENSE).
+
+Credits
+- OpenDota (https://www.opendota.com): match data and game constants. OpenDota is a separate project; data is used under its terms.
+- STRATZ (https://stratz.com): match data via its public API. Powered by STRATZ. Data is used under STRATZ's terms.
+- Jalovaara, Perttu (2024), "Win probability estimation for strategic decision-making in esports",
+  master's thesis, Aalto University: the method this project builds on (see CITATION.cff).
+
+Dota 2 is a trademark of Valve Corporation. BortyDota is not affiliated with or endorsed by Valve.
+Hero and item images are Valve's and load from Valve's CDN; they are not part of this repository's licence.

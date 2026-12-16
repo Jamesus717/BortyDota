@@ -1,0 +1,144 @@
+/* First-visit intro + site tour (home page only; docs/design/intro-concepts.md, concept A "HUD drop").
+   The page underneath is drawn and usable from the first frame: the layer is see-through and lets every click
+   through (only Skip catches the pointer). Transform and opacity only. The page's own blocks move 28px at most and
+   never fade, so nothing is ever hidden. html.intro-on is set by the boot in <head> (intro-boot.js) and removed on
+   any click, key or scroll, or at 2.5 s. prefers-reduced-motion never gets intro-on (the boot sets intro-calm). */
+
+.intro { display: none; }
+html.intro-on .intro { display: block; position: fixed; inset: 0; z-index: 90; pointer-events: none; overflow: hidden;
+  --L: 112px; --cx: calc(var(--side-w) + (100% - var(--side-w)) / 2); --cy: 34vh;
+  animation: in-life 2.45s step-end forwards; }
+@media (max-width: 1023px) { html.intro-on .intro { --cx: 50%; --L: 84px; --cy: 30vh; } }
+html.intro-on body { overflow-x: clip; }
+
+/* Skip: on screen from the first frame, top right, the only part that takes the pointer */
+.in-skip { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; z-index: 2; pointer-events: auto;
+  min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--gold); background: var(--glass);
+  color: var(--bone); font: 600 0.95rem var(--body); cursor: pointer; backdrop-filter: blur(6px); }
+/* Under 1024px the header's Menu button is top right: Skip drops to the bottom right instead */
+@media (max-width: 1023px) { .in-skip { top: auto; bottom: max(14px, env(safe-area-inset-bottom)); } }
+.in-skip:hover { background: var(--gold); color: var(--on-gold); }
+.in-skip .sk-g, html[data-intro="guide"] .in-skip .sk-f { display: none; }
+html[data-intro="guide"] .in-skip .sk-g { display: inline; }
+
+/* The scrim: darkest where the logo lands, light at the edges, so the page still shows */
+.in-scrim { position: absolute; inset: 0;
+  background: radial-gradient(ellipse 72% 62% at var(--cx) calc(var(--cy) + 9vh), color-mix(in srgb, var(--abyss) 95%, transparent),
+    color-mix(in srgb, var(--abyss) 88%, transparent) 50%, color-mix(in srgb, var(--abyss) 58%, transparent));
+  animation: in-scrim 2.4s linear both; }
+@keyframes in-scrim { 0% { opacity: 0; } 7% { opacity: 1; } 76% { opacity: 1; } 96%, 100% { opacity: 0; } }
+
+/* The landing point: every part of the impact is centred on it */
+.in-hit { position: absolute; left: var(--cx); top: var(--cy); width: 0; height: 0;
+  animation: in-out 450ms 1.8s var(--ease) forwards; }
+.in-hit > * { position: absolute; left: 0; top: 0; translate: -50% -50%; }
+.in-logo { width: var(--L); height: var(--L); border-radius: 22%;
+  box-shadow: 0 0 0 2px var(--gold), 0 18px 44px rgba(0, 0, 0, 0.45);
+  animation: in-drop 560ms both; }
+/* falling (speeding up) until 420 ms, a squash on impact, then it settles */
+@keyframes in-drop {
+  0% { transform: translateY(-62vh); animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0); }
+  75% { transform: translateY(0) scale(1.12, 0.86); animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1); }
+  100% { transform: none; }
+}
+.in-flash { width: calc(var(--L) * 3.2); height: calc(var(--L) * 3.2); border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--gold) 60%, transparent), transparent 62%);
+  opacity: 0; animation: in-flash 650ms 400ms ease-out forwards; }
+@keyframes in-flash { 0% { opacity: 0; transform: scale(0.4); } 22% { opacity: 1; } 100% { opacity: 0; transform: scale(1.3); } }
+/* the shock ring: arc reactor, or an Aegis popping. Cyan, then a thin yellow one behind it */
+.in-ring { width: var(--L); height: var(--L); border-radius: 50%; border: 3px solid var(--arcane); opacity: 0;
+  animation: in-ring 680ms 420ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
+.in-ring2 { border: 1.5px solid var(--gold); animation-delay: 500ms; animation-duration: 760ms; --to: 7.5; }
+@keyframes in-ring { 0% { opacity: 1; transform: scale(0.7); } 100% { opacity: 0; transform: scale(var(--to, 5)); } }
+/* shards of the logo's delta fly out and spin away */
+.in-shards { width: 0; height: 0; translate: none; }
+.in-shards i { position: absolute; left: -9px; top: -8px; width: 18px; height: 16px; background: var(--gold);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%); opacity: 0;
+  animation: in-shard 640ms 430ms cubic-bezier(0.15, 0.7, 0.3, 1) forwards; }
+.in-shards i:nth-child(even) { width: 12px; height: 11px; left: -6px; top: -5px; animation-duration: 560ms; }
+@keyframes in-shard {
+  0% { opacity: 1; transform: rotate(var(--a)) translateY(calc(var(--L) * -0.4)) rotate(0) scale(0.6); }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--L) * -2.6)) rotate(200deg) scale(1); }
+}
+
+/* The words slide into frame, one line each: left, right, then up from below */
+.in-copy { position: absolute; left: var(--cx); top: calc(var(--cy) + var(--L) / 2 + 26px); translate: -50% 0;
+  width: min(92vw, 640px); text-align: center; color: var(--bone); text-shadow: 0 2px 16px var(--abyss);
+  animation: in-out 360ms 1.8s var(--ease) forwards; } /* gone before the scrim thins, so it never ghosts over the page */
+.in-copy p { margin: 0; }
+.in-l1 { animation: in-from-l 520ms 600ms var(--ease) both; }
+.in-wel { display: block; font: 500 1.05rem var(--body); color: var(--haze); }
+.in-brand { display: block; margin-top: 2px; font: 400 clamp(2.3rem, 5.2vw, 3.9rem)/1.02 var(--display); letter-spacing: -0.045em; white-space: nowrap; }
+.in-brand .wm-b { font-weight: 800; color: var(--gold-text); }
+.in-copy .in-l2 { margin-top: 12px; font: 600 clamp(1.05rem, 1.9vw, 1.35rem)/1.3 var(--body); text-wrap: balance;
+  animation: in-from-r 520ms 820ms var(--ease) both; }
+.in-copy .in-l3 { display: inline-flex; align-items: center; gap: 10px; margin-top: 14px; color: var(--dusk);
+  font: 600 0.9rem var(--body); letter-spacing: 0.04em; animation: in-from-b 480ms 1040ms var(--ease) both; }
+.in-l3::before, .in-l3::after { content: ""; width: 22px; height: 2px; background: var(--gold); }
+@keyframes in-from-l { from { opacity: 0; transform: translateX(-56px); } to { opacity: 1; transform: none; } }
+@keyframes in-from-r { from { opacity: 0; transform: translateX(56px); } to { opacity: 1; transform: none; } }
+@keyframes in-from-b { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+/* "explodes into the home page": the logo and the words lift away as the scrim clears */
+@keyframes in-out { to { opacity: 0; transform: translateY(-18px) scale(0.97); } }
+@keyframes in-life { to { visibility: hidden; } }
+
+/* The home page's first screen settles into place under the clearing scrim (28px at most, never faded) */
+html.intro-on .pg-home .hl-main > h1 { animation: in-pg-l 520ms 1.8s var(--ease) both; }
+html.intro-on .pg-home .pick { animation: in-pg-b 540ms 1.86s var(--ease) both; }
+html.intro-on .pg-home [data-hp-box] { animation: in-pg-r 540ms 1.92s var(--ease) both; }
+@keyframes in-pg-l { from { transform: translateX(-28px); } to { transform: none; } }
+@keyframes in-pg-r { from { transform: translateX(28px); } to { transform: none; } }
+@keyframes in-pg-b { from { transform: translateY(22px); } to { transform: none; } }
+
+/* ---- The tour offer (and, under reduced motion, the still welcome). Bottom left: the home preview's build button sits on the right. ---- */
+.tour-offer { position: fixed; left: 20px; bottom: 20px; z-index: 60; width: min(360px, calc(100vw - 24px));
+  padding: 18px 18px 16px; color: var(--bone); background: var(--slate); border: 1px solid var(--gold-dim);
+  border-radius: 14px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.42); }
+.to-h { font-size: 1.1rem; line-height: 1.2; margin: 0 0 6px; }
+.to-s { margin: 0 0 4px; font-weight: 600; }
+.to-t { margin: 0 0 14px; color: var(--haze); font-size: 0.95rem; }
+.to-b { display: flex; flex-wrap: wrap; gap: 8px; }
+.to-b .btn { min-height: 44px; }
+.to-b .btn.primary { padding: 11px 16px; font-size: 0.95rem; }
+/* Desktop: bottom left of the content, clear of the fixed sidebar (244px) and of the home preview's Full build button */
+@media (min-width: 1024px) { .tour-offer { left: 264px; } }
+/* while the card is up, tabbing scrolls focused links clear of it */
+html:has(.tour-offer) { scroll-padding-bottom: 200px; }
+@media (max-width: 639px) {
+  .tour-offer { left: 0; right: 0; bottom: 0; width: auto; border-width: 1px 0 0; border-radius: 16px 16px 0 0;
+    padding: 16px 16px max(14px, env(safe-area-inset-bottom)); }
+  .to-b .btn { flex: 1 1 auto; justify-content: center; }
+}
+@media (prefers-reduced-motion: no-preference) { .tour-offer:not(.calm) { animation: to-in 240ms var(--ease) both; } }
+@keyframes to-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+/* ---- The tour: a dim layer with a hole on the spotlit part, and the prompt ---- */
+.tour { position: fixed; inset: 0; z-index: 95; }
+.tour[hidden] { display: none; }
+.tour-shade { position: absolute; inset: 0; }
+.tour.no-spot .tour-shade { background: rgba(8, 9, 11, 0.62); }
+.tour-spot { position: fixed; border-radius: 12px; pointer-events: none; outline: 2px solid var(--gold); outline-offset: 2px;
+  box-shadow: 0 0 0 200vmax rgba(8, 9, 11, 0.62); }
+.tour-spot[hidden] { display: none; }
+.tour-box { position: fixed; width: min(380px, calc(100vw - 24px)); padding: 16px 18px 12px; color: var(--bone);
+  background: var(--slate); border: 1px solid var(--gold-dim); border-radius: 14px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
+/* The box only takes focus so the step is read out; its buttons carry the visible focus ring. */
+.tour-box:focus, .tour-box:focus-visible { outline: none; }
+.tour-box.dock { left: 0; right: 0; bottom: 0; width: auto; border-radius: 16px 16px 0 0;
+  padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+.tour-n { margin: 0 0 4px; font-size: var(--fs-cap); color: var(--dusk); font-variant-numeric: tabular-nums; }
+.tour-h { font-size: 1.12rem; line-height: 1.2; margin: 0 0 6px; text-wrap: balance; }
+.tour-t { margin: 0 0 12px; color: var(--haze); font-size: 0.95rem; line-height: 1.5; }
+.tour-b { display: flex; align-items: center; gap: 8px; }
+.tour-b .btn { min-height: 44px; padding: 0 16px; }
+.tour-b .btn.primary { padding: 0 16px; font-size: 0.95rem; min-width: 84px; }
+.tour-b .btn:disabled { opacity: 0.45; cursor: default; }
+.tour-skip { margin-right: auto; min-height: 44px; padding: 0 6px; background: none; border: 0; color: var(--haze);
+  font: 500 0.92rem var(--body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.tour-skip:hover { color: var(--bone); }
+@media (prefers-reduced-motion: no-preference) {
+  .tour-box { transition: top var(--t-mid) var(--ease), left var(--t-mid) var(--ease); }
+  .tour-box.dock { transition: none; }
+}
+:root[data-theme="light"] .tour-spot { box-shadow: 0 0 0 200vmax rgba(13, 12, 10, 0.5); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .tour-spot { box-shadow: 0 0 0 200vmax rgba(13, 12, 10, 0.5); } }

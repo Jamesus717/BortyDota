@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DotaWPA Lab</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">Δ</span>
+      <div>
+        <h1>DotaWPA Lab</h1>
+        <p class="sub">Local test bench · win probability added</p>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="pipeline" aria-selected="true">Pipeline</button>
+      <button role="tab" data-tab="model">Model</button>
+      <button role="tab" data-tab="items">Items</button>
+    </nav>
+    <button class="theme" id="theme" title="Switch light / dark">◐</button>
+  </header>
+
+  <main>
+    <!-- PIPELINE -->
+    <section id="tab-pipeline" class="tab active">
+      <div class="tiles" id="tiles"></div>
+
+      <div class="grid two">
+        <div class="card">
+          <h2>Run the pipeline</h2>
+          <p class="hint">Runs the pipeline scripts exactly as the README does. One step at a time.</p>
+
+          <h3>1 · Data + win % model</h3>
+          <div class="steps">
+            <div class="step" data-step="pull">
+              <div class="step-head"><span class="dot" data-art="matches"></span><b>Pull matches</b><span class="when" data-art="matches"></span></div>
+              <div class="opts">
+                <label title="Total accepted matches wanted. Re-run the same number to carry on.">Target matches <input type="number" name="matches" value="5000" min="1"></label>
+                <label title="Average rank floor. 62 = Ancient 2, about 4,000 MMR.">Min rank <input type="number" name="min_rank" value="62" min="10" max="80"></label>
+                <label title="Free tier max 60. With an API key, up to 3000.">Calls/min <input type="number" name="per_minute" value="55" min="1"></label>
+                <label>Workers <input type="number" name="workers" value="4" min="1" max="32"></label>
+                <label>Min age (min) <input type="number" name="min_age" value="120" min="0"></label>
+                <label title="Optional cap on calls this run. Empty = no cap (free tier still stops at the daily limit).">Call cap <input type="number" name="budget" value="" min="1" placeholder="none"></label>
+              </div>
+              <button class="run">Run</button>
+            </div>
+            <div class="step" data-step="snapshots">
+              <div class="step-head"><span class="dot" data-art="snapshots"></span><b>Build snapshots</b><span class="when" data-art="snapshots"></span></div>
+              <button class="run">Run</button>
+            </div>
+            <div class="step" data-step="train">
+              <div class="step-head"><span class="dot" data-art="model"></span><b>Train model</b><span class="when" data-art="model"></span></div>
+              <div class="opts"><label>Trees <input type="number" name="trees" value="300" min="10"></label></div>
+              <button class="run">Run</button>
+            </div>
+            <div class="step" data-step="audit_model">
+              <div class="step-head"><span class="dot" data-art="model_audit"></span><b>Audit model</b><span class="when" data-art="model_audit"></span></div>
+              <div class="opts"><label>Shuffle repeats <input type="number" name="shuffle_repeats" value="3" min="1"></label></div>
+              <button class="run">Run</button>
+            </div>
+          </div>
+          <button class="run-all" data-seq="model_all">Run snapshots → train → audit</button>
+
+          <h3>2 · Item WPA</h3>
+          <div class="steps">
+            <div class="step" data-step="extract">
+              <div class="step-head"><span class="dot" data-art="actions"></span><b>Extract item buys</b><span class="when" data-art="actions"></span></div>
+              <button class="run">Run</button>
+            </div>
+            <div class="step" data-step="train_wpa">
+              <div class="step-head"><span class="dot" data-art="wpa_model"></span><b>Train action-blind model</b><span class="when" data-art="wpa_model"></span></div>
+              <div class="opts"><label>Trees <input type="number" name="trees" value="300" min="10"></label></div>
+              <button class="run">Run</button>
+            </div>
+            <div class="step" data-step="crossfit">
+              <div class="step-head"><span class="dot" data-art="crossfit"></span><b>Score ΔW (cross-fit, all matches)</b><span class="when" data-art="crossfit"></span></div>
+              <div class="opts">
+                <label>Folds <input type="number" name="folds" value="5" min="2" max="20"></label>
+                <label>Trees <input type="number" name="trees" value="300" min="10"></label>
+              </div>
+              <button class="run">Run</button>
+            </div>
+            <div class="step" data-step="score">
+              <div class="step-head"><span class="dot" data-art="scored"></span><b>Score ΔW (test split only)</b><span class="when" data-art="scored"></span></div>
+              <div class="opts"><label>Split <select name="split"><option>test</option><option>calibration</option><option>train</option><option>all</option></select></label></div>
+              <button class="run">Run</button>
+            </div>
+            <div class="step" data-step="aggregate">
+              <div class="step-head"><span class="dot" data-art="results"></span><b>Aggregate results</b><span class="when" data-art="results"></span></div>
+              <div class="opts">
+                <label>Min buys <input type="number" name="min_actions" value="100" min="1"></label>
+                <label>Bootstrap <input type="number" name="bootstrap" value="500" min="10"></label>
+              </div>
+              <button class="run">Run</button>
+            </div>
+            <div class="step" data-step="audit_wpa">
+              <div class="step-head"><span class="dot" data-art="wpa_audit"></span><b>Audit WPA</b><span class="when" data-art="wpa_audit"></span></div>
+              <div class="opts"><label>Shuffles <input type="number" name="shuffle_repetitions" value="100" min="1"></label></div>
+              <button class="run">Run</button>
+            </div>
+          </div>
+          <button class="run-all" data-seq="wpa_all">Run all WPA steps (extract → train → cross-fit → aggregate → audit)</button>
+        </div>
+
+        <div class="col">
+          <div class="card log-card">
+            <div class="log-head">
+              <h2>Output</h2>
+              <span id="job-status" class="pill">idle</span>
+              <button id="stop" class="ghost" disabled>Stop</button>
+            </div>
+            <div class="bar"><div id="job-bar"></div></div>
+            <pre id="log" aria-live="polite">Nothing running. Pick a step on the left.</pre>
+          </div>
+          <div class="card">
+            <h2>Why matches get rejected</h2>
+            <p class="hint">Every match the puller downloaded, by outcome. Rejected ones cost an API call for nothing.</p>
+            <div class="chart-box short"><canvas id="chart-reasons"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODEL -->
+    <section id="tab-model" class="tab">
+      <div class="toolbar">
+        <label>Model file
+          <select id="model-file"><option value="metrics">Win % model</option><option value="wpa_metrics">Action-blind (WPA) model</option><option value="crossfit_metrics">Cross-fit (all matches)</option></select>
+        </label>
+        <label>Variant <select id="model-variant"></select></label>
+        <label class="check"><input type="checkbox" id="balanced" checked> Match-balanced</label>
+      </div>
+      <div class="tiles" id="model-tiles"></div>
+      <div class="grid two">
+        <div class="card">
+          <h2>Accuracy by game minute</h2>
+          <p class="hint">Early minutes are hard to call. Late ones are easy. A flat line here would be suspicious.</p>
+          <div class="chart-box"><canvas id="chart-acc"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>Log loss by game minute</h2>
+          <p class="hint">Lower is better. Punishes confident wrong calls.</p>
+          <div class="chart-box"><canvas id="chart-logloss"></canvas></div>
+        </div>
+      </div>
+      <div class="grid two">
+        <div class="card">
+          <h2>Model comparison</h2>
+          <p class="hint">Test-set scores. Range in brackets = 95% bootstrap interval over matches.</p>
+          <div class="table-wrap"><table id="model-table"></table></div>
+        </div>
+        <div class="card">
+          <h2>Leakage audit</h2>
+          <p class="hint">Run "Audit model" to refresh. All green = safe to trust the numbers above.</p>
+          <ul class="checks" id="audit-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ITEMS -->
+    <section id="tab-items" class="tab">
+      <div class="toolbar">
+        <label>Hero <select id="hero"></select></label>
+        <label>Show <select id="top-n"><option value="15">Top + bottom 15</option><option value="1000">All items</option></select></label>
+        <label class="check"><input type="checkbox" id="supported-only"> Enough buys only</label>
+        <span class="hint" id="items-meta"></span>
+      </div>
+      <div class="grid two">
+        <div class="card tall">
+          <h2>Items ranked by ΔW</h2>
+          <p class="hint">Average change in the buyer's win chance while holding the item. Line = 95% range.</p>
+          <div class="chart-box tall"><canvas id="chart-dw"></canvas></div>
+        </div>
+        <div class="col">
+          <div class="card">
+            <h2>Win rate vs ΔW</h2>
+            <p class="hint">Why win rate lies: items far right but low down are bought by teams already winning.</p>
+            <div class="chart-box"><canvas id="chart-scatter"></canvas></div>
+          </div>
+          <div class="card">
+            <h2>Is the model honest?</h2>
+            <p class="hint">Predicted win % at purchase vs how often those teams really won. On the diagonal = calibrated.</p>
+            <div class="chart-box"><canvas id="chart-calib"></canvas></div>
+          </div>
+        </div>
+      </div>
+      <div class="grid two">
+        <div class="card">
+          <h2>Spread of ΔW per buy</h2>
+          <p class="hint">Every scored first-item purchase. Most sit near zero; items shift the game a little.</p>
+          <div class="chart-box"><canvas id="chart-hist"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>When it's bought</h2>
+          <p class="hint">ΔW by purchase time and by how the game was going. Click an item bar to pick it.</p>
+          <div class="toolbar inline"><label>Item <select id="ctx-item"></select></label></div>
+          <div class="chart-box"><canvas id="chart-ctx"></canvas></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Table</h2>
+        <div class="table-wrap"><table id="items-table"></table></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

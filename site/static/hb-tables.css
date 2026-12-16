@@ -1,0 +1,152 @@
+/* 7.42a hero page: in-depth Build tables (site/herobuild/tables.py). Tokens come from site.css.
+   House rules: no gradients, no hover lifts, AA contrast, colour never the only signal.
+   Every width here is fluid or sits inside its own overflow container, so the page never scrolls sideways. */
+.hbt-sec { padding: 28px 0; }
+.hbt-sec + .hbt-sec { border-top: 1px solid var(--line); }
+.hbt-sec h2 { margin-bottom: 8px; }
+.hbt-h3 { font-size: 1rem; margin: 22px 0 8px; color: var(--bone); }
+.hbt-intro { max-width: 68ch; margin: 0 0 14px; }
+.hbt-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
+.hbt-two > div { min-width: 0; }
+
+/* tables */
+.hbt-wrap { overflow-x: auto; max-width: 100%; }
+.hbt { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.hbt th, .hbt td { text-align: left; padding: 10px 10px; vertical-align: middle; border-bottom: 1px solid var(--line); }
+.hbt thead th { font-size: 0.8rem; font-weight: 500; color: var(--dusk); padding-bottom: 8px; white-space: nowrap; }
+.hbt tbody th { font-weight: 400; color: var(--bone); }
+.hbt .r, .hbt td.col-n, .hbt td.col-wr, .hbt td.col-share, .hbt td.col-min, .hbt td.col-dwend { text-align: right; }
+.hbt td.col-dw { white-space: nowrap; }
+.hbt tbody tr:last-child > * { border-bottom: 0; }
+.hbt .plain, .hbt .total { color: var(--bone); font-weight: 600; }
+.hbt .total { font-size: 1.15rem; }
+.hbt .name { color: var(--bone); font-weight: 600; text-decoration: none; }
+.hbt th .name { padding: 0; min-width: 0; display: inline; }
+.hbt a.name { text-decoration: underline; text-decoration-color: var(--fog); }
+.hbt a.name:hover { color: var(--gold-text); }
+.hbt-item { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.hbt-item > div { min-width: 0; }
+.hbt-item .toofew { display: block; }
+/* All items is the widest table (7 columns): with nowrap headers it hit its minimum width beside the sidebar and
+   long one-word names ("Perseverance") ran under the ΔW chip. Let headers wrap and keep each name's longest word.
+   The icon's max-width: 100% made it count as 0px when the table sized the column, so it is pinned at full size. */
+@media (min-width: 601px) {
+  .hbt.all thead th { white-space: normal; vertical-align: bottom; }
+  .hbt.all .col-item .hbt-item > div { min-width: min-content; }
+  .hbt.all .col-item .iicon { max-width: none; flex-shrink: 0; }
+}
+.hbt tr.thin { opacity: 0.62; }
+
+/* paths */
+.hbt .psteps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.hbt .pstep { display: grid; justify-items: start; gap: 2px; min-width: 0; }
+.hbt .pstep .sname { font-size: 0.8rem; color: var(--haze); max-width: 11ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hbt .parr { color: var(--dusk); font-size: 1.3rem; padding: 0 2px; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.badge { font-size: 0.75rem; font-weight: 600; padding: 1px 8px; border-radius: 6px; white-space: nowrap; border: 1px solid var(--gold-dim); color: var(--gold-text); background: var(--slate); }
+.hbt tr.best > * { background: var(--slate); }
+
+/* situational mini-bars (zero line in the middle) */
+.ctxs { display: flex; gap: 14px; }
+.ctx { display: grid; grid-template-columns: auto; gap: 2px; width: 74px; font-size: 0.8rem; }
+.ctx .cl { color: var(--dusk); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.ctx .cbar { position: relative; height: 8px; background: var(--slate-2); border-radius: 2px; }
+.ctx .cbar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--haze); }
+.ctx .cbar i { position: absolute; top: 0; bottom: 0; background: var(--fog); }
+.ctx .cbar i.pos { left: 50%; } .ctx .cbar i.neg { right: 50%; }
+.ctx.v-helps .cbar i { background: var(--arcane); } .ctx.v-hurts .cbar i { background: var(--ember); }
+.ctx.v-thin .cbar i { background: transparent; border: 1px dashed var(--dusk); }
+.ctx b { font-weight: 600; white-space: nowrap; }
+.ctx b [aria-hidden] { margin-right: 3px; }
+.ctx.v-helps b { color: var(--helps-text); } .ctx.v-hurts b { color: var(--hurts-text); } .ctx.v-thin b { color: var(--dusk); }
+.vs { display: inline-flex; gap: 4px; }
+.hicon { display: inline-block; border-radius: 4px; background: var(--slate-2); width: 44px; height: 25px; object-fit: cover; }
+.hicon.thin { opacity: 0.55; outline: 1px dashed var(--haze); outline-offset: -1px; }  /* vs entry under 100 buys */
+.hicon.none { display: inline-grid; place-items: center; color: var(--haze); font-size: 0.7rem; }
+
+/* starting items */
+.sicons { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.si { position: relative; display: inline-block; }
+.si .times { position: absolute; right: 2px; bottom: 2px; font-size: 0.75rem; font-weight: 600; padding: 0 4px; border-radius: 4px; background: var(--abyss); color: var(--bone); }
+
+/* skill orders */
+.lvs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 4px; }
+.lv { display: grid; justify-items: center; gap: 1px; }
+.lvn { font-size: 0.7rem; color: var(--haze); }
+
+/* per-level grid: its own scroll container, solid fills */
+.hbt-grid { overflow-x: auto; max-width: 100%; border: 1px solid var(--line); border-radius: 10px; }
+.hbt-lvgrid { border-collapse: separate; border-spacing: 2px; width: 100%; min-width: 760px; font-size: 0.8rem; }
+.hbt-lvgrid th, .hbt-lvgrid td { border: 0; padding: 0; text-align: center; height: 30px; }
+.hbt-lvgrid thead th { color: var(--dusk); font-weight: 500; height: 24px; }
+.hbt-lvgrid thead th.tl { color: var(--gold-text); }
+.hbt-lvgrid th.gl { position: sticky; left: 0; z-index: 1; background: var(--abyss); text-align: left; padding: 0 8px 0 4px; min-width: 150px; white-space: nowrap; }
+.hbt-lvgrid th.gl .aicon { margin-right: 6px; }
+.hbt-lvgrid td.g { border-radius: 3px; color: var(--bone); font-weight: 600; }
+.hbt-lvgrid td.s0 { background: var(--slate); color: var(--dusk); font-weight: 400; }
+.hbt-lvgrid td.s1 { background: color-mix(in srgb, var(--arcane) 14%, var(--slate)); }
+.hbt-lvgrid td.s2 { background: color-mix(in srgb, var(--arcane) 26%, var(--slate)); }
+.hbt-lvgrid td.s3 { background: color-mix(in srgb, var(--arcane) 38%, var(--slate)); }
+.hbt-lvgrid td.s4 { background: color-mix(in srgb, var(--arcane) 52%, var(--slate)); }
+.hbt-lvgrid td.s5 { background: color-mix(in srgb, var(--arcane) 66%, var(--slate)); }
+.hbt-grid:focus-visible { outline-offset: 2px; }
+
+/* talents: left | level | right, like the game tree */
+.talents { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tier { display: grid; grid-template-columns: minmax(0, 1fr) 52px minmax(0, 1fr); gap: 10px; align-items: stretch; }
+.tlevel { display: grid; place-items: center; border-radius: 50%; width: 48px; height: 48px; align-self: center; border: 1px solid var(--gold-dim); color: var(--gold-text); font-weight: 600; background: var(--slate); }
+.topt { background: var(--slate); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.topt.empty { visibility: hidden; }
+.topt.l { text-align: right; } .topt.l .tshare { flex-direction: row-reverse; } .topt.l .tmeta { justify-content: flex-end; }
+.tname { font-size: 0.9rem; font-weight: 500; overflow-wrap: anywhere; }
+.tshare { display: flex; align-items: center; gap: 8px; }
+.tshare .tbar { flex: 1; height: 8px; background: var(--slate-2); border-radius: 2px; position: relative; overflow: hidden; }
+.tshare .tbar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--arcane); }
+.tshare .num { font-weight: 600; font-size: 0.9rem; min-width: 3ch; }
+.tmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.soon { font-size: 0.8rem; }
+.maxo { margin: 0; padding-left: 20px; display: grid; gap: 2px; }
+
+/* collapsible big tables */
+.hbt-more { border: 1px solid var(--line); border-radius: 12px; padding: 0 12px 8px; }
+.hbt-more > summary { cursor: pointer; padding: 12px 0; font-weight: 600; min-height: 44px; }
+.hbt-more > summary:hover { color: var(--gold-text); }
+.hbt-more .hbt-h3:first-of-type { margin-top: 4px; }
+
+/* phones: rows become stacked cards; nothing is wider than the screen */
+@media (max-width: 600px) {
+  .hbt-two { grid-template-columns: minmax(0, 1fr); }
+  .hbt-wrap { overflow: visible; }
+  .hbt, .hbt tbody { display: block; }
+  .hbt thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .hbt tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px; margin-bottom: 8px; background: var(--slate); border: 1px solid var(--line); border-radius: 10px; }
+  .hbt tr.best { border-color: var(--gold-dim); }
+  .hbt tbody th, .hbt tbody td { display: flex; align-items: baseline; gap: 6px; padding: 0; border: 0; background: none !important; text-align: left !important; }
+  .hbt tbody th.col-item, .hbt tbody th.col-path { flex: 1 1 100%; }
+  .hbt tbody td::before { content: attr(data-label); color: var(--dusk); font-size: 0.75rem; }
+  .hbt td.col-ctx { flex: 1 1 100%; }
+  .hbt td.col-ctx::before, .hbt td.col-vs::before { display: none; }
+  .hbt td.col-vs:has(> .sub) { display: none !important; }
+  .hbt td.col-wr { margin-left: auto; }
+  .hbt tr.thin { opacity: 0.7; }
+  .ctxs { gap: 10px; width: 100%; }
+  .ctx { width: auto; flex: 1 1 0; min-width: 0; }
+  .hbt .pstep .sname { max-width: 9ch; }
+  .tier { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .tlevel { width: auto; height: auto; border-radius: 8px; padding: 2px 10px; justify-self: start; grid-row: 1; }
+  .tlevel::before { content: "Level"; margin-right: 6px; font-weight: 400; font-size: 0.8rem; }
+  .tlevel .sr { display: none; }
+  .topt.l { text-align: left; grid-row: 2; } .topt.r { grid-row: 3; }
+  .topt.l .tshare { flex-direction: row; } .topt.l .tmeta { justify-content: flex-start; }
+  .topt.empty { display: none; }
+  .hbt-lvgrid th.gl { min-width: 44px; padding: 0 4px; }
+  .hbt-lvgrid .gname { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .hbt-lvgrid th.gl .aicon { margin-right: 0; }
+}
+
+/* v1.2 skill markers in the orders table and the level grid */
+.lvs { flex-wrap: wrap; }
+.lv.lvtier { border: 1px solid var(--gold-dim); border-radius: 8px; padding: 2px 4px; }
+.lvtag { font-size: 0.68rem; line-height: 1.15; color: var(--bone); max-width: 80px; text-align: center; overflow-wrap: anywhere; }
+.hbt.tlevels b.num { color: var(--bone); font-weight: 700; }
+.hbt-lvgrid th.gl .hbchip { width: 28px; min-width: 28px; height: 28px; font-size: 0.75rem; margin-right: 6px; vertical-align: middle; }

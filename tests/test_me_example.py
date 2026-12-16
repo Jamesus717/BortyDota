@@ -1,0 +1,25 @@
+"""Signed-out /me/: an example of the games report (made-up, tagged), only while the report is live."""
+
+import build_site as bs
+
+
+def test_signed_out_example_is_tagged_made_up(monkeypatch):
+    monkeypatch.setattr(bs, "GAMES_REPORT_LIVE", True)
+    html = bs.me_example()
+    assert "Example with made-up numbers" in html and "Example with made-up games" in html
+    assert "Free: your latest game." in html   # the free vs founder limit in words
+
+
+def test_no_example_while_the_report_is_down(monkeypatch):
+    monkeypatch.setattr(bs, "GAMES_REPORT_LIVE", False)
+    assert bs.me_example() == ""
+
+
+def test_example_sits_in_the_signed_out_panel_only(tmp_path, monkeypatch):
+    monkeypatch.setattr(bs, "OUT", tmp_path)
+    monkeypatch.setattr(bs, "GAMES_REPORT_LIVE", True)
+    bs.build_me()
+    page = (tmp_path / "me" / "index.html").read_text(encoding="utf-8")
+    out = page.split('data-me-state="out"', 1)[1].split('data-me-state="in"', 1)[0]
+    assert 'class="me-eg"' in out and page.count('class="me-eg"') == 1
+    assert "/assets/gopremium.css" in page

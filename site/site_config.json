@@ -1,0 +1,44 @@
+{
+  "name": "BortyDota",
+  "short_name": "BortyDota",
+  "former_name": "SecretStats",
+  "tagline": "Dota 2 items ranked by the win chance they add, not win rate",
+  "brand_spaced": "Borty Dota",
+  "slogan": "The right item. The right moment.",
+  "intro": {
+    "enabled": true,
+    "signature": "Borty Gaming"
+  },
+  "sponsor": {
+    "enabled": true,
+    "name": "SecretLeague",
+    "url": "https://secretshopdota.co.uk/",
+    "logo": "/assets/secretleague.png"
+  },
+  "base_url": "https://secretstats.co.uk",
+  "next_base_url": "https://bortydota.com",
+  "legacy_domain": "secretstats.co.uk",
+  "old_hosts": [
+    "dotawpa.pages.dev"
+  ],
+  "ads_enabled": false,
+  "show_ad_placeholders": false,
+  "premium": {
+    "enabled": true,
+    "price": "£3–5",
+    "pitch": "Unlimited counter builds and your full games report, with no ads, ever.",
+    "free_draft_uses_per_day": 3
+  },
+  "note": "name is the brand every page shows (titles, og:site_name, header wordmark, footer, share cards, guide files); short_name is the web manifest label; former_name goes in the home page's WebSite JSON-LD alternateName so old-name searches still match; site/brand.py and functions/_lib/brand.ts read these. BortyDota since 2026-12-16 (the private ops notes). next_base_url is the planned new address: NOT live, nothing reads it for canonicals; at go-live base_url becomes it and legacy_domain (+ www.) joins old_hosts, so the middleware 301s the old domain path for path. sponsor: the sidebar sponsor badge (enabled=false hides it). base_url is the one place the site's address lives (canonical, sitemap, OG tags, robots.txt): a domain move is a one-line change here. functions/_middleware.ts reads it too: old_hosts and www.<base host> get a 301 to base_url (GET/HEAD pages only, never /api/ or /auth/), while branch previews (*.dotawpa.pages.dev) and localhost are served as they are. DOTAWPA_BASE_URL overrides base_url for a build (not for the redirect). Steam sign-in needs no change on a domain move: it returns to whatever host served the request. founders.payment_url is the payment link (empty = the button says payment opens soon); founders.manage_url is the Stripe customer portal login (empty = no manage link). founders.publishable_key is Stripe's pk_ key, public by design (empty = the founder button goes to the payment link; set = the payment form opens on our own page, which also needs the STRIPE_SECRET_KEY secret in Cloudflare). Never put a secret or restricted key in this file. cf_analytics_token: the Cloudflare Web Analytics site token (empty = no beacon). contact_email: shown on /privacy/ (empty = a 'being added' line). games_report_live: false points the home page's main button at the free counter build while the /me/ games report is down; true brings back 'Sign in with Steam to grade your games'. brand_spaced: the brand with a space where that reads better (the first-visit intro says 'Welcome to <brand_spaced>'); slogan: the brand line under it (docs/design/intro-concepts.md). intro.enabled=false turns the first-visit intro and its tour offer off (the Site tour button still opens the tour); intro.signature is the small line under the slogan (empty = none). ads_enabled stays false until an ad network is approved; show_ad_placeholders=true shows the reserved slots for previewing layouts.",
+  "games_report_live": true,
+  "cf_analytics_token": "",
+  "contact_email": "",
+  "founders": {
+    "enabled": true,
+    "price": "£2/mo",
+    "limit": 50,
+    "payment_url": "",
+    "publishable_key": "",
+    "manage_url": ""
+  }
+}

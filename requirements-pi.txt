@@ -1,0 +1,5 @@
+# The Pi collector only: collect_matches, pull_until, pull_health, gzip_stratz_raw.
+# The model and site rebuilds stay on the PC (requirements.txt), so no pandas or LightGBM here:
+# quick to install and small enough for a 1 GB Raspberry Pi 3. Works on Python 3.11 (Bookworm) and 3.13 (Trixie).
+requests
+python-dotenv>=1.0

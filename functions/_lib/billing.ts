@@ -1,0 +1,95 @@
+// Stripe REST calls for the founder membership (no SDK: fetch only, so it runs in Pages Functions and in vitest).
+// Never log the key, request headers or Stripe's free-text messages: only the HTTP status, error type and code.
+import site from "../../site/site_config.json";
+import { json, notConfigured, type Env } from "./env";
+import { COOKIE, getCookie, readSession } from "./session";
+import { PAID_STATUSES } from "./stripe";
+
+export const API = "https://api.stripe.com/v1";
+export const STRIPE_VERSION = "2026-11-18.endive";   // the same release train as js.stripe.com/endive/stripe.js
+export const FOUNDER_PRICE = "price_1UkuD6J7i6CeYCAT5Jq3drGX";   // the price on the founders payment link (an ID, not a secret)
+// Prices no longer sold that founders still pay on: their subscriptions stay founder memberships.
+export const OLD_FOUNDER_PRICES = ["price_1Uhx0DJ7i6CeYCATWWyH0Rs3"];
+export const FOUNDER_LIMIT: number = site.founders.limit;
+
+export const founderPrice = (env: Env) => env.STRIPE_FOUNDER_PRICE_ID || FOUNDER_PRICE;
+
+export class StripeError extends Error {
+  constructor(public status: number, public type: string, public code: string, public param: string) {
+    super(`stripe ${status} ${type} ${code}`.trim());
+  }
+}
+
+export async function stripeApi<T>(env: Env, method: "GET" | "POST", path: string, params: Record<string, string> = {}): Promise<T> {
+  const form = new URLSearchParams(params).toString();
+  const headers: Record<string, string> = { authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "stripe-version": STRIPE_VERSION };
+  if (method === "POST") headers["content-type"] = "application/x-www-form-urlencoded";
+  const r = await fetch(`${API}${path}${method === "GET" && form ? `?${form}` : ""}`,
+    { method, headers, body: method === "POST" ? form : undefined });
+  const body = (await r.json().catch(() => null)) as (T & { error?: { type?: string; code?: string; param?: string } }) | null;
+  if (!r.ok || !body) {
+    throw new StripeError(r.status, body?.error?.type ?? "", body?.error?.code ?? "", body?.error?.param ?? "");
+  }
+  return body;
+}
+
+export function logStripeError(what: string, err: unknown): void {
+  console.error(`stripe: ${what} failed:`, err instanceof StripeError ? `${err.message} ${err.param}`.trim() : "network or unexpected error");
+}
+
+export type Member = { steamId: string; plan: string; customer: string | null };
+
+/** The signed-in member (the Steam ID comes from the session cookie only, never from the browser's input),
+    or the response to send instead: 500 not set up, 503 no Stripe key, 401 signed out. */
+export async function requireMember(request: Request, env: Env): Promise<Member | Response> {
+  const bad = notConfigured(env);
+  if (bad) return bad;
+  if (!env.STRIPE_SECRET_KEY) return json({ error: "payments not configured" }, 503);
+  const steamId = await readSession(env.SESSION_SECRET, getCookie(request, COOKIE));
+  const row = steamId
+    ? await env.DB.prepare("SELECT plan, stripe_customer_id FROM users WHERE steam_id = ?1")
+      .bind(steamId).first<{ plan: string; stripe_customer_id: string | null }>()
+    : null;
+  if (!steamId || !row) return json({ error: "signed out" }, 401);
+  return { steamId, plan: row.plan, customer: row.stripe_customer_id };
+}
+
+export type Subscription = {
+  id: string;
+  status: string;
+  cancel_at: number | null;
+  cancel_at_period_end: boolean;
+  items: { data: { price: { id: string }; current_period_end?: number }[] };
+};
+
+/** This customer's founder subscriptions that are still running (ended ones aren't listed). */
+export async function founderSubs(env: Env, customer: string): Promise<Subscription[]> {
+  let list: { data: Subscription[] };
+  try {
+    list = await stripeApi<{ data: Subscription[] }>(env, "GET", "/subscriptions", { customer, limit: "20" });
+  } catch (err) {
+    if (err instanceof StripeError && err.code === "resource_missing") return [];   // a customer Stripe no longer has
+    throw err;
+  }
+  const prices = new Set([founderPrice(env), ...OLD_FOUNDER_PRICES]);
+  return list.data.filter(s => PAID_STATUSES.has(s.status) && s.items.data.some(i => prices.has(i.price.id)));
+}
+
+/** Scheduled to end? The portal sets cancel_at (flexible billing), our button sets cancel_at_period_end. */
+export const isCancelling = (s: Subscription) => s.cancel_at_period_end || s.cancel_at != null;
+
+const periodEnd = (s: Subscription) => s.items.data[0]?.current_period_end ?? null;
+
+/** What /me/ shows. With more than one running subscription, "cancelling" means all of them are. */
+export function summary(subs: Subscription[]) {
+  if (!subs.length) return { member: false as const };
+  const running = subs.filter(s => !isCancelling(s));
+  const dates = (running.length ? running.map(periodEnd) : subs.map(s => s.cancel_at ?? periodEnd(s)))
+    .filter((t): t is number => t != null);
+  return {
+    member: true as const,
+    cancelling: !running.length,
+    until: running.length || !dates.length ? null : Math.max(...dates),     // access ends (unix seconds)
+    renews: running.length && dates.length ? Math.min(...dates) : null,     // next payment
+  };
+}
