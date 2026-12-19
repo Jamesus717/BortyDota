@@ -193,7 +193,9 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     const ol = el("ol", "recs");
     ol.start = start;
     rows.forEach((r, i) => {
-      const it = D.items[r.key], li = el("li", "rec"), [level, label] = confidence(r.n);
+      const it = D.items[r.key];
+      if (!it) return;   // rec key missing from the item table: skip it rather than stop the list
+      const li = el("li", "rec"), [level, label] = confidence(r.n);
       const img = el("img");
       img.src = it[1]; img.alt = ""; img.width = 44; img.height = 32; img.loading = "lazy";
       const name = el("div", "rn"), top = el("span", "rnm");
