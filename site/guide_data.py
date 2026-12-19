@@ -153,7 +153,7 @@ def how_section() -> str:
             f'<p>Every hero page has a <b>Get this build in Dota 2</b> button. It downloads an in-game guide file '
             f'(<code>.build</code>), the same kind the game\'s own guide editor saves, so our build shows in the shop\'s '
             f'guide panel. Nothing runs during your match: it\'s a list of items.</p>'
-            f'{install_steps(f"{brand.NAME} <hero> <role>")}'
+            f'{install_steps(f"{brand.NAME} Juggernaut all roles")}'
             f'<p>Items are picked by ΔW: the starting set with the best lane ΔW (100+ games), early items with ΔW of 0 or more, '
             f'the core order with the best average ΔW (300+ games), the best boots and the hero\'s situational items. '
             f'Hover an item in game to see its ΔW, usual minute and number of buys.</p>'
