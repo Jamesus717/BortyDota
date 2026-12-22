@@ -514,6 +514,9 @@ h2 .newbadge { margin: 0 6px 0 0; }
   html.js .side-panel { display: none; }
   html.js .side.open .side-panel { display: flex; }
   html:not(.js) .menu { display: none; }
+  /* Without JS the menu is always open: let it scroll away, or it covers the whole page. */
+  html:not(.js) .side { position: static; }
+  html:not(.js) .side-panel { max-height: none; }
   .page { margin-left: 0; }
 }
 
