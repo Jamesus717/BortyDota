@@ -3,7 +3,11 @@ calls, nothing written to data/."""
 
 from __future__ import annotations
 
+import json
+import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import run_daily
@@ -53,3 +57,56 @@ def test_workflow_is_manual_only_pinned_and_read_only():
         assert re.search(r"@[0-9a-f]{40}$", ref), f"{ref} is not pinned to a SHA"
     assert "--keyed" not in text and "secrets." not in text
     assert "path: site/dist" in text
+
+
+def _sandbox(tmp_path, monkeypatch, matches):
+    """main() on a temp folder: no steps run, nothing under the real data/ is touched."""
+    monkeypatch.setattr(run_daily, "ROOT", tmp_path)
+    monkeypatch.setattr(run_daily, "DATA_DIR", tmp_path / "data")
+    monkeypatch.setattr(run_daily, "LOGS", tmp_path / "logs")
+    monkeypatch.setattr(run_daily, "LOCK", tmp_path / "pipeline.lock")
+    monkeypatch.setattr(run_daily, "accepted_count", lambda: matches)
+    ran = []
+    monkeypatch.setattr(run_daily, "run", lambda step, *_: ran.append(step))
+    return ran
+
+
+def _last_run(tmp_path):
+    return json.loads((tmp_path / "logs" / "runs.jsonl").read_text().splitlines()[-1])
+
+
+def test_failed_item_audit_is_not_ok(tmp_path, monkeypatch, capsys):
+    _sandbox(tmp_path, monkeypatch, 10)
+    (tmp_path / "data" / "wpa").mkdir(parents=True)
+    (tmp_path / "data" / "wpa" / "audit.json").write_text('{"passes": false}')
+    assert run_daily.main(["--no-pull"]) == 1
+    assert "item audit FAILED" in capsys.readouterr().out
+    summary = _last_run(tmp_path)
+    assert summary["ok"] is False and summary["audit_passed"] is False
+
+
+def test_at_target_says_nothing_was_pulled(tmp_path, monkeypatch, capsys):
+    ran = _sandbox(tmp_path, monkeypatch, run_daily.CONFIG["target_matches"])
+    assert run_daily.main([]) == 0 and ran == []
+    out = capsys.readouterr().out
+    assert "already at the target" in out and "--force-build rebuilds" in out
+    assert "already at the target" in _last_run(tmp_path)["note"]
+
+
+def test_lock_of_a_dead_process_is_taken_over_and_a_live_one_is_kept(tmp_path, monkeypatch, capsys):
+    _sandbox(tmp_path, monkeypatch, 0)
+    dead = subprocess.Popen([sys.executable, "-c", "pass"])
+    dead.wait()
+    run_daily.LOCK.write_text(str(dead.pid))
+    assert run_daily.main(["--pull-only", "--no-pull"]) == 0
+    assert "taking over" in capsys.readouterr().out and not run_daily.LOCK.exists()
+
+    live = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        run_daily.LOCK.write_text(str(live.pid))
+        os.utime(run_daily.LOCK, (0, 0))  # age alone does not free a live process's lock
+        assert run_daily.main(["--pull-only", "--no-pull"]) == 1
+        assert live.poll() is None and run_daily.LOCK.read_text() == str(live.pid)
+    finally:
+        live.kill()
+        live.wait()

@@ -37,6 +37,53 @@ def accepted_count() -> int:
     return len(accepted_ids(DATA_DIR / "match_manifest.jsonl", min_avg_rank_tier()))
 
 
+def pid_alive(pid: int) -> bool:
+    """True unless the process is certainly gone. Only asks: nothing is signalled or stopped."""
+    if os.name == "nt":  # os.kill(pid, 0) is not a probe on Windows
+        import ctypes  # noqa: PLC0415
+        from ctypes import wintypes  # noqa: PLC0415
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.OpenProcess.restype = wintypes.HANDLE
+        k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        k32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        k32.CloseHandle.argtypes = [wintypes.HANDLE]
+        handle = k32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return ctypes.get_last_error() != 87  # invalid parameter: no such process
+        code = wintypes.DWORD()
+        try:
+            return not k32.GetExitCodeProcess(handle, ctypes.byref(code)) or code.value == 259
+        finally:
+            k32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        pass
+    return True
+
+
+def lock_is_held() -> bool:
+    """Whether another run owns LOCK. Without a readable process id, it does for 12 h."""
+    if not LOCK.exists():
+        return False
+    try:
+        pid = int(LOCK.read_text().strip())
+    except ValueError:
+        pid = 0
+    if not 0 < pid < 2**31:
+        if time.time() - LOCK.stat().st_mtime >= 12 * 3600:
+            return False
+        print(f"Another run holds {LOCK} (started under 12 h ago). Not starting.")
+        return True
+    if pid_alive(pid):
+        print(f"Another run (process {pid}) holds {LOCK}. Not starting.")
+        return True
+    print(f"Process {pid} is no longer running; taking over {LOCK}.")
+    return False
+
+
 def run(step: str, args: list[str], log) -> None:
     started = time.time()
     log.write(f"\n=== {datetime.now():%H:%M:%S} {step}: {' '.join(args)}\n")
@@ -113,8 +160,7 @@ def main(argv: list[str] | None = None) -> int:
         return dry_run(args)
 
     LOGS.mkdir(parents=True, exist_ok=True)
-    if LOCK.exists() and time.time() - LOCK.stat().st_mtime < 12 * 3600:
-        print(f"Another run holds {LOCK} (started under 12 h ago). Not starting.")
+    if lock_is_held():
         return 1
     LOCK.write_text(str(os.getpid()))
     summary = {"started": datetime.now(timezone.utc).isoformat(timespec="seconds"), "ok": False}
@@ -126,6 +172,10 @@ def main(argv: list[str] | None = None) -> int:
             target = CONFIG["target_matches"]
             if not args.no_pull and before < target:
                 run("pull", pull_args(args, target), log)
+            elif not args.no_pull:
+                summary["note"] = (f"Nothing pulled: {before:,} matches is already at the target of "
+                                   f"{target:,}. --no-pull or --force-build rebuilds.")
+                print(summary["note"])
             after = accepted_count()
             summary["matches_after"] = after
             print(f"Matches: {before:,} -> {after:,} (target {target:,})")
@@ -135,7 +185,8 @@ def main(argv: list[str] | None = None) -> int:
                 summary["ok"] = True
                 return 0
             if new < CONFIG["min_new_to_rebuild"] and not args.force_build and not args.no_pull:
-                print(f"Only {new} new matches; skipping the rebuild (use --force-build to override).")
+                if "note" not in summary:
+                    print(f"Only {new} new matches; skipping the rebuild (use --force-build to override).")
                 summary["ok"], summary["rebuilt"] = True, False
                 return 0
 
@@ -143,8 +194,11 @@ def main(argv: list[str] | None = None) -> int:
                 run(step, cmd, log)
             audit = json.loads((DATA_DIR / "wpa" / "audit.json").read_text())
             summary.update(rebuilt=True, audit_passed=bool(audit.get("passes")))
+            if not audit.get("passes"):
+                raise RuntimeError("item audit FAILED (data/wpa/audit.json); site/dist was built "
+                                   "from this data, do not deploy it")
             summary["ok"] = True
-            print(f"Done. Site in site/dist (item audit {'passed' if audit.get('passes') else 'FAILED'}). Log: {log_path}")
+            print(f"Done. Site in site/dist (item audit passed). Log: {log_path}")
             return 0
     except RuntimeError as exc:
         summary["error"] = str(exc)
