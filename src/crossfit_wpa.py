@@ -37,6 +37,7 @@ import numpy as np
 import pandas as pd
 from lightgbm import LGBMClassifier
 
+from matrix_store import MatrixStore, fit_binned, predict_raw
 from hero_encoding import build_bag_preprocessor
 from extract_item_actions import load_target_constants, read_json
 from score_wpa import (
@@ -199,9 +200,47 @@ def train_fold(train_frame: pd.DataFrame, trees: int, jobs: int,
     }
 
 
+def train_fold_matrix(store: MatrixStore, rows: np.ndarray, trees: int, jobs: int,
+                      hero_encoding: str = "bag", fit_minute_step: int = 1) -> dict[str, Any]:
+    """train_fold on the on-disk matrix (--matrix): same split, mirror, thinning,
+    weights, preprocessor and LightGBM settings, but nothing dense is held and
+    the Dataset is binned straight from a stream (see matrix_store.py)."""
+    meta = store.meta.iloc[rows]
+    order = meta[["match_id", "match_start_time"]].drop_duplicates("match_id").sort_values(
+        ["match_start_time", "match_id"])
+    in_cal = meta["match_id"].isin(set(order["match_id"].iloc[int(len(order) * 0.85):])).to_numpy()
+    fit_meta = thin_fit_rows(meta.loc[~in_cal], fit_minute_step)
+    fit_rows, cal_rows = fit_meta.index.to_numpy(), meta.index[in_cal].to_numpy()
+    calibration = store.meta.iloc[cal_rows]
+    del meta, order, fit_meta
+
+    builder = build_bag_preprocessor if hero_encoding == "bag" else build_preprocessor
+    all_columns = store.meta_columns + [c for c in store.feature_columns
+                                        if c not in store.meta_columns]
+    preprocessor, feature_columns, numeric, categorical = builder(
+        pd.DataFrame(columns=all_columns), TARGET, action_blind=True)
+    model = fit_binned(store, fit_rows, preprocessor, feature_columns,
+                       sample_weights(store.meta.iloc[fit_rows]), trees, jobs)
+    raw_cal = predict_raw(store, cal_rows, preprocessor, feature_columns, model)
+    y_cal = calibration[TARGET].to_numpy(dtype=int)
+    cal_weight = sample_weights(calibration)
+    global_calibrator = fit_sigmoid_calibrator(raw_cal, y_cal, cal_weight)
+    buckets = fit_time_bucket_calibrators(calibration, raw_cal, y_cal, cal_weight,
+                                          global_calibrator)
+    return {
+        "preprocessor": preprocessor, "model": model, "calibrator": global_calibrator,
+        "time_bucket_calibrators": buckets, "time_bucket_seconds": TIME_BUCKET_SECONDS,
+        "feature_columns": feature_columns, "numeric_columns": numeric,
+        "categorical_columns": categorical, "ability_removed": True, "action_blind": True,
+        "action_features_removed": action_identity_columns(all_columns),
+        "symmetry_enforced": True,
+    }
+
+
 def crossfit(args: argparse.Namespace) -> int:
     progress(2, "Loading snapshots")
-    frame = load_snapshots(Path(args.snapshots))
+    store = MatrixStore(args.matrix) if args.matrix else None
+    frame = store.meta if store else load_snapshots(Path(args.snapshots))
     frame[TARGET] = frame[TARGET].astype(int)
     fold_of = assign_folds(frame, args.folds)
     if len(fold_of) < args.folds * 10:
@@ -227,13 +266,23 @@ def crossfit(args: argparse.Namespace) -> int:
         step = 90 / args.folds
         progress(base, f"Fold {k + 1}/{args.folds}: training on "
                        f"{sum(1 for f in fold_of.values() if f != k)} matches")
-        artifact = train_fold(frame, args.trees, args.jobs, args.hero_encoding,
-                              fit_minute_step=args.fit_minute_step, rows=row_fold != k)
+        if store:
+            artifact = train_fold_matrix(store, np.flatnonzero(row_fold != k), args.trees,
+                                         args.jobs, args.hero_encoding, args.fit_minute_step)
+        else:
+            artifact = train_fold(frame, args.trees, args.jobs, args.hero_encoding,
+                                  fit_minute_step=args.fit_minute_step, rows=row_fold != k)
 
         progress(base + step * 0.7, f"Fold {k + 1}/{args.folds}: scoring held-out matches")
         held_out = frame.loc[row_fold == k]
         labels.append(held_out[TARGET].to_numpy(dtype=int))
-        predictions.append(calibrated_probabilities(held_out, artifact))
+        if store:
+            idx = np.flatnonzero(row_fold == k)
+            predictions.append(np.concatenate([
+                calibrated_probabilities(store.frame(idx[i:i + 50_000]), artifact)
+                for i in range(0, len(idx), 50_000)]))
+        else:
+            predictions.append(calibrated_probabilities(held_out, artifact))
         eval_frames.append(held_out[["match_id", "snapshot_time"]])
 
         fold_actions = actions[actions["_fold"] == k].drop(columns="_fold")
@@ -310,6 +359,9 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--hero-encoding", choices=("bag", "slot"), default="bag",
                     help="bag = one signed column per hero (default); slot = per-slot one-hot")
     ap.add_argument("--snapshots", default=str(DEFAULT_SNAPSHOTS))
+    ap.add_argument("--matrix", default="",
+                    help="low-memory path: directory written by rust/snapshots snap2mat "
+                         "(X.f32, meta.i64, matrix.json); replaces --snapshots")
     ap.add_argument("--actions", default=str(DEFAULT_ACTIONS))
     ap.add_argument("--matches-dir", default=str(DEFAULT_MATCHES_DIR))
     ap.add_argument("--constants-dir", default=str(DEFAULT_CONSTANTS_DIR))
