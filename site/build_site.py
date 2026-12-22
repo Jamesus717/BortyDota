@@ -2248,7 +2248,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
 {table_html}</div></section></details>
 {'' if top else f'<section><div class="wrap">{explainer(five)}</div></section>'}
 {premium()}"""
-    new = card_facts_new(key) if five else None
+    new = card_facts_new(key)  # the headline's row, also for items under the core cost
     shown = new["row"] if new else overall
     helped = [(s["dw"], h["name"]) for h, s in solid if verdict(s) == "helps"]
     card = f"Report card {facts['grade']} ({facts['label'].lower()}). " if facts else ""

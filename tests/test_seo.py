@@ -36,6 +36,19 @@ def test_item_page_answers_first_and_folds_the_rest_without_hiding_anchor_target
     assert page.count("<details") == page.count("</details>")
 
 
+def test_an_item_description_gives_the_same_numbers_as_its_headline(dist):
+    wrong, checked = [], 0
+    for f in (dist / "items").glob("*/index.html"):
+        page = f.read_text(encoding="utf-8")
+        said = re.search(r'name="description" content="[^"]*?(\S+%) win chance added from ([\d,]+) buys', page)
+        shown = re.search(r'class="iv [^>]*><b class="num">([^<]*)</b>.*?class="iv-sub num">[^<]*?([\d,]+) buys', page, re.S)
+        if said and shown:
+            checked += 1
+            wrong += [f.parent.name] * (said.groups() != shown.groups())
+    assert not wrong
+    assert checked or not bs.HB
+
+
 def test_the_home_previews_css_does_not_hide_page_headers():
     css = (bs.SITE / "static" / "site.css").read_text(encoding="utf-8")
     assert not re.search(r"(?m)^\s*\.hp\s*\{[^}]*display:\s*none", css)
