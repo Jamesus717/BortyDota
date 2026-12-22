@@ -1,4 +1,5 @@
 """Search basics over a built site, per page type: python site/seo_audit.py <dist>. tests/test_seo.py holds the rules."""
+import html
 import json
 import re
 import sys
@@ -14,7 +15,7 @@ def read_pages(dist: Path) -> dict[str, dict]:
         if path.startswith("/embed/"):
             continue
         t = f.read_text(encoding="utf-8")
-        first = lambda rx: (re.findall(rx, t) or [""])[0]  # noqa: E731
+        first = lambda rx: html.unescape((re.findall(rx, t) or [""])[0])  # noqa: E731
         out[path] = {
             "title": first(r"<title>([^<]*)</title>"), "desc": first(r'<meta name="description" content="([^"]*)"'),
             "h1": len(re.findall(r"<h1[ >]", t)), "canonical": first(r'<link rel="canonical" href="[^"]*?//[^/"]+([^"]*)"'),

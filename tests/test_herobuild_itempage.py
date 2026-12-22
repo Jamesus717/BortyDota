@@ -114,7 +114,7 @@ def row(hero="1", n=400, dw=2.0, lo=1.0, hi=3.0):
 def test_top_block_verdict_states(kw, word):
     html = itempage.top_block(TopStats(item(w0=50.0, **kw)), "blink")
     assert f">{word}</span>" in html.split("</p>")[0]
-    assert ("likely" in html.split('class="iv-eg"')[0]) == (word != "Too few games")
+    assert ("likely" in html.split('class="ians"')[0]) == (word != "Too few games")
     assert html.count('href="/how-dw-works/"') == 1
 
 

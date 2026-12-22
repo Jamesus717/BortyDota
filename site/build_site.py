@@ -474,7 +474,7 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
     body_class: a page-wide hook for CSS (e.g. "pg-wide": a wider column on big screens, scope bar and footer included).
     overlay: fixed layers outside the page column, last in <body> (the home's first-visit intro)."""
     url = f"{BASE}{path}"
-    for spare in (f" | {NAME}", f", patch {S['scope']['patch']}"):  # search results cut a title off at about 70
+    for spare in (f" | {NAME}", f", patch {S['scope']['patch']}", ": win chance added"):  # search results cut a title off at about 70
         if len(title) > 70:
             title = title.replace(spare, "")
     if not image:
@@ -2245,7 +2245,8 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
     new = card_facts_new(key) if five else None
     shown = new["row"] if new else overall
     helped = [(s["dw"], h["name"]) for h, s in solid if verdict(s) == "helps"]
-    desc = fit(f"{it['name']} item stats: {hb.dwp(shown['dw'])} win chance added from {shown['n']:,} buys.",
+    card = f"Report card {facts['grade']} ({facts['label'].lower()}). " if facts else ""
+    desc = fit(f"{card}{it['name']} item stats: {hb.dwp(shown['dw'])} win chance added from {shown['n']:,} buys.",
                f"Best on {max(helped)[1]}." if helped else "", f"Patch {S['scope']['patch']}, {S['scope']['rank']}.",
                "Timing and heroes.")
     if when:  # after the head (title + data sentence), before the report card

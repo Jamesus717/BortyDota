@@ -110,7 +110,7 @@ def test_missing_file_keeps_holding_page(tmp_path, monkeypatch):
     got = _built_body(monkeypatch, tmp_path / "missing.json")
     assert "collecting Bex &amp; Bogg games now" in got["body"]
     assert "Early data" not in got["body"] and "nh-early-builds" not in got["body"]
-    assert got["kw"].get("extra_head", "") == ""
+    assert "<link" not in got["kw"].get("extra_head", "")  # no styles for a section that isn't there
 
 
 @pytest.mark.skipif(not build_site.HB, reason="needs the 7.42a stats")
