@@ -102,10 +102,31 @@ Measured, 3k slice, 3 folds, 10 trees, jobs 2, `--matrix --fast-scoring`, 3 GB /
 
 Extrapolated to 228k games (x76, **not measured**): crossfit saves ~2.2 h; the two new steps add ~15 min; `rows.csv` ~11 GB of disk. Building from all chunks has not been timed.
 
+### Export from tables (`--tables`, branch rust/export-tables)
+
+`export_v2` kept every match dict and pushed every purchase through Python tuples before `trackable` dropped most of them. Now:
+
+1. `flatten` (`rust/snapshots/src/bin/flatten.rs`) streams match JSON (`--matches-dir` or `--chunks-dir`) into one binary file per column plus `meta.json`: per match, per player-game, and per tracked purchase (item keys as integer codes). Same filters, position rule and match order as `load_matches`, except that it fails (and leaves no `meta.json`) when a `minute_wp.csv` match has no readable file: a missing chunk must not shrink the stats.
+2. `export_v2.py --tables DIR` (`src/flat_tables.py`) builds the same `pg`/`buys` values from them. Id columns are small ints. `key` stays a string: a categorical would reorder `value_counts` ties. It stops if the tables were built from another patch window, tracked-item list or `minute_wp.csv`.
+
+Opt-in; without the flag no match dict handling changes. The CI parity test (`tests/test_rust_parity.py`) covers dir and `.tar.zst` input: same frame values, exported JSON identical.
+
+Measured, 3k slice and its first 1,000 matches, 3 GB / 200% CPU cap, one run each (`dota-data/out/export_tables_3k/`, `run.sh`):
+
+| | 1k wall / peak RSS | 3k wall / peak RSS |
+|---|---|---|
+| `export_v2` (default) | 0:35 / 326 MB | 1:29 / 1,041 MB |
+| `flatten` (new step, from a dir) | 0:01 / 33 MB | 0:03 / 93 MB |
+| `export_v2 --tables` | 0:31 / **136 MB** | 1:16 / **204 MB** |
+
+`diff -r` of the two output trees (244 files at 1k, 249 at 3k): identical except `generated` in `meta.json`. Both runs need `PYTHONHASHSEED=0`: `neutrals_block` iterates a `set`, so neutrals with tied counts swap places between any two runs, default path included.
+
+**Extrapolation to 228,887 games (straight line through 1k and 3k, not measured):** `--tables` **~8 GB peak** (34.8 KB/game); default ~80 GB. So it runs on Kirbyon (32 GB), **not on borty-server**. The step that peaks is `collapsed_components`: at 3k it adds 50 MB on top of its input (the `part_rows` explode and the merge with every buy), 15 MB at 1k. The later steps end slightly higher (201 MB at 3k, the frames kept until the files are written), with the same slope. At this size `matchup_lists` (a `pg` self-merge, ~23M rows at 228k) and the per-item copies in `item_rows` reuse freed memory, so the straight line may miss them.
+
 ## What is left (honest list)
 
 1. **Done: crossfit action scoring (`--fast-scoring`, then `--state-rows`, see above).** Original note: `score_match_actions` rebuilds snapshot rows per purchase in Python, single core: on 3k games it is ~6 of the 7.9 minutes. Scaled x76 that is ~7-8 hours for 228k. Next port: run it per fold in a process pool, or in Rust.
-2. **`export_v2` is untouched.** `load_matches` keeps every game dict: ~0.14 MB/game after the existing key drop = ~32 GB at 228k. It will not fit in 6 GB (nor comfortably in 32 GB on Kirbyon). Needs the Rust "flatten to pg/buys tables" pass from the recon plan (step 2).
+2. **Done: `export_v2 --tables` (see above).** Still ~8 GB at 228k (extrapolated), over the 6 GB goal. Next: run `collapsed_components` in batches of player-games.
 3. `extract_item_actions.py` and `aggregate_wpa.py` not measured at scale (extract was 55 MB at 3k, streaming over matches; probably fine).
 4. `train_model.py` (non-blind and `--action-blind`) is not ported. The retrain recipe in `docs/retrain-111k.md` does not need it (crossfit + holdout_check train their own fold models).
 5. `pipeline/holdout_check.py --matrix` is written but **not run** (no 3k holdout baseline to compare with). It uses the same `train_fold_matrix` as crossfit.

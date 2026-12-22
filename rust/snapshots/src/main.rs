@@ -5,14 +5,14 @@
 
 use rayon::prelude::*;
 use serde_json::Value;
+use snapshots::games::{chunks_in, read_games, Game, BATCH};
 use snapshots::{build_match_rows, fieldnames, write_cell, write_row, write_str_field, Cell, Params};
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{BufWriter, Read, Write};
+use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::sync_channel;
+use std::sync::mpsc::{sync_channel, SyncSender};
 
-const BATCH: usize = 32;
 
 struct Args {
     matches_dir: Option<PathBuf>,
@@ -34,6 +34,10 @@ impl Args {
     /// In --requests mode only the asked matches are read.
     fn wants(&self, name: &str) -> bool {
         self.requests.as_ref().is_none_or(|r| r.contains_key(stem(name)))
+    }
+
+    fn read_games(&self, tx: SyncSender<Vec<Game>>) {
+        read_games(self.matches_dir.as_deref(), &self.chunks, self.limit, |n| self.wants(n), tx);
     }
 }
 
@@ -84,16 +88,7 @@ fn parse_args() -> Args {
         let mut v = || it.next().unwrap_or_else(|| usage());
         match k.as_str() {
             "--matches-dir" => a.matches_dir = Some(v().into()),
-            "--chunks-dir" => {
-                let dir = PathBuf::from(v());
-                let mut c: Vec<PathBuf> = std::fs::read_dir(&dir)
-                    .expect("read chunks dir")
-                    .filter_map(|e| e.ok().map(|e| e.path()))
-                    .filter(|p| p.to_string_lossy().ends_with(".tar.zst"))
-                    .collect();
-                c.sort();
-                a.chunks.extend(c);
-            }
+            "--chunks-dir" => a.chunks.extend(chunks_in(Path::new(&v()))),
             "--chunk" => a.chunks.push(v().into()),
             "--constants-dir" => a.constants_dir = v().into(),
             "--config" => a.config = v().into(),
@@ -130,57 +125,6 @@ fn params(a: &Args) -> Params {
         game_mode: a.game_mode.unwrap_or_else(|| by_name(c("game_mode.json"), "game_mode_all_draft")),
         lobby: a.lobby.unwrap_or_else(|| by_name(c("lobby_type.json"), "lobby_type_ranked")),
         min_rank: read_json(&a.config)["min_avg_rank_tier"].as_i64().expect("min_avg_rank_tier"),
-    }
-}
-
-type Game = (String, Vec<u8>);
-
-/// Reader thread: sends games in batches so only a few are in memory.
-fn read_games(a: &Args, tx: std::sync::mpsc::SyncSender<Vec<Game>>) {
-    let mut batch: Vec<Game> = Vec::with_capacity(BATCH);
-    let mut sent = 0usize;
-    let mut push = |name: String, data: Vec<u8>, batch: &mut Vec<Game>| -> bool {
-        batch.push((name, data));
-        sent += 1;
-        if batch.len() == BATCH || sent >= a.limit {
-            if tx.send(std::mem::take(batch)).is_err() {
-                return false;
-            }
-        }
-        sent < a.limit
-    };
-    if let Some(dir) = &a.matches_dir {
-        let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)
-            .expect("read matches dir")
-            .filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| p.extension().is_some_and(|e| e == "json") && a.wants(&p.to_string_lossy()))
-            .collect();
-        paths.sort();
-        for p in paths {
-            let data = std::fs::read(&p).unwrap_or_default();
-            if !push(p.to_string_lossy().into_owned(), data, &mut batch) {
-                return;
-            }
-        }
-    }
-    for chunk in &a.chunks {
-        let dec = zstd::Decoder::new(File::open(chunk).expect("open chunk")).expect("zstd");
-        let mut ar = tar::Archive::new(dec);
-        for entry in ar.entries().expect("tar") {
-            let mut e = entry.expect("tar entry");
-            let name = e.path().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
-            if !name.ends_with(".json") || !a.wants(&name) {
-                continue;
-            }
-            let mut data = Vec::with_capacity(e.size() as usize);
-            e.read_to_end(&mut data).expect("tar read");
-            if !push(name, data, &mut batch) {
-                return;
-            }
-        }
-    }
-    if !batch.is_empty() {
-        let _ = tx.send(batch);
     }
 }
 
@@ -282,7 +226,7 @@ fn state_rows(a: Args, p: &Params) {
     let a = std::sync::Arc::new(a);
     let reader = {
         let a = a.clone();
-        std::thread::spawn(move || read_games(&a, tx))
+        std::thread::spawn(move || a.read_games(tx))
     };
     let requests = a.requests.as_ref().expect("requests");
     let (mut built, mut rows_total) = (0usize, 0usize);
@@ -346,7 +290,7 @@ fn main() {
     let a = std::sync::Arc::new(a);
     let reader = {
         let a = a.clone();
-        std::thread::spawn(move || read_games(&a, tx))
+        std::thread::spawn(move || a.read_games(tx))
     };
     let prefix = a.matches_dir.clone();
     let (mut rows_total, mut accepted, mut seen) = (0usize, 0usize, 0usize);
