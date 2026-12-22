@@ -106,7 +106,7 @@ Extrapolated to 228k games (x76, **not measured**): crossfit saves ~2.2 h; the t
 
 `export_v2` kept every match dict and pushed every purchase through Python tuples before `trackable` dropped most of them. Now:
 
-1. `flatten` (`rust/snapshots/src/bin/flatten.rs`) streams match JSON (`--matches-dir` or `--chunks-dir`) into one binary file per column plus `meta.json`: per match, per player-game, and per tracked purchase (item keys as integer codes). Same filters, position rule and match order as `load_matches`.
+1. `flatten` (`rust/snapshots/src/bin/flatten.rs`) streams match JSON (`--matches-dir` or `--chunks-dir`) into one binary file per column plus `meta.json`: per match, per player-game, and per tracked purchase (item keys as integer codes). Same filters, position rule and match order as `load_matches`, except that it fails (and leaves no `meta.json`) when a `minute_wp.csv` match has no readable file: a missing chunk must not shrink the stats.
 2. `export_v2.py --tables DIR` (`src/flat_tables.py`) builds the same `pg`/`buys` values from them. Id columns are small ints. `key` stays a string: a categorical would reorder `value_counts` ties. It stops if the tables were built from another patch window, tracked-item list or `minute_wp.csv`.
 
 Opt-in; without the flag no match dict handling changes. The CI parity test (`tests/test_rust_parity.py`) covers dir and `.tar.zst` input: same frame values, exported JSON identical.

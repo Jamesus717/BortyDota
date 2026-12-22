@@ -78,9 +78,14 @@ fn fallback_positions(team: &[&Value]) -> Vec<(i64, u8)> {
     out
 }
 
-fn flatten(name: &str, data: &[u8], f: &Filters) -> Option<Match> {
+/// None: not JSON, or not a minute_wp match. Some((id, None)): read, but a filter drops it.
+fn flatten(name: &str, data: &[u8], f: &Filters) -> Option<(i64, Option<Match>)> {
     let m: Value = serde_json::from_slice(data).ok()?;
     let match_id = m["match_id"].as_i64().filter(|id| f.wp_ids.contains(id))?;
+    Some((match_id, keep(name, &m, match_id, f)))
+}
+
+fn keep(name: &str, m: &Value, match_id: i64, f: &Filters) -> Option<Match> {
     let players = m["players"].as_array().filter(|p| p.len() == 10)?;
     let start = m["start_time"].as_f64();
     if start.is_some_and(|t| f.low.is_some_and(|l| t < l) || f.high.is_some_and(|h| t >= h)) || m["radiant_win"].is_null() {
@@ -250,10 +255,14 @@ fn main() {
     if matches_dir.is_none() && chunks.is_empty() {
         usage();
     }
+    std::fs::create_dir_all(&out).expect("create output dir");
+    // meta.json marks a finished build: an old one must not survive a failed run
+    if let Err(e) = std::fs::remove_file(out.join("meta.json")) {
+        assert!(e.kind() == std::io::ErrorKind::NotFound, "remove old meta.json: {e}");
+    }
     let f = filters(&constants, &config, &wp);
     let wp_matches = f.wp_ids.len();
     rayon::ThreadPoolBuilder::new().num_threads(threads.max(1)).build_global().expect("pool");
-    std::fs::create_dir_all(&out).expect("create output dir");
     let mut col = Columns { dir: out.clone(), files: HashMap::new() };
     let (tx, rx) = sync_channel::<Vec<Game>>(2);
     let reader = std::thread::spawn(move || read_games(matches_dir.as_deref(), &chunks, usize::MAX, |_| true, tx));
@@ -261,16 +270,19 @@ fn main() {
     let (mut keys, mut key_codes) = (Vec::new(), HashMap::new());
     let (mut sources, mut source_codes) = (Vec::new(), HashMap::new());
     let mut names: Vec<String> = Vec::new();
+    let mut read = HashSet::new();
     let (mut agree, mut total, mut rows, mut n_abil, mut n_neutral, mut n_pre, mut n_buys) = (0, 0, 0u32, 0, 0, 0, 0);
     for batch in rx {
-        let found: Vec<Match> = batch
+        let found: Vec<(i64, Option<Match>)> = batch
             .par_iter()
             .filter_map(|(path, data)| {
                 let name = Path::new(path).file_name().expect("file name").to_string_lossy();
                 flatten(&name, data, &f)
             })
             .collect();
-        for m in found {
+        for (id, m) in found {
+            read.insert(id);
+            let Some(m) = m else { continue };
             names.push(m.name);
             col.put("match_id.i64", m.match_id.to_le_bytes());
             col.put("start_time.f64", m.start.to_le_bytes());
@@ -312,6 +324,16 @@ fn main() {
         }
     }
     reader.join().expect("reader");
+    let mut missing: Vec<i64> = f.wp_ids.difference(&read).copied().collect();
+    if !missing.is_empty() {
+        missing.sort();
+        eprintln!(
+            "error: {} of {wp_matches} minute_wp.csv matches have no readable match file, e.g. {:?}",
+            missing.len(),
+            &missing[..missing.len().min(5)]
+        );
+        std::process::exit(1);
+    }
     // load_matches reads files in name order; chunks come in any order
     let mut order: Vec<u32> = (0..names.len() as u32).collect();
     order.sort_by(|&a, &b| names[a as usize].cmp(&names[b as usize]));

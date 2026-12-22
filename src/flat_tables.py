@@ -19,6 +19,8 @@ def read(directory: str | Path, ability_name) -> dict:
     """matches: light match dicts; pg, buys: the frames before the model columns;
     neutral_obs: key -> tiers in match order; meta: what the tables were built from."""
     directory = Path(directory)
+    if not (directory / "meta.json").is_file():
+        raise ValueError(f"{directory} has no meta.json (flatten did not finish): rebuild the tables")
     meta = json.loads((directory / "meta.json").read_text(encoding="utf-8"))
 
     def column(name: str, rows: int) -> np.ndarray:

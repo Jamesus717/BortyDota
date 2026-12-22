@@ -216,3 +216,23 @@ def test_export_from_rust_tables_equals_default(tmp_path):
     (config / "patch_window.json").write_text(json.dumps({"min_start_time": 0}), encoding="utf-8")
     with pytest.raises(SystemExit, match="run flatten again"):
         ev.Data(data, config, tmp_path / "tables0")
+
+
+@pytest.mark.skipif(not FLATTEN.exists(), reason="Rust flatten not built")
+def test_flatten_fails_when_a_wp_match_has_no_file(tmp_path):
+    import export_v2 as ev
+
+    data, config = export_dataset(tmp_path)  # holds matches the window and other filters drop
+    tables = tmp_path / "tables"
+    command = [str(FLATTEN), "--matches-dir", str(data / "matches"), "--constants-dir", str(data / "constants"),
+               "--config", str(config), "--wp", str(data / "wpa" / "minute_wp.csv"), "--out", str(tables)]
+    subprocess.run(command, check=True, capture_output=True)  # dropped by a filter is not missing
+    assert json.loads((tables / "meta.json").read_text(encoding="utf-8"))["matches"] == 147
+
+    (data / "matches" / "1000.json").unlink()
+    (data / "matches" / "1001.json").write_text("{half a file", encoding="utf-8")
+    failed = subprocess.run(command, capture_output=True, text=True)
+    assert failed.returncode != 0 and "2 of 159" in failed.stderr and "[1000, 1001]" in failed.stderr
+    assert not (tables / "meta.json").exists()
+    with pytest.raises(ValueError, match="rebuild the tables"):
+        ev.Data(data, config, tables)
