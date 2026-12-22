@@ -47,6 +47,7 @@ from score_wpa import (
     calibrated_probabilities,
     load_actions,
     score_match_actions,
+    score_matches_batched,
     write_scored_actions,
 )
 from train_model import (
@@ -289,12 +290,18 @@ def crossfit(args: argparse.Namespace) -> int:
         groups: dict[int, list[int]] = defaultdict(list)
         for index, match_id in fold_actions["match_id"].items():
             groups[int(match_id)].append(index)
+        score_kwargs = dict(current_patch=patch, ranked_lobby=lobby, ranked_game_mode=mode,
+                            artifact=artifact,
+                            model_artifact=f"crossfit fold {k + 1}/{args.folds}")
+        if args.fast_scoring:
+            scored.extend(score_matches_batched(
+                ((read_json(Path(args.matches_dir) / f"{match_id}.json"),
+                  fold_actions.loc[indices]) for match_id, indices in groups.items()),
+                **score_kwargs))
+            continue
         for match_id, indices in groups.items():
             match = read_json(Path(args.matches_dir) / f"{match_id}.json")
-            scored.extend(score_match_actions(
-                match, fold_actions.loc[indices], current_patch=patch,
-                ranked_lobby=lobby, ranked_game_mode=mode, artifact=artifact,
-                model_artifact=f"crossfit fold {k + 1}/{args.folds}"))
+            scored.extend(score_match_actions(match, fold_actions.loc[indices], **score_kwargs))
 
     progress(96, "Writing results")
     scored.sort(key=lambda record: str(record["action_id"]))
@@ -358,6 +365,9 @@ def parse_args() -> argparse.Namespace:
                          "100k+ games); calibration and scoring always use every row")
     ap.add_argument("--hero-encoding", choices=("bag", "slot"), default="bag",
                     help="bag = one signed column per hero (default); slot = per-slot one-hot")
+    ap.add_argument("--fast-scoring", action="store_true",
+                    help="score purchases with one model call per ~20k state rows instead of one "
+                         "per match (same numbers, see docs/rust-port.md)")
     ap.add_argument("--snapshots", default=str(DEFAULT_SNAPSHOTS))
     ap.add_argument("--matrix", default="",
                     help="low-memory path: directory written by rust/snapshots snap2mat "
