@@ -1,6 +1,7 @@
 """Reader for the columnar tables of the Rust `flatten` binary (export_v2 --tables).
 
-Gives the same rows, order and dtypes as load_matches + Data._flatten, without holding match dicts.
+Gives the same rows, order and values as load_matches + Data._flatten, without holding match dicts.
+Small ints for the id columns; `key` stays a string (a categorical would reorder value_counts ties).
 """
 
 from __future__ import annotations
@@ -41,7 +42,7 @@ def read(directory: str | Path, ability_name) -> dict:
     new = np.empty(rows, dtype=np.int64)
     new[old] = np.arange(rows)
     mi = np.repeat(np.arange(n), 10)
-    slot = column("slot.u8", rows)[old].astype(np.int64)
+    slot = column("slot.u8", rows)[old].astype(np.int16)
     radiant = slot < 128
     won = won_radiant[mi] == radiant
     pos = column("pos.u8", rows)[old]
@@ -74,9 +75,9 @@ def read(directory: str | Path, ability_name) -> dict:
     neutral_spans = ragged("n_neutral.u16", "neutral")
     neutral_keys = column("neutral_key.u16", meta["neutral"])
     pg = pd.DataFrame({
-        "pid": np.arange(rows), "mid": ids[mi], "mi": mi, "slot": slot, "radiant": radiant,
-        "hero": column("hero.i32", rows)[old].astype(np.int64), "pos": pos,
-        "facet": column("facet.i32", rows)[old].astype(np.int64), "won": won,
+        "pid": np.arange(rows, dtype=np.int32), "mid": ids[mi], "mi": mi.astype(np.int32), "slot": slot, "radiant": radiant,
+        "hero": column("hero.i32", rows)[old].astype(np.int16), "pos": pos,
+        "facet": column("facet.i32", rows)[old], "won": won,
         "abil": lists(ragged("n_abil.u16", "abil"), abil_ids, abil_names, False),
         "neutrals": lists(neutral_spans, neutral_keys, keys, True),
         "pre": lists(ragged("n_pre.u16", "pre"), column("pre_key.u16", meta["pre"]), keys, True),
@@ -97,8 +98,8 @@ def read(directory: str | Path, ability_name) -> dict:
     by_pid = np.argsort(pid, kind="stable")
     keep, pid = keep[by_pid], pid[by_pid]
     buys = pd.DataFrame({
-        "pid": pid, "mid": ids[mi[pid]], "mi": mi[pid], "slot": slot[pid],
-        "idx": column("buy_idx.u32", total)[keep].astype(np.int64),
+        "pid": pid.astype(np.int32), "mid": ids[mi[pid]], "mi": mi[pid].astype(np.int32), "slot": slot[pid],
+        "idx": column("buy_idx.u32", total)[keep].astype(np.int32),
         "key": np.array(meta["keys"], dtype=object)[code[keep]],
         "t": column("buy_t.f64", total)[keep], "radiant": radiant[pid], "won": won[pid],
         "lead": column("buy_lead.f64", total)[keep]})
