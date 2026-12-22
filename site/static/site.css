@@ -146,6 +146,7 @@ th.r, td.r { text-align: right; }
 .tile { display: block; text-decoration: none; color: var(--bone); background: var(--slate); border-radius: 9px; overflow: hidden; }
 .tile img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--slate-2); }
 .tile span { display: flex; justify-content: space-between; gap: 6px; padding: 7px 9px 9px; font-size: 0.875rem; }
+.tile .meter { display: block; padding: 0; }
 .tile span em { font-style: normal; color: var(--dusk); }
 .meter { display: block; height: 3px; background: var(--line); } .meter i { display: block; height: 100%; background: var(--gold); }
 .prose { max-width: 70ch; color: var(--haze); } .prose strong { color: var(--bone); }

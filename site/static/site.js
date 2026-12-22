@@ -487,12 +487,12 @@ document.querySelectorAll("[data-count]").forEach(el => {
   requestAnimationFrame(step);
 });
 
-/* Home: the overrated / underrated lists start folded on phones only; wider screens open them. */
+/* Folds marked data-wide-open start closed on phones only; wider screens open them. */
 (() => {
-  const fold = document.querySelector(".myth-fold");
-  if (!fold) return;
+  const folds = document.querySelectorAll("details[data-wide-open]");
+  if (!folds.length) return;
   const wide = matchMedia("(min-width: 601px)");
-  const open = () => { if (wide.matches) fold.open = true; };
+  const open = () => { if (wide.matches) folds.forEach(f => { f.open = true; }); };
   wide.addEventListener("change", open);
   open();
 })();

@@ -316,7 +316,7 @@ def myth_lists(min_buys: int = MYTH_BUYS, skip: frozenset[str] = frozenset(), fo
         return ""
     lists = f'<div class="myths">{columns}</div>'
     if fold:
-        lists = f'<details class="myth-fold"><summary>Overrated and underrated items</summary>{lists}</details>'
+        lists = f'<details class="myth-fold" data-wide-open><summary>Overrated and underrated items</summary>{lists}</details>'
     return f"""<div class="head gap"><h2>Where win rate lies</h2>
 <p>The average {what} wins {average:.1f}% of games. These sit at least {MYTH_GAP:.0f} point from that, with {min_buys}+ buys, and ΔW tells a different story.</p></div>
 {lists}"""
@@ -1598,9 +1598,10 @@ def hb_block(bid: str, title: str, what: str, inner: str) -> str:
             f'<p class="hbwhat">{e(what)}</p>{inner}</section>')
 
 
-def hb_fold(bid: str, title: str, what: str, inner: str) -> str:
-    """An hb_block that starts closed: the heading and 'what this shows' line stay visible."""
-    return (f'<details class="hbblock hbfold" id="{bid}"><summary><h2>{e(title)}</h2>'
+def hb_fold(bid: str, title: str, what: str, inner: str, wide_open: bool = False) -> str:
+    """An hb_block that starts closed: the heading and 'what this shows' line stay visible.
+    wide_open: site.js opens it on screens wider than a phone."""
+    return (f'<details class="hbblock hbfold" id="{bid}"{" data-wide-open" if wide_open else ""}><summary><h2>{e(title)}</h2>'
             f'<span class="hbwhat">{e(what)}</span></summary>{inner}</details>')
 
 
@@ -1712,7 +1713,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             more = f'<p class="more"><a href="{hrefs["skills/"]}">Every level and talent</a></p>' if "skills/" in hrefs else ""
             blocks.append(("skills", "Skills & talents", hb_fold(
                 "skills", "Skills & talents", "The most common skill order, and the talent picked at each level.",
-                cp["skills"] + more)))
+                cp["skills"] + more, wide_open=True)))
         if cp.get("early"):
             blocks.append(("early", "Early items and boots", hb_fold(
                 "early", "Early items and boots", "Small items bought early, and which boots.", cp["early"])))
