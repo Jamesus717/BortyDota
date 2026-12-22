@@ -44,3 +44,11 @@ def test_the_home_previews_css_does_not_hide_page_headers():
 def test_description_only_takes_whole_sentences_that_fit():
     assert bs.fit("a" * 100, "b" * 60, "c" * 59) == "a" * 100 + " " + "c" * 59
     assert len(bs.fit("a" * 100, "c" * 59)) == 160
+
+
+def test_a_heros_full_item_table_links_back_to_the_item_pages(dist):
+    pages = seo_audit.read_pages(dist)
+    listed = [d for p, d in pages.items() if seo_audit.kind(p) == "hero sub" and p.endswith("/items/")]
+    if not listed:
+        pytest.skip("no 7.42a hero files")
+    assert any("/items/black-king-bar/" in d["links"] for d in listed)

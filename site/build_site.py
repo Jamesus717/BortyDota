@@ -1678,7 +1678,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
     all_base, all_hrefs, all_items_anchor = "", {}, False  # the all-roles page set, which thin-role pages link to
     for pos, build in hb.positions(hero):
         base = hb_path(slug, pos, default, mods)
-        tparts = tbl.parts(HB, h["id"], pos) if tbl else {}
+        tparts = tbl.parts(HB, h["id"], pos, {k: item_url(k) for k in item_pages_built}) if tbl else {}
         item_secs = [(k, *tparts[k]) for k in tbl.ITEM_PARTS if k in tparts] if tbl else []
         skill_secs = [(k, *tparts[k]) for k in tbl.SKILL_PARTS if k in tparts] if tbl else []
         has_items_anchor = "items" in tparts

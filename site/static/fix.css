@@ -144,3 +144,4 @@
 .ifold > summary { cursor: pointer; min-height: 44px; margin-block: 8px; padding-block: 12px; border-bottom: 1px solid var(--line);
   color: var(--gold-text); font-weight: 600; touch-action: manipulation; }
 .ifold > summary:hover { color: var(--bone); }
+.ipage { display: block; width: fit-content; min-height: 24px; font-size: 0.8125rem; }

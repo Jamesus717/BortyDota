@@ -434,13 +434,16 @@ def _slots(stats: d.Stats, build: dict) -> str:
 
 
 # --- 8. all items ------------------------------------------------------------------
-def _all_items(stats: d.Stats, build: dict) -> str:
+def _all_items(stats: d.Stats, build: dict, pages: dict[str, str] | None = None) -> str:
     rows = []
     # items with a verdict first, by ΔW; "Too few games" rows after them, so a thin +4.5 never outranks a proven +4.5
     shown = (r for r in build.get("items") or [] if r.get("n", 0) >= MIN_N)
     for r in sorted(shown, key=lambda r: (d.verdict(r) == "thin", -(r.get("dw5") or 0))):
         href = f'#timing-{r["key"]}' if r.get("timing") else None
-        rows.append(f'<tr id="row-{e(r["key"])}">' + _td("Item", _item_cell(stats, r["key"], href=href), "col-item", True)
+        url = (pages or {}).get(r["key"])
+        more = (f'<a class="ipage" href="{e(url)}" aria-label="{e(stats.item_name(r["key"]))} item page">Item page</a>'
+                if url else "")
+        rows.append(f'<tr id="row-{e(r["key"])}">' + _td("Item", _item_cell(stats, r["key"], more, href), "col-item", True)
                     + _td("ΔW", d.dw_chip(r), "col-dw")
                     + _td("ΔW to end", f'<span class="plain num">{d.dwp(r.get("dw_end"))}</span>', "col-dwend")
                     + _td("Buy rate", _share(r.get("buy_rate")), "col-share")
@@ -469,7 +472,7 @@ ITEM_PARTS = ("paths", "situational", "starting", "early", "neutrals", "slots", 
 SKILL_PARTS = ("skills",)
 
 
-def parts(stats: d.Stats, hero_id: str, pos: str) -> dict[str, tuple[str, str]]:
+def parts(stats: d.Stats, hero_id: str, pos: str, pages: dict[str, str] | None = None) -> dict[str, tuple[str, str]]:
     """sid -> (title, section html) for every non-empty section, for the split hero pages."""
     hero = stats.hero(hero_id) or {}
     build = (hero.get("positions") or {}).get(pos)
@@ -478,7 +481,7 @@ def parts(stats: d.Stats, hero_id: str, pos: str) -> dict[str, tuple[str, str]]:
     fns = {"paths": (_paths, "Core build paths"), "situational": (_situational, "Situational items"),
            "starting": (_starting, "Starting items"), "early": (_early, "Early items and boots"),
            "skills": (_skills, "Skills and talents"), "neutrals": (_neutrals, "Neutral items"),
-           "slots": (_slots, "By slot"), "items": (_all_items, "All items")}
+           "slots": (_slots, "By slot"), "items": (lambda s, b: _all_items(s, b, pages), "All items")}
     out = {}
     for sid, (fn, title) in fns.items():
         html = fn(stats, build)
