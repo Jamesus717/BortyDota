@@ -106,6 +106,9 @@ def main() -> int:
     frame[TARGET] = frame[TARGET].astype(int)
     production_ids = set(pd.read_csv(args.production_minutes, usecols=["match_id"])["match_id"].unique())
     all_ids = np.sort(frame["match_id"].unique())
+    if not production_ids & set(all_ids.tolist()):  # else the production model trains on nothing
+        raise SystemExit("--production-minutes shares no match with the snapshots: wrong file, "
+                         "or the live build's games are not in this run")
     unseen = np.array([m for m in all_ids if m not in production_ids])
     rng = np.random.default_rng(args.seed)
     holdout = set(rng.choice(unseen, size=int(len(unseen) * args.holdout_frac), replace=False).tolist())
