@@ -2555,7 +2555,7 @@ def build_glossary() -> None:
 <p>The words on {e(NAME)}, in plain English. Each term has its own link, so you can point someone straight at it.</p></div>
 {jump_links([(a, e(t.split(" (")[0])) for a, t, _ in terms])}</div></section>
 {sections}"""
-    page(GLOSSARY_PATH, f"Glossary: ΔW, win rate, Wilson range and more, with a throwaway title over seventy | {NAME}",
+    page(GLOSSARY_PATH, f"Glossary: ΔW, win rate, Wilson range and more | {NAME}",
          f"Plain-English meanings of ΔW, win rate, Wilson range, sample size, core item, tier and not sure yet on {NAME}.", body, active="glossary")
 
 
