@@ -283,6 +283,10 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: s
   .stage { max-height: 440px; }
   .steps { grid-template-columns: 1fr; }
 }
+/* Between 760 and 860px the fixed column minimums are wider than the page. */
+@media (max-width: 860px) {
+  .row { grid-template-columns: 52px minmax(0, 1.3fr) minmax(0, 2fr) 76px minmax(0, 1fr) 70px; }
+}
 @media (max-width: 760px) {
   .nav .wrap { gap: 12px; }
   .nav-links a { padding: 8px; }
