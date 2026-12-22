@@ -22,6 +22,8 @@ Python baselines are the earlier `run_stages.sh` runs (`/usr/bin/time -v`). Rust
 | build_snapshots | 3:21 / 32 MB | **0:06 / 96 MB** (33x) | **0:23 / 102 MB** |
 | snapshots.csv to matrix (new step) | n/a | 0:05 / 5 MB | 0:15 / 5 MB |
 | crossfit_wpa, 3 folds, 50 trees, jobs 2 | 10:38 / 2.93 GB | 7:53 / 1.96 GB (`--matrix`) | not run |
+| crossfit 3 folds, 10 trees, jobs 2, `--matrix`, default scoring | 7:49 / 1.96 GB | | |
+| same + `--fast-scoring` (new) | | **2:46 / 2.29 GB** | |
 | train_model (non-blind) | 5:02 / 2.85 GB | not ported | |
 | train_model --action-blind | 3:28 / 2.93 GB | not ported (crossfit covers it) | |
 | export_v2 | 2:09 / 1.07 GB | not ported | |
@@ -64,9 +66,22 @@ Extrapolation, 228,887 games = ~9.28M rows (40.5 rows/game), 5 folds:
 
 This is arithmetic from the two measured points plus the 3k run, **not** a measured 228k run (full-data runs are not allowed before 26 Dec).
 
+### Fast crossfit action scoring (`--fast-scoring`, branch rust/scoring)
+
+Profile of the old path on 3k (cProfile, 3,000 `score_match_actions` calls, 915 s profiled): **586 s in `calibrated_probabilities`** (per-match sklearn ColumnTransformer + hero transform + imputer + 2 LightGBM calls, x2 for the mirror, on ~30 rows each), **266 s in `build_match_rows`** (pure Python), 17 s reading JSON. So most of the time was per-call overhead, not the model.
+Fix (a): build state rows per match as before, but run the preprocessor + model once per ~5,000 accumulated rows across matches (`score_matches_batched` in `src/score_wpa.py`). All steps are row-wise, so results are identical. Old path stays the default; `score_match_actions` is unchanged in behaviour.
+
+| 3k slice, 3 folds, 10 trees, jobs 2 | wall | peak RSS |
+|---|---|---|
+| before (default) | 7:49 | 1.96 GB |
+| after (`--fast-scoring`, batch 5k) | 2:46 | 2.29 GB |
+
+Parity vs the default path, same seeds: `scored_actions.csv` (29,247 buys) and `minute_wp.csv` (121,183 rows) are **byte-identical** (`cmp`), so max abs diff of delta_w and p_radiant is 0.
+Extrapolation (estimate: training + fold prediction is ~80 s of the 3k runs, from the profile, so scoring alone is ~390 s before and ~86 s after, 4.5x): x76 games = 8.2 h before, **~1.8 h after**. What remains is `build_match_rows` (pure Python, ~266 s profiled per 3k, i.e. most of the 1.8 h). Next step if needed: process pool over matches, or port it to Rust. Memory at 228k is unchanged by this (batch is fixed-size).
+
 ## What is left (honest list)
 
-1. **Crossfit action scoring is now the long pole, not RAM.** `score_match_actions` rebuilds snapshot rows per purchase in Python, single core: on 3k games it is ~6 of the 7.9 minutes. Scaled x76 that is ~7-8 hours for 228k. Next port: run it per fold in a process pool, or in Rust.
+1. **Crossfit action scoring was the long pole; `--fast-scoring` cuts it ~4.5x (see above).** Original note: `score_match_actions` rebuilds snapshot rows per purchase in Python, single core: on 3k games it is ~6 of the 7.9 minutes. Scaled x76 that is ~7-8 hours for 228k. Next port: run it per fold in a process pool, or in Rust.
 2. **`export_v2` is untouched.** `load_matches` keeps every game dict: ~0.14 MB/game after the existing key drop = ~32 GB at 228k. It will not fit in 6 GB (nor comfortably in 32 GB on Kirbyon). Needs the Rust "flatten to pg/buys tables" pass from the recon plan (step 2).
 3. `extract_item_actions.py` and `aggregate_wpa.py` not measured at scale (extract was 55 MB at 3k, streaming over matches; probably fine).
 4. `train_model.py` (non-blind and `--action-blind`) is not ported. The retrain recipe in `docs/retrain-111k.md` does not need it (crossfit + holdout_check train their own fold models).

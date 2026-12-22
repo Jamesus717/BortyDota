@@ -9,7 +9,7 @@ import json
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 import joblib
 import numpy as np
@@ -178,16 +178,15 @@ def calibrated_probabilities(
     return (probabilities + (1.0 - mirrored_probabilities)) / 2.0
 
 
-def score_match_actions(
+def match_state_rows(
     match: dict[str, Any],
     actions: pd.DataFrame,
     *,
     current_patch: int,
     ranked_lobby: int,
     ranked_game_mode: int,
-    artifact: dict[str, Any],
-    model_artifact: str,
 ) -> list[dict[str, Any]]:
+    """Snapshot rows for every state time one match's actions need."""
     state_times = set()
     for row in actions.itertuples(index=False):
         state_times.add(as_int(row.start_state_time, "start_state_time"))
@@ -205,6 +204,21 @@ def score_match_actions(
         ranked_game_mode=ranked_game_mode,
         timestamps=state_times,
     )
+    return rows
+
+
+def score_match_actions(
+    match: dict[str, Any],
+    actions: pd.DataFrame,
+    *,
+    current_patch: int,
+    ranked_lobby: int,
+    ranked_game_mode: int,
+    artifact: dict[str, Any],
+    model_artifact: str,
+) -> list[dict[str, Any]]:
+    rows = match_state_rows(match, actions, current_patch=current_patch,
+                            ranked_lobby=ranked_lobby, ranked_game_mode=ranked_game_mode)
     state_frame = pd.DataFrame(rows)
     probabilities = calibrated_probabilities(state_frame, artifact)
     probability_by_time = {
@@ -214,7 +228,58 @@ def score_match_actions(
             probabilities,
         )
     }
+    return finish_match_actions(actions, probability_by_time, model_artifact)
 
+
+def score_matches_batched(
+    items: Iterable[tuple[dict[str, Any], pd.DataFrame]],
+    *,
+    current_patch: int,
+    ranked_lobby: int,
+    ranked_game_mode: int,
+    artifact: dict[str, Any],
+    model_artifact: str,
+    batch_rows: int = 5_000,
+) -> list[dict[str, Any]]:
+    """score_match_actions over many (match, actions) pairs, but the model runs
+    once per ~batch_rows state rows instead of once per match. Every step of
+    calibrated_probabilities is row-wise, so the numbers are the same; what goes
+    away is the per-match preprocessor/LightGBM call overhead. `items` may be a
+    generator (matches are loaded lazily and dropped after their rows are built)."""
+    scored: list[dict[str, Any]] = []
+    pending: list[tuple[pd.DataFrame, list[int]]] = []
+    rows: list[dict[str, Any]] = []
+
+    def flush() -> None:
+        if not rows:
+            return
+        probabilities = calibrated_probabilities(pd.DataFrame(rows), artifact)
+        start = 0
+        for actions, times in pending:
+            end = start + len(times)
+            by_time = {t: float(p) for t, p in zip(times, probabilities[start:end])}
+            scored.extend(finish_match_actions(actions, by_time, model_artifact))
+            start = end
+        pending.clear()
+        rows.clear()
+
+    for match, actions in items:
+        match_rows = match_state_rows(
+            match, actions, current_patch=current_patch,
+            ranked_lobby=ranked_lobby, ranked_game_mode=ranked_game_mode)
+        pending.append((actions, [int(r["snapshot_time"]) for r in match_rows]))
+        rows.extend(match_rows)
+        if len(rows) >= batch_rows:
+            flush()
+    flush()
+    return scored
+
+
+def finish_match_actions(
+    actions: pd.DataFrame,
+    probability_by_time: dict[int, float],
+    model_artifact: str,
+) -> list[dict[str, Any]]:
     scored: list[dict[str, Any]] = []
     for row in actions.to_dict(orient="records"):
         start_time = as_int(row["start_state_time"], "start_state_time")
