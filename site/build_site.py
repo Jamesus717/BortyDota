@@ -2081,8 +2081,8 @@ def build_items() -> None:
     count = len(now or order_rows("1")) or len(rows)
     kind = "items" if now else "first core items"
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">{"Every item" if now else "Every first core item"}</h1>
-<p>All heroes together, ranked by the win chance each item added{"" if now else " as a first core item"}. Compare the ΔW and win rate columns:
-they disagree more often than you'd think.</p></div>
+<p>All heroes together, ranked by the win chance each item added{"" if now else " as a first core item"}. Compare it with the win rate:
+the two disagree more often than you'd think.</p></div>
 {explainer(five)}{new_items_section()}{myth_lists(fold=True)}<div class="spacer"></div><div class="items-list">{item_list_views(rows)}</div></div></section>{premium()}{ad('items-bottom')}"""
     page("/items/", f"Dota 2 {kind} ranked by win chance added, patch {S['scope']['patch']} | {NAME}",
          f"{count} Dota 2 items ranked by the win chance they add, next to their win rate. Ranked {S['scope']['rank']}.",
