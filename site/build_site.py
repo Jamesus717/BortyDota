@@ -1866,7 +1866,7 @@ Items under {MIN} buys on {e(h['name'])} are early signs only (see {gl("sample-s
              "n": main_item["n"],
              "best": (S["items"][best["key"]]["name"], best["dw"]) if best and best["key"] != main_item["key"] else None}
     image = hero_share_image(h, facts)
-    page(f"/heroes/{h['slug']}/", f"{h['name']} best first item, patch {S['scope']['patch']} | {NAME}", desc, body,
+    page(f"/heroes/{h['slug']}/", f"{h['name']} best first core item, patch {S['scope']['patch']} | {NAME}", desc, body,
          active="heroes", extra_head=f'<script type="application/ld+json">{crumbs}</script>',
          image=image, image_alt=f"{h['name']}: {facts['item']} {hb.dwp(facts['dw'])} win chance added, patch {S['scope']['patch']}")
 
@@ -2418,7 +2418,7 @@ f", and {sname}'s range crosses 0, so it says {vtag(verdict(small))}" if verdict
         core = f"""<p>A <strong>core item</strong> is any item worth <strong>{rule['min_cost']:,} gold or more</strong>{(' (' + '; '.join(extra) + ')') if extra else ''}.
 Each player's core items are numbered 1st, 2nd, 3rd by the time they were bought.</p>
 <p>{"Cheap pickups like Magic Wand, Mask of Madness or Drum never count, so they" if not rule.get("include") else "Cheap pickups"} can't take the "1st item" slot from the item the build is really about.
-Under the old rule ({e(S['scope']['item_rule'])}), {rule['moved']:.0%} of 1st items were cheap pickups that now move down.</p>"""
+Under the old rule (1,900+ gold plus a few cheaper items), {rule['moved']:.0%} of 1st items were cheap pickups that now move down.</p>"""
     else:
         core = f"<p>A <strong>first core item</strong> is: {e(S['scope']['item_rule'])}.</p>"
 
