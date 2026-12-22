@@ -56,7 +56,7 @@ def _name(stats, r: dict) -> str:
 
 
 def _icon(stats, r: dict, back: str, pages: set, size: int = 52) -> str:
-    inner = f'{data.item_icon(stats, r["key"], size)}<span class="hbq-name">{e(_name(stats, r))}</span>'
+    inner = f'{data.item_icon(stats, r["key"], size, "")}<span class="hbq-name">{e(_name(stats, r))}</span>'
     if r["key"] in pages:
         return f'<a class="hbq-item" href="{e(card.item_href(r["key"], back))}">{inner}</a>'
     return f'<span class="hbq-item">{inner}</span>'

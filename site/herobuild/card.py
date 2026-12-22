@@ -304,7 +304,7 @@ def _window_text(item: dict | None) -> str:
 
 def _rail_item(stats: Stats, build: dict, key: str, back: str, pages: set | None) -> str:
     href = item_href(key, back) if pages is None or key in pages else _link(build, key)
-    return (f'<a class="r-i" href="{e(href)}">{data.item_icon(stats, key, 40)}'
+    return (f'<a class="r-i" href="{e(href)}">{data.item_icon(stats, key, 40, "")}'
             f'<span class="r-n">{e(stats.item_name(key))}</span></a>')
 
 
@@ -723,7 +723,7 @@ def item_href(key: str, back: str) -> str:
 def _qicon(stats: Stats, build: dict, key: str, size: int, back: str, pages: set | None) -> str:
     """Item icon + name, linking to the item page when there is one (else to the item on this hero's pages)."""
     href = item_href(key, back) if pages is None or key in pages else _link(build, key)
-    return (f'<a class="hbq-item" href="{e(href)}">{data.item_icon(stats, key, size)}'
+    return (f'<a class="hbq-item" href="{e(href)}">{data.item_icon(stats, key, size, "")}'
             f'<span class="hbq-name">{e(stats.item_name(key))}</span></a>')
 
 

@@ -197,11 +197,12 @@ def dw_chip(row: dict, val: str = "dw5", lo: str = "lo", hi: str = "hi", big: bo
             f'<b class="num">{dwp(row.get(val))}</b><span class="sr">{e(VERDICT_LABEL[v])}</span></span>')
 
 
-def item_icon(stats: Stats, key: str, size: int = 44, label: str = "") -> str:
+def item_icon(stats: Stats, key: str, size: int = 44, label: str | None = None) -> str:
+    """label: the alt text when the name is written beside the icon ("" inside a link). Default: the name."""
     it = stats.item(key)
     alt = e(it["name"])
     if it.get("img"):
-        return (f'<img class="iicon" src="{e(it["img"])}" alt="{alt}" title="{alt}" width="{size}" '
+        return (f'<img class="iicon" src="{e(it["img"])}" alt="{alt if label is None else e(label)}" title="{alt}" width="{size}" '
                 f'height="{round(size * 0.73)}" loading="lazy">')
     return f'<span class="iicon none" title="{alt}">{alt[:2]}</span>'
 

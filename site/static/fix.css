@@ -30,6 +30,7 @@
   .hbi { min-height: 44px; display: inline-flex; align-items: center; }
   .plain-list li a, .board-more a, .more > a, .ibest a.hcell, .hbitem a.hcell, h3 > a, .bn a, .hbonpage a, footer span > a, a.faint[href] { display: inline-flex; align-items: center; min-height: 44px; }
   .plain-list li a { min-width: 44px; }
+  .rail a.r-i, .fnd-list li > a { display: inline-flex; align-items: center; min-height: 44px; }
   /* The grade letters stay small to look at; the tap area around them is 44px. */
   a.gchip { position: relative; }
   a.gchip::after { content: ""; position: absolute; inset: -11px -10px; }
@@ -42,7 +43,7 @@
 @media (max-width: 480px) {
   .myth li { grid-template-columns: 38px minmax(0, 1fr) auto; row-gap: 0; }
   .myth li img { grid-area: 1 / 1 / 3 / 2; }
-  .myth li .name { grid-area: 1 / 2; min-height: 30px; padding: 4px 0; }
+  .myth li .name { grid-area: 1 / 2; min-height: 44px; }
   .myth li .myth-wr { grid-area: 2 / 2; }
   .myth li b { grid-area: 1 / 3 / 3 / 4; }
 }
@@ -145,3 +146,19 @@
   color: var(--gold-text); font-weight: 600; touch-action: manipulation; }
 .ifold > summary:hover { color: var(--bone); }
 .ipage { display: block; width: fit-content; min-height: 24px; font-size: 0.8125rem; }
+
+/* Items list on phones: one short row per item (icon, name, verdict, win chance added), the whole row a link to the
+   item page, which has win rate, range and buys. Sorting by win rate or buys brings that number back into the row. */
+@media (max-width: 640px) {
+  .js .items-list thead { display: none !important; } /* the Sort menu above does the same job */
+  .items-list .table-wrap tbody tr { position: relative; grid-template-areas: "item dw"; align-items: center; gap: 0 10px; padding: 4px 10px; margin-bottom: 4px; line-height: 1.25; }
+  .items-list .table-wrap :is(.col-bar, .col-wr, .col-n, .ib, .col-dw br, .col-dw .range) { display: none; }
+  .items-list .table-wrap .item { align-items: center; }
+  .items-list .table-wrap .item .name { min-height: 0; padding: 0; }
+  .items-list .table-wrap .item .name::after { content: ""; position: absolute; inset: 0; }
+  .items-list .table-wrap .gchip { position: relative; z-index: 1; height: 18px; }
+  .items-list .table-wrap .gchip::after { inset: -13px -10px; } /* the chip is shorter here: still a 44px target */
+  .items-list .table-wrap .v { line-height: 18px; }
+  .items-list .tools:has(option[value^="wr"]:checked) ~ .table-wrap .col-wr,
+  .items-list .tools:has(option[value^="n"]:checked) ~ .table-wrap .col-n { display: block; grid-area: auto; grid-column: 1 / -1; text-align: right; }
+}
