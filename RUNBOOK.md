@@ -36,11 +36,11 @@ $PY src/extract_item_actions.py --matches-dir $DATA_DIR/matches --constants-dir 
 
 ## 4. Cross-fit (5 folds, 300 trees, hero bag, thinned fit: ~3.7 GB predicted; see docs/rust-port.md)
 ```bash
-$PY src/crossfit_wpa.py --folds 5 --trees 300 --jobs 3 --fit-minute-step 2 --matrix $DATA_DIR/matrix \
+$PY src/crossfit_wpa.py --folds 5 --trees 300 --jobs 3 --fit-minute-step 2 --matrix $DATA_DIR/matrix --fast-scoring \
   --matches-dir $DATA_DIR/matches --constants-dir $DATA_DIR/constants \
   --minute-output $DATA_DIR/wpa/minute_wp.csv 2>&1 | tee $DATA_DIR/crossfit.log
 ```
-Expect many hours: the per-purchase scoring is single-core Python (docs/rust-port.md, "what is left" 1). Watch `grep -a TRAIN_PROGRESS $DATA_DIR/crossfit.log | tail -1` and `free -m`. If RSS passes 5.5 GB, stop and rerun with `--fit-minute-step 3`.
+`--fast-scoring` runs the model once per ~5k state rows instead of once per match (output byte-identical on the 3k slice, docs/rust-port.md). Row building is still single-core Python: expect ~2 h of scoring at 228k, plus training.
 
 ## 5. Aggregate + export
 ```bash

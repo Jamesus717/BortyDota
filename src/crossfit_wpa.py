@@ -366,7 +366,7 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--hero-encoding", choices=("bag", "slot"), default="bag",
                     help="bag = one signed column per hero (default); slot = per-slot one-hot")
     ap.add_argument("--fast-scoring", action="store_true",
-                    help="score purchases with one model call per ~20k state rows instead of one "
+                    help="score purchases with one model call per ~5k state rows instead of one "
                          "per match (same numbers, see docs/rust-port.md)")
     ap.add_argument("--snapshots", default=str(DEFAULT_SNAPSHOTS))
     ap.add_argument("--matrix", default="",

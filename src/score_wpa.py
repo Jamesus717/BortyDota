@@ -239,7 +239,7 @@ def score_matches_batched(
     ranked_game_mode: int,
     artifact: dict[str, Any],
     model_artifact: str,
-    batch_rows: int = 20_000,
+    batch_rows: int = 5_000,
 ) -> list[dict[str, Any]]:
     """score_match_actions over many (match, actions) pairs, but the model runs
     once per ~batch_rows state rows instead of once per match. Every step of
