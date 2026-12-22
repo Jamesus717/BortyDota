@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import os
 import argparse
+import contextlib
 import json
 import math
 import shutil
@@ -1146,14 +1147,42 @@ def build_index(d: Data, heroes_out: list[dict], item_stats: dict[str, dict]) ->
             "underrated": [r["key"] for r in under]}
 
 
-def export(data: Path, out: Path, config: Path | None = None, copy_to: Path | None = None,
-           position_min_games: int = POSITION_MIN_GAMES, tables: Path | None = None) -> dict:
+@contextlib.contextmanager
+def staged(out: Path):
+    """A sibling folder to write into, swapped in for `out` only if the block succeeds. It starts
+    as a copy of `out` without heroes/ and items/, so files the exporter doesn't own are kept."""
+    out = out.resolve()
+    new, old = out.with_name(f".{out.name}.new"), out.with_name(f".{out.name}.old")
+    if old.exists() and not out.exists():  # a run was killed between the two renames
+        old.rename(out)
+    shutil.rmtree(new, ignore_errors=True)
+    try:
+        if out.exists():
+            shutil.copytree(out, new, symlinks=True,
+                            ignore=lambda d, _: ("heroes", "items") if Path(d) == out else ())
+        else:
+            new.mkdir(parents=True)
+        yield new
+        shutil.rmtree(old, ignore_errors=True)
+        if out.exists():
+            out.rename(old)  # Windows can't rename onto an existing folder
+        try:
+            new.rename(out)
+        except OSError:
+            if old.exists():
+                old.rename(out)
+            raise
+        shutil.rmtree(old, ignore_errors=True)
+    finally:
+        shutil.rmtree(new, ignore_errors=True)
+
+
+def write_export(data: Path, out: Path, config: Path | None, position_min_games: int,
+                 tables: Path | None) -> dict:
     started = time.time()
     d = Data(data, config or ROOT / "config", tables)
     if not d.matches:
         raise SystemExit("no matches in the patch window with minute_wp rows")
-    for sub in ("heroes", "items"):
-        shutil.rmtree(out / sub, ignore_errors=True)
     matchups = matchup_lists(d.pg)
     heroes_out, sizes = [], {}
     for hid in sorted(d.pg_by_hero):
@@ -1179,11 +1208,6 @@ def export(data: Path, out: Path, config: Path | None = None, copy_to: Path | No
                                                                    "solid_games": POSITION_SOLID_GAMES}})
     write_json(out / "index.json", build_index(d, heroes_out, istats))
     agree, total = d.position_agree
-    if copy_to:
-        for sub in ("heroes", "items"):
-            shutil.rmtree(copy_to / sub, ignore_errors=True)
-        copy_to.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(out, copy_to, dirs_exist_ok=True)
     roles = [p for h in heroes_out for p in h["positions"] if p != "all"]
     thin_roles = sum(h["positions"][p].get("sample") == "thin" for h in heroes_out for p in h["positions"] if p != "all")
     vs_rows = sum(bool(it["vs"]["best"] or it["vs"]["worst"]) for h in heroes_out for it in h["positions"]["all"]["items"])
@@ -1192,6 +1216,16 @@ def export(data: Path, out: Path, config: Path | None = None, copy_to: Path | No
             "seconds": round(time.time() - started, 1), "position_agree": (agree, total),
             "largest_hero": max(((k, v) for k, v in sizes.items() if k.startswith("heroes/")),
                                 key=lambda kv: kv[1], default=("", 0))}
+
+
+def export(data: Path, out: Path, config: Path | None = None, copy_to: Path | None = None,
+           position_min_games: int = POSITION_MIN_GAMES, tables: Path | None = None) -> dict:
+    with staged(out) as new:
+        result = write_export(data, new, config, position_min_games, tables)
+        if copy_to:  # both folders are fully written before either is swapped in
+            with staged(copy_to) as mirror:
+                shutil.copytree(new, mirror, dirs_exist_ok=True)
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:
