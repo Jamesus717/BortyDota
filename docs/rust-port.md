@@ -79,9 +79,32 @@ Fix (a): build state rows per match as before, but run the preprocessor + model 
 Parity vs the default path, same seeds: `scored_actions.csv` (29,247 buys) and `minute_wp.csv` (121,183 rows) are **byte-identical** (`cmp`), so max abs diff of delta_w and p_radiant is 0.
 Extrapolation (estimate: training + fold prediction is ~80 s of the 3k runs, from the profile, so scoring alone is ~390 s before and ~86 s after, 4.5x): x76 games = 8.2 h before, **~1.8 h after**. What remains is `build_match_rows` (pure Python, ~266 s profiled per 3k, i.e. most of the 1.8 h). Next step if needed: process pool over matches, or port it to Rust. Memory at 228k is unchanged by this (batch is fixed-size).
 
+### State rows from Rust (`--state-rows`, branch rust/state-rows)
+
+The rest of the scoring cost was `build_match_rows` in pure Python. `snapshots --requests` now builds the same rows at the asked seconds:
+
+1. `src/state_rows.py --output requests.txt` writes `match_id t1 t2 ...` from actions.csv (same time rule as the Python path).
+2. `snapshots --requests requests.txt` (`--matches-dir` or `--chunks-dir`) writes `rows.csv` (ability_* columns left out) and `index.csv` (match, byte offset, length, times).
+3. `crossfit_wpa.py --fast-scoring --state-rows DIR` checks every match and time before training starts, then reads ~5k rows per model call. A missing or different match stops the run.
+
+No float32: cells are Python `repr` and are parsed round-trip. Opt-in; without the flag nothing changes. Parity tests: `tests/test_rust_parity.py` (custom times including 0, last second, past the last grid minute, duplicates, out of range; dir and `.tar.zst`).
+
+Measured, 3k slice, 3 folds, 10 trees, jobs 2, `--matrix --fast-scoring`, 3 GB / 200% CPU cap, one run each (`dota-data/out/state_rows_3k/`):
+
+| step | wall | peak RSS |
+|---|---|---|
+| crossfit, rows built in Python | 2:50 | 2.13 GB |
+| new: write requests | 0:05 | 0.19 GB |
+| new: build rows in Rust (93,253 rows, 150 MB) | 0:05 | 0.10 GB |
+| crossfit `--state-rows` | **1:05** | 1.91 GB |
+
+`scored_actions.csv` (29,247 buys) and `minute_wp.csv` (121,183 rows) are byte-identical (`cmp`).
+
+Extrapolated to 228k games (x76, **not measured**): crossfit saves ~2.2 h; the two new steps add ~15 min; `rows.csv` ~11 GB of disk. Building from all chunks has not been timed.
+
 ## What is left (honest list)
 
-1. **Crossfit action scoring was the long pole; `--fast-scoring` cuts it ~4.5x (see above).** Original note: `score_match_actions` rebuilds snapshot rows per purchase in Python, single core: on 3k games it is ~6 of the 7.9 minutes. Scaled x76 that is ~7-8 hours for 228k. Next port: run it per fold in a process pool, or in Rust.
+1. **Done: crossfit action scoring (`--fast-scoring`, then `--state-rows`, see above).** Original note: `score_match_actions` rebuilds snapshot rows per purchase in Python, single core: on 3k games it is ~6 of the 7.9 minutes. Scaled x76 that is ~7-8 hours for 228k. Next port: run it per fold in a process pool, or in Rust.
 2. **`export_v2` is untouched.** `load_matches` keeps every game dict: ~0.14 MB/game after the existing key drop = ~32 GB at 228k. It will not fit in 6 GB (nor comfortably in 32 GB on Kirbyon). Needs the Rust "flatten to pg/buys tables" pass from the recon plan (step 2).
 3. `extract_item_actions.py` and `aggregate_wpa.py` not measured at scale (extract was 55 MB at 3k, streaming over matches; probably fine).
 4. `train_model.py` (non-blind and `--action-blind`) is not ported. The retrain recipe in `docs/retrain-111k.md` does not need it (crossfit + holdout_check train their own fold models).

@@ -1,10 +1,12 @@
 //! Streaming snapshot builder: reads match JSON one game at a time (plain
 //! files in a directory, or `.tar.zst` chunks from scripts/pull_pi.sh) and
 //! writes the same CSV + manifest as pipeline/build_snapshots_stream.py.
+//! With `--requests` it writes rows at the asked times instead (state_rows).
 
 use rayon::prelude::*;
 use serde_json::Value;
-use snapshots::{build_match_rows, fieldnames, write_row, write_str_field, Params};
+use snapshots::{build_match_rows, fieldnames, write_cell, write_row, write_str_field, Cell, Params};
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
@@ -25,6 +27,30 @@ struct Args {
     patch: Option<i64>,
     game_mode: Option<i64>,
     lobby: Option<i64>,
+    requests: Option<HashMap<String, Vec<i64>>>,
+}
+
+impl Args {
+    /// In --requests mode only the asked matches are read.
+    fn wants(&self, name: &str) -> bool {
+        self.requests.as_ref().is_none_or(|r| r.contains_key(stem(name)))
+    }
+}
+
+fn stem(name: &str) -> &str {
+    Path::new(name).file_stem().and_then(|s| s.to_str()).unwrap_or("")
+}
+
+/// One match per line: `match_id t1 t2 ...` (src/state_rows.py writes it).
+fn read_requests(p: &str) -> HashMap<String, Vec<i64>> {
+    let text = std::fs::read_to_string(p).unwrap_or_else(|e| panic!("{p}: {e}"));
+    text.lines()
+        .map(|l| {
+            let mut f = l.split_ascii_whitespace();
+            let id = f.next().expect("match id in requests").to_string();
+            (id, f.map(|t| t.parse().expect("time in requests")).collect())
+        })
+        .collect()
 }
 
 fn usage() -> ! {
@@ -32,7 +58,7 @@ fn usage() -> ! {
         "usage: build-snapshots (--matches-dir DIR | --chunks-dir DIR | --chunk FILE.tar.zst ...) \
          --constants-dir DIR --output snapshots.csv --manifest manifest.jsonl \
          [--config config/phase1.json] [--rows-per-file N] [--threads 2] [--limit N] \
-         [--patch-id N --game-mode N --lobby-type N]"
+         [--patch-id N --game-mode N --lobby-type N] [--requests FILE (then --output is a DIR)]"
     );
     std::process::exit(2)
 }
@@ -51,6 +77,7 @@ fn parse_args() -> Args {
         patch: None,
         game_mode: None,
         lobby: None,
+        requests: None,
     };
     let mut it = std::env::args().skip(1);
     while let Some(k) = it.next() {
@@ -78,6 +105,7 @@ fn parse_args() -> Args {
             "--patch-id" => a.patch = Some(v().parse().unwrap_or_else(|_| usage())),
             "--game-mode" => a.game_mode = Some(v().parse().unwrap_or_else(|_| usage())),
             "--lobby-type" => a.lobby = Some(v().parse().unwrap_or_else(|_| usage())),
+            "--requests" => a.requests = Some(read_requests(&v())),
             _ => usage(),
         }
     }
@@ -125,7 +153,7 @@ fn read_games(a: &Args, tx: std::sync::mpsc::SyncSender<Vec<Game>>) {
         let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)
             .expect("read matches dir")
             .filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| p.extension().is_some_and(|e| e == "json"))
+            .filter(|p| p.extension().is_some_and(|e| e == "json") && a.wants(&p.to_string_lossy()))
             .collect();
         paths.sort();
         for p in paths {
@@ -141,7 +169,7 @@ fn read_games(a: &Args, tx: std::sync::mpsc::SyncSender<Vec<Game>>) {
         for entry in ar.entries().expect("tar") {
             let mut e = entry.expect("tar entry");
             let name = e.path().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
-            if !name.ends_with(".json") {
+            if !name.ends_with(".json") || !a.wants(&name) {
                 continue;
             }
             let mut data = Vec::with_capacity(e.size() as usize);
@@ -167,7 +195,7 @@ struct Out {
 fn process(g: &Game, p: &Params) -> Out {
     let parsed: Result<Value, _> = serde_json::from_slice(&g.1);
     let res = match &parsed {
-        Ok(m) => build_match_rows(m, p),
+        Ok(m) => build_match_rows(m, p, None),
         Err(e) => Err(format!("{e}")),
     };
     match res {
@@ -235,10 +263,75 @@ impl CsvOut {
     }
 }
 
+/// --requests mode: writes DIR/rows.csv (snapshots.csv columns minus ability_*,
+/// which scoring drops) and DIR/index.csv (match_id, byte offset, byte length,
+/// times) so crossfit can read one match at a time. Rejected or absent matches
+/// get no index line; crossfit refuses to run if it needs one of them.
+fn state_rows(a: Args, p: &Params) {
+    let names = fieldnames();
+    let keep: Vec<usize> = (0..names.len()).filter(|&i| !names[i].starts_with("ability_")).collect();
+    std::fs::create_dir_all(&a.output).expect("create output dir");
+    let create = |n: &str| BufWriter::with_capacity(1 << 20, File::create(a.output.join(n)).expect("create output"));
+    let (mut rows_csv, mut index) = (create("rows.csv"), create("index.csv"));
+    let mut header = Vec::new();
+    write_row(&mut header, &keep.iter().map(|&i| Cell::S(names[i].clone())).collect::<Vec<_>>());
+    rows_csv.write_all(&header).unwrap();
+    let mut offset = header.len();
+
+    let (tx, rx) = sync_channel::<Vec<Game>>(2);
+    let a = std::sync::Arc::new(a);
+    let reader = {
+        let a = a.clone();
+        std::thread::spawn(move || read_games(&a, tx))
+    };
+    let requests = a.requests.as_ref().expect("requests");
+    let (mut built, mut rows_total) = (0usize, 0usize);
+    for batch in rx {
+        let outs: Vec<_> = batch
+            .par_iter()
+            .map(|(name, data)| {
+                let rows = serde_json::from_slice(data)
+                    .map_err(|e| e.to_string())
+                    .and_then(|m| build_match_rows(&m, p, Some(&requests[stem(name)])));
+                let rows = rows.map(|rows| {
+                    let (mut csv, mut times) = (Vec::new(), Vec::new());
+                    for r in &rows {
+                        write_row(&mut csv, &keep.iter().map(|&i| r[i].clone()).collect::<Vec<_>>());
+                        write_cell(&mut times, &r[3]); // snapshot_time
+                        times.push(b' ');
+                    }
+                    times.pop();
+                    (rows.len(), csv, String::from_utf8(times).unwrap())
+                });
+                (name, rows)
+            })
+            .collect();
+        for (name, out) in outs {
+            match out {
+                Ok((n, csv, times)) => {
+                    writeln!(index, "{},{offset},{},{times}", stem(name), csv.len()).unwrap();
+                    rows_csv.write_all(&csv).unwrap();
+                    offset += csv.len();
+                    built += 1;
+                    rows_total += n;
+                }
+                Err(reason) => eprintln!("{name}: rejected: {reason}"),
+            }
+        }
+    }
+    reader.join().unwrap();
+    rows_csv.flush().unwrap();
+    index.flush().unwrap();
+    println!("Wrote {rows_total} state rows from {built} of {} requested matches to {}", requests.len(), a.output.display());
+}
+
 fn main() {
     let a = parse_args();
     let p = params(&a);
     rayon::ThreadPoolBuilder::new().num_threads(a.threads.max(1)).build_global().expect("pool");
+    if a.requests.is_some() {
+        return state_rows(a, &p);
+    }
     if let Some(d) = a.output.parent() {
         std::fs::create_dir_all(d).ok();
     }

@@ -8,7 +8,7 @@ source ~/overnight/env.sh                      # cargo (server only)
 export DATA=/srv/immich/borty-work/dota-data   # chunks in $DATA/full, constants in $DATA/slice3k/constants
 export DATA_DIR=$DATA/run                      # src/*.py read DATA_DIR
 PY=/srv/immich/borty-work/j3a-venv/bin/python
-cd /srv/immich/borty-work/wt/BortyDota-rust-port && git checkout rust/port   # or main once merged
+cd /srv/immich/borty-work/wt/BortyDota-rust-port && git checkout rust/port   # or main once merged (step 4 --state-rows needs main)
 cargo build --release -j 2 --manifest-path rust/Cargo.toml
 mkdir -p $DATA_DIR/{wpa,model,matches} && cp -r $DATA/slice3k/constants $DATA_DIR/constants   # use a fresh Pi constants copy if patch changed
 ```
@@ -36,11 +36,15 @@ $PY src/extract_item_actions.py --matches-dir $DATA_DIR/matches --constants-dir 
 
 ## 4. Cross-fit (5 folds, 300 trees, hero bag, thinned fit: ~3.7 GB predicted; see docs/rust-port.md)
 ```bash
+$PY src/state_rows.py --output $DATA_DIR/state_requests.txt   # the seconds each match needs, from actions.csv
+rust/target/release/snapshots --requests $DATA_DIR/state_requests.txt --chunks-dir $DATA/full \
+  --constants-dir $DATA_DIR/constants --output $DATA_DIR/state_rows --threads 2   # ~11 GB (extrapolated)
 $PY src/crossfit_wpa.py --folds 5 --trees 300 --jobs 3 --fit-minute-step 2 --matrix $DATA_DIR/matrix --fast-scoring \
+  --state-rows $DATA_DIR/state_rows \
   --matches-dir $DATA_DIR/matches --constants-dir $DATA_DIR/constants \
   --minute-output $DATA_DIR/wpa/minute_wp.csv 2>&1 | tee $DATA_DIR/crossfit.log
 ```
-`--fast-scoring` runs the model once per ~5k state rows instead of once per match (output byte-identical on the 3k slice, docs/rust-port.md). Row building is still single-core Python: expect ~2 h of scoring at 228k, plus training.
+`--fast-scoring` runs the model once per ~5k state rows instead of once per match (output byte-identical on the 3k slice, docs/rust-port.md). With `--state-rows` the rows come from Rust instead of single-core Python (also byte-identical on 3k). Scoring time at 228k is not measured.
 
 ## 5. Aggregate + export
 ```bash
