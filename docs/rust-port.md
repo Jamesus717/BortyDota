@@ -119,14 +119,39 @@ Measured, 3k slice and its first 1,000 matches, 3 GB / 200% CPU cap, one run eac
 | `flatten` (new step, from a dir) | 0:01 / 33 MB | 0:03 / 93 MB |
 | `export_v2 --tables` | 0:31 / **136 MB** | 1:16 / **204 MB** |
 
-`diff -r` of the two output trees (244 files at 1k, 249 at 3k): identical except `generated` in `meta.json`. Both runs need `PYTHONHASHSEED=0`: `neutrals_block` iterates a `set`, so neutrals with tied counts swap places between any two runs, default path included.
+`diff -r` of the two output trees (244 files at 1k, 249 at 3k): identical except `generated` in `meta.json` (that run fixed `PYTHONHASHSEED=0`; no longer needed, see below).
 
-**Extrapolation to 228,887 games (straight line through 1k and 3k, not measured):** `--tables` **~8 GB peak** (34.8 KB/game); default ~80 GB. So it runs on Kirbyon (32 GB), **not on borty-server**. The step that peaks is `collapsed_components`: at 3k it adds 50 MB on top of its input (the `part_rows` explode and the merge with every buy), 15 MB at 1k. The later steps end slightly higher (201 MB at 3k, the frames kept until the files are written), with the same slope. At this size `matchup_lists` (a `pg` self-merge, ~23M rows at 228k) and the per-item copies in `item_rows` reuse freed memory, so the straight line may miss them.
+The straight line through 1k and 3k gave **~8 GB** at 228,887 games. Superseded by the next section.
+
+### Lower export memory, repeatable output (branch export/batch)
+
+- `collapsed_components` works in batches of whole player-games (`COLLAPSE_BATCH` = 200k buys). A part and its bigger item share a player-game, so the result is the same. At 30k games this step's peak fell from 960 to 591 MB.
+- `_derive` drops the collapsed parts with one copy of the buys frame instead of two. In a line-by-line test this lowered that step at 30k games; on a whole export the peak did not move (949 MB before the change, 951 after).
+- `neutrals_block`: neutrals with equal counts are now ordered by item key. Before, their order changed with `PYTHONHASHSEED`. One-off change in hero files: tied picks may swap places, and on a tie at 5th place a different neutral may make the list. Counts, shares and win rates are unchanged.
+
+Output against the PR #10 code on the 1k and 3k slices: identical except `generated` and that tie order; the same on the 30k size test below (11 batches against unbatched). Tables mode and default mode, each with a random hash seed, give identical trees.
+
+Size test: the 3k tables repeated with new match ids (synthetic; `dota-data/out/export_batch/`: `scale.py`, `probe.py`, `one.sh`), `--tables`, 3 GB / 200% CPU cap, one run each. Peak is the highest `VmHWM` of any step; wall includes the probe.
+
+| games (buys, collapse batches) | before: wall / peak | after: wall / peak |
+|---|---|---|
+| 3,000 (216k, 2) | 1:16 / 204 MB | 1:17 / 201 MB |
+| 15,000 (1.08M, 6) | not run | 3:45 / 562 MB |
+| 30,000 (2.16M, 11) | 5:42 / 960 MB | 5:41 / 951 MB |
+
+**Extrapolation to 228,887 games (straight lines, not measured; MB = 1024 KB):**
+
+| line through | before | after |
+|---|---|---|
+| 3k and 30k | ~6,500 MB | ~6,500 MB |
+| 15k and 30k | not run | **~6,100 MB** |
+
+So the export is still at or just over the 6 GB goal, with no margin, and **the whole-run peak barely moved** (960 to 951 MB at 30k). The earlier ~8 GB came from a 1k-to-3k line that was too steep. Peak step now: `_derive`. At 30k the process reaches 905 MB there and creeps to 951 MB while the files are built and written. `matchup_lists` fits in freed memory at 30k; a straight line cannot show if it still does at 228k. Wall time on the same lines: ~30-40 min.
 
 ## What is left (honest list)
 
 1. **Done: crossfit action scoring (`--fast-scoring`, then `--state-rows`, see above).** Original note: `score_match_actions` rebuilds snapshot rows per purchase in Python, single core: on 3k games it is ~6 of the 7.9 minutes. Scaled x76 that is ~7-8 hours for 228k. Next port: run it per fold in a process pool, or in Rust.
-2. **Done: `export_v2 --tables` (see above).** Still ~8 GB at 228k (extrapolated), over the 6 GB goal. Next: run `collapsed_components` in batches of player-games.
+2. **Done: `export_v2 --tables`, batched (see above).** Extrapolated peak is still at or just over 6 GB at 228k. Next, if wanted: `Data.__init__` keeps `flat` (the original `pg` and `buys`) alive through `_derive`, and that `buys` frame is 167 MB at 30k (about 1.3 GB at 228k). Releasing it in `_take_tables` should help; not tried.
 3. `extract_item_actions.py` and `aggregate_wpa.py` not measured at scale (extract was 55 MB at 3k, streaming over matches; probably fine).
 4. `train_model.py` (non-blind and `--action-blind`) is not ported. The retrain recipe in `docs/retrain-111k.md` does not need it (crossfit + holdout_check train their own fold models).
 5. `pipeline/holdout_check.py --matrix` is written but **not run** (no 3k holdout baseline to compare with). It uses the same `train_fold_matrix` as crossfit.
