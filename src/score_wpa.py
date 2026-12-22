@@ -170,7 +170,7 @@ def calibrated_probabilities(
     probabilities = _calibrated_probabilities(frame, artifact)
     if not enforce_symmetry:
         return probabilities
-    mirrored = mirrored_training_frame(frame)
+    mirrored = mirrored_training_frame(frame, artifact.get("mirror_version", 1))
     mirrored_probabilities = _calibrated_probabilities(
         mirrored,
         artifact,

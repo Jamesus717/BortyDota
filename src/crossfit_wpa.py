@@ -58,6 +58,7 @@ from train_model import (
     fit_sigmoid_calibrator,
     fit_time_bucket_calibrators,
     metric_breakdown_by_minute,
+    MIRROR_VERSION,
     mirrored_training_frame,
     remove_ability_features,
     sample_weights,
@@ -198,7 +199,7 @@ def train_fold(train_frame: pd.DataFrame, trees: int, jobs: int,
         "feature_columns": feature_columns, "numeric_columns": numeric,
         "categorical_columns": categorical, "ability_removed": True, "action_blind": True,
         "action_features_removed": action_identity_columns(list(calibration.columns)),
-        "symmetry_enforced": True,
+        "symmetry_enforced": True, "mirror_version": MIRROR_VERSION,
     }
 
 
@@ -235,7 +236,7 @@ def train_fold_matrix(store: MatrixStore, rows: np.ndarray, trees: int, jobs: in
         "feature_columns": feature_columns, "numeric_columns": numeric,
         "categorical_columns": categorical, "ability_removed": True, "action_blind": True,
         "action_features_removed": action_identity_columns(all_columns),
-        "symmetry_enforced": True,
+        "symmetry_enforced": True, "mirror_version": MIRROR_VERSION,
     }
 
 

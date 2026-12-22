@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import argparse
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -36,6 +37,10 @@ TIME_BUCKET_SECONDS = 600
 # Fewer calibration matches than this in a 10-minute bucket: use the global calibrator.
 MIN_BUCKET_CALIBRATION_MATCHES = 30
 ACTION_IDENTITY_PREFIXES = ("item_", "backpack_", "neutral_")
+# Saved in every model file; a file without it was trained with version 1.
+MIRROR_VERSION = 2
+TEAM_WORD = re.compile(r"(?<![^_])(radiant|dire|r|d)(?=\d*(?:_|$))")
+OTHER_TEAM = {"r": "d", "d": "r", "radiant": "dire", "dire": "radiant"}
 
 
 def remove_ability_features(
@@ -224,43 +229,41 @@ def sample_weights(frame: pd.DataFrame) -> np.ndarray:
     return weights / weights.mean()
 
 
+def is_signed_column(column: str) -> bool:
+    """Radiant-minus-Dire columns: mirroring negates them instead of swapping."""
+    return column.endswith("_diff") or column in {"radiant_gold_adv_api", "radiant_xp_adv_api"}
+
+
 def mirror_column_name(column: str) -> str:
-    explicit_pairs = {
-        "radiant_towers_destroyed": "dire_towers_destroyed",
-        "dire_towers_destroyed": "radiant_towers_destroyed",
-        "radiant_barracks_destroyed": "dire_barracks_destroyed",
-        "dire_barracks_destroyed": "radiant_barracks_destroyed",
-        "radiant_ancient_destroyed": "dire_ancient_destroyed",
-        "dire_ancient_destroyed": "radiant_ancient_destroyed",
-    }
-    if column in explicit_pairs:
-        return explicit_pairs[column]
-    if "_r" in column or "_d" in column:
-        return (
-            column.replace("_r", "__TEAM__")
-            .replace("_d", "_r")
-            .replace("__TEAM__", "_d")
-        )
-    return column
+    """The other team's column: a whole r, d, r<n>, d<n>, radiant or dire word swapped."""
+    if column == "radiant_win" or is_signed_column(column):
+        return column
+    return TEAM_WORD.sub(lambda match: OTHER_TEAM[match.group()], column)
 
 
-def mirrored_training_frame(frame: pd.DataFrame) -> pd.DataFrame:
+def mirror_sources(columns: list[str], version: int = MIRROR_VERSION) -> dict[str, str]:
+    """column -> the column its mirrored value is read from.
+
+    Version 1 is the old rule, kept so models trained with it score as before:
+    it replaced every "_r"/"_d" and silently left the `_recent_` columns unswapped."""
+    names = set(columns)
+    sources = {}
+    for column in columns:
+        source = mirror_column_name(column)
+        if version < 2 and not column.endswith("_destroyed"):
+            source = column.replace("_r", "__TEAM__").replace("_d", "_r").replace("__TEAM__", "_d")
+        if source in names:
+            sources[column] = source
+        elif version >= 2:
+            raise ValueError(f"team column {column!r} has no partner {source!r}")
+    return sources
+
+
+def mirrored_training_frame(frame: pd.DataFrame, version: int = MIRROR_VERSION) -> pd.DataFrame:
     mirrored = frame.copy()
-    swapped_columns = {
-        column: mirror_column_name(column)
-        for column in frame.columns
-        if mirror_column_name(column) in frame.columns
-    }
-    for column, source in swapped_columns.items():
+    for column, source in mirror_sources(list(frame.columns), version).items():
         mirrored[column] = frame[source]
-
-    signed_columns = [
-        column
-        for column in frame.columns
-        if column.endswith("_diff")
-        or column in {"radiant_gold_adv_api", "radiant_xp_adv_api"}
-    ]
-    for column in signed_columns:
+    for column in filter(is_signed_column, frame.columns):
         mirrored[column] = -frame[column]
     mirrored["radiant_win"] = 1 - frame["radiant_win"]
     return mirrored
@@ -734,6 +737,7 @@ def train(args: argparse.Namespace) -> int:
             "action_blind": args.action_blind,
             "action_features_removed": action_features_removed,
             "symmetry_enforced": args.action_blind,
+            "mirror_version": MIRROR_VERSION,
         },
         model_dir / f"{model_name}.joblib",
     )

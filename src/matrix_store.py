@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 from lightgbm import LGBMClassifier
 
-from train_model import mirror_column_name
+from train_model import is_signed_column, mirror_sources
 
 BATCH_ROWS = 20_000
 PREPROCESSOR_SAMPLE_ROWS = 250_000
@@ -38,17 +38,13 @@ class MatrixStore:
         self._row_bytes = 4 * len(self.feature_columns)
         # Mirror recipe, same rules as train_model.mirrored_training_frame.
         names = self.feature_columns
-        known = set(names)
         self._source = np.arange(len(names))
         self._sign = np.ones(len(names), dtype=np.float32)
         position = {c: i for i, c in enumerate(names)}
-        for i, column in enumerate(names):
-            if mirror_column_name(column) in known:
-                self._source[i] = position[mirror_column_name(column)]
-        for i, column in enumerate(names):
-            if column.endswith("_diff") or column in {"radiant_gold_adv_api", "radiant_xp_adv_api"}:
-                self._source[i] = i
-                self._sign[i] = -1.0
+        for column, source in mirror_sources(names).items():
+            self._source[position[column]] = position[source]
+        for column in filter(is_signed_column, names):
+            self._sign[position[column]] = -1.0
 
     def raw(self, rows: np.ndarray) -> np.ndarray:
         """float32 rows (sorted or not) as read from disk."""
