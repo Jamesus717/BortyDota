@@ -148,12 +148,34 @@ Size test: the 3k tables repeated with new match ids (synthetic; `dota-data/out/
 
 So the export is still at or just over the 6 GB goal, with no margin, and **the whole-run peak barely moved** (960 to 951 MB at 30k). The earlier ~8 GB came from a 1k-to-3k line that was too steep. Peak step now: `_derive`. At 30k the process reaches 905 MB there and creeps to 951 MB while the files are built and written. `matchup_lists` fits in freed memory at 30k; a straight line cannot show if it still does at 228k. Wall time on the same lines: ~30-40 min.
 
+### Item actions from the chunks (`actions`, branch rust/actions)
+
+`extract_item_actions.py` was the last RUNBOOK stage that needed the match JSON unpacked. `actions` (`rust/snapshots/src/bin/actions.rs`) is a port of it: same filters, split plan, record order (by file name), number formatting and diagnostics counts, from `--matches-dir` or `--chunks-dir`. The Python script stays the reference and its defaults are unchanged; RUNBOOK stage 3 now runs the binary.
+
+- **Missing or broken chunk:** `--chunks-dir` needs the `list.txt` that `scripts/pull_pi.sh` writes beside the chunks. A listed game found in no chunk, or a chunk that cannot be read, ends the run with an error and no output files.
+- **`source_path`** from chunks is the name inside the chunk (`<id>.json`), as in the snapshot manifest. Python gives the same with `--matches-dir .` from the unpacked folder. Crossfit does not read it with `--state-rows`.
+- **Differences:** `generated_at` is the run's own clock. A file that is not readable JSON is counted in `match_rejections` as in Python, but under the Rust parser's message.
+- **Crossfit needed no change:** `--state-rows` requires `--fast-scoring`, and that path passes match ids on without reading match files.
+
+Parity: `tests/test_rust_parity.py` (synthetic, dir and `.tar.zst`; rejected matches, all exclusion reasons, an item upgraded into another). `cmp` against Python on the 3k slice (dir) and the 3k rehearsal games (chunks): `actions.csv` identical, `diagnostics.json` identical apart from the `generated_at` line.
+
+Measured, one run each, 3 GB / 200% CPU cap (`dota-data/out/actions_3k/`):
+
+| | Python wall / peak RSS | Rust wall / peak RSS |
+|---|---|---|
+| 3k slice, from a dir (29,466 records) | 13.4 s / 55 MB | **2.7 s** / 102 MB |
+| 3k rehearsal games | 7.7 s / 50 MB (unpacked folder) | **1.9 s / 36 MB** (from chunks) |
+
+Extrapolated to 228,887 games (x76, **not measured**): ~3 min from the chunks. The rows are held until the end to sort them (~2.2 KB per match), so under 1 GB.
+
+RUNBOOK stages 1-5 ran on the rehearsal chunks with no match folder at all (10 trees, 5 folds; `runbook.sh`, `runbook.log`), so stage 0 is removed.
+
 ## What is left (honest list)
 
 1. **Done: crossfit action scoring (`--fast-scoring`, then `--state-rows`, see above).** Original note: `score_match_actions` rebuilds snapshot rows per purchase in Python, single core: on 3k games it is ~6 of the 7.9 minutes. Scaled x76 that is ~7-8 hours for 228k. Next port: run it per fold in a process pool, or in Rust.
 2. **Done: `export_v2 --tables`, batched (see above).** Extrapolated peak is still at or just over 6 GB at 228k. Next, if wanted: `Data.__init__` keeps `flat` (the original `pg` and `buys`) alive through `_derive`, and that `buys` frame is 167 MB at 30k (about 1.3 GB at 228k). Releasing it (`del flat` in `Data.__init__`) was tried and reverted: `_derive` fell from 905 to 745 MB at 30k, but the whole-run peak only went from 951 to 935 MB (15k: 562 to 541) and the 228k estimate did not improve (~6,200 MB from 15k and 30k). The peak moved to a short spike in `build_meta`, which merges `minute_wp` with the match results; that merge and `_derive` would both need work.
-3. `extract_item_actions.py` and `aggregate_wpa.py` not measured at scale (extract was 55 MB at 3k, streaming over matches; probably fine).
+3. `actions` and `aggregate_wpa.py` not measured at scale.
 4. `train_model.py` (non-blind and `--action-blind`) is not ported. The retrain recipe in `docs/retrain-111k.md` does not need it (crossfit + holdout_check train their own fold models).
 5. `pipeline/holdout_check.py --matrix` is written but **not run** (no 3k holdout baseline to compare with). It uses the same `train_fold_matrix` as crossfit.
 6. rust-anything `record`/`diff`/`gate` were not used: the output-file comparison (byte parity) replaced it, as the recon predicted for DataFrame-heavy code.
-7. Match JSON for later stages must be extracted from the chunks (35 GB on disk): only the snapshot builder reads `.tar.zst` directly.
+7. **Done:** no RUNBOOK stage needs the match JSON unpacked. Other tools that read a match folder (`score_wpa.py`, `audit_wpa.py`, `export_v2.py` without `--tables`) still do.

@@ -6,7 +6,10 @@
 use rayon::prelude::*;
 use serde_json::Value;
 use snapshots::games::{chunks_in, read_games, Game, BATCH};
-use snapshots::{build_match_rows, fieldnames, write_cell, write_row, write_str_field, Cell, Params};
+use snapshots::{
+    build_match_rows, fieldnames, json_str, read_json, target_constants, write_cell, write_row, write_str_field, Cell,
+    Params,
+};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufWriter, Write};
@@ -110,22 +113,10 @@ fn parse_args() -> Args {
     a
 }
 
-fn read_json(p: &Path) -> Value {
-    serde_json::from_slice(&std::fs::read(p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))).expect("json")
-}
-
 fn params(a: &Args) -> Params {
-    let c = |n: &str| read_json(&a.constants_dir.join(n));
-    let id = |v: &Value| v["id"].as_i64().or_else(|| v["id"].as_str().and_then(|s| s.parse().ok())).expect("id");
-    let by_name = |v: Value, name: &str| {
-        v.as_object().unwrap().values().find(|x| x["name"] == name).map(|x| id(x)).expect("constant")
-    };
-    Params {
-        patch: a.patch.unwrap_or_else(|| c("patch.json").as_array().unwrap().iter().map(id).max().unwrap()),
-        game_mode: a.game_mode.unwrap_or_else(|| by_name(c("game_mode.json"), "game_mode_all_draft")),
-        lobby: a.lobby.unwrap_or_else(|| by_name(c("lobby_type.json"), "lobby_type_ranked")),
-        min_rank: read_json(&a.config)["min_avg_rank_tier"].as_i64().expect("min_avg_rank_tier"),
-    }
+    let (patch, game_mode, lobby) = target_constants(&a.constants_dir, a.patch, a.game_mode, a.lobby);
+    let min_rank = read_json(&a.config)["min_avg_rank_tier"].as_i64().expect("min_avg_rank_tier");
+    Params { patch, game_mode, lobby, min_rank }
 }
 
 struct Out {
@@ -153,26 +144,6 @@ fn process(g: &Game, p: &Params) -> Out {
         }
         Err(reason) => Out { name: g.0.clone(), match_id: None, reason, rows: 0, csv: vec![] },
     }
-}
-
-fn json_str(s: &str) -> String {
-    let mut o = String::from("\"");
-    for c in s.chars() {
-        match c {
-            '"' => o.push_str("\\\""),
-            '\\' => o.push_str("\\\\"),
-            '\n' => o.push_str("\\n"),
-            c if (c as u32) < 0x20 || (c as u32) > 0x7e => {
-                let mut b = [0u16; 2];
-                for u in c.encode_utf16(&mut b) {
-                    o.push_str(&format!("\\u{:04x}", u));
-                }
-            }
-            c => o.push(c),
-        }
-    }
-    o.push('"');
-    o
 }
 
 struct CsvOut {

@@ -10,6 +10,7 @@ import io
 import json
 import os
 import random
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -236,3 +237,123 @@ def test_flatten_fails_when_a_wp_match_has_no_file(tmp_path):
     assert not (tables / "meta.json").exists()
     with pytest.raises(ValueError, match="rebuild the tables"):
         ev.Data(data, config, tables)
+
+
+ACTIONS = RUST_BIN.with_name("actions")
+
+
+def actions_dataset(tmp_path: Path) -> Path:
+    """The golden matches with items.json, a split plan and one purchase case per player. Synthetic only."""
+    data = tmp_path / "data"
+    (data / "matches").mkdir(parents=True)
+    (data / "constants").mkdir()
+    for path in (FIXTURE / "constants").glob("*.json"):
+        (data / "constants" / path.name).write_bytes(path.read_bytes())
+
+    def item(item_id, dname, **extra):
+        return {"id": item_id, "dname": dname, "cost": 2100, "created": True, **extra}
+
+    items = {"blink": item(1, "Blink Dagger", created=False), "sange": item(29, "Sange"),
+             "yasha": item(42, 'Yasha, "the" blade \u00e9'), "flask": item(50, "Salve", qual="consumable"),
+             "sange_and_yasha": item(36, "", components=["sange", "yasha"])}
+    (data / "constants" / "items.json").write_text(json.dumps(items), encoding="utf-8")
+
+    base = [json.loads(p.read_text(encoding="utf-8")) for p in sorted((FIXTURE / "matches").glob("*.json"))]
+    first, second = base[0], base[1]
+    cases = [  # (purchases, inventory snapshots as (time, inventory, backpack))
+        ([(100, "sange"), (230, "sange_and_yasha")], [(60, [], []), (120, [29], []), (240, [36], [])]),  # upgraded
+        ([(50, "blink"), (50, "sange")], [(60, [1, 29], [])]),                  # tied
+        ([(130, "blink")], [(60, [1], []), (180, [1], [])]),                    # already held
+        ([(100, "blink")], [(120, [29], [])]),                                  # never seen
+        ([(60, "yasha")], [(200, [], [42]), (260, [], [42]), (320, [], [])]),   # late, then unknown exit
+        (None, [(60, [1], [])]),                                                # no purchase log
+        ([(-10, "blink"), (10, "flask"), (9999, "sange")], [(60, [1], [])]),    # nothing qualifies
+        ([(first["duration"] - 5, "blink")], [(first["duration"], [1], [])]),   # seen after the end
+        ([(100, "blink")], [(120, [1], []), (180, [1], [])]),                   # kept to the end
+        ([(100, "blink")], []),                                                 # no snapshots
+    ]
+    teams = first["metadata"]["data"]["metadata"]["teams"]
+    for player, meta, (buys, snaps) in zip(first["players"], teams[0]["players"] + teams[1]["players"], cases):
+        player["purchase_log"] = None if buys is None else [{"time": t, "key": k} for t, k in buys]
+        meta["inventory_snapshot"] = [{"game_time": t, "item_id": i, "backpack_item_id": b} for t, i, b in snaps]
+    base[2]["lobby_type"] = 0  # skipped: not ranked
+    del base[3]["metadata"]["data"]["metadata"]["teams"][0]["players"][0]["inventory_snapshot"]  # invalid
+    later = json.loads(json.dumps(second)) | {"match_id": 9000000005, "start_time": second["start_time"] + 9000}
+    for match in [*base, later]:
+        (data / "matches" / f"{match['match_id']}.json").write_text(json.dumps(match), encoding="utf-8")
+    plan = {"calibration_cutoff": [second["start_time"], 0], "test_cutoff": [later["start_time"], 0]}
+    (data / "split_plan.json").write_text(json.dumps(plan), encoding="utf-8")
+    return data
+
+
+def run_actions(data: Path, out: Path, command: list, *source: str, cwd: Path = ROOT):
+    return subprocess.run([*map(str, command), *map(str, source), "--constants-dir", str(data / "constants"),
+                           "--split-plan", str(data / "split_plan.json"), "--output", str(out / "actions.csv"),
+                           "--diagnostics", str(out / "diagnostics.json")], capture_output=True, text=True, cwd=cwd)
+
+
+def outputs(out: Path) -> tuple[bytes, bytes]:
+    """Both files; only the clock is masked."""
+    diagnostics = re.sub(rb'"generated_at": "\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{6})?\+00:00"', b"NOW",
+                         (out / "diagnostics.json").read_bytes(), count=1)
+    assert b"NOW" in diagnostics
+    return (out / "actions.csv").read_bytes(), diagnostics
+
+
+@pytest.mark.skipif(not ACTIONS.exists(), reason="Rust actions not built")
+def test_rust_actions_match_python_bytes(tmp_path):
+    data = actions_dataset(tmp_path)
+    matches, chunks = data / "matches", tmp_path / "chunks"
+    python = [sys.executable, ROOT / "src" / "extract_item_actions.py"]
+    names = sorted((p.name for p in matches.glob("*.json")), reverse=True)  # chunks hold any order
+    chunks.mkdir()
+    for n, part in enumerate((names[:2], names[2:])):
+        subprocess.run(["tar", "--zstd", "-cf", str(chunks / f"chunk-{n}.tar.zst"), "-C", str(matches), *part],
+                       check=True)
+    (chunks / "list.txt").write_text("\n".join(names) + "\n", encoding="utf-8")
+
+    # from a directory, and from chunks (where source_path is the name inside the chunk, as for `--matches-dir .`)
+    for label, python_dir, cwd, source in (("dir", matches, ROOT, ("--matches-dir", matches)),
+                                           ("tar", ".", matches, ("--chunks-dir", chunks))):
+        py, rs = tmp_path / f"py_{label}", tmp_path / f"rs_{label}"
+        for out, command, args, where in ((py, python, ("--matches-dir", python_dir), cwd),
+                                          (rs, [ACTIONS], source, ROOT)):
+            done = run_actions(data, out, command, *args, cwd=where)
+            assert done.returncode == 0, done.stderr
+        assert outputs(rs) == outputs(py)
+    result = json.loads((tmp_path / "py_dir" / "diagnostics.json").read_text(encoding="utf-8"))
+    assert len(result["action_reasons"]) == 8 and result["accepted_end_reasons"]["upgraded"] >= 1
+    assert len(result["match_rejections"]) == 2 and len(result["accepted_splits"]) == 3
+
+    # an unreadable file is counted like Python does; only the reason text is the parser's own
+    (matches / "1.json").write_text("{half a file", encoding="utf-8")
+    for out, command in ((tmp_path / "py_bad", python), (tmp_path / "rs_bad", [ACTIONS])):
+        assert run_actions(data, out, command, "--matches-dir", matches).returncode == 0
+    py, rs = (json.loads((tmp_path / n / "diagnostics.json").read_text(encoding="utf-8")) for n in ("py_bad", "rs_bad"))
+    assert rs["matches_scanned"] == py["matches_scanned"] == 6
+    assert sum(rs["match_rejections"].values()) == sum(py["match_rejections"].values()) == 3
+    assert (tmp_path / "rs_bad" / "actions.csv").read_bytes() == (tmp_path / "py_bad" / "actions.csv").read_bytes()
+
+
+@pytest.mark.skipif(not ACTIONS.exists(), reason="Rust actions not built")
+def test_rust_actions_fail_on_a_missing_or_broken_chunk(tmp_path):
+    data = actions_dataset(tmp_path)
+    chunks, out = tmp_path / "chunks", tmp_path / "out"
+    chunks.mkdir()
+    names = sorted(p.name for p in (data / "matches").glob("*.json"))
+    subprocess.run(["tar", "--zstd", "-cf", str(chunks / "c.tar.zst"), "-C", str(data / "matches"), *names[:3]],
+                   check=True)
+
+    def fails_with(message: str) -> None:
+        out.mkdir(exist_ok=True)
+        (out / "actions.csv").write_text("from an earlier run", encoding="utf-8")
+        done = run_actions(data, out, [ACTIONS], "--chunks-dir", chunks)
+        assert done.returncode != 0 and message in done.stderr, done.stderr
+        assert not list(out.iterdir())
+
+    fails_with("list.txt")  # nothing to check the chunks against
+    (chunks / "list.txt").write_text("\n".join(names) + "\n", encoding="utf-8")
+    fails_with("2 matches in list.txt are in no chunk")
+    whole = (chunks / "c.tar.zst").read_bytes()
+    (chunks / "c.tar.zst").write_bytes(whole[: len(whole) // 2])
+    fails_with("reading the matches failed")

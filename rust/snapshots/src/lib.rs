@@ -8,6 +8,7 @@ pub mod games;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
+use std::path::Path;
 
 const GRID: usize = 8;
 const VISION_MIN: f64 = 64.0;
@@ -25,18 +26,18 @@ const C_GRID: usize = C_TEAM + 60; // 4 x 64
 pub const NCOLS: usize = C_GRID + 4 * GRID * GRID;
 
 #[derive(Clone, Copy, Debug)]
-enum Num {
+pub enum Num {
     I(i64),
     F(f64),
 }
 impl Num {
-    fn f(self) -> f64 {
+    pub fn f(self) -> f64 {
         match self {
             Num::I(i) => i as f64,
             Num::F(f) => f,
         }
     }
-    fn int(self) -> i64 {
+    pub fn int(self) -> i64 {
         match self {
             Num::I(i) => i,
             Num::F(f) => f as i64,
@@ -45,7 +46,7 @@ impl Num {
 }
 
 /// Python `isinstance(v, (int, float))` (bool counts as int).
-fn num(v: &Value) -> Option<Num> {
+pub fn num(v: &Value) -> Option<Num> {
     match v {
         Value::Number(n) => n
             .as_i64()
@@ -143,7 +144,7 @@ pub enum Cell {
     S(String),
 }
 
-fn cell_of(v: Option<&Value>) -> Cell {
+pub fn cell_of(v: Option<&Value>) -> Cell {
     match v {
         None | Some(Value::Null) => Cell::Nil,
         Some(Value::Bool(b)) => Cell::S((if *b { "True" } else { "False" }).into()),
@@ -263,12 +264,12 @@ pub struct Params {
     pub min_rank: i64,
 }
 
-fn is_radiant(slot: i64) -> bool {
+pub fn is_radiant(slot: i64) -> bool {
     slot < 128
 }
 
 /// `match_players`: slot -> player, in first-insertion order, last value wins.
-fn match_players(m: &Value) -> Vec<(i64, &Value)> {
+pub fn match_players(m: &Value) -> Vec<(i64, &Value)> {
     let mut out: Vec<(i64, &Value)> = Vec::new();
     for p in list(m.get("players")) {
         if let Some(slot) = p.get("player_slot").and_then(slot_int) {
@@ -289,7 +290,7 @@ fn slot_int(v: &Value) -> Option<i64> {
     }
 }
 
-fn metadata_players(m: &Value) -> HashMap<i64, &Value> {
+pub fn metadata_players(m: &Value) -> HashMap<i64, &Value> {
     let mut out = HashMap::new();
     let teams = m
         .get("metadata")
@@ -685,9 +686,9 @@ fn adv(m: &Value, field: &str, ts: i64) -> Cell {
     }
 }
 
-/// `at` = Python's `timestamps` argument: rows at these seconds instead of the
-/// match's minute grid (sorted, deduplicated, outside 0..duration dropped).
-pub fn build_match_rows(m: &Value, p: &Params, at: Option<&[i64]>) -> Result<Vec<Vec<Cell>>, String> {
+/// The first checks `build_match_rows` and `extract_item_actions.validate_match`
+/// share; returns radiant_win.
+pub fn check_result(m: &Value, p: &Params) -> Result<bool, String> {
     let od = m.get("od_data").filter(|v| v.is_object());
     let Some(od) = od else { return Err("match is not parsed".into()) };
     if !truthy(od.get("has_parsed")) {
@@ -710,7 +711,14 @@ pub fn build_match_rows(m: &Value, p: &Params, at: Option<&[i64]>) -> Result<Vec
         return Err("match does not have ten human players".into());
     }
     let Some(Value::Bool(radiant_win)) = m.get("radiant_win") else { return Err("match has no result".into()) };
-    // check_rank
+    Ok(*radiant_win)
+}
+
+/// (slot -> player in file order, slot -> metadata player, radiant then dire slots)
+pub type Lineup<'a> = (Vec<(i64, &'a Value)>, HashMap<i64, &'a Value>, Vec<i64>);
+
+/// The rank floor and the ten player slots.
+pub fn check_players<'a>(m: &'a Value, p: &Params) -> Result<Lineup<'a>, String> {
     match average_rank_tier(m) {
         None => return Err("match has no player ranks".into()),
         Some(a) if (a.round_ties_even() as i64) < p.min_rank => return Err("match is below the rank floor".into()),
@@ -735,6 +743,54 @@ pub fn build_match_rows(m: &Value, p: &Params, at: Option<&[i64]>) -> Result<Vec
     if slots.iter().any(|s| !matches!(metadata[s].get("inventory_snapshot"), Some(Value::Array(_)))) {
         return Err("one or more players have no inventory snapshots".into());
     }
+    Ok((players, metadata, slots))
+}
+
+pub fn read_json(p: &Path) -> Value {
+    serde_json::from_slice(&std::fs::read(p).unwrap_or_else(|e| panic!("{}: {e}", p.display())))
+        .unwrap_or_else(|e| panic!("{}: {e}", p.display()))
+}
+
+/// (patch, game mode, lobby type): the given ids, else read from the constants.
+pub fn target_constants(dir: &Path, patch: Option<i64>, game_mode: Option<i64>, lobby: Option<i64>) -> (i64, i64, i64) {
+    let c = |n: &str| read_json(&dir.join(n));
+    let id = |v: &Value| v["id"].as_i64().or_else(|| v["id"].as_str().and_then(|s| s.parse().ok())).expect("id");
+    let by_name = |v: Value, name: &str| {
+        v.as_object().unwrap().values().find(|x| x["name"] == name).map(|x| id(x)).expect("constant")
+    };
+    (
+        patch.unwrap_or_else(|| c("patch.json").as_array().unwrap().iter().map(id).max().unwrap()),
+        game_mode.unwrap_or_else(|| by_name(c("game_mode.json"), "game_mode_all_draft")),
+        lobby.unwrap_or_else(|| by_name(c("lobby_type.json"), "lobby_type_ranked")),
+    )
+}
+
+/// A JSON string as `json.dumps(ensure_ascii=True)` writes it (no \t, \r escapes needed here).
+pub fn json_str(s: &str) -> String {
+    let mut o = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' => o.push_str("\\\""),
+            '\\' => o.push_str("\\\\"),
+            '\n' => o.push_str("\\n"),
+            c if (c as u32) < 0x20 || (c as u32) > 0x7e => {
+                let mut b = [0u16; 2];
+                for u in c.encode_utf16(&mut b) {
+                    o.push_str(&format!("\\u{:04x}", u));
+                }
+            }
+            c => o.push(c),
+        }
+    }
+    o.push('"');
+    o
+}
+
+/// `at` = Python's `timestamps` argument: rows at these seconds instead of the
+/// match's minute grid (sorted, deduplicated, outside 0..duration dropped).
+pub fn build_match_rows(m: &Value, p: &Params, at: Option<&[i64]>) -> Result<Vec<Vec<Cell>>, String> {
+    let radiant_win = check_result(m, p)?;
+    let (players, metadata, slots) = check_players(m, p)?;
 
     // snapshot_times
     let duration = m.get("duration").and_then(num).filter(|d| d.f() > 0.0);
@@ -795,7 +851,7 @@ pub fn build_match_rows(m: &Value, p: &Params, at: Option<&[i64]>) -> Result<Vec
         row[2] = cell_of(m.get("patch"));
         row[3] = Cell::I(ts);
         row[4] = cell_of(m.get("duration"));
-        row[5] = Cell::I(*radiant_win as i64);
+        row[5] = Cell::I(radiant_win as i64);
         for (i, pl) in prepared.iter().enumerate() {
             let o = C_PLAYERS + i * PLAYER_W;
             pl.fill(&mut row[o..o + PLAYER_W], ts);
