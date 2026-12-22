@@ -50,35 +50,30 @@ function boot({ search = "", hash = "", seen = null, cookie = "", reduce = false
 const skipButton = { closest: (s) => (s === "[data-intro-skip]" ? {} : null) };
 const pageText = { closest: () => null };
 
-test("boot: a first visit plays the intro once, for 2.5 s at most, and marks it seen", () => {
-  const b = boot();
+test("boot: a first visit shows no intro at all (opt-in only), touches no storage and sets no timer", () => {
+  for (const opts of [{}, { seen: "seen" }, { hash: "#main" }, { search: "?tour=2" }, { cookie: "wpa_hint=1" }, { blocked: true }, { reduce: true }]) {
+    const b = boot(opts);
+    assert.ok(!b.cls.has("intro-on") && !b.cls.has("intro-calm"), JSON.stringify(opts));
+    assert.equal(b.listeners.size, 0);
+    assert.equal(b.timers.length, 0);
+    assert.equal(b.store.get("dotawpa.intro"), opts.seen);
+  }
+});
+
+test("boot: ?intro=1 plays for 2.5 s at most, passive listeners", () => {
+  const b = boot({ search: "?intro=1" });
   assert.ok(b.cls.has("intro-on"));
-  assert.equal(b.attrs["data-intro"], "first");
-  assert.equal(b.store.get("dotawpa.intro"), "seen");
   assert.deepEqual([...b.listeners.keys()].sort(), ["click", "keydown", "touchmove", "wheel"]);
   for (const { o } of b.listeners.values()) assert.ok(o.capture === true && o.passive === true, "passive: never blocks a scroll");
   assert.equal(b.timers.length, 1);
   assert.ok(b.timers[0].ms <= 2500, "the intro never holds anyone longer than 2.5 s");
 });
 
-test("boot: no intro on the second visit, with an #anchor, a ?tour= link, signed in, or storage blocked", () => {
-  for (const opts of [{ seen: "seen" }, { hash: "#main" }, { search: "?tour=2" }, { cookie: "a=b; wpa_hint=1" }, { blocked: true }]) {
-    const b = boot(opts);
-    assert.ok(!b.cls.has("intro-on") && !b.cls.has("intro-calm"), JSON.stringify(opts));
-    assert.equal(b.listeners.size, 0);
-    assert.equal(b.timers.length, 0);
-  }
-  assert.equal(boot({ cookie: "wpa_hint=1" }).store.get("dotawpa.intro"), "seen", "signed in: never shown later either");
-  assert.equal(boot({ hash: "#main" }).store.get("dotawpa.intro"), undefined, "a deep link doesn't use up the intro");
-  assert.ok(boot({ cookie: "xwpa_hint=1" }).cls.has("intro-on"), "only the real cookie name counts");
-});
-
-test("boot: reduced motion gets the still welcome (intro-calm), no animation, no timer, no listeners", () => {
-  const b = boot({ reduce: true });
+test("boot: ?intro=1 under reduced motion gets the still welcome (intro-calm), no animation, no timer, no listeners", () => {
+  const b = boot({ search: "?intro=1", reduce: true });
   assert.ok(b.cls.has("intro-calm") && !b.cls.has("intro-on"));
   assert.equal(b.listeners.size, 0);
   assert.equal(b.timers.length, 0);
-  assert.equal(b.store.get("dotawpa.intro"), "seen");
 });
 
 test("boot: ?intro=1 and ?guide=1 play it again; ?intro=frame-N freezes it for screenshots", () => {
@@ -105,7 +100,7 @@ test("boot: it ends by itself, by Skip, by Esc or by any input, once, and says w
     ["input", (b) => b.fire("touchmove", { target: pageText })],
   ];
   for (const [why, act] of cases) {
-    const b = boot();
+    const b = boot({ search: "?intro=1" });
     act(b);
     assert.ok(!b.cls.has("intro-on"), why);
     assert.equal(b.attrs["data-intro-end"], why);

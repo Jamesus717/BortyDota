@@ -122,3 +122,15 @@ def test_repeat_note_only_when_a_path_buys_scepter_twice():
 
     assert "Alchemist" in data.repeat_note([{"path": ["ultimate_scepter", "ultimate_scepter"]}, None])
     assert data.repeat_note([{"path": ["blink", "ultimate_scepter"]}, None]) == ""
+
+
+def test_item_icon_keeps_the_source_ratio():
+    """Item art is 81x64: the emitted width/height must match, or the browser squashes it (32x23 was 1.39)."""
+    class Stats:
+        def item(self, key):
+            return {"name": "Skadi", "img": "https://x/skadi.png"}
+    for size in (32, 40, 44, 72):
+        html = data.item_icon(Stats(), "skadi", size)
+        h = int(html.split('height="')[1].split('"')[0])
+        assert f'width="{size}"' in html
+        assert abs(size / h - 81 / 64) < 0.06, (size, h)

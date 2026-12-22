@@ -1,7 +1,7 @@
-/* First-visit intro: the boot. build_site.py inlines this in the home page <head> (comment stripped), so the intro
+/* Intro (opt-in): the boot. build_site.py inlines this in the home page <head> (comment stripped), so the intro
    starts with the first paint instead of after it, and Skip works from the first frame. It is not an /assets/ file.
-   - Plays once: first visit, storage that works, no #anchor, not signed in (wpa_hint cookie). The "seen" mark is set
-     when it starts, so a reload mid-intro does not replay it. Storage blocked = no intro (no way to keep it to once).
+   - Opt-in only (2026-12-22): it never plays on a first visit, because it covered the home text on phones for up to
+     2.5 s. It plays on ?intro=1, ?guide=1, or from the Site tour button (window.dotawpaIntro("guide")).
    - Reduced motion: no animation, html.intro-calm instead (intro.js shows the still welcome card).
    - Any click, key, wheel or touch scroll ends it at once; it ends by itself at 2.5 s. Then it fires
      "dotawpa:intro-end" with why: done | skip | esc | input (intro.js offers the tour after done or skip).
@@ -42,9 +42,5 @@
   try {
     var q = w.location.search, frame = /[?&]intro=frame-(\d)/.exec(q), guide = /[?&]guide=1/.test(q);
     if (guide || frame || /[?&]intro=1/.test(q)) { play(guide ? "guide" : "first", frame && frame[1]); return; }
-    if (/[?&]tour=/.test(q) || w.location.hash || w.localStorage.getItem("dotawpa.intro")) return;
-    w.localStorage.setItem("dotawpa.intro", "seen");
-    if (/(?:^|;\s*)wpa_hint=1/.test(w.document.cookie)) return;
-    play("first");
-  } catch (e) { /* storage blocked: no intro */ }
+  } catch (e) { /* no intro */ }
 })(document.documentElement, window);

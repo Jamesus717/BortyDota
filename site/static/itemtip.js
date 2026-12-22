@@ -133,10 +133,11 @@
   window.addEventListener("scroll", () => { if (cur && tip && !tip.hidden) place(cur); }, { passive: true });
   window.addEventListener("resize", () => { if (cur) hide(); });
 
-  // Icons not inside a link or button get a tab stop so keyboard users can reach their tip.
+  // Icons not inside a link or button get a tab stop so keyboard users can reach their tip. Only when the alt text is
+  // non-empty: an alt="" image is presentational, and a focusable one is an ARIA presentation-role conflict.
   const tabbable = (root) => {
     for (const img of root.querySelectorAll ? root.querySelectorAll("img") : []) {
-      if (keyOf(img) && !img.closest("a,button,[tabindex],.tm") && !img.hasAttribute("tabindex")) img.tabIndex = 0;
+      if (keyOf(img) && img.getAttribute("alt") && !img.closest("a,button,[tabindex],.tm") && !img.hasAttribute("tabindex")) img.tabIndex = 0;
     }
   };
   const start = () => {

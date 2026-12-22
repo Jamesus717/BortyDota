@@ -202,7 +202,7 @@ def item_icon(stats: Stats, key: str, size: int = 44, label: str = "") -> str:
     alt = e(it["name"])
     if it.get("img"):
         return (f'<img class="iicon" src="{e(it["img"])}" alt="{alt}" title="{alt}" width="{size}" '
-                f'height="{round(size * 0.73)}" loading="lazy">')
+                f'height="{round(size * 64 / 81)}" loading="lazy">')
     return f'<span class="iicon none" title="{alt}">{alt[:2]}</span>'
 
 
