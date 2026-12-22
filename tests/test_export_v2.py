@@ -509,3 +509,40 @@ def test_shrink_drops_thin_all_rows_before_solid_position_rows(monkeypatch):
     kept = [it["n"] for it in out["positions"]["all"]["items"]]
     assert 30 not in kept and {400, 500} <= set(kept)
     assert set(out["positions"]["all"]["situational"]) == {f"i{n}" for n in kept}
+
+
+def _tree(*roots: Path) -> dict:
+    return {str(p): p.read_bytes() if p.is_file() else None for r in roots for p in r.rglob("*")}
+
+
+@pytest.mark.parametrize("fail", ["write halfway", "mirror copy", "swap"])
+def test_a_failed_export_leaves_the_old_output_untouched(small, tmp_path, monkeypatch, fail):
+    top = tmp_path / "stats"
+    out, mirror = top / "all", top / "mirror"
+    ev.export(small[0], out, small[1], copy_to=mirror)
+    (out / "notes.txt").write_text("not the exporter's")
+    (out / "heroes" / "999.json").write_text("stale")
+    before = _tree(top)
+
+    def boom(*_args, **_kwargs):
+        raise OSError("injected")
+
+    with monkeypatch.context() as m:
+        if fail == "write halfway":
+            real, calls = ev.write_json, []
+            m.setattr(ev, "write_json", lambda *a: boom() if len(calls) == 5 else calls.append(1) or real(*a))
+        elif fail == "mirror copy":
+            real_copy = ev.shutil.copytree
+            m.setattr(ev.shutil, "copytree",
+                      lambda s, d, **kw: boom() if kw.get("dirs_exist_ok") else real_copy(s, d, **kw))
+        else:
+            real_rename = Path.rename
+            m.setattr(Path, "rename", lambda self, to: boom() if self.name.endswith(".new") else real_rename(self, to))
+        with pytest.raises(OSError, match="injected"):
+            ev.export(small[0], out, small[1], copy_to=mirror)
+    assert _tree(top) == before  # including: no temporary folders left
+
+    ev.export(small[0], out, small[1])
+    assert (out / "notes.txt").read_text() == "not the exporter's"
+    assert not (out / "heroes" / "999.json").exists()
+    assert sorted(p.name for p in top.iterdir()) == ["all", "mirror"]
