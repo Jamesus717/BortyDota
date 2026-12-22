@@ -1,0 +1,75 @@
+# Rust port: snapshots + low-memory training (2026-12-22)
+
+Goal: retrain on all 228,887 Pi games within 6 GB on borty-server (recon: `docs/rust-port-recon.md`).
+Branch `rust/port`. Nothing here changes the Python pipeline's default behaviour; the new paths are opt-in.
+
+## What was built
+
+| Piece | Where | What it does |
+|---|---|---|
+| Streaming snapshot builder | `rust/snapshots` (`snapshots` bin) | Port of `build_match_rows`. Reads match JSON from a dir, or **straight from `.tar.zst` chunks** (`--chunk`, `--chunks-dir`). 2 threads, bounded in-flight games. Output **byte-identical** to `pipeline/build_snapshots_stream.py`. |
+| Matrix writer | `rust/snapshots` (`snap2mat` bin) | Streams `snapshots.csv` into `X.f32` (row-major float32, NaN = empty), `meta.i64` (match_id, start_time, snapshot_time, radiant_win, patch, duration) and `matrix.json`. Drops `ability_*` columns. 5 MB RAM. |
+| Low-memory trainer | `src/matrix_store.py`, `--matrix DIR` in `src/crossfit_wpa.py` and `pipeline/holdout_check.py` | Never builds a dense table. Reads rows from `X.f32` in batches, mirrors them on the fly (same rules as `mirrored_training_frame`), runs the same sklearn preprocessor, and feeds LightGBM a `lgb.Sequence`, so LightGBM keeps only its binned copy (~240 B/row measured). Same split plan, folds, thinning, weights, LightGBM settings, calibration; same artifact format, so `score_wpa.py` is unchanged. |
+| Parity tests (T9) | `tests/test_rust_parity.py`, `rust/snapshots/tests/golden.rs`, `tests/golden/` | Synthetic fixture (4 fake matches, no real data; `tests/golden/make_synthetic.py`). cargo test: Rust == golden CSV. pytest: Python == golden, Rust == Python (csv + manifest bytes). CI job `rust` in `.github/workflows/ci.yml`. |
+| Compare script | `scripts/compare_crossfit.py` | Pooled metrics + per-row prediction diff between two crossfit runs. |
+
+## Numbers (3k slice = 3,000 games, 121,183 rows; 10k = chunk-000, 10,000 games, 405,542 rows)
+
+Python baselines are the earlier `run_stages.sh` runs (`/usr/bin/time -v`). Rust rows measured today on borty-server, 2 threads, 3 GB cgroup cap.
+
+| Stage | Python 3k wall / peak RSS | Rust 3k | Rust 10k chunk (from .tar.zst) |
+|---|---|---|---|
+| build_snapshots | 3:21 / 32 MB | **0:06 / 96 MB** (33x) | **0:23 / 102 MB** |
+| snapshots.csv to matrix (new step) | n/a | 0:05 / 5 MB | 0:15 / 5 MB |
+| crossfit_wpa, 3 folds, 50 trees, jobs 2 | 10:38 / 2.93 GB | 7:53 / 1.96 GB (`--matrix`) | not run |
+| train_model (non-blind) | 5:02 / 2.85 GB | not ported | |
+| train_model --action-blind | 3:28 / 2.93 GB | not ported (crossfit covers it) | |
+| export_v2 | 2:09 / 1.07 GB | not ported | |
+
+The Python build_snapshots at 10k was not run; it scales linearly to ~11 min. Full data is 23 chunks: builder ~9 min, snap2mat ~6 min, `snapshots.csv` ~16 GB, `X.f32` ~19 GB (9.3M rows x 507 x 4 B), disk is fine (115 GB free).
+
+### Parity (3k slice, same seeds, folds 3, trees 50)
+
+| | Python | `--matrix` | diff |
+|---|---|---|---|
+| log loss | 0.54790 | 0.54790 | +0.00000 |
+| Brier | 0.18662 | 0.18662 | +0.00000 |
+| AUC | 0.79082 | 0.79082 | 0.00000 |
+| accuracy / ECE(20) | 0.70547 / 0.02997 | same | 0.00000 |
+| per-row p_radiant (121,183 rows) | | | max abs diff **0.00239**, mean 0.0000004, p99 0 |
+| scored_actions delta_w (29,247 buys) | | | max abs diff 0.0024, mean 9e-7 |
+
+The sample for bin edges is every row at 3k (fewer than LightGBM's 200k sample cap), so bins are the same; the one outlier row is a float32 vs float64 tie in a split. Limit was 0.002 on metrics: met with room.
+`snapshots.csv` / manifest: Rust == Python byte for byte on the 3k slice and on the synthetic fixture.
+
+## Memory: where it went, and the extrapolation to 228k
+
+The old 2.9 GB at only 121k rows is not the table (121k x 500 x 4 B = 0.24 GB). It is copies: pandas float64 CSV load, the mirror concat (x2), the sklearn output (float64, x2 again), LightGBM's own copy, all alive together. At 9.3M rows that is ~230 GB (matches the 32 GB at 111k with `--fit-minute-step 2` in `docs/retrain-111k.md`).
+
+New path, measured (fresh process, resident after LightGBM `Dataset.construct()`, fit rows including mirror):
+
+| rows in Dataset | resident growth |
+|---|---|
+| 200,000 | 856 MB |
+| 800,000 | 991 MB |
+
+Marginal cost = (991 - 856) MB / 600,000 rows = **~236 B/row**; fixed part ~0.8 GB (LightGBM's 200k-row sampling buffers, not freed back to the OS). Peak during construction was a flat 2.35 GB in both runs (sampling transient, independent of rows). Binary dataset size from `save_binary` is 164 B/row, consistent.
+
+Extrapolation, 228,887 games = ~9.28M rows (40.5 rows/game), 5 folds:
+
+- fit rows per fold = 9.28M x 0.8 x 0.85 = 6.31M; mirrored = 12.6M.
+- `--fit-minute-step 1`: 12.6M x 236 B = 3.0 GB + 0.8 fixed + meta table (9.28M x 6 x 8 B = 0.45 GB, plus row masks ~0.3 GB) + labels/weights (12.6M x 16 B = 0.2 GB) + Python/sklearn 0.4 GB = **~5.2 GB**. Tight.
+- `--fit-minute-step 2` (what the 111k retrain used): 6.3M x 236 B = 1.5 GB, same other terms = **~3.7 GB**. Recommended on the server.
+- Peak transients (sampling 2.35 GB, held-out scoring chunks of 50k rows ~1 GB) are below both.
+
+This is arithmetic from the two measured points plus the 3k run, **not** a measured 228k run (full-data runs are not allowed before 26 Dec).
+
+## What is left (honest list)
+
+1. **Crossfit action scoring is now the long pole, not RAM.** `score_match_actions` rebuilds snapshot rows per purchase in Python, single core: on 3k games it is ~6 of the 7.9 minutes. Scaled x76 that is ~7-8 hours for 228k. Next port: run it per fold in a process pool, or in Rust.
+2. **`export_v2` is untouched.** `load_matches` keeps every game dict: ~0.14 MB/game after the existing key drop = ~32 GB at 228k. It will not fit in 6 GB (nor comfortably in 32 GB on Kirbyon). Needs the Rust "flatten to pg/buys tables" pass from the recon plan (step 2).
+3. `extract_item_actions.py` and `aggregate_wpa.py` not measured at scale (extract was 55 MB at 3k, streaming over matches; probably fine).
+4. `train_model.py` (non-blind and `--action-blind`) is not ported. The retrain recipe in `docs/retrain-111k.md` does not need it (crossfit + holdout_check train their own fold models).
+5. `pipeline/holdout_check.py --matrix` is written but **not run** (no 3k holdout baseline to compare with). It uses the same `train_fold_matrix` as crossfit.
+6. rust-anything `record`/`diff`/`gate` were not used: the output-file comparison (byte parity) replaced it, as the recon predicted for DataFrame-heavy code.
+7. Match JSON for later stages must be extracted from the chunks (35 GB on disk): only the snapshot builder reads `.tar.zst` directly.
