@@ -6,7 +6,7 @@
 
 use rayon::prelude::*;
 use serde_json::{json, Value};
-use snapshots::games::{chunks_in, read_games, Game};
+use snapshots::games::{chunk_dir, finish_reading, read_games, remove_outputs, Game};
 use snapshots::truthy;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs::File;
@@ -159,6 +159,14 @@ fn keep(name: &str, m: &Value, match_id: i64, f: &Filters) -> Option<Match> {
     })
 }
 
+/// Every column file. A build with no value for a column writes no file for it.
+const COLUMNS: [&str; 21] = [
+    "abil.i32", "buy_idx.u32", "buy_key.u16", "buy_lead.f64", "buy_pg.u32", "buy_t.f64",
+    "facet.i32", "hero.i32", "match_id.i64", "n_abil.u16", "n_neutral.u16", "n_pre.u16",
+    "neutral_key.u16", "neutral_tier.u8", "order.u32", "pos.u8", "pre_key.u16", "radiant_win.u8",
+    "slot.u8", "source.u8", "start_time.f64",
+];
+
 struct Columns {
     dir: PathBuf,
     files: HashMap<&'static str, BufWriter<File>>,
@@ -166,6 +174,7 @@ struct Columns {
 
 impl Columns {
     fn put<const N: usize>(&mut self, name: &'static str, le_bytes: [u8; N]) {
+        debug_assert!(COLUMNS.contains(&name), "{name} is not in COLUMNS");
         let dir = &self.dir;
         let file = self
             .files
@@ -234,7 +243,7 @@ fn usage() -> ! {
 }
 
 fn main() {
-    let (mut matches_dir, mut chunks) = (None::<PathBuf>, Vec::new());
+    let (mut matches_dir, mut chunks_dir) = (None::<PathBuf>, None::<PathBuf>);
     let (mut constants, mut wp, mut out) = (None::<PathBuf>, None::<PathBuf>, None::<PathBuf>);
     let (mut config, mut threads) = (PathBuf::from("config"), 2usize);
     let mut it = std::env::args().skip(1);
@@ -242,7 +251,7 @@ fn main() {
         let v = it.next().unwrap_or_else(|| usage());
         match k.as_str() {
             "--matches-dir" => matches_dir = Some(v.into()),
-            "--chunks-dir" => chunks = chunks_in(Path::new(&v)),
+            "--chunks-dir" => chunks_dir = Some(v.into()),
             "--constants-dir" => constants = Some(v.into()),
             "--wp" => wp = Some(v.into()),
             "--out" => out = Some(v.into()),
@@ -252,20 +261,22 @@ fn main() {
         }
     }
     let (Some(constants), Some(wp), Some(out)) = (constants, wp, out) else { usage() };
-    if matches_dir.is_none() && chunks.is_empty() {
+    if matches_dir.is_none() && chunks_dir.is_none() {
         usage();
     }
     std::fs::create_dir_all(&out).expect("create output dir");
-    // meta.json marks a finished build: an old one must not survive a failed run
-    if let Err(e) = std::fs::remove_file(out.join("meta.json")) {
-        assert!(e.kind() == std::io::ErrorKind::NotFound, "remove old meta.json: {e}");
-    }
+    // meta.json marks a finished build; no file of an earlier build may survive this run
+    let outputs: Vec<PathBuf> = COLUMNS.iter().chain(&["meta.json"]).map(|n| out.join(n)).collect();
+    remove_outputs(&outputs);
+    let (chunks, expected) = chunks_dir.as_deref().map(chunk_dir).unwrap_or_default();
     let f = filters(&constants, &config, &wp);
     let wp_matches = f.wp_ids.len();
     rayon::ThreadPoolBuilder::new().num_threads(threads.max(1)).build_global().expect("pool");
     let mut col = Columns { dir: out.clone(), files: HashMap::new() };
     let (tx, rx) = sync_channel::<Vec<Game>>(2);
-    let reader = std::thread::spawn(move || read_games(matches_dir.as_deref(), &chunks, usize::MAX, |_| true, tx));
+    let reader = std::thread::spawn(move || {
+        read_games(matches_dir.as_deref(), &chunks, expected, usize::MAX, |_| true, tx)
+    });
 
     let (mut keys, mut key_codes) = (Vec::new(), HashMap::new());
     let (mut sources, mut source_codes) = (Vec::new(), HashMap::new());
@@ -323,7 +334,7 @@ fn main() {
             }
         }
     }
-    reader.join().expect("reader");
+    finish_reading(reader, &outputs);
     let mut missing: Vec<i64> = f.wp_ids.difference(&read).copied().collect();
     if !missing.is_empty() {
         missing.sort();
@@ -332,6 +343,7 @@ fn main() {
             missing.len(),
             &missing[..missing.len().min(5)]
         );
+        remove_outputs(&outputs);
         std::process::exit(1);
     }
     // load_matches reads files in name order; chunks come in any order

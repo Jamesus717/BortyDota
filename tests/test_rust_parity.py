@@ -191,6 +191,7 @@ def test_export_from_rust_tables_equals_default(tmp_path):
     (tmp_path / "chunks").mkdir()
     subprocess.run(["tar", "--zstd", "-cf", str(tmp_path / "chunks" / "c.tar.zst"), "-C", str(data / "matches"),
                     *names], check=True)
+    (tmp_path / "chunks" / "list.txt").write_text("\n".join(names), encoding="utf-8")
     default = ev.Data(data, config)
     assert len(default.matches) == 147 and default.collapsed and default.neutral_keys
     ev.export(data, tmp_path / "out", config)
@@ -237,6 +238,58 @@ def test_flatten_fails_when_a_wp_match_has_no_file(tmp_path):
     assert not (tables / "meta.json").exists()
     with pytest.raises(ValueError, match="rebuild the tables"):
         ev.Data(data, config, tables)
+
+
+SNAP2MAT = RUST_BIN.with_name("snap2mat")
+
+
+@pytest.mark.skipif(not SNAP2MAT.exists(), reason="Rust snap2mat not built")
+def test_holdout_check_matrix_matches_normal_mode(tmp_path, monkeypatch):
+    from functools import partial
+
+    import numpy as np
+    import crossfit_wpa
+    import holdout_check as h
+    import matrix_store
+
+    # Known difference (docs/rust-port.md): LightGBM pre-filters rare features for an array but not for a
+    # streamed Sequence. It only shows on data this small, so both modes switch it off here.
+    for module in (crossfit_wpa, matrix_store):
+        monkeypatch.setattr(module, "LGBMClassifier", partial(module.LGBMClassifier, feature_pre_filter=False))
+
+    sys.path.insert(0, str(GOLDEN))
+    from make_synthetic import match
+
+    (tmp_path / "matches").mkdir()
+    for seed in range(100, 180):  # distinct games: repeated ones put every value on a tree split
+        m = match(seed, 5 + seed % 30)
+        (tmp_path / "matches" / f"{m['match_id']}.json").write_text(json.dumps(m), encoding="utf-8")
+    ids = [9000000000 + seed for seed in range(100, 180)]
+    csv_path, matrix = tmp_path / "snapshots.csv", tmp_path / "matrix"
+    subprocess.run([str(RUST_BIN), "--matches-dir", str(tmp_path / "matches"),
+                    "--constants-dir", str(FIXTURE / "constants"), "--output", str(csv_path),
+                    "--manifest", str(tmp_path / "manifest.jsonl")], check=True, capture_output=True, cwd=ROOT)
+    subprocess.run([str(SNAP2MAT), "--snapshots", str(csv_path), "--out", str(matrix)], check=True,
+                   capture_output=True)
+    (tmp_path / "live.csv").write_text("match_id\n" + "".join(f"{i}\n" for i in ids[::2]))
+
+    saved, summarise = [], h.summarise
+    monkeypatch.setattr(h, "summarise", lambda frame, y, p: (saved.append(p), summarise(frame, y, p))[1])
+    results = []
+    for source in (["--snapshots", str(csv_path)], ["--matrix", str(matrix)]):
+        out = tmp_path / f"{source[0][2:]}.json"
+        monkeypatch.setattr(sys, "argv", ["holdout_check", *source, "--production-minutes", str(tmp_path / "live.csv"),
+                                          "--out", str(out), "--trees", "10", "--jobs", "2", "--bootstrap", "20"])
+        assert h.main() == 0
+        results.append(json.loads(out.read_text(encoding="utf-8")))
+    normal, streamed = results
+    assert streamed["games"] == normal["games"] and normal["games"]["held_out"] == 8
+    # limits and why: docs/rust-port.md, "Holdout check with --matrix"
+    for name, model in normal["models"].items():
+        for kind in ("row_weighted", "match_balanced"):
+            assert streamed["models"][name][kind] == pytest.approx(model[kind], abs=0.002), (name, kind)
+    for want, got in zip(saved[:2], saved[2:]):
+        assert np.mean(np.abs(got - want) > 0.005) <= 0.01
 
 
 ACTIONS = RUST_BIN.with_name("actions")
@@ -335,25 +388,54 @@ def test_rust_actions_match_python_bytes(tmp_path):
     assert (tmp_path / "rs_bad" / "actions.csv").read_bytes() == (tmp_path / "py_bad" / "actions.csv").read_bytes()
 
 
-@pytest.mark.skipif(not ACTIONS.exists(), reason="Rust actions not built")
-def test_rust_actions_fail_on_a_missing_or_broken_chunk(tmp_path):
+@pytest.mark.parametrize("stage", ["snapshots", "state_rows", "actions", "flatten"])
+def test_chunks_dir_refuses_incomplete_data_and_leaves_no_output(tmp_path, stage):
+    binary = RUST_BIN if stage in ("snapshots", "state_rows") else RUST_BIN.with_name(stage)
+    if not binary.exists():
+        pytest.skip(f"Rust {stage} not built")
     data = actions_dataset(tmp_path)
     chunks, out = tmp_path / "chunks", tmp_path / "out"
     chunks.mkdir()
     names = sorted(p.name for p in (data / "matches").glob("*.json"))
-    subprocess.run(["tar", "--zstd", "-cf", str(chunks / "c.tar.zst"), "-C", str(data / "matches"), *names[:3]],
-                   check=True)
+    packed = chunks / "c.tar.zst"
+    subprocess.run(["tar", "--zstd", "-cf", str(packed), "-C", str(data / "matches"), *names], check=True)
+    ids = [name.removesuffix(".json") for name in names]
+    (tmp_path / "requests.txt").write_text("".join(f"{i} 60\n" for i in ids[:2]))  # the check covers all games
+    (tmp_path / "wp.csv").write_text("match_id\n" + "".join(f"{i}\n" for i in ids[:2]))
+    args, written = {
+        "snapshots": (["--output", out / "snapshots.csv", "--manifest", out / "manifest.jsonl"],
+                      ["snapshots.csv", "manifest.jsonl"]),
+        "state_rows": (["--requests", tmp_path / "requests.txt", "--output", out], ["rows.csv", "index.csv"]),
+        "actions": (["--output", out / "actions.csv", "--diagnostics", out / "diagnostics.json"],
+                    ["actions.csv", "diagnostics.json"]),
+        "flatten": (["--wp", tmp_path / "wp.csv", "--out", out], ["meta.json"]),
+    }[stage]
+    # this data gives flatten no rows, so a good run writes no column files
+    old = [*written, "order.u32", "match_id.i64"] if stage == "flatten" else written
+
+    def run():
+        out.mkdir(exist_ok=True)
+        return subprocess.run([str(binary), "--chunks-dir", str(chunks), "--constants-dir", str(data / "constants"),
+                               *map(str, args)], capture_output=True, text=True, cwd=ROOT)
 
     def fails_with(message: str) -> None:
         out.mkdir(exist_ok=True)
-        (out / "actions.csv").write_text("from an earlier run", encoding="utf-8")
-        done = run_actions(data, out, [ACTIONS], "--chunks-dir", chunks)
+        for name in old:
+            (out / name).write_text("from an earlier run", encoding="utf-8")
+        done = run()
         assert done.returncode != 0 and message in done.stderr, done.stderr
         assert not list(out.iterdir())
 
     fails_with("list.txt")  # nothing to check the chunks against
     (chunks / "list.txt").write_text("\n".join(names) + "\n", encoding="utf-8")
-    fails_with("2 matches in list.txt are in no chunk")
-    whole = (chunks / "c.tar.zst").read_bytes()
-    (chunks / "c.tar.zst").write_bytes(whole[: len(whole) // 2])
+    done = run()
+    assert done.returncode == 0, done.stderr
+    assert all((out / name).stat().st_size for name in written)
+    for name in written:
+        (out / name).unlink()
+    for leftover in out.iterdir():
+        leftover.unlink()
+    (chunks / "list.txt").write_text("\n".join([*names, "123.json"]) + "\n", encoding="utf-8")
+    fails_with("1 matches in list.txt are in no chunk, e.g. 123.json")
+    packed.write_bytes(packed.read_bytes()[: packed.stat().st_size // 2])
     fails_with("reading the matches failed")
