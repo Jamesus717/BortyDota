@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -378,6 +381,37 @@ def test_parts_built_straight_into_a_bigger_item_collapse_held_parts_stay():
     gone = collapsed_components(buys, items)
     assert list(zip(buys.loc[gone, "pid"], buys.loc[gone, "key"])) == [
         (2, "sange"), (3, "sange"), (4, "ogre_axe"), (6, "sange"), (6, "yasha")]
+
+
+@pytest.mark.parametrize("batch", [1, 2, 7, 10_000])
+def test_collapse_in_batches_of_player_games_matches_one_batch(batch):
+    items = {"sange_and_yasha": {"components": ["sange", "yasha"]}, "manta": {"components": ["yasha"]}}
+    rows = []
+    for pid in range(12):  # 2 to 4 buys each, so every batch size cuts inside some player-game
+        rows += [(pid, "sange", 400, 0), (pid, "yasha", 450, 1), (pid, "sange_and_yasha", 500 + 40 * pid, 2),
+                 (pid, "manta", 1500, 3)][:2 + pid % 3]
+    buys = pd.DataFrame(rows, columns=["pid", "key", "t", "idx"]).sample(frac=1, random_state=1)  # any row order
+    whole = ev.collapsed_components(buys, items, batch=len(buys))
+    assert whole.any() and not whole.all()
+    pd.testing.assert_series_equal(ev.collapsed_components(buys, items, batch=batch), whole)
+
+
+def test_two_exports_under_different_hash_seeds_are_identical(tmp_path):
+    matches = small_matches()
+    keys = [f"neutral_{c}" for c in "hcfadgbe"]  # eight neutrals with tied counts
+    for m in matches:
+        m["players"][0]["neutral_item_history"] = [{"time": 500, "item_neutral": k} for k in keys]
+    data, config = write_dataset(tmp_path, matches)
+    outs = []
+    for seed in ("1", "2"):
+        out = tmp_path / seed
+        subprocess.run([sys.executable, ev.__file__, "--out", str(out), "--data", str(data), "--config", str(config)],
+                       env={**os.environ, "PYTHONHASHSEED": seed}, check=True, capture_output=True)
+        outs.append({str(p.relative_to(out)): {**json.loads(p.read_text(encoding="utf-8")), "generated": None}
+                     for p in out.rglob("*.json")})
+    assert outs[0] == outs[1]
+    picks = outs[0][str(Path("heroes") / "1.json")]["positions"]["all"]["neutrals"][0]["picks"]
+    assert [p["key"] for p in picks] == sorted(keys)[:5]
 
 
 def test_by_level_uses_hero_level_not_skill_point_number():

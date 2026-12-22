@@ -261,9 +261,11 @@ def components(items: dict, key: str, seen: set | None = None) -> set[str]:
 
 
 COLLAPSE_SECONDS = 180
+COLLAPSE_BATCH = 200_000  # buys handled at once (bounds the merge below); a batch holds whole player-games
 
 
-def collapsed_components(buys: pd.DataFrame, items: dict, window: float = COLLAPSE_SECONDS) -> pd.Series:
+def collapsed_components(buys: pd.DataFrame, items: dict, window: float = COLLAPSE_SECONDS,
+                         batch: int = COLLAPSE_BATCH) -> pd.Series:
     """Borty's rule: a part built straight into a bigger item is shown as the bigger item only.
     "Straight away" = the big item comes within `window` seconds AND no other tracked item is bought
     in between (only more parts of the big item). Sange -> Sange and Yasha (median 26 s) and
@@ -278,14 +280,30 @@ def collapsed_components(buys: pd.DataFrame, items: dict, window: float = COLLAP
     gone = pd.Series(False, index=buys.index)
     if not parents:
         return gone
-    part_rows = buys[buys["key"].isin(parents)][["pid", "key", "t", "idx"]]
+    order = np.argsort(buys["pid"].to_numpy(), kind="stable")
+    pids = buys["pid"].to_numpy()[order]
+    columns = buys.columns.get_indexer(["pid", "key", "t", "idx"])
+    start = 0
+    while start < len(order):  # a part and its bigger item share a pid, so batches don't change the result
+        end = int(np.searchsorted(pids, pids[min(start + batch, len(order)) - 1], side="right"))
+        gone.loc[_collapsed(buys.iloc[order[start:end], columns], items, parents, window)] = True
+        start = end
+    return gone
+
+
+def _collapsed(buys: pd.DataFrame, items: dict, parents: dict[str, list[str]], window: float) -> list:
+    """Index labels of the parts to drop among these buys."""
+    part_rows = buys[buys["key"].isin(parents)]
+    if part_rows.empty:
+        return []
     part_rows = part_rows.assign(big=part_rows["key"].map(parents)).explode("big").reset_index()
     big_rows = buys[["pid", "key", "t", "idx"]].rename(columns={"key": "big", "t": "t_big", "idx": "idx_big"})
     pairs = part_rows.merge(big_rows, on=["pid", "big"])
     hit = pairs[(pairs["idx_big"] > pairs["idx"]) & (pairs["t_big"] >= pairs["t"])
                 & (pairs["t_big"] - pairs["t"] <= window)]
     if hit.empty:
-        return gone
+        return []
+    gone = []
     seq = {pid: list(zip(g["idx"], g["key"]))
            for pid, g in buys[buys["pid"].isin(hit["pid"].unique())].sort_values("idx").groupby("pid")}
     parts_of: dict[str, set[str]] = {}
@@ -293,7 +311,7 @@ def collapsed_components(buys: pd.DataFrame, items: dict, window: float = COLLAP
         allowed = parts_of.setdefault(row.big, components(items, row.big))
         between = (k for i, k in seq[row.pid] if row.idx < i < row.idx_big)
         if all(k in allowed for k in between):
-            gone.loc[row.index] = True
+            gone.append(row.index)
     return gone
 
 
@@ -867,7 +885,7 @@ def neutrals_block(d: Data, pg: pd.DataFrame) -> list[dict]:
     for tr in sorted(per_tier):
         total = sum(per_tier[tr].values())
         picks = [{"key": k, "n": n, "share": r1(n / total * 100), "wr": r1(wins[(tr, k)] / n * 100)}
-                 for k, n in per_tier[tr].most_common(5)]
+                 for k, n in sorted(per_tier[tr].items(), key=lambda kv: (-kv[1], kv[0]))[:5]]  # ties: by key
         out.append({"tier": tr, "picks": picks, "enchantments": []})
     return out
 
