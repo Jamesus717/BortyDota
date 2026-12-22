@@ -1,8 +1,8 @@
 # RUNBOOK: full 228k retrain (planned for 26 Dec 2026)
 
-Stages 0-4 run on the server (8 GB, the data is there); the stage 5 export runs on Kirbyon. All paths are server paths; set once, stay in the repo root. Run one stage at a time; each is resumable by re-running it.
-Disk for `$DATA_DIR`: about 85 GB (extrapolated; the 35 GB of match JSON was measured on the Pi). Check `df -h /srv/immich` first.
-Server: wrap each command in `~/overnight/bin/heavy systemd-run --user --scope -p MemoryMax=5G -p CPUQuota=300% <cmd>` and check `free -m` first (need >= 5 GB available; stop Immich-heavy jobs). Stage 0 is a shell loop and cannot be wrapped: run it bare.
+Stages 1-4 run on the server (8 GB, the data is there); the stage 5 export runs on Kirbyon. All paths are server paths; set once, stay in the repo root. Run one stage at a time; each is resumable by re-running it.
+Every stage reads the matches straight from the chunks (no unpacking). Disk for `$DATA_DIR`: about 50 GB (extrapolated). Check `df -h /srv/immich` first.
+Server: wrap each command in `~/overnight/bin/heavy systemd-run --user --scope -p MemoryMax=5G -p CPUQuota=300% <cmd>` and check `free -m` first (need >= 5 GB available; stop Immich-heavy jobs).
 
 ```bash
 source ~/overnight/env.sh                      # cargo (server only)
@@ -11,27 +11,21 @@ export DATA_DIR=$DATA/run                      # src/*.py read DATA_DIR
 PY=/srv/immich/borty-work/j3a-venv/bin/python
 cd ~/projects-src/BortyDota && git checkout main && git pull --ff-only
 cargo build --release -j 2 --manifest-path rust/Cargo.toml
-mkdir -p $DATA_DIR/{wpa,model,matches,constants} && cp $DATA/slice3k/constants/* $DATA_DIR/constants/   # use a fresh Pi constants copy if patch changed
+mkdir -p $DATA_DIR/{wpa,model,constants} && cp $DATA/slice3k/constants/* $DATA_DIR/constants/   # use a fresh Pi constants copy if patch changed
 ```
 
 ## Rehearsal, 22 Dec: 3,000 real games from real chunks, 300 trees, capped at 3 GB / 200% CPU
 | Stage | Wall | Peak RAM |
 |---|---|---|
 | cargo build (fresh) | 46 s | 286 MB |
-| 0 extract | 0.4 s | 7 MB |
 | 1 snapshots | 4.9 s | 30 MB |
 | 2 matrix | 5.4 s | 5 MB |
-| 3 item actions | 11 s | 52 MB |
+| 3 item actions (`actions`, measured later that day) | 2.1 s | 36 MB |
 | 4 requests / state rows / cross-fit | 4.8 / 4.2 / 138 s | 184 / 30 / 1357 MB |
 | 5 aggregate / flatten / export | 12 / 1.8 / 78 s | 133 / 27 / 205 MB |
 | checks 6.1 / 6.2 / 6.3 / 6.4 / 6.5 | 2.2 / 41 / 1.2 / 0.3 / 34 s | 177 / 1273 / 133 / 16 / 257 MB |
 
 Every 228k figure below is an extrapolation or estimate, not a measurement. At 228k there is no memory estimate for stage 3, stage 4 scoring or aggregate.
-
-## 0. Extract match JSON (35 GB, read by stage 3; ~10 min estimated)
-```bash
-for c in $DATA/full/chunk-*.tar.zst; do tar --zstd -xf $c -C $DATA_DIR/matches; done
-```
 
 ## 1. Snapshots (Rust, straight from the chunks; 228k extrapolated: ~9 min, ~100 MB RAM, 16 GB output)
 ```bash
@@ -45,10 +39,12 @@ The manifest's `path` is the name inside the chunk (`<id>.json`), not a file pat
 rust/target/release/snap2mat --snapshots $DATA_DIR/snapshots.csv --out $DATA_DIR/matrix
 ```
 
-## 3. Item actions (Python, streaming)
+## 3. Item actions (Rust, straight from the chunks; 228k extrapolated: ~3 min, under 1 GB RAM)
 ```bash
-$PY src/extract_item_actions.py --matches-dir $DATA_DIR/matches --constants-dir $DATA_DIR/constants
+rust/target/release/actions --chunks-dir $DATA/full --constants-dir $DATA_DIR/constants \
+  --output $DATA_DIR/wpa/actions.csv --diagnostics $DATA_DIR/wpa/diagnostics.json
 ```
+It stops if a game listed in `$DATA/full/list.txt` (written by `scripts/pull_pi.sh`) is in no chunk, or a chunk cannot be read. `source_path` in `actions.csv` is the name inside the chunk (`<id>.json`). The reference is `src/extract_item_actions.py`, which needs the JSON unpacked into a folder.
 
 ## 4. Cross-fit (5 folds, 300 trees, hero bag, thinned fit: ~3.7 GB at 228k, extrapolated; see docs/rust-port.md)
 ```bash
@@ -57,7 +53,7 @@ rust/target/release/snapshots --requests $DATA_DIR/state_requests.txt --chunks-d
   --constants-dir $DATA_DIR/constants --output $DATA_DIR/state_rows --threads 2   # ~11 GB at 228k (extrapolated)
 $PY src/crossfit_wpa.py --folds 5 --trees 300 --jobs 3 --fit-minute-step 2 --matrix $DATA_DIR/matrix --fast-scoring \
   --state-rows $DATA_DIR/state_rows \
-  --matches-dir $DATA_DIR/matches --constants-dir $DATA_DIR/constants \
+  --constants-dir $DATA_DIR/constants \
   --minute-output $DATA_DIR/wpa/minute_wp.csv 2>&1 | tee $DATA_DIR/crossfit.log
 ```
 `--fast-scoring` runs the model once per ~5k state rows instead of once per match (output byte-identical on the 3k slice, docs/rust-port.md). With `--state-rows` the rows come from Rust instead of single-core Python (also byte-identical on 3k). Scoring time at 228k is not measured.
