@@ -28,7 +28,7 @@
   .hbpos a, a.hbchip { display: inline-flex; align-items: center; }
   .tool-chips button { min-width: 46px; }
   .hbi { min-height: 44px; display: inline-flex; align-items: center; }
-  .plain-list li a, .board-more a, .more > a, .ibest a.hcell, .hbitem a.hcell, h3 > a, .bn a, footer span > a, a.faint[href] { display: inline-flex; align-items: center; min-height: 44px; }
+  .plain-list li a, .board-more a, .more > a, .ibest a.hcell, .hbitem a.hcell, h3 > a, .bn a, .hbonpage a, footer span > a, a.faint[href] { display: inline-flex; align-items: center; min-height: 44px; }
   .plain-list li a { min-width: 44px; }
   /* The grade letters stay small to look at; the tap area around them is 44px. */
   a.gchip { position: relative; }

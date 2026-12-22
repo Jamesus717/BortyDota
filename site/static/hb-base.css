@@ -13,7 +13,8 @@
 .dwchip.v-thin { color: var(--dusk); border-style: dashed; }
 
 /* icons */
-.iicon { display: inline-block; border-radius: 5px; background: var(--slate-2); vertical-align: middle; }
+/* contain: item art is 88x64 or 81x64, never squash it into the other's box */
+.iicon { display: inline-block; border-radius: 5px; background: var(--slate-2); vertical-align: middle; object-fit: contain; }
 .iicon.none, .aicon.none { display: inline-grid; place-items: center; width: 44px; height: 32px; color: var(--haze); font-size: 0.75rem; }
 .aicon { display: inline-block; border-radius: 6px; background: var(--slate-2); vertical-align: middle; }
 .aicon.talent { display: inline-grid; place-items: center; color: var(--gold-text); font-weight: 600; font-size: 0.8rem; border: 1px solid var(--gold-dim); }
