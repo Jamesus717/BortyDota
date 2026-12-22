@@ -51,8 +51,10 @@ $PY src/crossfit_wpa.py --folds 5 --trees 300 --jobs 3 --fit-minute-step 2 --mat
 $PY src/aggregate_wpa.py
 rust/target/release/flatten --chunks-dir $DATA/full --constants-dir $DATA_DIR/constants \
   --wp $DATA_DIR/wpa/minute_wp.csv --out $DATA_DIR/tables          # run from the repo root (reads config/)
-$PY src/export_v2.py --out $DATA_DIR/export --data $DATA_DIR --tables $DATA_DIR/tables   # ~8 GB RAM at 228k (extrapolated): Kirbyon only
+$PY src/export_v2.py --out $DATA_DIR/export --data $DATA_DIR --tables $DATA_DIR/tables   # ~6-6.5 GB RAM at 228k (extrapolated): run on Kirbyon, see below
 ```
+
+The export needs ~6-6.5 GB at 228k (extrapolated, docs/rust-port.md): **run it on Kirbyon**. If Kirbyon is off, the server can try it with the standard `MemoryMax=5G` wrap, which pushes the excess into swap (check `free -m` for at least 3 GB free swap). That is untested at full size and could be far slower than the ~30-40 min estimate.
 
 ## 6. Checks after the run (all must pass; thresholds from docs/retrain-111k.md)
 1. **Calibration incl. early-game slope** (needs minute_wp.csv + snapshots.csv, chunked, small RAM):
