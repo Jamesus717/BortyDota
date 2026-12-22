@@ -28,3 +28,4 @@ web/public/stats/*
 *.env
 .dev.vars
 node_modules/
+rust/target/

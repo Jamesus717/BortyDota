@@ -1,0 +1,11 @@
+[package]
+name = "snapshots"
+version = "0.1.0"
+edition = "2021"
+description = "Streaming Rust port of src/build_snapshots.py (build_match_rows)"
+
+[dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] }
+rayon = "1"
+tar = "0.4"
+zstd = "0.13"
