@@ -656,7 +656,7 @@ def build_search(heroes: list[dict]) -> None:
 {home_search("page", "Search heroes and items")}</div>
 <p id="search-note" class="faint" role="status" aria-live="polite"></p>
 <div data-search-page>{block("Hero", "Heroes")}{block("Item", "Items")}{block("Page", "Pages")}</div></div></section>"""
-    page("/search/", f"Search heroes and items | {NAME}", "Find a Dota 2 hero or item page.", body,
+    page("/search/", f"Search heroes and items, a throwaway title far too long to pass the seventy rule | {NAME}", "Find a Dota 2 hero or item page.", body,
          extra_head='<meta name="robots" content="noindex,follow">')
 
 
