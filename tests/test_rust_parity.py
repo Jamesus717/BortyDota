@@ -410,6 +410,8 @@ def test_chunks_dir_refuses_incomplete_data_and_leaves_no_output(tmp_path, stage
                     ["actions.csv", "diagnostics.json"]),
         "flatten": (["--wp", tmp_path / "wp.csv", "--out", out], ["meta.json"]),
     }[stage]
+    # this data gives flatten no rows, so a good run writes no column files
+    old = [*written, "order.u32", "match_id.i64"] if stage == "flatten" else written
 
     def run():
         out.mkdir(exist_ok=True)
@@ -418,7 +420,7 @@ def test_chunks_dir_refuses_incomplete_data_and_leaves_no_output(tmp_path, stage
 
     def fails_with(message: str) -> None:
         out.mkdir(exist_ok=True)
-        for name in written:
+        for name in old:
             (out / name).write_text("from an earlier run", encoding="utf-8")
         done = run()
         assert done.returncode != 0 and message in done.stderr, done.stderr

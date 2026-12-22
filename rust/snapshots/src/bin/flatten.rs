@@ -159,6 +159,14 @@ fn keep(name: &str, m: &Value, match_id: i64, f: &Filters) -> Option<Match> {
     })
 }
 
+/// Every column file. A build with no value for a column writes no file for it.
+const COLUMNS: [&str; 21] = [
+    "abil.i32", "buy_idx.u32", "buy_key.u16", "buy_lead.f64", "buy_pg.u32", "buy_t.f64",
+    "facet.i32", "hero.i32", "match_id.i64", "n_abil.u16", "n_neutral.u16", "n_pre.u16",
+    "neutral_key.u16", "neutral_tier.u8", "order.u32", "pos.u8", "pre_key.u16", "radiant_win.u8",
+    "slot.u8", "source.u8", "start_time.f64",
+];
+
 struct Columns {
     dir: PathBuf,
     files: HashMap<&'static str, BufWriter<File>>,
@@ -166,6 +174,7 @@ struct Columns {
 
 impl Columns {
     fn put<const N: usize>(&mut self, name: &'static str, le_bytes: [u8; N]) {
+        debug_assert!(COLUMNS.contains(&name), "{name} is not in COLUMNS");
         let dir = &self.dir;
         let file = self
             .files
@@ -256,8 +265,9 @@ fn main() {
         usage();
     }
     std::fs::create_dir_all(&out).expect("create output dir");
-    // meta.json marks a finished build: an old one must not survive a failed run
-    remove_outputs(&[out.join("meta.json")]);
+    // meta.json marks a finished build; no file of an earlier build may survive this run
+    let outputs: Vec<PathBuf> = COLUMNS.iter().chain(&["meta.json"]).map(|n| out.join(n)).collect();
+    remove_outputs(&outputs);
     let (chunks, expected) = chunks_dir.as_deref().map(chunk_dir).unwrap_or_default();
     let f = filters(&constants, &config, &wp);
     let wp_matches = f.wp_ids.len();
@@ -324,8 +334,7 @@ fn main() {
             }
         }
     }
-    let columns: Vec<PathBuf> = col.files.keys().map(|n| out.join(n)).collect();
-    finish_reading(reader, &columns);
+    finish_reading(reader, &outputs);
     let mut missing: Vec<i64> = f.wp_ids.difference(&read).copied().collect();
     if !missing.is_empty() {
         missing.sort();
@@ -334,7 +343,7 @@ fn main() {
             missing.len(),
             &missing[..missing.len().min(5)]
         );
-        remove_outputs(&columns);
+        remove_outputs(&outputs);
         std::process::exit(1);
     }
     // load_matches reads files in name order; chunks come in any order
