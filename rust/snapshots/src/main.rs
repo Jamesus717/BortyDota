@@ -5,7 +5,7 @@
 
 use rayon::prelude::*;
 use serde_json::Value;
-use snapshots::games::{chunks_in, read_games, Game, BATCH};
+use snapshots::games::{chunk_dir, finish_reading, read_games, remove_outputs, Game, BATCH};
 use snapshots::{
     build_match_rows, fieldnames, json_str, read_json, target_constants, write_cell, write_row, write_str_field, Cell,
     Params,
@@ -20,6 +20,7 @@ use std::sync::mpsc::{sync_channel, SyncSender};
 struct Args {
     matches_dir: Option<PathBuf>,
     chunks: Vec<PathBuf>,
+    chunks_dir: Option<PathBuf>,
     constants_dir: PathBuf,
     config: PathBuf,
     output: PathBuf,
@@ -39,8 +40,10 @@ impl Args {
         self.requests.as_ref().is_none_or(|r| r.contains_key(stem(name)))
     }
 
-    fn read_games(&self, tx: SyncSender<Vec<Game>>) {
-        read_games(self.matches_dir.as_deref(), &self.chunks, self.limit, |n| self.wants(n), tx);
+    fn read_games(&self, tx: SyncSender<Vec<Game>>) -> Result<(), String> {
+        let (mut chunks, expected) = self.chunks_dir.as_deref().map(chunk_dir).unwrap_or_default();
+        chunks.extend(self.chunks.iter().cloned());
+        read_games(self.matches_dir.as_deref(), &chunks, expected, self.limit, |n| self.wants(n), tx)
     }
 }
 
@@ -74,6 +77,7 @@ fn parse_args() -> Args {
     let mut a = Args {
         matches_dir: None,
         chunks: vec![],
+        chunks_dir: None,
         constants_dir: PathBuf::new(),
         config: PathBuf::from("config/phase1.json"),
         output: PathBuf::from("snapshots.csv"),
@@ -91,7 +95,7 @@ fn parse_args() -> Args {
         let mut v = || it.next().unwrap_or_else(|| usage());
         match k.as_str() {
             "--matches-dir" => a.matches_dir = Some(v().into()),
-            "--chunks-dir" => a.chunks.extend(chunks_in(Path::new(&v()))),
+            "--chunks-dir" => a.chunks_dir = Some(v().into()),
             "--chunk" => a.chunks.push(v().into()),
             "--constants-dir" => a.constants_dir = v().into(),
             "--config" => a.config = v().into(),
@@ -107,7 +111,7 @@ fn parse_args() -> Args {
             _ => usage(),
         }
     }
-    if a.matches_dir.is_none() && a.chunks.is_empty() {
+    if a.matches_dir.is_none() && a.chunks_dir.is_none() && a.chunks.is_empty() {
         usage();
     }
     a
@@ -156,12 +160,15 @@ struct CsvOut {
 }
 impl CsvOut {
     fn path(&self) -> PathBuf {
+        self.path_of(self.index)
+    }
+    fn path_of(&self, index: usize) -> PathBuf {
         if self.per_file == 0 {
             return self.base.clone();
         }
         let stem = self.base.file_stem().unwrap().to_string_lossy().into_owned();
         let ext = self.base.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
-        self.base.with_file_name(format!("{stem}-{:04}{ext}", self.index))
+        self.base.with_file_name(format!("{stem}-{index:04}{ext}"))
     }
     fn write_game(&mut self, rows: usize, csv: &[u8]) {
         if self.file.is_none() || (self.per_file > 0 && self.in_file >= self.per_file) {
@@ -186,6 +193,8 @@ fn state_rows(a: Args, p: &Params) {
     let names = fieldnames();
     let keep: Vec<usize> = (0..names.len()).filter(|&i| !names[i].starts_with("ability_")).collect();
     std::fs::create_dir_all(&a.output).expect("create output dir");
+    let outputs = [a.output.join("rows.csv"), a.output.join("index.csv")];
+    remove_outputs(&outputs);
     let create = |n: &str| BufWriter::with_capacity(1 << 20, File::create(a.output.join(n)).expect("create output"));
     let (mut rows_csv, mut index) = (create("rows.csv"), create("index.csv"));
     let mut header = Vec::new();
@@ -234,7 +243,7 @@ fn state_rows(a: Args, p: &Params) {
             }
         }
     }
-    reader.join().unwrap();
+    finish_reading(reader, &outputs);
     rows_csv.flush().unwrap();
     index.flush().unwrap();
     println!("Wrote {rows_total} state rows from {built} of {} requested matches to {}", requests.len(), a.output.display());
@@ -255,6 +264,10 @@ fn main() {
     write_row(&mut header, &names);
     let _ = write_str_field;
     let mut csv = CsvOut { base: a.output.clone(), per_file: a.rows_per_file, header, file: None, index: 0, in_file: 0 };
+    // a failed run must not leave an older result behind
+    let mut old = vec![a.manifest.clone(), csv.path()];
+    old.extend((1..).map(|i| csv.path_of(i)).take_while(|p| a.rows_per_file > 0 && p.exists()));
+    remove_outputs(&old);
     let mut man = BufWriter::new(File::create(&a.manifest).expect("create manifest"));
 
     let (tx, rx) = sync_channel::<Vec<Game>>(2);
@@ -283,7 +296,9 @@ fn main() {
         }
     }
     let _ = prefix;
-    reader.join().unwrap();
+    let mut written: Vec<PathBuf> = (0..=csv.index).map(|i| csv.path_of(i)).collect();
+    written.push(a.manifest.clone());
+    finish_reading(reader, &written);
     if csv.file.is_none() {
         csv.write_game(0, &[]); // header-only file
     }
