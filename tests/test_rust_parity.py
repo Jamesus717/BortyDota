@@ -9,6 +9,7 @@ import csv
 import io
 import json
 import os
+import random
 import subprocess
 import sys
 from pathlib import Path
@@ -126,3 +127,91 @@ def test_scoring_from_state_rows_and_clear_errors(tmp_path, monkeypatch):
         state.check(actions.assign(start_state_time=18))
     with pytest.raises(ValueError, match="missing for match 123"):
         state.check(actions.assign(match_id=123))
+
+
+FLATTEN = RUST_BIN.with_name("flatten")
+
+
+def export_dataset(tmp_path: Path) -> tuple[Path, Path]:
+    """The golden fixture's matches, copied 40 times and filled with what the exporter reads
+    (abilities, neutrals, missing positions, item buys, matches the filters drop). Synthetic only."""
+    from test_export_v2 import write_dataset
+
+    rnd = random.Random(7)
+    base = [json.loads(p.read_text(encoding="utf-8")) for p in sorted((FIXTURE / "matches").glob("*.json"))]
+    shop = ["magic_wand", "black_king_bar", "sange", "sange_and_yasha", "blink", "tango", "recipe_sange",
+            "ocean_heart", "starforge", "not_an_item"]
+    matches = []
+    for copy in range(40):
+        for i, original in enumerate(base):
+            m = json.loads(json.dumps(original))
+            m["match_id"] = 1000 + copy * 4 + i
+            m["start_time"] = 1_800_000_000 + copy * 4 + i
+            if copy % 3 == 0:
+                del m["source"]  # an OpenDota parse
+            for p in m["players"]:
+                p["hero_id"] = (p["hero_id"] - 1) % 10 + 1
+                p["hero_variant"] = rnd.randrange(2)
+                p["ability_upgrades_arr"] = [rnd.choice([0, 100, 100, 101, 102, 103, 500, 999]) for _ in range(12)]
+                p["neutral_item_history"] = [{"time": rnd.randrange(2400), "item_neutral": rnd.choice(
+                    ["ocean_heart", "keen_optic"])} for _ in range(rnd.randrange(3))]
+                p["purchase_log"] += [{"time": rnd.randrange(-60, 1200), "key": rnd.choice(shop)} for _ in range(6)]
+                p["purchase_log"] += [{"time": -20, "key": "magic_wand"}, {"time": 800, "key": "sange"},
+                                      {"time": 830, "key": "sange_and_yasha"}]
+                if copy % 5 == 0 and p["player_slot"] < 128:
+                    p["position"] = None  # fallback rule
+            matches.append(m)
+    matches[5]["radiant_win"] = None
+    matches[6]["players"] = matches[6]["players"][:9]
+    data, config = write_dataset(tmp_path, matches)
+    items = json.loads((data / "constants" / "items.json").read_text(encoding="utf-8"))
+    for n, key in enumerate(["sange", "sange_and_yasha", "blink", "starforge", "keen_optic", "recipe_sange"]):
+        items[key] = {"id": 200 + n, "dname": key, "cost": 2100, "img": "/i.png",
+                      "created": key not in ("blink", "keen_optic"),
+                      "components": ["sange"] if key == "sange_and_yasha" else None}
+    (data / "constants" / "items.json").write_text(json.dumps(items), encoding="utf-8")
+    (config / "phase1.json").write_text(json.dumps({"core_items": {"include": ["blink"]}}), encoding="utf-8")
+    window = json.loads((config / "patch_window.json").read_text(encoding="utf-8"))
+    window |= {"new_items": ["starforge"], "max_start_time": 1_800_000_000 + 150}  # the last matches drop out
+    (config / "patch_window.json").write_text(json.dumps(window), encoding="utf-8")
+    wp = pd.read_csv(data / "wpa" / "minute_wp.csv")
+    wp["p_radiant"] = (wp["p_radiant"] + wp["match_id"] % 13 / 100).round(4)
+    wp[wp["match_id"] != 1007].to_csv(data / "wpa" / "minute_wp.csv", index=False)  # one match unscored
+    return data, config
+
+
+@pytest.mark.skipif(not FLATTEN.exists(), reason="Rust flatten not built")
+def test_export_from_rust_tables_equals_default(tmp_path):
+    import export_v2 as ev
+
+    data, config = export_dataset(tmp_path)
+    # chunks hold the files in any order: pack them in reverse name order
+    names = sorted((p.name for p in (data / "matches").glob("*.json")), reverse=True)
+    (tmp_path / "chunks").mkdir()
+    subprocess.run(["tar", "--zstd", "-cf", str(tmp_path / "chunks" / "c.tar.zst"), "-C", str(data / "matches"),
+                    *names], check=True)
+    default = ev.Data(data, config)
+    assert len(default.matches) == 147 and default.collapsed and default.neutral_keys
+    ev.export(data, tmp_path / "out", config)
+    for n, source in enumerate((("--matches-dir", data / "matches"), ("--chunks-dir", tmp_path / "chunks"))):
+        tables = tmp_path / f"tables{n}"
+        subprocess.run([str(FLATTEN), *map(str, source), "--constants-dir", str(data / "constants"),
+                        "--config", str(config), "--wp", str(data / "wpa" / "minute_wp.csv"),
+                        "--out", str(tables)], check=True, capture_output=True)
+        flat = ev.Data(data, config, tables)
+        pd.testing.assert_frame_equal(flat.pg, default.pg, check_exact=True)
+        pd.testing.assert_frame_equal(flat.buys, default.buys, check_exact=True)
+        for attr in ("neutral_tier", "neutral_keys", "position_agree", "collapsed"):
+            assert getattr(flat, attr) == getattr(default, attr), attr
+        out = tmp_path / f"out{n}"
+        ev.export(data, out, config, tables=tables)
+        files = sorted(p.relative_to(out) for p in out.rglob("*.json"))
+        assert files == sorted(p.relative_to(tmp_path / "out") for p in (tmp_path / "out").rglob("*.json"))
+        for rel in files:
+            got, want = ((root / rel).read_text(encoding="utf-8") for root in (out, tmp_path / "out"))
+            if rel.name == "meta.json":
+                got, want = ({**json.loads(t), "generated": None} for t in (got, want))
+            assert got == want, rel
+    (config / "patch_window.json").write_text(json.dumps({"min_start_time": 0}), encoding="utf-8")
+    with pytest.raises(SystemExit, match="run flatten again"):
+        ev.Data(data, config, tmp_path / "tables0")

@@ -3,6 +3,8 @@
 //! The code follows the Python function by function so the output stays
 //! byte-identical.
 
+pub mod games;
+
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
@@ -54,7 +56,7 @@ fn num(v: &Value) -> Option<Num> {
     }
 }
 
-fn truthy(v: Option<&Value>) -> bool {
+pub fn truthy(v: Option<&Value>) -> bool {
     match v {
         None | Some(Value::Null) => false,
         Some(Value::Bool(b)) => *b,

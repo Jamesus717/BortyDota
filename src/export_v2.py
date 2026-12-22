@@ -5,6 +5,7 @@ Spec: the data contract (kept in the private repo) (v1.1). Checker: site/contrac
     python src/export_v2.py --out web/public/stats/742a/all
     python src/export_v2.py --out web/public/stats/742a/all --position-min-games 150
     python src/export_v2.py --out web/public/stats/742a/all --copy-to <dir>
+    python src/export_v2.py --out <dir> --tables <dir>   # match tables from rust `flatten`, far less memory
 
 Writes meta.json, constants.json, index.json, heroes/<id>.json and items/<key>.json.
 
@@ -46,6 +47,7 @@ ROOT = HERE.parent
 DATA_DIR = Path(os.environ.get("DATA_DIR") or ROOT.parent / "BortyDota-private" / "data")  # derived data lives in the private companion repo
 sys.path.insert(0, str(HERE))
 
+import flat_tables  # noqa: E402
 from core_items import is_core  # noqa: E402
 from wpa_breakdown import clustered_ci  # noqa: E402
 
@@ -302,7 +304,7 @@ def neutral_tier_by_time(seconds: float) -> int:
 class Data:
     """Everything the exporter reads, flattened into two frames: player-games (pg) and buys."""
 
-    def __init__(self, data: Path, config: Path):
+    def __init__(self, data: Path, config: Path, tables: Path | None = None):
         self.data = data
         consts = data / "constants"
         self.items = read_json(consts / "items.json")
@@ -321,14 +323,44 @@ class Data:
                 GRADE[k] = float(self.core_cfg["grades"][k])
         if self.core_cfg["grades"].get("min_buys") is not None:
             GRADE["min_buys"] = int(self.core_cfg["grades"]["min_buys"])
-        wp = pd.read_csv(data / "wpa" / "minute_wp.csv")
-        self.matches = load_matches(data, self.window, set(wp["match_id"].unique()))
+        wp = pd.read_csv(data / "wpa" / "minute_wp.csv", usecols=["match_id", "snapshot_time", "p_radiant"])
+        wp_ids = set(wp["match_id"].unique())
+        if tables:
+            flat = self._read_tables(tables, wp_ids)
+        else:
+            self.matches = load_matches(data, self.window, wp_ids)
+            self.position_agree = position_agreement(self.matches)
         self.metrics = read_json(data / "model" / "crossfit_metrics.json")
         self.wp = wp
         self._wp_matrix()
-        self._flatten()
+        if tables:
+            self._take_tables(flat)
+        else:
+            self._flatten()
+        self._price()
         self._override_with_scored(data / "wpa" / "scored_actions.csv")
         self._derive()
+
+    def _read_tables(self, directory: Path, wp_ids: set[int]) -> dict:
+        flat = flat_tables.read(directory, lambda a: norm_ability(self.ability_ids.get(str(a))))
+        meta, window = flat["meta"], self.window or {}
+        tracked = sorted(k for k in self.items if trackable(k, self.items, self.core_cfg, set()))
+        if (meta["window"] != [window.get("min_start_time"), window.get("max_start_time")]
+                or meta["tracked"] != tracked or meta["wp_matches"] != len(wp_ids)
+                or any(m["match_id"] not in wp_ids for m in flat["matches"])):
+            raise SystemExit(f"{directory} was built from another patch window, item list or minute_wp.csv: "
+                             "run flatten again")
+        self.matches = flat["matches"]  # match_id, radiant_win, start_time, source only
+        self.position_agree = tuple(meta["position_agree"])
+        return flat
+
+    def _take_tables(self, flat: dict) -> None:
+        self._set_neutrals(flat["neutral_obs"])
+        self.pg, self.buys = flat["pg"], flat["buys"]
+
+    def _set_neutrals(self, neutral_obs: dict[str, list[int]]) -> None:
+        self.neutral_tier = {k: Counter(v).most_common(1)[0][0] for k, v in neutral_obs.items()}
+        self.neutral_keys = set(neutral_obs)
 
     # model probabilities as a matrix: row = match, column = minute (snapshot_time // 60)
     def _wp_matrix(self) -> None:
@@ -394,18 +426,19 @@ class Data:
                         a = adv[min(minute, len(adv) - 1)]
                         lead = a if radiant else -a
                     buy_rows.append((pid, m["match_id"], mi, slot, idx, e["key"], t, radiant, won, lead))
-        self.neutral_tier = {k: Counter(v).most_common(1)[0][0] for k, v in neutral_obs.items()}
-        self.neutral_keys = set(neutral_obs)
+        self._set_neutrals(neutral_obs)
         self.pg = pd.DataFrame(pg_rows)
         buys = pd.DataFrame(buy_rows, columns=["pid", "mid", "mi", "slot", "idx", "key", "t", "radiant", "won",
                                                "lead"])
         keep = buys["key"].map(lambda k: trackable(k, self.items, self.core_cfg, self.neutral_keys)).astype(bool)
         buys = buys[keep].astype({"pid": int, "mid": int, "mi": int, "slot": int, "idx": int, "t": float,
                                   "radiant": bool, "won": bool, "lead": float})
-        buys = buys.reset_index(drop=True)
+        self.buys = buys.reset_index(drop=True)
+
+    def _price(self) -> None:
+        buys = self.buys
         buys["minute"] = np.where(buys["t"] < 0, 0, buys["t"] // 60).astype(int)
         buys["pre_horn"] = buys["t"] < 0
-        self.buys = buys
         mi, minute, rad = buys["mi"].to_numpy(), buys["minute"].to_numpy(), buys["radiant"].to_numpy()
         buys["W"] = self.p_team(mi, minute, rad)
         buys["dw5"] = self.p_team(mi, minute + 5, rad) - buys["W"]
@@ -1114,9 +1147,9 @@ def build_index(d: Data, heroes_out: list[dict], item_stats: dict[str, dict]) ->
 
 
 def export(data: Path, out: Path, config: Path | None = None, copy_to: Path | None = None,
-           position_min_games: int = POSITION_MIN_GAMES) -> dict:
+           position_min_games: int = POSITION_MIN_GAMES, tables: Path | None = None) -> dict:
     started = time.time()
-    d = Data(data, config or ROOT / "config")
+    d = Data(data, config or ROOT / "config", tables)
     if not d.matches:
         raise SystemExit("no matches in the patch window with minute_wp rows")
     for sub in ("heroes", "items"):
@@ -1145,7 +1178,7 @@ def export(data: Path, out: Path, config: Path | None = None, copy_to: Path | No
     write_json(out / "meta.json", {**build_meta(d), "positions": {"min_games": position_min_games,
                                                                    "solid_games": POSITION_SOLID_GAMES}})
     write_json(out / "index.json", build_index(d, heroes_out, istats))
-    agree, total = position_agreement(d.matches)
+    agree, total = d.position_agree
     if copy_to:
         for sub in ("heroes", "items"):
             shutil.rmtree(copy_to / sub, ignore_errors=True)
@@ -1167,6 +1200,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--data", default=str(DATA_DIR))
     ap.add_argument("--config", default=str(ROOT / "config"))
     ap.add_argument("--copy-to", default=None, help="also mirror the output folder here")
+    ap.add_argument("--tables", default=None,
+                    help="read the match tables of rust `flatten` from this folder instead of data/matches")
     ap.add_argument("--position-min-games", type=int, default=POSITION_MIN_GAMES,
                     help=f"games a hero needs in a role (pos 1-5) for its own block (default {POSITION_MIN_GAMES}; "
                          f"blocks under {POSITION_SOLID_GAMES} are marked \"sample\": \"thin\")")
@@ -1174,7 +1209,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.position_min_games < 1:
         ap.error("--position-min-games must be 1 or more")
     res = export(Path(args.data), Path(args.out), Path(args.config), Path(args.copy_to) if args.copy_to else None,
-                 position_min_games=args.position_min_games)
+                 position_min_games=args.position_min_games, tables=Path(args.tables) if args.tables else None)
     a, t = res["position_agree"]
     print(f"{res['matches']} matches, {res['buys']} buys -> {res['heroes']} hero files, {res['items']} item files "
           f"in {res['seconds']}s; largest hero file {res['largest_hero'][0]} {res['largest_hero'][1] / 1024:.1f} KB")
