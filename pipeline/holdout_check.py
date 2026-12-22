@@ -30,7 +30,8 @@ from sklearn.linear_model import LogisticRegression
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from crossfit_wpa import TARGET, load_snapshots, train_fold  # noqa: E402
+from crossfit_wpa import TARGET, load_snapshots, train_fold, train_fold_matrix  # noqa: E402
+from matrix_store import MatrixStore  # noqa: E402
 from score_wpa import calibrated_probabilities  # noqa: E402
 from train_model import logit, metric_breakdown_by_minute, sample_weights, score_predictions  # noqa: E402
 
@@ -84,7 +85,8 @@ def summarise(frame: pd.DataFrame, y: np.ndarray, p: np.ndarray) -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--snapshots", required=True)
+    ap.add_argument("--snapshots", default="")
+    ap.add_argument("--matrix", default="", help="low-memory path: snap2mat output directory (replaces --snapshots)")
     ap.add_argument("--production-minutes", required=True,
                     help="the live build's minute_wp.csv: its match ids are production's training games")
     ap.add_argument("--out", required=True)
@@ -99,7 +101,8 @@ def main() -> int:
     args = ap.parse_args()
 
     started = time.time()
-    frame = load_snapshots(Path(args.snapshots))
+    store = MatrixStore(args.matrix) if args.matrix else None
+    frame = store.meta if store else load_snapshots(Path(args.snapshots))
     frame[TARGET] = frame[TARGET].astype(int)
     production_ids = set(pd.read_csv(args.production_minutes, usecols=["match_id"])["match_id"].unique())
     all_ids = np.sort(frame["match_id"].unique())
@@ -121,9 +124,16 @@ def main() -> int:
         t = time.time()
         trained_on[name] = int(frame.loc[mask, "match_id"].nunique())
         print(f"training {name} on {trained_on[name]:,} games ({int(mask.sum()):,} rows)", flush=True)
-        artifact = train_fold(frame, args.trees, args.jobs, "bag",
-                              fit_minute_step=args.fit_minute_step, rows=mask)
-        preds[name] = calibrated_probabilities(held, artifact)
+        if store:
+            artifact = train_fold_matrix(store, np.flatnonzero(mask), args.trees, args.jobs, "bag",
+                                         args.fit_minute_step)
+            idx = np.flatnonzero(in_holdout)
+            preds[name] = np.concatenate([calibrated_probabilities(store.frame(idx[i:i + 50_000]), artifact)
+                                          for i in range(0, len(idx), 50_000)])
+        else:
+            artifact = train_fold(frame, args.trees, args.jobs, "bag",
+                                  fit_minute_step=args.fit_minute_step, rows=mask)
+            preds[name] = calibrated_probabilities(held, artifact)
         del artifact
         print(f"  done in {(time.time() - t) / 60:.1f} min", flush=True)
 
