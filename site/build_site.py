@@ -288,8 +288,9 @@ def myth_rows(min_buys: int) -> tuple[list[dict], list[dict], str]:
     return [s for s in S["overall"] if s["n"] >= min_buys and verdict(s) != "thin"], S["overall"], "first core item"
 
 
-def myth_lists(min_buys: int = MYTH_BUYS, skip: frozenset[str] = frozenset()) -> str:
-    """Win rate against ΔW: the items where the two disagree."""
+def myth_lists(min_buys: int = MYTH_BUYS, skip: frozenset[str] = frozenset(), fold: bool = False) -> str:
+    """Win rate against ΔW: the items where the two disagree. fold: the lists sit in a <details> (closed on phones;
+    site.js opens it on wider screens)."""
     rows, pool, what = myth_rows(min_buys)
     if not pool:
         return ""
@@ -313,9 +314,12 @@ def myth_lists(min_buys: int = MYTH_BUYS, skip: frozenset[str] = frozenset()) ->
                + column("Underrated", "Win rate looks poor, yet win chance goes up after the buy: its whole likely range is above 0.", under))
     if not columns:
         return ""
+    lists = f'<div class="myths">{columns}</div>'
+    if fold:
+        lists = f'<details class="myth-fold"><summary>Overrated and underrated items</summary>{lists}</details>'
     return f"""<div class="head gap"><h2>Where win rate lies</h2>
 <p>The average {what} wins {average:.1f}% of games. These sit at least {MYTH_GAP:.0f} point from that, with {min_buys}+ buys, and ΔW tells a different story.</p></div>
-<div class="myths">{columns}</div>"""
+{lists}"""
 
 
 def sort_rows(rows: list[dict]) -> list[dict]:
@@ -998,7 +1002,7 @@ def build_home(heroes: list[dict]) -> None:
 {home_why(home_hook_card(caption=False))}
 <section class="tight"><div class="wrap">{home_paths()}</div></section>
 {ad('home-top')}
-<section><div class="wrap duo">{home_board(pages)}<div class="duo-myths">{myth_lists(HOME_MIN_BUYS, HOME_SKIP)}</div></div></section>
+<section><div class="wrap duo">{home_board(pages)}<div class="duo-myths">{myth_lists(HOME_MIN_BUYS, HOME_SKIP, fold=True)}</div></div></section>
 <section class="trust"><div class="wrap proof-duo">{home_trust(games, buys, acc)}{home_founders()}</div></section>
 {ad('home-bottom')}"""
     page("/", f"{NAME}: Dota 2 items ranked by win chance added, patch {S['scope']['patch']}",
@@ -1706,7 +1710,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             blocks.append(("first", "Most bought vs best ΔW", cp["firstcore"]))
         if cp.get("skills"):
             more = f'<p class="more"><a href="{hrefs["skills/"]}">Every level and talent</a></p>' if "skills/" in hrefs else ""
-            blocks.append(("skills", "Skills & talents", hb_block(
+            blocks.append(("skills", "Skills & talents", hb_fold(
                 "skills", "Skills & talents", "The most common skill order, and the talent picked at each level.",
                 cp["skills"] + more)))
         if cp.get("early"):

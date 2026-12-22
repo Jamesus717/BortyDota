@@ -487,6 +487,16 @@ document.querySelectorAll("[data-count]").forEach(el => {
   requestAnimationFrame(step);
 });
 
+/* Home: the overrated / underrated lists start folded on phones only; wider screens open them. */
+(() => {
+  const fold = document.querySelector(".myth-fold");
+  if (!fold) return;
+  const wide = matchMedia("(min-width: 601px)");
+  const open = () => { if (wide.matches) fold.open = true; };
+  wide.addEventListener("change", open);
+  open();
+})();
+
 /* Founder feature nav (/go-premium/): a jump scrolls to the feature (instantly under reduced motion) and moves focus
    there; while reading, the feature in view is marked with aria-current. Without JS the links are plain anchors. */
 (() => {
