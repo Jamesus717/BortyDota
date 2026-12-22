@@ -486,7 +486,7 @@ class Data:
         if len(self.buys):
             gone = collapsed_components(self.buys, self.items)
             self.collapsed = int(gone.sum())
-            self.buys = self.buys[~gone].copy()
+            self.buys = self.buys.drop(index=gone.index[gone])  # one copy: [~gone].copy() made two
         b = self.buys
         b["hero"] = b["pid"].map(self.pg["hero"])
         costs = {k: self.items[k].get("cost") for k in b["key"].unique()}
