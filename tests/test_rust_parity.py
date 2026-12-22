@@ -240,6 +240,58 @@ def test_flatten_fails_when_a_wp_match_has_no_file(tmp_path):
         ev.Data(data, config, tables)
 
 
+SNAP2MAT = RUST_BIN.with_name("snap2mat")
+
+
+@pytest.mark.skipif(not SNAP2MAT.exists(), reason="Rust snap2mat not built")
+def test_holdout_check_matrix_matches_normal_mode(tmp_path, monkeypatch):
+    from functools import partial
+
+    import numpy as np
+    import crossfit_wpa
+    import holdout_check as h
+    import matrix_store
+
+    # Known difference (docs/rust-port.md): LightGBM pre-filters rare features for an array but not for a
+    # streamed Sequence. It only shows on data this small, so both modes switch it off here.
+    for module in (crossfit_wpa, matrix_store):
+        monkeypatch.setattr(module, "LGBMClassifier", partial(module.LGBMClassifier, feature_pre_filter=False))
+
+    sys.path.insert(0, str(GOLDEN))
+    from make_synthetic import match
+
+    (tmp_path / "matches").mkdir()
+    for seed in range(100, 180):  # distinct games: repeated ones put every value on a tree split
+        m = match(seed, 5 + seed % 30)
+        (tmp_path / "matches" / f"{m['match_id']}.json").write_text(json.dumps(m), encoding="utf-8")
+    ids = [9000000000 + seed for seed in range(100, 180)]
+    csv_path, matrix = tmp_path / "snapshots.csv", tmp_path / "matrix"
+    subprocess.run([str(RUST_BIN), "--matches-dir", str(tmp_path / "matches"),
+                    "--constants-dir", str(FIXTURE / "constants"), "--output", str(csv_path),
+                    "--manifest", str(tmp_path / "manifest.jsonl")], check=True, capture_output=True, cwd=ROOT)
+    subprocess.run([str(SNAP2MAT), "--snapshots", str(csv_path), "--out", str(matrix)], check=True,
+                   capture_output=True)
+    (tmp_path / "live.csv").write_text("match_id\n" + "".join(f"{i}\n" for i in ids[::2]))
+
+    saved, summarise = [], h.summarise
+    monkeypatch.setattr(h, "summarise", lambda frame, y, p: (saved.append(p), summarise(frame, y, p))[1])
+    results = []
+    for source in (["--snapshots", str(csv_path)], ["--matrix", str(matrix)]):
+        out = tmp_path / f"{source[0][2:]}.json"
+        monkeypatch.setattr(sys, "argv", ["holdout_check", *source, "--production-minutes", str(tmp_path / "live.csv"),
+                                          "--out", str(out), "--trees", "10", "--jobs", "2", "--bootstrap", "20"])
+        assert h.main() == 0
+        results.append(json.loads(out.read_text(encoding="utf-8")))
+    normal, streamed = results
+    assert streamed["games"] == normal["games"] and normal["games"]["held_out"] == 8
+    # limits and why: docs/rust-port.md, "Holdout check with --matrix"
+    for name, model in normal["models"].items():
+        for kind in ("row_weighted", "match_balanced"):
+            assert streamed["models"][name][kind] == pytest.approx(model[kind], abs=0.002), (name, kind)
+    for want, got in zip(saved[:2], saved[2:]):
+        assert np.mean(np.abs(got - want) > 0.005) <= 0.01
+
+
 ACTIONS = RUST_BIN.with_name("actions")
 
 
