@@ -1,30 +1,46 @@
 # RUNBOOK: full 228k retrain (planned for 26 Dec 2026)
 
-Server (8 GB) or Kirbyon. All paths below use `DATA`; set once. Run one stage at a time; each is resumable by re-running it.
-Server: wrap each command in `~/overnight/bin/heavy systemd-run --user --scope -p MemoryMax=5G -p CPUQuota=300% <cmd>` and check `free -m` first (need >= 5 GB available; stop Immich-heavy jobs).
+Stages 0-4 run on the server (8 GB, the data is there); the stage 5 export runs on Kirbyon. All paths are server paths; set once, stay in the repo root. Run one stage at a time; each is resumable by re-running it.
+Disk for `$DATA_DIR`: about 85 GB (extrapolated; the 35 GB of match JSON was measured on the Pi). Check `df -h /srv/immich` first.
+Server: wrap each command in `~/overnight/bin/heavy systemd-run --user --scope -p MemoryMax=5G -p CPUQuota=300% <cmd>` and check `free -m` first (need >= 5 GB available; stop Immich-heavy jobs). Stage 0 is a shell loop and cannot be wrapped: run it bare.
 
 ```bash
 source ~/overnight/env.sh                      # cargo (server only)
 export DATA=/srv/immich/borty-work/dota-data   # chunks in $DATA/full, constants in $DATA/slice3k/constants
 export DATA_DIR=$DATA/run                      # src/*.py read DATA_DIR
 PY=/srv/immich/borty-work/j3a-venv/bin/python
-cd /srv/immich/borty-work/wt/BortyDota-rust-port && git checkout rust/port   # or main once merged (step 4 --state-rows needs main)
+cd ~/projects-src/BortyDota && git checkout main && git pull --ff-only
 cargo build --release -j 2 --manifest-path rust/Cargo.toml
-mkdir -p $DATA_DIR/{wpa,model,matches} && cp -r $DATA/slice3k/constants $DATA_DIR/constants   # use a fresh Pi constants copy if patch changed
+mkdir -p $DATA_DIR/{wpa,model,matches,constants} && cp $DATA/slice3k/constants/* $DATA_DIR/constants/   # use a fresh Pi constants copy if patch changed
 ```
 
-## 0. Extract match JSON (35 GB, needed by stages 4-6; ~10 min)
+## Rehearsal, 22 Dec: 3,000 real games from real chunks, 300 trees, capped at 3 GB / 200% CPU
+| Stage | Wall | Peak RAM |
+|---|---|---|
+| cargo build (fresh) | 46 s | 286 MB |
+| 0 extract | 0.4 s | 7 MB |
+| 1 snapshots | 4.9 s | 30 MB |
+| 2 matrix | 5.4 s | 5 MB |
+| 3 item actions | 11 s | 52 MB |
+| 4 requests / state rows / cross-fit | 4.8 / 4.2 / 138 s | 184 / 30 / 1357 MB |
+| 5 aggregate / flatten / export | 12 / 1.8 / 78 s | 133 / 27 / 205 MB |
+| checks 6.1 / 6.2 / 6.3 / 6.4 / 6.5 | 2.2 / 41 / 1.2 / 0.3 / 34 s | 177 / 1273 / 133 / 16 / 257 MB |
+
+Every 228k figure below is an extrapolation or estimate, not a measurement. At 228k there is no memory estimate for stage 3, stage 4 scoring or aggregate.
+
+## 0. Extract match JSON (35 GB, read by stage 3; ~10 min estimated)
 ```bash
 for c in $DATA/full/chunk-*.tar.zst; do tar --zstd -xf $c -C $DATA_DIR/matches; done
 ```
 
-## 1. Snapshots (Rust, straight from the chunks, ~9 min, ~100 MB RAM, 16 GB output)
+## 1. Snapshots (Rust, straight from the chunks; 228k extrapolated: ~9 min, ~100 MB RAM, 16 GB output)
 ```bash
 rust/target/release/snapshots --chunks-dir $DATA/full --constants-dir $DATA_DIR/constants \
   --output $DATA_DIR/snapshots.csv --manifest $DATA_DIR/snapshot_manifest.jsonl --threads 2
 ```
+The manifest's `path` is the name inside the chunk (`<id>.json`), not a file path: that is expected.
 
-## 2. Compact matrix (~6 min, 5 MB RAM, ~19 GB output)
+## 2. Compact matrix (228k extrapolated: ~6 min, ~19 GB output; 5 MB RAM)
 ```bash
 rust/target/release/snap2mat --snapshots $DATA_DIR/snapshots.csv --out $DATA_DIR/matrix
 ```
@@ -34,11 +50,11 @@ rust/target/release/snap2mat --snapshots $DATA_DIR/snapshots.csv --out $DATA_DIR
 $PY src/extract_item_actions.py --matches-dir $DATA_DIR/matches --constants-dir $DATA_DIR/constants
 ```
 
-## 4. Cross-fit (5 folds, 300 trees, hero bag, thinned fit: ~3.7 GB predicted; see docs/rust-port.md)
+## 4. Cross-fit (5 folds, 300 trees, hero bag, thinned fit: ~3.7 GB at 228k, extrapolated; see docs/rust-port.md)
 ```bash
 $PY src/state_rows.py --output $DATA_DIR/state_requests.txt   # the seconds each match needs, from actions.csv
 rust/target/release/snapshots --requests $DATA_DIR/state_requests.txt --chunks-dir $DATA/full \
-  --constants-dir $DATA_DIR/constants --output $DATA_DIR/state_rows --threads 2   # ~11 GB (extrapolated)
+  --constants-dir $DATA_DIR/constants --output $DATA_DIR/state_rows --threads 2   # ~11 GB at 228k (extrapolated)
 $PY src/crossfit_wpa.py --folds 5 --trees 300 --jobs 3 --fit-minute-step 2 --matrix $DATA_DIR/matrix --fast-scoring \
   --state-rows $DATA_DIR/state_rows \
   --matches-dir $DATA_DIR/matches --constants-dir $DATA_DIR/constants \
@@ -50,20 +66,32 @@ $PY src/crossfit_wpa.py --folds 5 --trees 300 --jobs 3 --fit-minute-step 2 --mat
 ```bash
 $PY src/aggregate_wpa.py
 rust/target/release/flatten --chunks-dir $DATA/full --constants-dir $DATA_DIR/constants \
-  --wp $DATA_DIR/wpa/minute_wp.csv --out $DATA_DIR/tables          # run from the repo root (reads config/)
-$PY src/export_v2.py --out $DATA_DIR/export --data $DATA_DIR --tables $DATA_DIR/tables   # ~6-6.5 GB RAM at 228k (extrapolated): run on Kirbyon, see below
+  --wp $DATA_DIR/wpa/minute_wp.csv --out $DATA_DIR/tables
+tar -C $DATA_DIR -cf $DATA/kirbyon-export-inputs.tar constants tables wpa/minute_wp.csv wpa/scored_actions.csv model/crossfit_metrics.json   # ~2 GB at 228k (extrapolated)
+```
+The export needs ~6-6.5 GB at 228k (extrapolated, docs/rust-port.md): **run it on Kirbyon**. Fetch the tar over Tailscale into the folder above the repo, then from the repo root on an up-to-date main (not rehearsed on Kirbyon; keep the data outside the public repo):
+```bash
+mkdir ../retrain
+tar -xf ../kirbyon-export-inputs.tar -C ../retrain
+python src/export_v2.py --out ../retrain/export --data ../retrain --tables ../retrain/tables
+```
+If Kirbyon is off, the server can try it with the standard `MemoryMax=5G` wrap, which pushes the excess into swap (check `free -m` for at least 3 GB free swap). That is untested at full size and could be far slower than the estimated ~30-40 min:
+```bash
+$PY src/export_v2.py --out $DATA_DIR/export --data $DATA_DIR --tables $DATA_DIR/tables
 ```
 
-The export needs ~6-6.5 GB at 228k (extrapolated, docs/rust-port.md): **run it on Kirbyon**. If Kirbyon is off, the server can try it with the standard `MemoryMax=5G` wrap, which pushes the excess into swap (check `free -m` for at least 3 GB free swap). That is untested at full size and could be far slower than the ~30-40 min estimate.
-
 ## 6. Checks after the run (all must pass; thresholds from docs/retrain-111k.md)
+Checks 2 and 3 need the live build's run folder, which is on Kirbyon. Copy its `wpa/minute_wp.csv`, `wpa/scored_actions.csv` and `model/crossfit_metrics.json` into the same subfolders here first (rehearsed only with stand-ins):
+```bash
+export LIVE=$DATA/live && mkdir -p $LIVE/{wpa,model}
+```
 1. **Calibration incl. early-game slope** (needs minute_wp.csv + snapshots.csv, chunked, small RAM):
    `$PY pipeline/calibration_check.py $DATA_DIR --out $DATA_DIR/calibration.json`. Rules: overall match-balanced slope in [0.9, 1.1]; minute 0-10 slope in [0.8, 1.2]; per-minute ECE minutes 0-10 each <= 5%; crossfit ECE(20) <= 3.0%.
 2. **20% holdout vs current model**:
-   `$PY pipeline/holdout_check.py --matrix $DATA_DIR/matrix --production-minutes <live minute_wp.csv> --fit-minute-step 2 --trees 300 --jobs 3 --out $DATA_DIR/holdout.json --holdout-ids $DATA_DIR/holdout_ids.txt`
-   Pass: new log loss <= production (bootstrap hi95 of new minus prod <= 0), AUC >= prod - 0.002, ECE <= prod + 0.5 pt. (The `--matrix` flag of holdout_check is untested at scale; fall back to `--snapshots` on Kirbyon if it fails.)
-3. **Item sanity** vs the live build: `$PY pipeline/compare_runs.py <live run dir> $DATA_DIR --min-buys 500 --out $DATA_DIR/compare.json`. Pass: Pearson of item dW5 >= 0.85 on items with 500+ buys in both, no item with |dW5| > 10 pts, no item beyond 3 SE.
-4. **500+ buys**: count item files with >= 500 buys in the export (`config/core_items.json` `grades.min_buys`; 111k build had 115 of 119 and the floor is not enforced: Borty's call). Run `python site/contract_check.py` (data contract) and confirm the largest hero file <= 150 KB.
-5. Parity guard: `pytest tests/test_rust_parity.py` and `cargo test --release --manifest-path rust/Cargo.toml` stay green.
+   `$PY pipeline/holdout_check.py --matrix $DATA_DIR/matrix --production-minutes $LIVE/wpa/minute_wp.csv --fit-minute-step 2 --trees 300 --jobs 3 --out $DATA_DIR/holdout.json --holdout-ids $DATA_DIR/holdout_ids.txt`
+   Pass: new log loss <= production (bootstrap hi95 of new minus prod <= 0), AUC >= prod - 0.002, ECE <= prod + 0.5 pt. (`--matrix` ran on 3k but not at 228k; fall back to `--snapshots $DATA_DIR/snapshots.csv` on Kirbyon if it fails.) It stops with an error if the live build shares no match with this run.
+3. **Item sanity** vs the live build: `$PY pipeline/compare_runs.py $LIVE $DATA_DIR --min-buys 500 --out $DATA_DIR/compare.json`. Pass: Pearson of item dW5 >= 0.85 on items with 500+ buys in both, no item with |dW5| > 10 pts, no item beyond 3 SE.
+4. **500+ buys** (where the export is; the Kirbyon one is `../retrain/export`, with `python` for `$PY`): count item files with >= 500 buys (`$PY -c "import json,sys; x=json.load(open(sys.argv[1]))['items']; print(sum(i['buys']>=500 for i in x), 'of', len(x))" $DATA_DIR/export/index.json`; `config/core_items.json` `grades.min_buys`; 111k build had 115 of 119 and the floor is not enforced: Borty's call). Run `$PY site/contract_check.py $DATA_DIR/export` (data contract) and confirm the largest hero file <= 150 KB (the export prints it).
+5. Parity guard: `$PY -m pytest tests/test_rust_parity.py` and `cargo test -j 2 --release --manifest-path rust/Cargo.toml` stay green.
 
 Do not merge or publish from this runbook; the checks go in the PR for Borty.

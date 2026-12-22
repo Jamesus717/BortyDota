@@ -42,6 +42,7 @@ import brand
 import draft_roles
 import go_premium
 import guide_data
+import out_dir
 import proof_page
 import report_data
 import share_card
@@ -53,7 +54,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get("DATA_DIR") or ROOT.parent / "BortyDota-private" / "data")  # derived data lives in the private companion repo
 SITE = ROOT / "site"
 # DOTAWPA_SITE_OUT / _STATS / _DRAFT / _MATCHUPS point the build at another workspace (dry runs).
-OUT = Path(os.environ.get("DOTAWPA_SITE_OUT", SITE / "dist"))
+OUT = Path(os.environ.get("DOTAWPA_SITE_OUT") or SITE / "dist")  # "" counts as unset: Path("") is the cwd
 STATS = Path(os.environ.get("DOTAWPA_SITE_STATS", ROOT / "web" / "public" / "stats" / "site.json"))
 HERO_CONSTANTS = DATA_DIR / "constants" / "heroes.json"
 DRAFT = Path(os.environ.get("DOTAWPA_DRAFT", ROOT / "web" / "public" / "stats" / "draft.json"))
@@ -3881,8 +3882,7 @@ STATIC_ASSETS = ["site.css", "site.js", "draft.js", "report.js", "reportcard.js"
 
 
 def main() -> None:
-    if OUT.exists():
-        shutil.rmtree(OUT)
+    out_dir.clear(OUT, ROOT)
     (OUT / "assets" / "fonts").mkdir(parents=True)
     for asset in STATIC_ASSETS + HB_ASSETS:
         if (SITE / "static" / asset).exists():
