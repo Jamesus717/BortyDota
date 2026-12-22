@@ -144,8 +144,9 @@ th.r, td.r { text-align: right; }
 /* hero grid */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
 .tile { display: block; text-decoration: none; color: var(--bone); background: var(--slate); border-radius: 9px; overflow: hidden; }
-.tile img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.tile img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--slate-2); }
 .tile span { display: flex; justify-content: space-between; gap: 6px; padding: 7px 9px 9px; font-size: 0.875rem; }
+.tile .meter { display: block; padding: 0; }
 .tile span em { font-style: normal; color: var(--dusk); }
 .meter { display: block; height: 3px; background: var(--line); } .meter i { display: block; height: 100%; background: var(--gold); }
 .prose { max-width: 70ch; color: var(--haze); } .prose strong { color: var(--bone); }
@@ -513,6 +514,9 @@ h2 .newbadge { margin: 0 6px 0 0; }
   html.js .side-panel { display: none; }
   html.js .side.open .side-panel { display: flex; }
   html:not(.js) .menu { display: none; }
+  /* Without JS the menu is always open: let it scroll away, or it covers the whole page. */
+  html:not(.js) .side { position: static; }
+  html:not(.js) .side-panel { max-height: none; }
   .page { margin-left: 0; }
 }
 
@@ -895,6 +899,10 @@ main section.tight { padding: 0 0 clamp(28px, 4vw, 48px); border-top: 0; }
 /* Board + where win rate lies, side by side on wide screens */
 .duo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-items: start; }
 .duo .head.gap { margin-top: 0; }
+/* Home on phones: top 5 on the board, the win rate lists behind a tap. Wider screens: all of it, no toggle. */
+.myth-fold > summary { cursor: pointer; padding: 11px 0; line-height: 22px; color: var(--gold-text); font-weight: 600; }
+@media (min-width: 601px) { .myth-fold[open] > summary { display: none; } }
+@media (max-width: 600px) { .pg-home .board-list li:nth-child(n + 6) { display: none; } }
 @media (min-width: 1100px) { .duo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .duo .myths { grid-template-columns: 1fr; } }
 /* How it works: a three-step sequence (data, model, ΔW) */
 .hsteps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; counter-reset: hstep; }

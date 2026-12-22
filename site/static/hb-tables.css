@@ -92,7 +92,7 @@
 .hbt-grid:focus-visible { outline-offset: 2px; }
 
 /* talents: left | level | right, like the game tree */
-.talents { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+ol.talents { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .tier { display: grid; grid-template-columns: minmax(0, 1fr) 52px minmax(0, 1fr); gap: 10px; align-items: stretch; }
 .tlevel { display: grid; place-items: center; border-radius: 50%; width: 48px; height: 48px; align-self: center; border: 1px solid var(--gold-dim); color: var(--gold-text); font-weight: 600; background: var(--slate); }
 .topt { background: var(--slate); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; align-content: start; min-width: 0; }
