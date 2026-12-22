@@ -14,13 +14,17 @@ def test_sandbox_never_points_at_real_outputs():
     assert all(p == Path("w") or Path("w") in p.parents for p in sandbox.values())
 
 
-def test_first_core_subset_keeps_order_one(tmp_path):
+def test_first_core_subset_skips_items_under_the_core_cost(tmp_path):
     paths = {"wpa": tmp_path}
-    pd.DataFrame({"action_id": ["a", "b", "c"], "dw": [1, 2, 3]}).to_csv(tmp_path / "scored_actions.csv", index=False)
-    pd.DataFrame({"action_id": ["a", "b", "c"], "core_order": [1, 2, None]}).to_csv(tmp_path / "actions.csv", index=False)
-    assert patch_day.first_core_subset(paths) == 1
+    ids = ["drum", "bkb", "butterfly", "parts"]
+    pd.DataFrame({"action_id": ids, "dw": [1, 2, 3, 4]}).to_csv(tmp_path / "scored_actions.csv", index=False)
+    pd.DataFrame({"action_id": ids, "match_id": 1, "player_slot": 0, "item_key": ids,
+                  "purchase_time": [1, 2, 3, 4], "core_order": [1, 2, 3, None]}).to_csv(tmp_path / "actions.csv", index=False)
+    costs = {"drum": 1650, "bkb": 4050, "butterfly": 5450, "parts": 500}
+    assert patch_day.first_core_subset(paths, costs) == 2
     out = pd.read_csv(tmp_path / "scored_first_core.csv")
-    assert list(out.columns) == ["action_id", "dw"] and list(out["action_id"]) == ["a"]
+    # BKB is the first core item; Drum stays only so its own (not-core) page keeps its numbers.
+    assert list(out.columns) == ["action_id", "dw"] and list(out["action_id"]) == ["drum", "bkb"]
 
 
 def test_built_matches_counts_the_model_rows_not_the_raw_folder(tmp_path):
