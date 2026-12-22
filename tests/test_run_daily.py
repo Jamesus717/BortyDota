@@ -10,7 +10,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pandas as pd
+import pytest
+
 import run_daily
+import train_model as tm
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOW = ROOT / ".github" / "workflows" / "rebuild.yml"
@@ -110,3 +114,61 @@ def test_lock_of_a_dead_process_is_taken_over_and_a_live_one_is_kept(tmp_path, m
     finally:
         live.kill()
         live.wait()
+
+
+def _split_files(tmp_path, n=20):
+    snapshots = tmp_path / "snapshots.csv"
+    # Two rows per match, as snapshots.csv has many.
+    pd.DataFrame({"match_id": [*range(1, n + 1)] * 2, "match_start_time": [*range(1000, 1000 + n)] * 2,
+                  "gold": 0}).to_csv(snapshots, index=False)
+    return tmp_path / "saved.json", tmp_path / "run.json", snapshots
+
+
+def _sizes(snapshots, plan):
+    ids = tm.split_matches(pd.read_csv(snapshots), split_plan_path=plan)[3]
+    return [len(ids[k]) for k in ("train", "calibration", "test")]
+
+
+@pytest.mark.parametrize("bad", [
+    '{"calibration_cutoff": [1100, 1], "test_cutoff": [1200, 2]}',  # empty splits
+    '{"calibration_cutoff": [1002, 3], "test_cutoff": [1004, 5]}',  # train under half
+    '{"calibration_cutoff": [10', "{}", None,                       # truncated, no keys, missing
+])
+def test_unhealthy_saved_plan_gets_one_fresh_plan_that_is_reused(tmp_path, capsys, bad):
+    saved, run_plan, snapshots = _split_files(tmp_path)
+    if bad:
+        saved.write_text(bad)
+    run_daily.prepare_split(saved, run_plan, snapshots)
+    assert "fresh 70/15/15 plan" in capsys.readouterr().out
+    assert _sizes(snapshots, run_plan) == [14, 3, 3]
+    first = run_plan.read_bytes()
+    run_daily.prepare_split(saved, run_plan, snapshots)
+    assert "earlier run" in capsys.readouterr().out and run_plan.read_bytes() == first
+    assert (saved.read_text() == bad) if bad else not saved.exists()
+
+
+def test_healthy_saved_plan_is_used_and_recorded(tmp_path):
+    saved, run_plan, snapshots = _split_files(tmp_path)
+    saved.write_text(json.dumps({"calibration_cutoff": [1012, 13], "test_cutoff": [1016, 17]}))
+    run_plan.write_text("stale")
+    run_daily.prepare_split(saved, run_plan, snapshots)
+    assert run_plan.read_bytes() == saved.read_bytes()
+    info = json.loads((tmp_path / run_daily.SPLIT_INFO).read_text())
+    assert [info["train"], info["calibration"], info["test"]] == [12, 4, 4]
+    assert info["plan"].startswith("saved plan")
+
+
+def test_split_steps_read_the_run_plan_and_the_summary_records_it(tmp_path, monkeypatch):
+    _sandbox(tmp_path, monkeypatch, 0)
+    steps = run_daily.rebuild_steps()
+    assert [s for s, _ in steps][:3] == ["snapshots", "split plan", "train"]
+    plans = [cmd[cmd.index("--split-plan") + 1] for _, cmd in steps if "--split-plan" in cmd]
+    assert plans == [str(tmp_path / "data" / run_daily.RUN_SPLIT)] * 4
+
+    info = tmp_path / "data" / run_daily.SPLIT_INFO
+    info.parent.mkdir()
+    (info.parent / "wpa").mkdir()
+    (info.parent / "wpa" / "audit.json").write_text('{"passes": true}')
+    monkeypatch.setattr(run_daily, "run", lambda step, *_: step == "split plan" and info.write_text('{"train": 14}'))
+    assert run_daily.main(["--no-pull"]) == 0
+    assert _last_run(tmp_path)["split"] == {"train": 14}
