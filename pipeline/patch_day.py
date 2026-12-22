@@ -37,6 +37,9 @@ from pathlib import Path
 
 import pandas as pd
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+from core_items import item_costs, rerank, rule as core_rule  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get("DATA_DIR") or ROOT.parent / "BortyDota-private" / "data")  # derived data lives in the private companion repo
 PY = sys.executable
@@ -103,12 +106,17 @@ def seed_sample(paths: dict[str, Path], count: int, seed: int) -> int:
     return min(count, len(accepted))
 
 
-def first_core_subset(paths: dict[str, Path]) -> int:
+def first_core_subset(paths: dict[str, Path], costs: dict | None = None) -> int:
+    """Each player's first core item under config/core_items.json (2,000+ gold). Old-rule first
+    items too cheap to be core are kept too: their item pages still use those numbers."""
+    costs = item_costs(CONSTANTS / "items.json") if costs is None else costs
     scored = pd.read_csv(paths["wpa"] / "scored_actions.csv", dtype={"action_id": str})
     order = pd.read_csv(paths["wpa"] / "actions.csv", dtype={"action_id": str},
-                        usecols=["action_id", "core_order"])
-    first = scored.merge(order, on="action_id", how="left")
-    first = first[first["core_order"] == 1].drop(columns="core_order")
+                        usecols=["action_id", "match_id", "player_slot", "item_key",
+                                 "purchase_time", "core_order"]).dropna(subset=["core_order"])
+    new = rerank(order, costs, core_rule())
+    keep = order.loc[(new == 1) | (new.isna() & (order["core_order"] == 1)), "action_id"]
+    first = scored[scored["action_id"].isin(keep)]
     first.to_csv(paths["wpa"] / "scored_first_core.csv", index=False)
     return len(first)
 

@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = Path(os.environ.get("DATA_DIR") or ROOT.parent / "BortyDota-private" / "data")  # derived data lives in the private companion repo
 DATA = Path(os.environ.get("DOTAWPA_DATA", DATA_DIR))
 CONSTANTS = DATA_DIR / "constants"
+CORE_MIN_COST = json.loads((ROOT / "config" / "core_items.json").read_text(encoding="utf-8"))["min_cost"]
 OUT = Path(os.environ.get("DOTAWPA_SITE_STATS", ROOT / "web" / "public" / "stats" / "site.json"))
 CDN = "https://cdn.cloudflare.steamstatic.com"
 MIN_HERO_ITEM_BUYS = 15     # below this a hero/item row is pure noise
@@ -149,7 +150,7 @@ def main():
     site = {
         "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "scope": {"patch": patch_name, "rank": "Ancient 2+", "mode": "Ranked All Pick",
-                  "item_rule": "First item worth 1,900+ gold, plus Blink, Drum, Vanguard, Veil, Distiller and Mekansm"},
+                  "item_rule": f"First item worth {CORE_MIN_COST:,}+ gold"},
         "data": data_window(window_rows, patches),
         "totals": {"matches": results["match_count"], "buys": results["action_count"],
                    "heroes": len(hero_list), "min_support": min_support},
