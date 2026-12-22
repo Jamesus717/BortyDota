@@ -46,6 +46,11 @@ def test_description_only_takes_whole_sentences_that_fit():
     assert len(bs.fit("a" * 100, "c" * 59)) == 160
 
 
+def test_an_item_bought_three_times_in_a_row_is_named_once():
+    assert bs.path_words(["Scepter", "Scepter", "Scepter"]) == "Scepter ×3"
+    assert bs.path_words(["Blink", "Scepter", "Blink"]) == "Blink, Scepter, Blink"
+
+
 def test_a_heros_full_item_table_links_back_to_the_item_pages(dist):
     pages = seo_audit.read_pages(dist)
     listed = [d for p, d in pages.items() if seo_audit.kind(p) == "hero sub" and p.endswith("/items/")]

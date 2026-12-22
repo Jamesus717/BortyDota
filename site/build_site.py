@@ -468,6 +468,12 @@ def fit(first: str, *more: str) -> str:
     return first
 
 
+def path_words(names: list[str]) -> str:
+    """A build path in words; an item bought several times in a row (Alchemist's gift Scepters) is named once."""
+    runs = [(n, len(list(g))) for n, g in itertools.groupby(names)]
+    return ", ".join(n if c == 1 else f"{n} ×{c}" for n, c in runs)
+
+
 def page(path: str, title: str, desc: str, body: str, active: str = "", extra_head: str = "",
          image: str = "", image_alt: str = "", scope: str | None = None, body_class: str = "", overlay: str = "") -> None:
     """image: a site path to a 1200x630 PNG for link previews (og:image); without one, a plain text preview.
@@ -1693,7 +1699,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             hrefs["matchups/"] = match_href
         role = "" if pos == "all" else f" {hb.POS_NAME[pos].lower()}"
         best = hb.best_path(build)
-        lead = f"Best build by win chance added: {', '.join(HB.item_name(k) for k in best['path'])}." if best else ""
+        lead = f"Best build by win chance added: {path_words([HB.item_name(k) for k in best['path']])}." if best else ""
         sample = f"patch {patch}, from {build.get('games') or 0:,} ranked games."
 
         def emit(sub: str, blocks: list[tuple[str, str, str]], title: str, desc: str, extra: str = "",
