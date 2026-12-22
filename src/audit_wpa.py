@@ -324,7 +324,7 @@ def symmetry_audit(
     if len(frame) > rows:
         frame = frame.sample(rows, random_state=seed)
     frame, _ = remove_ability_features(frame)
-    mirrored = mirrored_training_frame(frame)
+    mirrored = mirrored_training_frame(frame, artifact.get("mirror_version", 1))
     original_probabilities = calibrated_probabilities(frame, artifact)
     mirrored_probabilities = calibrated_probabilities(mirrored, artifact)
     errors = np.abs(mirrored_probabilities - (1 - original_probabilities))
