@@ -178,15 +178,8 @@ def calibrated_probabilities(
     return (probabilities + (1.0 - mirrored_probabilities)) / 2.0
 
 
-def match_state_rows(
-    match: dict[str, Any],
-    actions: pd.DataFrame,
-    *,
-    current_patch: int,
-    ranked_lobby: int,
-    ranked_game_mode: int,
-) -> list[dict[str, Any]]:
-    """Snapshot rows for every state time one match's actions need."""
+def action_state_times(actions: pd.DataFrame) -> set[int]:
+    """Every second of one match whose state its actions need."""
     state_times = set()
     for row in actions.itertuples(index=False):
         state_times.add(as_int(row.start_state_time, "start_state_time"))
@@ -197,14 +190,25 @@ def match_state_rows(
             horizon_time = purchase_time + horizon
             if horizon_time < duration:
                 state_times.add(horizon_time)
-    rows = build_match_rows(
+    return state_times
+
+
+def match_state_rows(
+    match: dict[str, Any],
+    actions: pd.DataFrame,
+    *,
+    current_patch: int,
+    ranked_lobby: int,
+    ranked_game_mode: int,
+) -> list[dict[str, Any]]:
+    """Snapshot rows for every state time one match's actions need."""
+    return build_match_rows(
         match,
         current_patch=current_patch,
         ranked_lobby=ranked_lobby,
         ranked_game_mode=ranked_game_mode,
-        timestamps=state_times,
+        timestamps=action_state_times(actions),
     )
-    return rows
 
 
 def score_match_actions(
@@ -232,7 +236,7 @@ def score_match_actions(
 
 
 def score_matches_batched(
-    items: Iterable[tuple[dict[str, Any], pd.DataFrame]],
+    items: Iterable[tuple[Any, pd.DataFrame]],
     *,
     current_patch: int,
     ranked_lobby: int,
@@ -240,20 +244,27 @@ def score_matches_batched(
     artifact: dict[str, Any],
     model_artifact: str,
     batch_rows: int = 5_000,
+    state_rows: Any = None,
 ) -> list[dict[str, Any]]:
     """score_match_actions over many (match, actions) pairs, but the model runs
     once per ~batch_rows state rows instead of once per match. Every step of
     calibrated_probabilities is row-wise, so the numbers are the same; what goes
     away is the per-match preprocessor/LightGBM call overhead. `items` may be a
-    generator (matches are loaded lazily and dropped after their rows are built)."""
+    generator (matches are loaded lazily and dropped after their rows are built).
+    With state_rows (state_rows.StateRows, rows prebuilt in Rust) each item
+    carries the match id instead of the match."""
     scored: list[dict[str, Any]] = []
     pending: list[tuple[pd.DataFrame, list[int]]] = []
-    rows: list[dict[str, Any]] = []
+    rows: list[Any] = []  # row dicts, or one CSV chunk per match (state_rows)
+    buffered = 0
 
     def flush() -> None:
+        nonlocal buffered
         if not rows:
             return
-        probabilities = calibrated_probabilities(pd.DataFrame(rows), artifact)
+        frame = (state_rows.frame(rows, [t for _, times in pending for t in times])
+                 if state_rows else pd.DataFrame(rows))
+        probabilities = calibrated_probabilities(frame, artifact)
         start = 0
         for actions, times in pending:
             end = start + len(times)
@@ -262,14 +273,21 @@ def score_matches_batched(
             start = end
         pending.clear()
         rows.clear()
+        buffered = 0
 
     for match, actions in items:
-        match_rows = match_state_rows(
-            match, actions, current_patch=current_patch,
-            ranked_lobby=ranked_lobby, ranked_game_mode=ranked_game_mode)
-        pending.append((actions, [int(r["snapshot_time"]) for r in match_rows]))
-        rows.extend(match_rows)
-        if len(rows) >= batch_rows:
+        if state_rows:
+            times, chunk = state_rows.read(match)
+            rows.append(chunk)
+        else:
+            match_rows = match_state_rows(
+                match, actions, current_patch=current_patch,
+                ranked_lobby=ranked_lobby, ranked_game_mode=ranked_game_mode)
+            times = [int(r["snapshot_time"]) for r in match_rows]
+            rows.extend(match_rows)
+        pending.append((actions, times))
+        buffered += len(times)
+        if buffered >= batch_rows:
             flush()
     flush()
     return scored

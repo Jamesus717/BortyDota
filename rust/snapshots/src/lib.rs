@@ -683,7 +683,9 @@ fn adv(m: &Value, field: &str, ts: i64) -> Cell {
     }
 }
 
-pub fn build_match_rows(m: &Value, p: &Params) -> Result<Vec<Vec<Cell>>, String> {
+/// `at` = Python's `timestamps` argument: rows at these seconds instead of the
+/// match's minute grid (sorted, deduplicated, outside 0..duration dropped).
+pub fn build_match_rows(m: &Value, p: &Params, at: Option<&[i64]>) -> Result<Vec<Vec<Cell>>, String> {
     let od = m.get("od_data").filter(|v| v.is_object());
     let Some(od) = od else { return Err("match is not parsed".into()) };
     if !truthy(od.get("has_parsed")) {
@@ -736,7 +738,10 @@ pub fn build_match_rows(m: &Value, p: &Params) -> Result<Vec<Vec<Cell>>, String>
     let duration = m.get("duration").and_then(num).filter(|d| d.f() > 0.0);
     let mut times: BTreeSet<i64> = BTreeSet::new();
     if let Some(d) = duration {
-        for pl in list(m.get("players")) {
+        if let Some(at) = at {
+            times.extend(at.iter().copied().filter(|&t| 0 <= t && (t as f64) < d.f()));
+        }
+        for pl in list(m.get("players")).iter().filter(|_| at.is_none()) {
             for t in list(pl.get("times")) {
                 if let Some(t) = num(t) {
                     if 0.0 <= t.f() && t.f() < d.f() {

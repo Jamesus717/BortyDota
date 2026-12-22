@@ -50,6 +50,7 @@ from score_wpa import (
     score_matches_batched,
     write_scored_actions,
 )
+from state_rows import StateRows
 from train_model import (
     TIME_BUCKET_SECONDS,
     action_identity_columns,
@@ -259,6 +260,9 @@ def crossfit(args: argparse.Namespace) -> int:
         print(f"{missing} purchases have no snapshot rows (match filtered out); skipped")
         actions = actions[actions["_fold"].notna()]
     patch, lobby, mode = load_target_constants(Path(args.constants_dir))
+    state_rows = StateRows(args.state_rows) if args.state_rows else None
+    if state_rows:
+        state_rows.check(actions)  # fail before hours of training, not after
 
     scored: list[dict[str, Any]] = []
     labels, predictions, eval_frames = [], [], []
@@ -295,9 +299,9 @@ def crossfit(args: argparse.Namespace) -> int:
                             model_artifact=f"crossfit fold {k + 1}/{args.folds}")
         if args.fast_scoring:
             scored.extend(score_matches_batched(
-                ((read_json(Path(args.matches_dir) / f"{match_id}.json"),
+                ((match_id if state_rows else read_json(Path(args.matches_dir) / f"{match_id}.json"),
                   fold_actions.loc[indices]) for match_id, indices in groups.items()),
-                **score_kwargs))
+                state_rows=state_rows, **score_kwargs))
             continue
         for match_id, indices in groups.items():
             match = read_json(Path(args.matches_dir) / f"{match_id}.json")
@@ -368,6 +372,10 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--fast-scoring", action="store_true",
                     help="score purchases with one model call per ~5k state rows instead of one "
                          "per match (same numbers, see docs/rust-port.md)")
+    ap.add_argument("--state-rows", default="",
+                    help="with --fast-scoring: take the state rows from this directory, written by "
+                         "rust/snapshots --requests (see src/state_rows.py), instead of building "
+                         "them in Python from --matches-dir")
     ap.add_argument("--snapshots", default=str(DEFAULT_SNAPSHOTS))
     ap.add_argument("--matrix", default="",
                     help="low-memory path: directory written by rust/snapshots snap2mat "
@@ -381,7 +389,10 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--minute-output", default="",
                     help="also write the out-of-sample Radiant win %% per match-minute "
                          "(match_id, snapshot_time, p_radiant) here, for export_v2.py")
-    return ap.parse_args()
+    args = ap.parse_args()
+    if args.state_rows and not args.fast_scoring:
+        ap.error("--state-rows requires --fast-scoring")
+    return args
 
 
 if __name__ == "__main__":
