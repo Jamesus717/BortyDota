@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -28,6 +29,8 @@ PY = sys.executable
 LOGS = DATA_DIR / "logs"
 LOCK = DATA_DIR / "pipeline.lock"
 CONFIG = json.loads((ROOT / "pipeline" / "schedule.json").read_text(encoding="utf-8"))
+RUN_SPLIT = "run_daily_split.json"  # in DATA_DIR: the split plan this run's steps read
+SPLIT_INFO = "run_daily_split_info.json"  # which plan that was, and its sizes (beside it)
 
 
 def accepted_count() -> int:
@@ -109,11 +112,58 @@ def pull_args(args: argparse.Namespace, target: int) -> list[str]:
     return pull
 
 
+def healthy_split(frame, plan: Path) -> list[int] | None:
+    """[train, calibration, test] match counts, or None if `plan` can't be used: missing or
+    unreadable, a split is empty, or train has less than half of the matches."""
+    from train_model import split_matches  # noqa: PLC0415
+
+    if not plan.exists():  # split_matches would create it
+        return None
+    try:
+        ids = split_matches(frame, split_plan_path=plan)[3]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"Can't use split plan {plan} ({exc}).")
+        return None
+    sizes = [len(ids[k]) for k in ("train", "calibration", "test")]
+    if sizes[0] * 2 < sum(sizes):
+        print(f"Can't use split plan {plan} (train is under half: {sizes}).")
+        return None
+    return sizes
+
+
+def prepare_split(saved: Path | None = None, run_plan: Path | None = None,
+                  snapshots: Path | None = None) -> None:
+    """Write this run's split plan: the saved one if healthy, else the one an earlier run left
+    if still healthy, else a fresh 70/15/15 one. The saved file is never written."""
+    sys.path.insert(0, str(ROOT / "src"))
+    import pandas as pd  # noqa: PLC0415
+    from train_model import split_matches  # noqa: PLC0415
+
+    saved = saved or ROOT / CONFIG["split_plan"]
+    run_plan = run_plan or DATA_DIR / RUN_SPLIT
+    frame = pd.read_csv(snapshots or DATA_DIR / "snapshots.csv",
+                        usecols=["match_id", "match_start_time"])
+    if sizes := healthy_split(frame, saved):
+        used = f"saved plan {saved}"
+        shutil.copy(saved, run_plan)
+    elif sizes := healthy_split(frame, run_plan):
+        used = f"plan from an earlier run {run_plan}"
+    else:
+        used = f"fresh 70/15/15 plan {run_plan}"
+        ids = split_matches(frame, split_plan_path=run_plan, reset_split_plan=True)[3]
+        sizes = [len(ids[k]) for k in ("train", "calibration", "test")]
+    info = {"plan": used, **dict(zip(("train", "calibration", "test"), sizes))}
+    run_plan.with_name(SPLIT_INFO).write_text(json.dumps(info), encoding="utf-8")
+    print(f"Split: {used}; train {sizes[0]}, calibration {sizes[1]}, test {sizes[2]} matches.")
+
+
 def rebuild_steps() -> list[tuple[str, list[str]]]:
     """Every step after the pull, in order. The last one writes site/dist."""
-    split = CONFIG["split_plan"]
+    split = str(DATA_DIR / RUN_SPLIT)
     return [
         ("snapshots", ["src/build_snapshots.py"]),
+        ("split plan", ["-c", "import sys; sys.path.insert(0, 'pipeline'); "
+                        "import run_daily; run_daily.prepare_split()"]),
         ("train", ["src/train_model.py", "--split-plan", split]),
         ("audit model", ["src/audit_model.py", "--split-plan", split]),
         ("extract items", ["src/extract_item_actions.py", "--split-plan", split]),
@@ -190,8 +240,13 @@ def main(argv: list[str] | None = None) -> int:
                 summary["ok"], summary["rebuilt"] = True, False
                 return 0
 
+            split_info = DATA_DIR / SPLIT_INFO
+            split_info.unlink(missing_ok=True)
             for step, cmd in rebuild_steps():
                 run(step, cmd, log)
+                if step == "split plan" and split_info.exists():
+                    summary["split"] = json.loads(split_info.read_text(encoding="utf-8"))
+                    print("Split: " + ", ".join(f"{k} {v}" for k, v in summary["split"].items()))
             audit = json.loads((DATA_DIR / "wpa" / "audit.json").read_text())
             summary.update(rebuilt=True, audit_passed=bool(audit.get("passes")))
             if not audit.get("passes"):
