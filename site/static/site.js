@@ -583,3 +583,14 @@ document.querySelectorAll("[data-count]").forEach(el => {
     t.addEventListener("focus", () => show(t.dataset.hp));
   });
 })();
+
+/* A link to something inside a closed item-page fold opens it (for browsers that don't do it themselves). */
+(() => {
+  const reveal = () => {
+    const t = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    const fold = t && t.closest("details.ifold");
+    if (fold && !fold.open) { fold.open = true; t.scrollIntoView(); }
+  };
+  addEventListener("hashchange", reveal);
+  reveal();
+})();

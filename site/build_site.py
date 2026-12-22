@@ -453,12 +453,36 @@ def web_manifest() -> str:
                        "icons": [{"src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml"}]}, ensure_ascii=False)
 
 
+def crumbs_ld(*trail: tuple[str, str]) -> str:
+    """BreadcrumbList structured data from (name, path) pairs."""
+    items = [{"@type": "ListItem", "position": i, "name": n, "item": f"{BASE}{p}"} for i, (n, p) in enumerate(trail, 1)]
+    data = json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": items})
+    return f'<script type="application/ld+json">{data}</script>'
+
+
+def fit(first: str, *more: str) -> str:
+    """A meta description: add each further sentence only while the whole stays within 160 characters."""
+    for part in more:
+        if part and len(first) + len(part) < 160:
+            first += " " + part
+    return first
+
+
+def path_words(names: list[str]) -> str:
+    """A build path in words; an item bought several times in a row (Alchemist's gift Scepters) is named once."""
+    runs = [(n, len(list(g))) for n, g in itertools.groupby(names)]
+    return ", ".join(n if c == 1 else f"{n} ×{c}" for n, c in runs)
+
+
 def page(path: str, title: str, desc: str, body: str, active: str = "", extra_head: str = "",
          image: str = "", image_alt: str = "", scope: str | None = None, body_class: str = "", overlay: str = "") -> None:
     """image: a site path to a 1200x630 PNG for link previews (og:image); without one, a plain text preview.
     body_class: a page-wide hook for CSS (e.g. "pg-wide": a wider column on big screens, scope bar and footer included).
     overlay: fixed layers outside the page column, last in <body> (the home's first-visit intro)."""
     url = f"{BASE}{path}"
+    for spare in (f" | {NAME}", f", patch {S['scope']['patch']}", ": win chance added"):  # search results cut a title off at about 70
+        if len(title) > 70:
+            title = title.replace(spare, "")
     if not image:
         image = site_share_image()
         image_alt = f"{NAME}: {cfg['tagline']}" if image else ""
@@ -593,10 +617,11 @@ def build_new_hero() -> str:
 {new_hero_img("nh-art")}
 <p class="nh-lede">We&#8217;re collecting {name} games now. {"Early item builds are below; they firm up as more games come in." if early else "Early item builds (what wins, not just what&#8217;s bought) appear here as games come in over the next few days."}</p>
 {count}{early}<p><a href="/heroes/">Builds for every other hero</a> · <a href="/how-dw-works/">How we measure what wins</a></p></div></section>"""
+    crumbs = crumbs_ld(("Heroes", "/heroes/"), (NEW_HERO["name"], NEW_HERO_PATH))
     page(NEW_HERO_PATH, f"{NEW_HERO['name']} build: new Dota 2 hero | {NAME}",
          f"{NEW_HERO['name']} is Dota 2's new hero. " + ("Early item builds: what clearly helps, what hurts, what is bought and the skill order."
                                                          if early else "Item builds ranked by win chance added are coming as games are collected."),
-         body, active="heroes", extra_head=hb_head() if early else "", scope="")
+         body, active="heroes", extra_head=(hb_head() if early else "") + crumbs, scope="")
     return NEW_HERO_PATH
 
 
@@ -1407,6 +1432,11 @@ def report_card(key: str, image: str = "") -> str:
 {share}</div></div></div></section>"""
 
 
+def fold(label: str, inner: str) -> str:
+    """A closed section of the item page. A link to an id inside opens it (the browser, or site.js)."""
+    return f'<details class="ifold"><summary class="wrap">{label}</summary>{inner}</details>'
+
+
 def jump_links(links: list[tuple[str, str]]) -> str:
     return '<nav class="jump" aria-label="On this page">' + "".join(f'<a href="#{a}">{t}</a>' for a, t in links) + "</nav>"
 
@@ -1654,7 +1684,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
     all_base, all_hrefs, all_items_anchor = "", {}, False  # the all-roles page set, which thin-role pages link to
     for pos, build in hb.positions(hero):
         base = hb_path(slug, pos, default, mods)
-        tparts = tbl.parts(HB, h["id"], pos) if tbl else {}
+        tparts = tbl.parts(HB, h["id"], pos, {k: item_url(k) for k in item_pages_built}) if tbl else {}
         item_secs = [(k, *tparts[k]) for k in tbl.ITEM_PARTS if k in tparts] if tbl else []
         skill_secs = [(k, *tparts[k]) for k in tbl.SKILL_PARTS if k in tparts] if tbl else []
         has_items_anchor = "items" in tparts
@@ -1669,7 +1699,8 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             hrefs["matchups/"] = match_href
         role = "" if pos == "all" else f" {hb.POS_NAME[pos].lower()}"
         best = hb.best_path(build)
-        lead = f" Best build by win chance added: {', '.join(HB.item_name(k) for k in best['path'])}." if best else ""
+        lead = f"Best build by win chance added: {path_words([HB.item_name(k) for k in best['path']])}." if best else ""
+        sample = f"patch {patch}, from {build.get('games') or 0:,} ranked games."
 
         def emit(sub: str, blocks: list[tuple[str, str, str]], title: str, desc: str, extra: str = "",
                  tabs: bool = True) -> None:
@@ -1695,14 +1726,11 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
 <section><div class="wrap">{why}<p class="more"><a href="/how-it-works/">How it works</a> · <a href="{METHOD_PATH}">How ΔW works</a> · <a href="/draft/?hero={slug}">Counter build with {e(name)}</a></p></div></section>
 {ad('hero-bottom')}"""
             body = hb_relink(body, base, sub, has_items_anchor)
-            trail = [{"@type": "ListItem", "position": 1, "name": "Heroes", "item": f"{BASE}/heroes/"},
-                     {"@type": "ListItem", "position": 2, "name": name, "item": f"{BASE}/heroes/{slug}/"}]
+            trail = [("Heroes", "/heroes/"), (name, f"/heroes/{slug}/")]
             if sub:
-                label = next(lb for sb, lb, _ in HERO_SUBS if sb == sub)
-                trail.append({"@type": "ListItem", "position": 3, "name": label, "item": f"{BASE}{path}"})
-            crumbs = json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": trail})
-            page(path, title, desc[:300], body, active="heroes",
-                 extra_head=hb_head() + GUIDE_CSS + f'<script type="application/ld+json">{crumbs}</script>', scope=hb_scope())
+                trail.append((next(lb for sb, lb, _ in HERO_SUBS if sb == sub), path))
+            page(path, title, desc, body, active="heroes",
+                 extra_head=hb_head() + GUIDE_CSS + crumbs_ld(*trail), scope=hb_scope())
             written.append(path)
 
         # Build (overview): the quick guide (in emit), then the rest behind clear section names
@@ -1732,26 +1760,25 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                 "Win rate, not ΔW.", peek)))
         more_heroes = f'<section class="hbblock quiet" id="heroes"><h2>More heroes</h2>{hero_grid(neighbours)}</section>'
         emit("", blocks, f"{name}{role} build {patch}: items, skills, timings | {NAME}",
-             f"{name}{role} build for patch {patch}: starting items, core items in order, situational items, skills, "
-             f"talents and when to buy each item, ranked by win chance added, not win rate.{lead}", more_heroes)
+             fit(f"{name}{role} build, {sample}", lead, "Items, skills and timings."), more_heroes)
         if item_secs:
             emit("items/", item_secs, f"{name}{role} items {patch}: every item ranked by ΔW | {NAME}",
-                 f"Every item {name}{role} buys in patch {patch}: core build paths, situational, starting, early and "
-                 f"neutral items and boots, ranked by win chance added, not win rate.{lead}")
+                 fit(f"Every item {name}{role} buys, {sample}", "Ranked by win chance added, not win rate.", lead))
         if skill_secs:
             emit("skills/", skill_secs, f"{name}{role} skills and talents {patch} | {NAME}",
-                 f"{name}{role} skill order, max order and talents for patch {patch}, from {HB.meta['matches']:,} ranked games.")
+                 f"{name}{role} skill order, max order and talents, {sample}")
         if "timing" in mods:
             emit("timing/", [("timing", "When to buy", mods["timing"].render(
                 HB, h["id"], pos, curves=(BUILD or {}).get("curves", {}).get("hero_item")))],
                  f"{name}{role} item timings {patch}: when to buy | {NAME}",
-                 f"When to buy each {name}{role} item in patch {patch}: win chance added by the minute you buy it.")
+                 fit(f"When to buy {name}{role} items, {sample}", "Win chance added by the minute bought."))
         if matchups and pos == default:
             emit("matchups/", [("matchups", "Matchups", hb_block(
                 "matchups", f"{name}’s best and worst matchups",
                 "Which enemy heroes make this hero win more or less often. All positions together.", matchups))],
                  f"{name} matchups {patch}: best and worst enemies | {NAME}",
-                 f"{name}'s best and worst matchups in patch {patch}: win rate against each enemy hero, with the likely range.",
+                 fit(f"{name}'s best and worst matchups, patch {patch}: win rate against {len(matchup_rows(h['id']))} enemy heroes.",
+                     "With the likely range."),
                  tabs=False)
         if pos == "all":
             all_base, all_hrefs, all_items_anchor = base, dict(hrefs), has_items_anchor
@@ -1788,13 +1815,10 @@ def build_thin_roles(h: dict, hero: dict, neighbours: list[dict], mods: dict, al
 <section><div class="wrap"><p class="more"><a href="/how-it-works/">How it works</a> · <a href="{METHOD_PATH}">How ΔW works</a> · <a href="/draft/?hero={slug}">Counter build with {e(name)}</a></p></div></section>
 {ad('hero-bottom')}"""
         body = hb_relink(body, all_base, "", all_items_anchor)
-        trail = [{"@type": "ListItem", "position": 1, "name": "Heroes", "item": f"{BASE}/heroes/"},
-                 {"@type": "ListItem", "position": 2, "name": name, "item": f"{BASE}/heroes/{slug}/"}]
-        crumbs = json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": trail})
         page(path, f"{name} {role} build {patch}: few games so far | {NAME}",
-             f"{name} as {role} in patch {patch}: only {games:,} ranked games so far, too few for a {role} build. "
-             f"Shows the all-roles build instead, clearly labelled, ranked by win chance added.",
-             body, active="heroes", extra_head=hb_head() + f'<script type="application/ld+json">{crumbs}</script>',
+             fit(f"{name} as {role} in patch {patch}: only {games:,} ranked games so far, too few for a {role} build.",
+                 "Shows the all-roles build."),
+             body, active="heroes", extra_head=hb_head() + crumbs_ld(("Heroes", "/heroes/"), (name, f"/heroes/{slug}/")),
              scope=hb_scope())
         written.append(path)
     return written
@@ -1838,9 +1862,6 @@ def build_hero(h: dict, meta: dict, neighbours: list[dict]) -> None:
     if custom:
         blurb = e(custom)
     scale = five_min_scale(rows) if five else max(10, *[max(abs(r["lo"] or 0), abs(r["hi"] or 0)) for r in rows])
-    crumbs = json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
-        {"@type": "ListItem", "position": 1, "name": "Heroes", "item": f"{BASE}/heroes/"},
-        {"@type": "ListItem", "position": 2, "name": h["name"], "item": f"{BASE}/heroes/{h['slug']}/"}]})
     body = f"""<section><div class="wrap">
 <div class="hp"><img src="{e(h['img'])}" alt="{e(h['name'])}" width="256" height="144">
 <div><p class="crumbs"><a href="/heroes/">Heroes</a> / {e(h['name'])}</p>
@@ -1866,14 +1887,14 @@ Items under {MIN} buys on {e(h['name'])} are early signs only (see {gl("sample-s
 {premium()}
 <section><div class="wrap"><div class="head"><h2>More heroes</h2></div>{hero_grid(neighbours)}</div></section>
 {ad('hero-bottom')}"""
-    desc = (f"Best first core item on {h['name']} by win chance added, not win rate. {S['items'][main_item['key']]['name']} "
-            f"is bought most and changes win chance by {hb.dwp(main_item['dw'])}. Ranked {S['scope']['rank']}, patch {S['scope']['patch']}.")
+    desc = fit(f"{h['name']}'s most bought first core item, {S['items'][main_item['key']]['name']}, changes win chance by "
+               f"{hb.dwp(main_item['dw'])}.", f"Patch {S['scope']['patch']}.", f"Ranked {S['scope']['rank']}.")
     facts = {"name": h["name"], "item": S["items"][main_item["key"]]["name"], "dw": main_item["dw"], "label": LABEL[mv],
              "n": main_item["n"],
              "best": (S["items"][best["key"]]["name"], best["dw"]) if best and best["key"] != main_item["key"] else None}
     image = hero_share_image(h, facts)
     page(f"/heroes/{h['slug']}/", f"{h['name']} best first core item, patch {S['scope']['patch']} | {NAME}", desc, body,
-         active="heroes", extra_head=f'<script type="application/ld+json">{crumbs}</script>',
+         active="heroes", extra_head=crumbs_ld(("Heroes", "/heroes/"), (h["name"], f"/heroes/{h['slug']}/")),
          image=image, image_alt=f"{h['name']}: {facts['item']} {hb.dwp(facts['dw'])} win chance added, patch {S['scope']['patch']}")
 
 
@@ -2119,7 +2140,8 @@ def build_new_item(r: dict) -> str:
     path = item_url(key)
     page(path, f"{name} (new in 7.42) win chance added, patch {S['scope']['patch']} | {NAME}",
          f"{name}, new in Dota 2 7.42: win chance added in the 5 minutes after the buy, from {pool:,} parsed ranked games.",
-         body, active="items", extra_head=hb_css(ip.head_assets()) if when else "")
+         body, active="items",
+         extra_head=(hb_css(ip.head_assets()) if when else "") + crumbs_ld(("Items", "/items/"), (name, path)))
     return path
 
 
@@ -2217,26 +2239,28 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
 </div></div>
 {top}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so it is not counted as a core item. The by hero table below uses the old first-item rule (1,900+ gold, or Drum, Vanguard, Veil, Distiller, Mekansm), counted until it is sold or the game ends.</p>' if not_core and not now_rows else ''}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so builds don&#8217;t count it as a core item.</p>' if not_core and now_rows else ''}{f'<p class="faint small iblurb">What it does: {e(blurb)}</p>' if blurb else ''}{jump_links([("when", "Timing")] * bool(when) + [("by-hero", "All heroes")] + [("report-card", "Report card")] * bool(facts))}</div></section>
 {ad('item-top')}
-{report_card(key, image) if five else ''}
+{fold(f"Report card: grade {facts['grade']}", report_card(key, image)) if facts else ''}
 {item_heroes_section(key) if five and not when else ''}
 {orders}
-<section><div class="wrap"><div class="head" id="by-hero"><h2>{name} by hero</h2>
+<details class="ifold"><summary class="wrap">All heroes: {len(rows)} in the table</summary><section><div class="wrap"><div class="head" id="by-hero"><h2>{name} by hero</h2>
 <p>{'Every buy, at any time in the game, 5 minutes after it. ' if now_rows else 'As the first ' + gl("core-item", "core item") + ', 5 minutes after the buy. ' if five else ''}Heroes with {MIN}+ buys come first. Below that it's an early sign only ({gl("sample-size", "sample size")}). Terms: {gl("delta-w", "ΔW")}, {gl("win-rate", "win rate")}, {gl("not-sure-yet", "not sure yet")}.</p></div>
 {table_tools('item-table', 'heroes', search=True) if len(rows) > 8 else ''}
-{table_html}</div></section>
+{table_html}</div></section></details>
 {'' if top else f'<section><div class="wrap">{explainer(five)}</div></section>'}
 {premium()}"""
-    new = card_facts_new(key) if five else None
-    desc = (f"{it['name']} in Dota 2: win chance added {hb.dwp((new['row'] if new else overall)['dw'])}, not just win rate. By hero, "
-            f"ranked {S['scope']['rank']}, patch {S['scope']['patch']}.")
-    if facts:
-        desc = f"Report card {facts['grade']} ({facts['label'].lower()}). " + desc
+    new = card_facts_new(key)  # the headline's row, also for items under the core cost
+    shown = new["row"] if new else overall
+    helped = [(s["dw"], h["name"]) for h, s in solid if verdict(s) == "helps"]
+    card = f"Report card {facts['grade']} ({facts['label'].lower()}). " if facts else ""
+    desc = fit(f"{card}{it['name']} item stats: {hb.dwp(shown['dw'])} win chance added from {shown['n']:,} buys.",
+               f"Best on {max(helped)[1]}." if helped else "", f"Patch {S['scope']['patch']}, {S['scope']['rank']}.",
+               "Timing and heroes.")
     if when:  # after the head (title + data sentence), before the report card
         cut = body.find("</section>")
         cut = cut + len("</section>") if cut >= 0 else 0
-        body = body[:cut] + f'<div class="wrap">{when}</div>' + body[cut:]
-    page(item_url(key), f"{it['name']} win chance by hero, patch {S['scope']['patch']} | {NAME}", desc, body, active="items",
-         extra_head=hb_css(ip.head_assets()) if when else "", image=image, image_alt=f"{it['name']} report card: grade {facts['grade']}, {facts['label'].lower()}" if facts else "")
+        body = body[:cut] + fold("When to buy: chart and numbers", f'<div class="wrap">{when}</div>') + body[cut:]
+    page(item_url(key), f"{it['name']} item stats by hero, patch {S['scope']['patch']} | {NAME}", desc, body, active="items",
+         extra_head=(hb_css(ip.head_assets()) if when else "") + crumbs_ld(("Items", "/items/"), (it["name"], item_url(key))), image=image, image_alt=f"{it['name']} report card: grade {facts['grade']}, {facts['label'].lower()}" if facts else "")
 
 
 SITE_CARD_PATH = "/share-card.png"
@@ -3709,7 +3733,7 @@ If you're unhappy with the answer you can complain to the Information Commission
 
 
 def build_extras(paths: list[str]) -> None:
-    urls = "".join(f"<url><loc>{BASE}{p}</loc><lastmod>{TODAY}</lastmod></url>" for p in paths)
+    urls = "".join(f"<url><loc>{BASE}{p}</loc><lastmod>{S.get("generated", TODAY)[:10]}</lastmod></url>" for p in paths)
     (OUT / "sitemap.xml").write_text(
         f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>', encoding="utf-8")
     (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {BASE}/sitemap.xml\n", encoding="utf-8")
