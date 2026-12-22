@@ -1,5 +1,7 @@
 """Item tooltips: slim bundled JSON (exact in-game text, keyed by icon name), loaded lazily by itemtip.js."""
 import json
+
+import pytest
 import sys
 from pathlib import Path
 
@@ -17,7 +19,10 @@ def test_tips_cover_export_items_with_exact_fields():
     assert bkb["a"][0][0] == "active" and bkb["a"][0][1] == "Avatar"
     assert any("Strength" in s for s in bkb["s"])
     assert all("lore" not in t for t in TIPS.values())
-    export = json.loads((ROOT / "web/public/stats/742a/all/constants.json").read_text(encoding="utf-8"))["items"]
+    stats = ROOT / "web/public/stats/742a/all/constants.json"
+    if not stats.exists():
+        pytest.skip("needs real numbers: tooltips are checked against the real 7.42a export's costs")
+    export = json.loads(stats.read_text(encoding="utf-8"))["items"]
     for key in ("manta", "power_treads", "sphere", "blink"):
         assert TIPS[key]["c"] == export[key]["cost"]
 
