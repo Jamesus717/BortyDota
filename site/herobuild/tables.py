@@ -36,9 +36,15 @@ WHAT = {  # one plain-English line per section: what it shows, before any detail
 }
 
 
+PHONE_FOLDS = ("situational", "early", "neutrals")  # the long lists under the core builds
+
+
 def _sec(sid: str, title: str, body: str, intro: str = "") -> str:
     what = f'<p class="hbwhat">{e(WHAT[sid])}</p>' if sid in WHAT else ""
     lead = f'<p class="hbt-intro faint">{e(intro)}</p>' if intro else ""
+    if sid in PHONE_FOLDS:  # closed on phones, open on wide screens
+        return (f'<details class="hbt-sec hbblock hbfold" id="{sid}" data-wide-open><summary><h2>{e(title)}</h2>'
+                f'<span class="hbwhat">{e(WHAT[sid])}</span></summary>{lead}{body}</details>{d.OPEN_WIDE}')
     return (f'<section class="hbt-sec hbblock" id="{sid}" aria-labelledby="{sid}-h"><h2 id="{sid}-h">{e(title)}</h2>'
             f'{what}{lead}{body}</section>')
 

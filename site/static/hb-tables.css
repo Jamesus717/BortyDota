@@ -4,6 +4,15 @@
 .hbt-sec { padding: 28px 0; }
 .hbt-sec + .hbt-sec { border-top: 1px solid var(--line); }
 .hbt-sec h2 { margin-bottom: 8px; }
+/* Sections that fold on phones look like the plain ones on wide screens, where they are open. */
+main .hbmain details.hbt-sec { border-top: 0; }
+@media (min-width: 601px) {
+  details.hbt-sec > summary { padding-right: 0; }
+  details.hbt-sec > summary::after { display: none; }
+  details.hbt-sec > summary h2 { margin-bottom: 8px; }
+  details.hbt-sec > summary .hbwhat { margin-bottom: 14px; }
+  details.hbt-sec[open] > summary { margin-bottom: 0; }
+}
 .hbt-h3 { font-size: 1rem; margin: 22px 0 8px; color: var(--bone); }
 .hbt-intro { max-width: 68ch; margin: 0 0 14px; }
 .hbt-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }

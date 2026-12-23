@@ -408,8 +408,7 @@ THEME_BOOT = ("document.documentElement.classList.add('js');try{var t=localStora
               "if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}")
 
 
-# Right after a <details data-wide-open>: wide screens open it while the page is parsed, not after first paint.
-OPEN_WIDE = "<script>if(matchMedia('(min-width:601px)').matches)document.currentScript.previousElementSibling.open=true</script>"
+OPEN_WIDE = hb.OPEN_WIDE
 # /search/?q=: the filter and the note line are in place before the list is drawn (site.js then counts the matches).
 SEARCH_BOOT = ("<script>var q=(new URLSearchParams(location.search).get('q')||'').trim();if(q){var s=document.createElement('style');"
                "s.textContent='[data-search-page] li:not([data-name*=\"'+CSS.escape(q.toLowerCase())+'\"]){display:none}';"

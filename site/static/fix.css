@@ -189,10 +189,10 @@ span.dwchip > b.num { color: inherit; }
 }
 /* The rest of a tier page on phones, tightened: filters on one swipeable row each, sort chips on one row, less padding. */
 @media (max-width: 640px) {
-  .tiers-head .jump[aria-label^="Filter"] { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-block: 3px; } /* padding: room for the focus ring */
+  .tiers-head .jump[aria-label^="Filter"] { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-block: 4px; } /* padding: room for the focus ring */
   .tiers-head .jump[aria-label^="Filter"] a { flex: none; }
   main section:has(.tiers-head, .tiers-list) { padding: 8px 0; }
-  .head.tiers-head { gap: 6px; margin: 4px 0 0; }
+  .head.tiers-head { gap: 10px; margin: 8px 0 0; }
   .tiers-head > p { font-size: 0.875rem; line-height: 1.4; }
   .tiers-head > .qa { margin: 0; padding: 10px 12px; }
   .tiers-head .qa-list li { padding: 2px 0; row-gap: 0; line-height: 1.25; }
@@ -202,8 +202,8 @@ span.dwchip > b.num { color: inherit; }
   .tiers-head .jump[aria-label="On this page"] a { line-height: 1.2; padding-inline: 10px; }
   main section:has(.tiers-list) .head { margin-bottom: 8px; }
   main section:has(.tiers-list) h2 { font-size: 1.25rem; }
-  .js .table-wrap.tiers-list > table > thead > tr { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 4px; padding: 3px 0 4px; }
-  .js .table-wrap.tiers-list > table > thead th { flex: none; padding: 0 8px; }
+  .js .table-wrap.games.tiers-list:not(.pair) > table > thead > tr { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 4px; padding: 4px 0; }
+  .js .table-wrap.games.tiers-list:not(.pair) > table > thead th { flex: none; padding: 0 8px; }
 }
 /* Jump links to a tier group: the heading lands below the sticky top bar. */
 @media (max-width: 1023px) { .head[id] { scroll-margin-top: 64px; } }
