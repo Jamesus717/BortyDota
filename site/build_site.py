@@ -320,7 +320,7 @@ def myth_lists(min_buys: int = MYTH_BUYS, skip: frozenset[str] = frozenset(), fo
         return ""
     lists = f'<div class="myths">{columns}</div>'
     if fold:
-        lists = f'<details class="myth-fold" data-wide-open><summary>Overrated and underrated items</summary>{lists}</details>'
+        lists = f'<details class="myth-fold" data-wide-open><summary>Overrated and underrated items</summary>{lists}</details>{OPEN_WIDE}'
     return f"""<div class="head gap"><h2>Where win rate lies</h2>
 <p>The average {what} wins {average:.1f}% of games. These sit at least {MYTH_GAP:.0f} point from that, with {min_buys}+ buys, and ΔW tells a different story.</p></div>
 {lists}"""
@@ -406,6 +406,14 @@ def wordmark(name: str) -> str:
 # Runs before paint: a saved choice wins, else the system setting, else dark.
 THEME_BOOT = ("document.documentElement.classList.add('js');try{var t=localStorage.getItem('dotawpa-theme');"
               "if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}")
+
+
+# Right after a <details data-wide-open>: wide screens open it while the page is parsed, not after first paint.
+OPEN_WIDE = "<script>if(matchMedia('(min-width:601px)').matches)document.currentScript.previousElementSibling.open=true</script>"
+# /search/?q=: the filter and the note line are in place before the list is drawn (site.js then counts the matches).
+SEARCH_BOOT = ("<script>var q=(new URLSearchParams(location.search).get('q')||'').trim();if(q){var s=document.createElement('style');"
+               "s.textContent='[data-search-page] li:not([data-name*=\"'+CSS.escape(q.toLowerCase())+'\"]){display:none}';"
+               "document.head.append(s);document.getElementById('search-note').textContent='Matches for \"'+q+'\"'}</script>")
 
 
 # /assets/ is served "immutable" for a year, so script and style links carry ?v=<hash of site/static>.
@@ -518,6 +526,8 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="manifest" href="/site.webmanifest">
 <meta name="application-name" content="{e(NAME)}"><meta name="apple-mobile-web-app-title" content="{e(brand.SHORT_NAME)}">
 <link rel="preload" href="/assets/fonts/unbounded-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/ibm-plex-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site.css"><link rel="stylesheet" href="/assets/sort.css">
 <script src="/assets/site.js" defer></script><script src="/assets/sort.js" defer></script>
 <script src="/assets/itemtip.js" defer></script>
@@ -655,7 +665,7 @@ def build_search(heroes: list[dict]) -> None:
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Search</h1>
 <p>Every hero and item page. Type a name below to jump to it, or press Search to filter this list.</p>
 {home_search("page", "Search heroes and items")}</div>
-<p id="search-note" class="faint" role="status" aria-live="polite"></p>
+<p id="search-note" class="faint" role="status" aria-live="polite"></p>{SEARCH_BOOT}
 <div data-search-page>{block("Hero", "Heroes")}{block("Item", "Items")}{block("Page", "Pages")}</div></div></section>"""
     page("/search/", f"Search heroes and items | {NAME}", "Find a Dota 2 hero or item page.", body,
          extra_head='<meta name="robots" content="noindex,follow">')
@@ -2120,7 +2130,7 @@ def new_items_section() -> str:
     note = new_sample().get("note", "")
     return (f'<section class="newitems" aria-labelledby="new-h"><h2 id="new-h">{NEW_BADGE} New items</h2>'
             f'<details class="myth-fold" data-wide-open><summary>{len(rows)} new items, small sample</summary>'
-            f'<p class="faint">{e(note)}</p><ul class="newlist">{li}</ul></details></section>')
+            f'<p class="faint">{e(note)}</p><ul class="newlist">{li}</ul></details>{OPEN_WIDE}</section>')
 
 
 def build_new_item(r: dict) -> str:
