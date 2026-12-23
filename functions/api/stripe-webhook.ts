@@ -7,7 +7,8 @@ import { PAID_STATUSES, verifyStripeSignature } from "../_lib/stripe";
 //    Upserts the user (they may pay before their first sign-in finishes) and stores the Stripe customer ID.
 //  - customer.subscription.updated / .deleted: no Steam ID in these, so match on the stored customer ID.
 //    Events can arrive late, twice or out of order, and a customer can have two subscriptions, so with
-//    STRIPE_SECRET_KEY set we ask Stripe what is running now. Without it, or if that fails, the event decides.
+//    STRIPE_SECRET_KEY set we ask Stripe what is running now. If that fails: 500 and no change, Stripe sends it again
+//    (for up to 3 days). Without the key the event decides.
 // Secret: STRIPE_WEBHOOK_SECRET (whsec_...) in Cloudflare Pages env vars, never in the repo.
 // Any 2xx tells Stripe to stop retrying, so return 400 only for bad signatures and 500 only for real failures.
 
@@ -50,7 +51,10 @@ export const onRequestPost: Handler = async ({ request, env }) => {
     if (!cust) return json({ ok: true, matched: false });
     let paid = event.type === "customer.subscription.updated" && PAID_STATUSES.has(String(o.status));
     if (env.STRIPE_SECRET_KEY) {
-      try { paid = (await runningSubs(env, cust)).length > 0; } catch (err) { logStripeError("webhook lookup", err); }
+      try { paid = (await runningSubs(env, cust)).length > 0; } catch (err) {
+        logStripeError("webhook lookup", err);
+        return json({ error: "could not ask Stripe" }, 500);
+      }
     }
     const plan = paid ? "premium" : "free";
     const r = await env.DB.prepare("UPDATE users SET plan = ?2 WHERE stripe_customer_id = ?1").bind(cust, plan).run();

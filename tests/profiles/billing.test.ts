@@ -230,7 +230,7 @@ describe("the webhook with the embedded form's events", () => {
     const r = await run(webhook, new Request("https://x.test/api/stripe-webhook", {
       method: "POST", body, headers: { "stripe-signature": await signStripePayload(body, WHSEC) },
     }), { DB: db, STRIPE_WEBHOOK_SECRET: WHSEC, ...extra });
-    return { out: await r.json(), writes };
+    return { status: r.status, out: await r.json(), writes };
   }
 
   it("a paid form session unlocks premium for the Steam ID", async () => {
@@ -260,11 +260,14 @@ describe("the webhook with the embedded form's events", () => {
     fakeStripe(() => [200, { data: [sub({}, "price_other")] }]);
     expect((await send("customer.subscription.updated", sub({ customer: "cus_1" }), key)).writes).toEqual([["cus_1", "premium"]]);
   });
-  it("falls back to the event when Stripe can't be asked", async () => {
+  it("changes nothing and asks Stripe to retry when Stripe can't be asked", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const key = { STRIPE_SECRET_KEY: KEY };
-    fakeStripe(() => [500, {}]);
-    expect((await send("customer.subscription.updated", sub({ customer: "cus_1" }), key)).writes).toEqual([["cus_1", "premium"]]);
-    expect((await send("customer.subscription.deleted", sub({ customer: "cus_1", status: "canceled" }), key)).writes).toEqual([["cus_1", "free"]]);
+    for (const status of [401, 500]) {
+      fakeStripe(() => [status, {}]);
+      for (const type of ["customer.subscription.updated", "customer.subscription.deleted"]) {
+        expect(await send(type, sub({ customer: "cus_1" }), key)).toMatchObject({ status: 500, writes: [] });
+      }
+    }
   });
 });
