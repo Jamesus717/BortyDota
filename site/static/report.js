@@ -489,6 +489,28 @@
     return `Free preview: one of your recent games.${saved}`;
   }
 
+  /* No game to show (none yet, private, or the load failed): a retry button if trying again can help, and the
+     made-up example from the signed-out page, so the held room isn't left blank. */
+  function noGames(root, status, retry) {
+    status.classList.add("me-empty");
+    const example = document.querySelector(".me-eg-row");
+    let button = null;
+    if (retry) {
+      button = el("button", "btn line", "Try again");
+      button.type = "button";
+      button.addEventListener("click", retry);
+      status.after(button);
+    }
+    let box = null;
+    if (example) {
+      const row = example.cloneNode(true);
+      row.querySelectorAll("[id], [aria-labelledby]").forEach(n => { n.removeAttribute("id"); n.removeAttribute("aria-labelledby"); });
+      box = el("div", "me-eg rg-eg", el("h3", null, "What a report looks like"), row);
+      root.append(box);
+    }
+    return () => { status.classList.remove("me-empty"); button?.remove(); box?.remove(); };
+  }
+
   window.dotawpaReport = async user => {
     const root = document.querySelector("[data-report]");
     if (!root) return;
@@ -498,6 +520,8 @@
     // meanwhile (.rg-loading in site.css), so the founder box and footer don't jump down.
     locked.hidden = true;
     root.classList.add("rg-loading");
+    root.rgClear?.();   // a retry takes the last attempt's extras away
+    let canRetry = true;
     status.textContent = "Loading your games…";
     try {
       const [d, r, g] = await Promise.all([
@@ -505,6 +529,7 @@
       ]);
       const data = await g.json();
       if (!g.ok) {
+        canRetry = g.status !== 401;
         status.textContent = g.status === 401
           ? "You've been signed out. Refresh the page and sign in with Steam again."
           : data.error === "busy"
@@ -517,11 +542,13 @@
       if (!d.ok || !r.ok) throw new Error("data");
       draw(await d.json(), await r.json(), root, data);
       locked.hidden = data.plan === "premium";
-      if (data.games.length) root.classList.remove("rg-loading");   // an empty report keeps the room: nothing moves
+      canRetry = false;
       status.textContent = statusText(data);
     } catch {
-      status.textContent = "Your games report didn't load. Refresh the page to try again.";
+      status.textContent = "Your games report didn't load. Try again.";
     } finally {
+      if (!root.querySelector("[data-report-games] > *")) root.rgClear = noGames(root, status, canRetry && (() => window.dotawpaReport(user)));
+      root.classList.remove("rg-loading");
       if (locked.hidden && !premium && !root.querySelector("[data-report-games] > *")) locked.hidden = false;
     }
   };
