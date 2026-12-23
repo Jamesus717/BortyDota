@@ -95,6 +95,20 @@ function searchMatches(options, text) {
 }
 /* end search ranking */
 
+/* nothing found: the line and clear button for a search with no match (tests/search.test.mjs runs this block) */
+function nothingFound(box, text, input) {
+  const button = document.createElement("button");
+  button.type = "button"; button.className = "btn line"; button.textContent = "Clear search";
+  button.addEventListener("click", () => {
+    input.value = "";
+    input.dispatchEvent(new Event("input"));
+    input.focus();
+  });
+  box.textContent = `Nothing found for “${text}”. `;
+  box.append(button);
+}
+/* end nothing found */
+
 /* Filter chips, name search and sort for a table the build marked data-tools. */
 function tableTools(tools) {
   const body = document.getElementById(tools.dataset.tools).querySelector("tbody");
@@ -104,6 +118,9 @@ function tableTools(tools) {
   const sort = tools.querySelector("select");
   const chips = [...tools.querySelectorAll("[data-v]")];
   let verdict = "all";
+  const none = document.createElement("p");
+  none.setAttribute("aria-live", "polite");
+  if (text) tools.after(none);
 
   function apply() {
     const term = text ? text.value.trim().toLowerCase() : "";
@@ -114,6 +131,8 @@ function tableTools(tools) {
       seen += show;
     });
     count.textContent = `${seen} of ${rows.length}`;
+    if (term && !seen) nothingFound(none, text.value.trim(), text);
+    else none.textContent = "";
   }
   function order() {
     const [key, sign] = sort.value.split(":");
@@ -171,19 +190,31 @@ document.querySelectorAll("[data-site-search]").forEach(form => {
   // Enter picks a suggestion in combo(); the Search button falls through to /search/?q=.
   const q = new URLSearchParams(location.search).get("q");
   const page = document.querySelector("[data-search-page]");
-  if (q && page) {
-    input.value = q;
-    document.getElementById("search-pre")?.remove();  // the plain filter used until this script ran
-    let n = 0;
-    page.querySelectorAll("ul").forEach(ul => {
-      const rows = [...ul.children].map(li => ({ li, name: li.textContent, aliases: li.dataset.alias.split(" ") }));
-      const hits = searchMatches(rows, q);
-      rows.forEach(r => { r.li.hidden = !hits.includes(r); });
-      ul.append(...hits.map(r => r.li));
-      n += hits.length;
-    });
-    document.getElementById("search-note").textContent = `${n} match${n === 1 ? "" : "es"} for "${q}"`;
-  }
+  if (page && form.closest("section")?.contains(page)) {  // /search/'s own box also filters the list under it
+    const note = document.getElementById("search-note");
+    const lists = [...page.querySelectorAll("ul")].map(ul =>
+      ({ ul, rows: [...ul.children].map(li => ({ li, name: li.textContent, aliases: li.dataset.alias.split(" ") })) }));
+    const filter = () => {
+      const text = input.value.trim(), all = !searchNorm(text);
+      let n = 0;
+      lists.forEach(({ ul, rows }) => {
+        const hits = all ? rows : searchMatches(rows, text);
+        rows.forEach(r => { r.li.hidden = !hits.includes(r); });
+        ul.append(...hits.map(r => r.li));
+        ul.previousElementSibling.hidden = !hits.length;  // its heading
+        n += hits.length;
+      });
+      if (all) note.textContent = "";
+      else if (!n) nothingFound(note, text, input);
+      else note.textContent = `${n} match${n === 1 ? "" : "es"} for "${text}"`;
+    };
+    input.addEventListener("input", filter);
+    if (q) {
+      input.value = q;
+      document.getElementById("search-pre")?.remove();  // the plain filter used until this script ran
+      filter();
+    }
+  } else if (q && page) input.value = q;
 });
 document.querySelectorAll("[data-tools]").forEach(tableTools);
 
