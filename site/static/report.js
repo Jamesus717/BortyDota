@@ -6,6 +6,7 @@
    ΔW values are tenths of a win chance point, like draft.json. */
 "use strict";
 (() => {
+  if (typeof require === "function") require("./usual.js");
   const draft = typeof scoreDraft === "function" ? { scoreDraft, signedTenths } : require("./draft.js");
 
   const PART_SECONDS = 180;   // a part built straight into its bigger item shows as the bigger item (site rule)
@@ -70,7 +71,9 @@
     const buys = core.map(b => {
       const minute = Math.max(0, b.t / 60), s = scores.get(b.key);
       if (!s) return { key: b.key, minute, compared: false };
-      const buy = { key: b.key, minute, compared: true, score: s.score, base: s.base, n: s.n, typical: s.minute,
+      const usual = usualRow(R.pos_minutes, game.hero, game.position, b.key);
+      const buy = { key: b.key, minute, compared: true, score: s.score, base: s.base, n: s.n,
+                    typical: usual ? usual[0] : s.minute,   // this position's usual minute, else all roles
                     small: s.n < R.small_hero_buys,
                     adj: s.adj.filter(a => a.n >= CITE_BUYS && Math.abs(a.v) >= CITE_SIZE),
                     timing: timing(R, game.hero, b.key, minute) };
@@ -197,7 +200,7 @@
     return `/draft/?${p}`;
   }
 
-  if (typeof module !== "undefined") module.exports = { counterLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks };
+  if (typeof module !== "undefined") module.exports = { counterLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, LATE_MINUTES };
   if (typeof window === "undefined") return;
 
   /* ---- drawing ---- */
@@ -329,6 +332,7 @@
           el("span", "faint", `${date(g.start)} · ${Math.round(g.duration / 60)} min · ${g.kda.join("/")}${g.position ? ` · pos ${g.position}` : ""}`)),
         enemies);
       const card = el("article", "rg", head, timeline(r), callouts(r));
+      card.id = `game-${g.id}`;
       card.style.setProperty("--i", Math.min(i, 6));
       const href = counterLink(D, g);
       if (href) {
@@ -371,6 +375,30 @@
             el("span", null, `${item(i.key).name}: ${paceText(i.late)} usual across ${i.times} games.`)))
             : [el("li", null, el("span", "faint", "No item was 3+ min later than usual in more than one game."))]),
         ], "")));
+      return box;
+    }
+
+    /* The one repeat habit (/api/games "habit", functions/_lib/habit.ts). Founders get links to those games;
+       free gets the founder button from the locked box. */
+    function habitBox(h) {
+      const box = el("div", "rg-list rg-habit", el("h3", null, "Your repeat habit"),
+        el("p", "rg-habit-line", itemImg(h.key), el("span", null, el("b", null, item(h.key).name),
+          `: later than usual in ${h.late} of ${h.of} games, about ${h.minutes} min later on average in those.`)),
+        el("p", "faint", `Looked at ${h.looked} games. Usual means the typical minute for the same hero and position.`));
+      if (h.ids) {
+        box.append(el("ul", "rg-habit-games", ...results.filter(r => h.ids.includes(r.game.id)).map(r => {
+          const a = el("a", "rg-counter", `${hero(r.game.hero).name}, ${date(r.game.start)}`);
+          a.href = `#game-${r.game.id}`;
+          return el("li", null, a);
+        })));
+      } else {
+        const cta = root.querySelector("[data-report-locked] .btn")?.cloneNode(true);
+        if (cta) {
+          box.append(el("p", "faint", "Founders see which games."));
+          if (!cta.disabled) cta.textContent = "See which games";
+          box.append(cta);
+        }
+      }
       return box;
     }
 
@@ -434,6 +462,8 @@
     const sum = root.querySelector("[data-report-summary]"), games = root.querySelector("[data-report-games]");
     sum.replaceChildren();
     games.replaceChildren(...results.map((r, i) => gameCard(r, false, i)));
+    root.querySelector(".rg-habit")?.remove();
+    if (data.habit && D.items[data.habit.key]) games.before(habitBox(data.habit));
     if (premium && results.length) { sum.append(summary()); sum.hidden = false; }
     root.querySelector("[data-report-note]").hidden = !results.length;
     const key = root.querySelector("[data-report-key]");
@@ -464,7 +494,10 @@
     if (!root) return;
     const status = root.querySelector("[data-report-status]"), locked = root.querySelector("[data-report-locked]");
     const premium = user && user.plan === "premium";
-    locked.hidden = premium;
+    // Nothing below the status line shows until the whole report is drawn in one go, and the room is held
+    // meanwhile (.rg-loading in site.css), so the founder box and footer don't jump down.
+    locked.hidden = true;
+    root.classList.add("rg-loading");
     status.textContent = "Loading your games…";
     try {
       const [d, r, g] = await Promise.all([
@@ -482,11 +515,14 @@
         return;
       }
       if (!d.ok || !r.ok) throw new Error("data");
-      locked.hidden = data.plan === "premium";
       draw(await d.json(), await r.json(), root, data);
+      locked.hidden = data.plan === "premium";
+      if (data.games.length) root.classList.remove("rg-loading");   // an empty report keeps the room: nothing moves
       status.textContent = statusText(data);
     } catch {
       status.textContent = "Your games report didn't load. Refresh the page to try again.";
+    } finally {
+      if (locked.hidden && !premium && !root.querySelector("[data-report-games] > *")) locked.hidden = false;
     }
   };
 })();

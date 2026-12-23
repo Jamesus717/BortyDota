@@ -167,3 +167,11 @@ test("counter build link: none without a known hero and a known enemy", () => {
     assert.equal(counterLink(D, game), null);
   }
 });
+
+test("a card uses the same position's usual minute as the habit, else all roles", () => {
+  const Rp = { ...R, pos_minutes: { "8:2:blink": [11, 500] } };
+  const at = extra => compareGame(D, Rp, game([[1, 17 * 60]], extra)).buys[0].typical;
+  assert.equal(at({ position: 2 }), 11);   // hero + position known: late on the card too
+  assert.equal(at({ position: 1 }), 15);   // too few buys in that position: all roles
+  assert.equal(at({}), 15);
+});

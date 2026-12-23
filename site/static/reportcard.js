@@ -33,7 +33,7 @@
   /* The minute players usually buy this item: on this position (R.pos_minutes, 100+ buys there),
      else across all roles on the hero (draft.json, the number the buy list shows). */
   function usual(R, game, buy) {
-    const row = game.position && (R.pos_minutes || {})[`${game.hero}:${game.position}:${buy.key}`];
+    const row = usualRow(R.pos_minutes, game.hero, game.position, buy.key);
     return row ? { minute: row[0], pos: game.position, n: row[1] } : { minute: buy.typical, pos: null, n: buy.n };
   }
 
