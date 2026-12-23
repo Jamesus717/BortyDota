@@ -245,7 +245,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       out.append(recs(early, main.length + 1));
     }
     out.append(el("p", "faint", "Score = win chance the item adds in the 5 minutes after buying it, on this hero in this role (items with few games in the role use the all-role number, tagged all roles), plus how it does against each enemy (faded = under 100 buys). Small samples are pulled toward zero, so thin numbers stay modest. Not cause and effect."));
-    if (typeof window !== "undefined") window.dotawpaGuide?.({ hero: mine, enemies: [...enemies], pos, premium, out });   // guide.js: the Dota 2 build download
+    if (typeof window !== "undefined") window.dotawpaGuide?.({ hero: mine, enemies: [...enemies], pos, premium, out, items: D.items });   // guide.js: the Dota 2 build download
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     out.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
   });
