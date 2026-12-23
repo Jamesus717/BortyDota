@@ -185,7 +185,19 @@
     });
   }
 
-  if (typeof module !== "undefined") module.exports = { coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks };
+  /* /draft/ filled in with this game's hero, enemies and role, or null without a known hero and at least one known
+     enemy. Games carry hero ids, the draft page reads slugs. Opening it spends nothing: that waits for Go. */
+  function counterLink(D, game) {
+    const slugs = new Map(D.heroes.map(h => [h[0], h[2]]));
+    const hero = slugs.get(game.hero);
+    const vs = (game.enemies || []).map(id => slugs.get(id)).filter(Boolean);
+    if (!hero || !vs.length) return null;
+    const p = new URLSearchParams({ hero, vs: vs.join(",") });
+    if (game.position) p.set("pos", game.position);
+    return `/draft/?${p}`;
+  }
+
+  if (typeof module !== "undefined") module.exports = { counterLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks };
   if (typeof window === "undefined") return;
 
   /* ---- drawing ---- */
@@ -318,6 +330,12 @@
         enemies);
       const card = el("article", "rg", head, timeline(r), callouts(r));
       card.style.setProperty("--i", Math.min(i, 6));
+      const href = counterLink(D, g);
+      if (href) {
+        const link = el("a", "rg-counter", "Counter build for this game");
+        link.href = href;
+        card.append(link);
+      }
       if (r.buys.length) {
         const more = el("details", "rg-more", el("summary", null, `All item buys (${r.buys.length})`),
           el("ol", "rg-buys", ...r.buys.map(b => buyRow(r, b))));
