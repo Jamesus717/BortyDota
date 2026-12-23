@@ -75,11 +75,17 @@
 
   async function loadMembership() {
     if (!subBox) return;
+    const first = subBox.hidden;   // the reload after a failed change keeps what's on screen
+    if (first) {
+      subBox.hidden = false;
+      $("[data-me-sub-text]").textContent = "Loading your membership…";
+    }
     try {
       const r = await fetch("/api/subscription", { credentials: "same-origin", signal: AbortSignal.timeout(20000) });
       const m = await r.json();
       if (!r.ok) throw new Error();
       if (m.member) drawMembership(m);
+      else if (first) subBox.hidden = true;
     } catch {
       // Say so: without this a founder sees no way to cancel. Buttons stay hidden; the portal link stays.
       $("[data-me-sub-text]").textContent = "Couldn't load your membership just now. Refresh the page in a minute to see it or cancel.";
@@ -106,7 +112,8 @@
       $("[data-me-cancel]").hidden = !membership || membership.cancelling;
       note("That didn't go through. Check what your membership says below, then try again in a minute.");
       await loadMembership();   // show what Stripe really has now
-      $(membership && membership.cancelling ? "[data-me-resume]" : "[data-me-cancel]").focus();
+      const back = $(membership && membership.cancelling ? "[data-me-resume]" : "[data-me-cancel]");
+      if (back.hidden) { err.tabIndex = -1; err.focus(); } else back.focus();   // the reload failed too: no button left
     }
   }
 
