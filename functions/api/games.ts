@@ -8,9 +8,10 @@ import { COOKIE, getCookie, readSession } from "../_lib/session";
 import { fetchHistory, GAMES, StratzError, type Game, type History, type Source } from "../_lib/stratz";
 
 // GET /api/games → the signed-in player's recent ranked games, for the "your games" report on /me/.
-//   { plan, total, games, private, fetched_at, stale, habit? }
+//   { plan, total, games, locked?, private, fetched_at, stale, habit? }
 // habit (_lib/habit.ts) is worked out from all cached games. Free gets its summary numbers only, never game ids.
-// Premium gets every game. Free gets one (the newest with item buys): the rest never leaves the server.
+// Premium gets every game. Free gets one in full (the newest with item buys) and, in `locked`, only hero, won,
+// start and K/D/A of each other one: their buys, enemies, position, length and match id never leave the server.
 // Only ever the signed-in Steam ID: there is no way to ask about someone else.
 //
 // Cache: one D1 row per player (db/migrations/0002), so page loads don't hammer STRATZ.
@@ -66,12 +67,16 @@ export function source(env: { STRATZ_RELAY_URL?: string; STRATZ_RELAY_SECRET?: s
   return env.STRATZ_TOKEN?.trim() ? env.STRATZ_TOKEN : null;
 }
 
+type Locked = Pick<Game, "hero" | "won" | "start" | "kda">;
+
 /** What this plan may see. */
-export function gate(history: History, premium: boolean): { total: number; games: Game[] } {
+export function gate(history: History, premium: boolean): { total: number; games: Game[]; locked?: Locked[] } {
   const total = history.games.length;
   if (premium) return { total, games: history.games };
   const teaser = history.games.find((g) => g.buys.length > 0) ?? history.games[0];
-  return { total, games: teaser ? [teaser] : [] };
+  // Fields are picked by name, so a new field on Game stays locked until someone adds it here.
+  const locked = history.games.filter((g) => g !== teaser).map(({ hero, won, start, kda }) => ({ hero, won, start, kda }));
+  return { total, games: teaser ? [teaser] : [], locked };
 }
 
 /** The repeat habit this plan may see. Any trouble with /data/report.json means no habit, never a failed report. */

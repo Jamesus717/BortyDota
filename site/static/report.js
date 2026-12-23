@@ -402,6 +402,41 @@
       return box;
     }
 
+    /* Free only: the games that aren't in the preview ("locked" from /api/games: hero, result, date and K/D/A,
+       nothing else). The founder button is the locked box's, right under this list. */
+    function otherGames(others) {
+      const SHOWN = 5;
+      const rows = others.map((g, i) => {
+        const h = hero(g.hero);
+        const li = el("li", null, img(h.img, 48, 27), el("b", "rg-other-hero", h.name),
+          el("span", `rg-result ${g.won ? "won" : "lost"}`, g.won ? "Won" : "Lost"),
+          el("span", "faint", `${date(g.start)} · ${g.kda.join("/")}`), el("span", "rg-lock", "Locked"));
+        li.hidden = i >= SHOWN;
+        return li;
+      });
+      const list = el("ul", null, ...rows);
+      list.id = "rg-others-list";
+      const box = el("div", "rg-list rg-others",
+        el("h3", null, `Your other ${others.length === 1 ? "game" : `${others.length} games`}`),
+        el("p", "faint", "For each of these, the founder report adds your item timings, swaps the data links to a bigger ΔW, and takeaways."),
+        list);
+      if (rows.length > SHOWN) {
+        const all = `Show all ${rows.length}`;
+        const more = el("button", "btn line", all);
+        more.type = "button";
+        more.setAttribute("aria-controls", list.id);
+        more.setAttribute("aria-expanded", "false");
+        more.addEventListener("click", () => {
+          const open = more.getAttribute("aria-expanded") !== "true";
+          more.setAttribute("aria-expanded", open);
+          more.textContent = open ? "Show fewer" : all;
+          rows.forEach((li, i) => { li.hidden = !open && i >= SHOWN; });
+        });
+        box.append(more);
+      }
+      return box;
+    }
+
     const VERDICT = { good: "Good buy", weak: "Weak buy", ok: "Fine", unknown: "Not enough data" };
     function buildsWhy(h, i) {
       const name = hero(h).name;
@@ -443,6 +478,9 @@
       });
       return box;
     }
+
+    root.querySelector(".rg-others")?.remove();
+    if (data.locked?.length) root.querySelector("[data-report-locked]").before(otherGames(data.locked));
 
     const premium = data.plan === "premium";
     let buildsBox = root.querySelector("[data-report-builds]");
