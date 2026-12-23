@@ -1927,19 +1927,20 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
         if pos == "all":
             all_base, all_hrefs, all_items_anchor = base, dict(hrefs), has_items_anchor
     if card and all_base:
-        written += build_thin_roles(h, hero, neighbours, mods, all_base, all_hrefs, all_items_anchor)
+        build_thin_roles(h, hero, neighbours, mods, all_base, all_hrefs, all_items_anchor)
     return written
 
 
 def build_thin_roles(h: dict, hero: dict, neighbours: list[dict], mods: dict, all_base: str, all_hrefs: dict,
-                     all_items_anchor: bool) -> list[str]:
+                     all_items_anchor: bool) -> None:
     """One page per role that has games but no export block (fewer than the export's position_min_games): the role's own game
     count, a "numbers are rough" banner, and the all-roles quick build labelled as such. Every other link goes to
-    the all-roles pages: this role has no items, skills or timing pages of its own. Roles with 0 games get nothing."""
+    the all-roles pages: this role has no items, skills or timing pages of its own. Roles with 0 games get nothing.
+    These pages are noindex and not returned for the sitemap. A role with a block again is built by build_hero_v2,
+    so it is indexed again on that build."""
     card = mods["card"]
     name, slug, patch = h["name"], h["slug"], HB.meta["patch"]
     default = hb.default_position(hero)
-    written = []
     for pos, games in hb.missing_roles(HB, h["id"], hero):
         path = hb_path(slug, pos, default, mods)
         tp = card.render_thin(HB, h["id"], pos, games, S["generated"][:10], home_pages())
@@ -1962,10 +1963,10 @@ def build_thin_roles(h: dict, hero: dict, neighbours: list[dict], mods: dict, al
         page(path, f"{name} {role} build {patch}: few games so far | {NAME}",
              fit(f"{name} as {role} in patch {patch}: only {games:,} ranked games so far, too few for a {role} build.",
                  "Shows the all-roles build."),
-             body, active="heroes", extra_head=hb_head() + crumbs_ld(("Heroes", "/heroes/"), (name, f"/heroes/{slug}/")),
+             body, active="heroes",
+             extra_head='<meta name="robots" content="noindex,follow">' + hb_head()
+             + crumbs_ld(("Heroes", "/heroes/"), (name, f"/heroes/{slug}/")),
              scope=hb_scope())
-        written.append(path)
-    return written
 
 
 def build_hero(h: dict, meta: dict, neighbours: list[dict]) -> None:
