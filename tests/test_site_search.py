@@ -77,3 +77,15 @@ def test_an_alias_with_no_target_fails_the_build(tmp_path, monkeypatch):
     monkeypatch.setattr(bs, "SITE", tmp_path)
     with pytest.raises(ValueError, match="Black King Bra"):
         bs.search_aliases()
+
+
+def test_consumables_are_searchable_only_when_they_have_a_page(tmp_path, monkeypatch):
+    # the real data has no TP or ward page, so a search row for them would be a dead link
+    heroes = bs.S["heroes"]
+    pages = bs.home_pages() - {"tpscroll", "ward_observer"}
+    monkeypatch.setattr(bs, "home_pages", lambda: pages)
+    names = {r[0] for r in bs.search_index(heroes)}
+    assert not {"Town Portal Scroll", "Observer Ward"} & names
+    monkeypatch.setattr(bs, "home_pages", lambda: pages | {"tpscroll", "ward_observer"})
+    rows = {r[0]: r for r in bs.search_index(heroes)}
+    assert rows["Town Portal Scroll"][3] == ["tp"] and rows["Observer Ward"][3] == ["obs"]
