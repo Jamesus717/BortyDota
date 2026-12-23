@@ -28,6 +28,7 @@ DOTAWPA_SHARE_IMAGES=0 skips them).
 
 from __future__ import annotations
 
+import functools
 import html
 import itertools
 import json
@@ -382,6 +383,21 @@ def scope_bar(stats: dict, today: date | None = None, threshold: int | None = No
             f'</div></div>{age_notice(w, today, threshold)}')
 
 
+PROOF_JSON = Path(os.environ.get("DOTAWPA_PROOF", ROOT / "web" / "public" / "stats" / "proof.json"))  # src/proof_pack.py
+
+
+@functools.lru_cache(maxsize=None)
+def proof_body(path: Path) -> str:
+    """The /proof/ page body, or "" when it can't be built; every link to /proof/ asks this first."""
+    if not path.exists():
+        return ""
+    return proof_page.body(S, json.loads(path.read_text(encoding="utf-8")), NAME)
+
+
+def proof_link(before: str, text: str, after: str = "") -> str:
+    return f'{before}<a href="{proof_page.PATH}">{text}</a>{after}' if proof_body(PROOF_JSON) else ""
+
+
 NAV_MAIN = (("home", "/", "Home"), ("heroes", "/heroes/", "Heroes"), ("items", "/items/", "Items"),
             ("tierlist", "/tier-list/", "Tier List"), ("tiers", "/tiers/", "Hero tiers"),
             ("draft", "/draft/", "Counter build"))
@@ -511,7 +527,8 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
          f'<a href="{href}"{CURRENT if key == active else ""}>{label}</a>')
         for key, href, label in NAV_MAIN
     )
-    more = "".join(f'<a href="{href}"{CURRENT if key == active else ""}>{label}</a>' for key, href, label in NAV_MORE)
+    more = "".join(f'<a href="{href}"{CURRENT if key == active else ""}>{label}</a>' for key, href, label in NAV_MORE
+                   if key != "proof" or proof_body(PROOF_JSON))
     doc = f"""<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -920,7 +937,7 @@ def home_trust(games: int, buys: int, acc: float) -> str:
     return (f'<div class="trust-how"><div class="head"><h2>How it works</h2>'
             f'<p>Not a win rate: a before and after for every buy.</p></div><details class="myth-fold" data-wide-open>'
             f'<summary>The {len(steps)} steps</summary><ol class="hsteps">{lis}</ol></details>{OPEN_WIDE}'
-            f'<p class="more"><a href="/how-dw-works/">How ΔW works</a> · <a href="{proof_page.PATH}">Can you trust it?</a></p>'
+            f'<p class="more"><a href="/how-dw-works/">How ΔW works</a>{proof_link(" · ", "Can you trust it?")}</p>'
             f'</div>')
 
 
@@ -2417,7 +2434,7 @@ def build_how() -> None:
 <p>On the dashed line, "70%" means teams win 70% of the time. Ours sits close, a little too confident at the edges.</p></div>{cal}
 <div class="head gap"><h2>How often it calls the winner</h2>
 <p>About {max(r['acc'] for r in m['by_minute']):.0f}% by minute 30. Long games are the close ones, so it dips after.</p></div>{acc}
-<p class="more">Full checks, sanity tests and limits: <a href="{proof_page.PATH}">Can you trust these numbers?</a></p></div></section>
+{proof_link('<p class="more">Full checks, sanity tests and limits: ', "Can you trust these numbers?", "</p>")}</div></section>
 <section><div class="wrap prose"><h2 class="bone">What it can't tell you</h2>
 <p><strong>It's not cause and effect.</strong> We remove the "bought when already winning" effect, but not player skill or the enemy draft.</p>
 <p><strong>Small samples wobble.</strong> Every number carries a verdict, and thin ones say so.</p>
@@ -2431,7 +2448,6 @@ def build_how() -> None:
 
 
 METHOD_PATH = "/how-dw-works/"
-PROOF_JSON = Path(os.environ.get("DOTAWPA_PROOF", ROOT / "web" / "public" / "stats" / "proof.json"))  # src/proof_pack.py
 PROOF_CSS = """<style>
 .proof-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0 22px}
 .proof-stats div{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--slate)}
@@ -2569,10 +2585,9 @@ the question is which one adds most. The cut-offs live in one settings file, so 
 
 def build_proof() -> None:
     """/proof/: model checks, sanity checks, ΔW vs win rate, limits and the STRATZ cross-check (site/proof_page.py)."""
-    if not PROOF_JSON.exists():
+    body = proof_body(PROOF_JSON)
+    if not body:
         print("No proof.json (run src/proof_pack.py); skipping /proof/")
-        return
-    body = proof_page.body(S, json.loads(PROOF_JSON.read_text(encoding="utf-8")), NAME)
     if body:
         page(proof_page.PATH, f"Can you trust {NAME}? Model checks and sanity tests | {NAME}",
              f"How accurate and calibrated the {NAME} win chance model is on games it never saw, sanity checks against what good players know, and the limits.",
@@ -3407,6 +3422,12 @@ def build_embeds(heroes: list[dict]) -> int:
     return count
 
 
+def cancel_how() -> str:
+    """What the /me/ button really does: functions/api/subscription.ts sets cancel_at_period_end."""
+    return (f'To cancel, press Cancel membership on <a href="{ME_PATH}">your profile</a>: no more payments are taken, '
+            "and you keep founder features until the end of the month you've paid for.")
+
+
 def build_premium() -> None:
     p = cfg["premium"]
     free = int(p.get("free_draft_uses_per_day", 3))
@@ -3440,6 +3461,7 @@ def build_premium() -> None:
 </tbody></table></div>
 <div class="premium gap"><div><h2>What about Premium?</h2><p>Premium comes later at {e(p['price'])}. Some things that are free today, like item timings and counter picks, may move into it. Founders keep them.</p></div>
 {f'<a class="btn primary" href="{FOUNDERS_PATH}">{e(founder_label())}</a>' if on else '<button class="btn" type="button" disabled>Coming soon</button>'}</div>
+{f'<p class="faint">{cancel_how()}</p>' if on else ''}
 </div></div></div></section>"""
     page("/premium/", f"{'Free vs Founder' if on else 'Premium'}: what you get | {NAME}",
          f"What's free on {NAME} and what founders get: unlimited counter builds and your full games report. {price_line()}.", body, active="premium",
@@ -3549,7 +3571,7 @@ def build_go_premium() -> None:
         manage = f' Already a founder? <a href="{e(f["manage"])}" rel="noopener">Manage or cancel your plan</a>.' if f["manage"] else ""
     body = go_premium.body(live=go_premium.live_features(SITE / "static"), cta=founder_cta("go-premium"), price_line=price_line(),
                            me_path=ME_PATH, draft_path="/draft/", founders_path=FOUNDERS_PATH,
-                           free_drafts=int(cfg["premium"].get("free_draft_uses_per_day", 3)), manage=manage)
+                           free_drafts=int(cfg["premium"].get("free_draft_uses_per_day", 3)), manage=f"{manage} {cancel_how()}")
     page(go_premium.PATH, f"Go premium: your games graded | {NAME}",
          f"What {NAME} founders get: a grade for every game, a hero pool coach and builds inside Dota 2. {price_line()}.",
          body + panel, active="premium", extra_head=go_premium.CSS + (PAY_SCRIPT if panel else ""), body_class="pg-wide")
@@ -3974,6 +3996,24 @@ STATIC_ASSETS = ["site.css", "site.js", "draft.js", "report.js", "reportcard.js"
                  "item-tips.json", "secretleague.png", "bortydota-wordmark.svg", "bortydota-wordmark-light.svg", "fix.css", "jarvis.css", "sort.js", "sort.css", "guide.js", "guide.css", "gopremium.css"]
 
 
+# Steam serves a few item icons at 2 MB each. Small copies in site/static/dota_react/items/ replace them everywhere.
+ITEM_CDN = "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/items/"
+LOCAL_ICONS = "dota_react/items"
+
+
+def use_local_icons() -> None:
+    """Point every built page and data file at our copy of each icon in site/static/dota_react/items/."""
+    icons = sorted((SITE / "static" / LOCAL_ICONS).glob("*.png"))
+    shutil.copytree(SITE / "static" / LOCAL_ICONS, OUT / "assets" / LOCAL_ICONS)
+    for f in OUT.rglob("*"):
+        if f.suffix in (".html", ".json"):
+            old = text = f.read_text(encoding="utf-8")
+            for icon in icons:
+                text = text.replace(ITEM_CDN + icon.name, f"/assets/{LOCAL_ICONS}/{icon.name}")
+            if text != old:
+                f.write_text(text, encoding="utf-8")
+
+
 def main() -> None:
     out_dir.clear(OUT, ROOT)
     (OUT / "assets" / "fonts").mkdir(parents=True)
@@ -4048,13 +4088,14 @@ def main() -> None:
         else:
             build_hero(h, meta.get(h["id"], {}), neighbours)
             hero_paths.append(f"/heroes/{h['slug']}/")
-    paths = ["/", "/heroes/"] + [f"/heroes/role/{role_slug(r)}/" for r in site_roles(heroes)] + ["/items/", "/draft/", "/premium/", "/how-it-works/", METHOD_PATH, GLOSSARY_PATH, PRIVACY_PATH] + ([FOUNDERS_PATH, go_premium.PATH] if founders_cfg()["enabled"] else []) + ([proof_page.PATH] if PROOF_JSON.exists() else []) + hero_paths + pos_paths + new_paths
+    paths = ["/", "/heroes/"] + [f"/heroes/role/{role_slug(r)}/" for r in site_roles(heroes)] + ["/items/", "/draft/", "/premium/", "/how-it-works/", METHOD_PATH, GLOSSARY_PATH, PRIVACY_PATH] + ([FOUNDERS_PATH, go_premium.PATH] if founders_cfg()["enabled"] else []) + ([proof_page.PATH] if proof_body(PROOF_JSON) else []) + hero_paths + pos_paths + new_paths
     paths += [item_url(k) for k in [s["key"] for s in S["overall"]] + EXPORT_ONLY]
     if MATCHUPS:
         paths += [tier_path(a) for a in [""] + [a for a, _ in ATTR_PAGES]]
         paths += [f"{TIERS_PATH}role/{role_slug(r)}/" for r in site_roles(heroes)]
     paths += compare_paths + tier_list_paths + [new_hero_path]
     build_extras(paths)
+    use_local_icons()
     size = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())
     print(f"Built {len(paths)} pages and {embeds} embed cards into {OUT} ({size // 1024} KB). Base URL: {BASE}")
 

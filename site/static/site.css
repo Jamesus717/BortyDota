@@ -136,7 +136,7 @@ th.r, td.r { text-align: right; }
 .hp { display: grid; grid-template-columns: 220px 1fr; gap: 28px; align-items: center; }
 .hp img { border-radius: 10px; width: 220px; }
 .hp h1 { font-size: clamp(2.2rem, 6vw, 3.8rem); font-weight: 800; letter-spacing: -0.04em; line-height: 0.95; margin: 6px 0 12px; }
-.crumbs { font-size: 0.875rem; color: var(--dusk); } .crumbs a { color: var(--haze); }
+.crumbs { font-size: 0.875rem; color: var(--dusk); } .crumbs a { color: var(--haze); padding-block: 4px; }
 .timing { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
 .timing div { border-top: 2px solid var(--line); padding-top: 8px; }
 .timing div.helps { border-color: var(--arcane); } .timing div.hurts { border-color: var(--ember); }
@@ -410,7 +410,7 @@ section > .wrap#timing > .chart:first-child { margin-top: 0; }
 .view-toggle[hidden] { display: none !important; }
 
 /* report card grade chip (items list) and share link (item pages) */
-.gchip { display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 5px; margin: 0 8px 0 2px; border-radius: 6px;
+.gchip { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 5px; margin: -1px 8px -1px 2px; border-radius: 6px;
   font: 700 0.78rem/1 var(--display); text-decoration: none; color: var(--haze); border: 1.5px solid var(--fog); vertical-align: 1px; }
 .gchip.g-a, .gchip.g-b { color: var(--arcane); border-color: var(--arcane); }
 .gchip.g-d, .gchip.g-f { color: var(--ember); border-color: var(--ember); }
