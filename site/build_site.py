@@ -3958,6 +3958,24 @@ STATIC_ASSETS = ["site.css", "site.js", "draft.js", "report.js", "reportcard.js"
                  "item-tips.json", "secretleague.png", "bortydota-wordmark.svg", "bortydota-wordmark-light.svg", "fix.css", "jarvis.css", "sort.js", "sort.css", "guide.js", "guide.css", "gopremium.css"]
 
 
+# Steam serves a few item icons at 2 MB each. Small copies in site/static/dota_react/items/ replace them everywhere.
+ITEM_CDN = "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/items/"
+LOCAL_ICONS = "dota_react/items"
+
+
+def use_local_icons() -> None:
+    """Point every built page and data file at our copy of each icon in site/static/dota_react/items/."""
+    icons = sorted((SITE / "static" / LOCAL_ICONS).glob("*.png"))
+    shutil.copytree(SITE / "static" / LOCAL_ICONS, OUT / "assets" / LOCAL_ICONS)
+    for f in OUT.rglob("*"):
+        if f.suffix in (".html", ".json"):
+            old = text = f.read_text(encoding="utf-8")
+            for icon in icons:
+                text = text.replace(ITEM_CDN + icon.name, f"/assets/{LOCAL_ICONS}/{icon.name}")
+            if text != old:
+                f.write_text(text, encoding="utf-8")
+
+
 def main() -> None:
     out_dir.clear(OUT, ROOT)
     (OUT / "assets" / "fonts").mkdir(parents=True)
@@ -4039,6 +4057,7 @@ def main() -> None:
         paths += [f"{TIERS_PATH}role/{role_slug(r)}/" for r in site_roles(heroes)]
     paths += compare_paths + tier_list_paths + [new_hero_path]
     build_extras(paths)
+    use_local_icons()
     size = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())
     print(f"Built {len(paths)} pages and {embeds} embed cards into {OUT} ({size // 1024} KB). Base URL: {BASE}")
 
