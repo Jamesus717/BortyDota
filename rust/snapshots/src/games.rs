@@ -13,24 +13,31 @@ pub const BATCH: usize = 32;
 /// (file name, file bytes)
 pub type Game = (String, Vec<u8>);
 
+/// Ends the run with a plain message.
+pub fn fail(message: &str) -> ! {
+    eprintln!("error: {message}");
+    std::process::exit(1)
+}
+
 /// The `.tar.zst` files of a directory, in name order.
-pub fn chunks_in(dir: &Path) -> Vec<PathBuf> {
+pub fn chunks_in(dir: &Path) -> Result<Vec<PathBuf>, String> {
     let mut c: Vec<PathBuf> = std::fs::read_dir(dir)
-        .expect("read chunks dir")
+        .map_err(|e| format!("{}: {e}", dir.display()))?
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| p.to_string_lossy().ends_with(".tar.zst"))
         .collect();
     c.sort();
-    c
+    Ok(c)
 }
 
 /// What `--chunks-dir` holds: its chunks and the games they must contain, from the
 /// list.txt scripts/pull_pi.sh writes beside them (without it a lost chunk would
 /// only shrink the data).
-pub fn chunk_dir(dir: &Path) -> (Vec<PathBuf>, HashSet<String>) {
+pub fn chunk_dir(dir: &Path) -> Result<(Vec<PathBuf>, HashSet<String>), String> {
     let list = dir.join("list.txt");
-    let text = std::fs::read_to_string(&list).unwrap_or_else(|e| panic!("{}: {e}", list.display()));
-    (chunks_in(dir), text.lines().filter(|l| !l.is_empty()).map(Into::into).collect())
+    let text = std::fs::read_to_string(&list)
+        .map_err(|e| format!("{}: {e} (scripts/pull_pi.sh writes it beside the chunks)", list.display()))?;
+    Ok((chunks_in(dir)?, text.lines().filter(|l| !l.is_empty()).map(Into::into).collect()))
 }
 
 /// Deletes the outputs of an earlier or a failed run.
@@ -51,8 +58,7 @@ pub fn finish_reading(reader: JoinHandle<Result<(), String>>, outputs: &[PathBuf
         Err(_) => "reading the matches failed (see above)".into(),
     };
     remove_outputs(outputs);
-    eprintln!("error: {error}");
-    std::process::exit(1);
+    fail(&error)
 }
 
 /// Reader thread: sends games in batches so only a few are in memory. Fails when

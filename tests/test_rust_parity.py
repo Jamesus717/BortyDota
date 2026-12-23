@@ -423,10 +423,10 @@ def test_chunks_dir_refuses_incomplete_data_and_leaves_no_output(tmp_path, stage
         for name in old:
             (out / name).write_text("from an earlier run", encoding="utf-8")
         done = run()
-        assert done.returncode != 0 and message in done.stderr, done.stderr
+        assert done.returncode == 1 and message in done.stderr, done.stderr
         assert not list(out.iterdir())
 
-    fails_with("list.txt")  # nothing to check the chunks against
+    fails_with("error: " + str(chunks / "list.txt"))  # nothing to check the chunks against
     (chunks / "list.txt").write_text("\n".join(names) + "\n", encoding="utf-8")
     done = run()
     assert done.returncode == 0, done.stderr

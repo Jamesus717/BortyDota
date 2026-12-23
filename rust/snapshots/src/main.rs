@@ -41,7 +41,7 @@ impl Args {
     }
 
     fn read_games(&self, tx: SyncSender<Vec<Game>>) -> Result<(), String> {
-        let (mut chunks, expected) = self.chunks_dir.as_deref().map(chunk_dir).unwrap_or_default();
+        let (mut chunks, expected) = self.chunks_dir.as_deref().map(chunk_dir).transpose()?.unwrap_or_default();
         chunks.extend(self.chunks.iter().cloned());
         read_games(self.matches_dir.as_deref(), &chunks, expected, self.limit, |n| self.wants(n), tx)
     }

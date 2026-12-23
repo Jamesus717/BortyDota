@@ -4,7 +4,7 @@
 
 use rayon::prelude::*;
 use serde_json::Value;
-use snapshots::games::{chunk_dir, finish_reading, read_games, remove_outputs, Game};
+use snapshots::games::{chunk_dir, fail, finish_reading, read_games, remove_outputs, Game};
 use snapshots::*;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::Write;
@@ -372,7 +372,7 @@ fn main() {
     }
     // a failed run must not leave an older result behind
     remove_outputs(&[output.clone(), diagnostics.clone()]);
-    let (chunks, expected) = chunks_dir.as_deref().map(chunk_dir).unwrap_or_default();
+    let (chunks, expected) = chunks_dir.as_deref().map(|d| chunk_dir(d).unwrap_or_else(|e| fail(&e))).unwrap_or_default();
     let (patch, game_mode, lobby) = target_constants(&constants, patch, game_mode, lobby);
     let min_rank = read_json(&config)["min_avg_rank_tier"].as_i64().expect("min_avg_rank_tier");
     let rules = load_rules(&constants, &config, &split_plan, Params { patch, game_mode, lobby, min_rank });
