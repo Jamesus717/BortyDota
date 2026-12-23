@@ -110,19 +110,14 @@ function role(file: HeroBuildFile, pos: string): string {
   return Number(p) >= 4 ? "#DOTA_HeroGuide_Role_Support" : "#DOTA_HeroGuide_Role_Core";
 }
 
-/** The whole .build file. enemies: hero ids for the premium "vs this lineup" variant, else undefined. */
-export function guideText(file: HeroBuildFile, pos: string, now: number, enemies?: number[]): string {
-  const g = file.positions[pos];
-  if (!g) throw new Error(`no ${pos} build for hero ${file.id}`);
-  const vs = enemies?.length ? scoreVs(file, enemies) : null;
-  const names = (enemies ?? []).map((id) => file.heroes[String(id)] || `hero ${id}`);
-
+/** The guide's categories, in shop order. vs: the lineup scores for the founder variant, null for the standard one. */
+function guideCats(g: PositionGuide, vs: VsRow[] | null, names: string[]) {
   const cats: [string, string[]][] = [];
   if (g.start.length) cats.push(["#DOTA_Item_Build_Starting_Items", g.start]);
   let picks: string[] = [];
-  if (vs) {   // the best adds for this lineup (score above 0): items the core order and boots already hold aren't repeated
+  if (vs) {   // the best adds (score above 0) that these enemies raise; items the core order and boots hold aren't repeated
     const held = new Set([...g.core, ...(g.boots ? [g.boots] : [])]);
-    picks = vs.filter((r) => !held.has(r.key) && r.score > 0).slice(0, VS_TOP).map((r) => r.key);
+    picks = vs.filter((r) => !held.has(r.key) && r.score > r.base && r.score > 0).slice(0, VS_TOP).map((r) => r.key);
     if (picks.length) cats.push([`Vs ${names.join(", ")}`, picks]);
   }
   const early = g.early.concat(g.boots ? [g.boots] : []);
@@ -136,6 +131,42 @@ export function guideText(file: HeroBuildFile, pos: string, now: number, enemies
   }
   if (situational.length) cats.push([vs ? "Situational (best vs this lineup first)" : "Situational", situational]);
   cats.push([SITE, []]);   // an empty category: the site's name shows in the shop's guide panel
+  return { cats, picks, situational };
+}
+
+export interface Preview { count: number; item: string | null; dir: "up" | "down" | null }
+
+/** The free preview: what these enemies change in the founder guide. Every item in the Vs list counts (up), since
+ *  only the enemies put it there, plus items reordered within Situational compared with no enemies.
+ *  "item" is the moved one with the largest enemy effect that points the way it moved. */
+export function previewMoves(file: HeroBuildFile, pos: string, enemies: number[]): Preview {
+  const g = file.positions[pos];
+  const rows = scoreVs(file, enemies);
+  const before = guideCats(g, scoreVs(file, []), []);
+  const after = guideCats(g, rows, []);
+  const move = (item: string, up: boolean) => ({ item, dir: up ? "up" as const : "down" as const });
+  const reordered = (a: string[], b: string[]) => {   // same list, with and without enemies
+    const was = a.filter((k) => b.includes(k));
+    return b.filter((k) => a.includes(k)).flatMap((k, i) => (was[i] === k ? [] : [move(k, was.indexOf(k) > i)]));
+  };
+  const moves = [
+    ...after.picks.map((k) => move(k, true)),
+    ...reordered(before.situational, after.situational),
+  ];
+  const effect = new Map(rows.map((r) => [r.key, r.score - r.base]));
+  const by = (m: { item: string; dir: "up" | "down" }) => (effect.get(m.item) ?? 0) * (m.dir === "up" ? 1 : -1);
+  const big = moves.filter((m) => by(m) > 0).sort((a, b) => by(b) - by(a))[0];
+  return { count: moves.length, item: big?.item ?? null, dir: big?.dir ?? null };
+}
+
+/** The whole .build file. enemies: hero ids for the premium "vs this lineup" variant, else undefined. */
+export function guideText(file: HeroBuildFile, pos: string, now: number, enemies?: number[]): string {
+  const g = file.positions[pos];
+  if (!g) throw new Error(`no ${pos} build for hero ${file.id}`);
+  const vs = enemies?.length ? scoreVs(file, enemies) : null;
+  const names = (enemies ?? []).map((id) => file.heroes[String(id)] || `hero ${id}`);
+
+  const { cats } = guideCats(g, vs, names);
 
   const games = g.games.toLocaleString("en-GB");
   const overview = [

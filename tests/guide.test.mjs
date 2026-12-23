@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { guideUrl, guideFileName, guideFailMessage, guideRoles } = createRequire(import.meta.url)("../site/static/guide.js");
+const { guideUrl, guideFileName, guideFailMessage, guideRoles, guidePreviewText } = createRequire(import.meta.url)("../site/static/guide.js");
 
 test("guideUrl: standard build has no vs, the lineup build lists the enemies", () => {
   assert.equal(guideUrl(8, "1", []), "/api/build?hero=8&pos=1");
@@ -30,4 +30,14 @@ test("guideFailMessage: only a 2xx non-JSON/HTML body is saved as a .build", () 
   assert.ok(guideFailMessage(500, "text/plain"));
   assert.ok(guideFailMessage(200, "application/json; charset=utf-8"));
   assert.ok(guideFailMessage(200, "text/html"));
+});
+
+test("guidePreviewText: count and biggest item, the fits line for 0, nothing for junk", () => {
+  const name = () => "Black King Bar";
+  assert.equal(guidePreviewText({ count: 3, item: "black_king_bar", dir: "up" }, 5, name),
+    "Against these heroes, 3 items move in your guide. Biggest: Black King Bar, moves up.");
+  assert.equal(guidePreviewText({ count: 1, item: "black_king_bar", dir: "down" }, 1, name),
+    "Against this hero, 1 item moves in your guide. Biggest: Black King Bar, moves down.");
+  assert.equal(guidePreviewText({ count: 0, item: null, dir: null }, 5, name), "The standard guide already fits this lineup.");
+  for (const junk of [null, {}, { error: "bad vs" }, { count: -1 }, { count: 2 }]) assert.equal(guidePreviewText(junk, 5, name), null);
 });
