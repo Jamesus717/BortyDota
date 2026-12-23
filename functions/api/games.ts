@@ -1,13 +1,15 @@
 import patch from "../../config/patch_window.json";
 import { devMode } from "../_lib/dev";
 import devGames from "../_lib/dev_games.json";
-import { json, notConfigured, type Handler } from "../_lib/env";
+import { json, notConfigured, type Env, type Handler } from "../_lib/env";
+import { habit, type HabitData } from "../_lib/habit";
 import { pruneHistory, saveHistory } from "../_lib/history";
 import { COOKIE, getCookie, readSession } from "../_lib/session";
 import { fetchHistory, GAMES, StratzError, type Game, type History, type Source } from "../_lib/stratz";
 
 // GET /api/games → the signed-in player's recent ranked games, for the "your games" report on /me/.
-//   { plan, total, games, private, fetched_at, stale }
+//   { plan, total, games, private, fetched_at, stale, habit? }
+// habit (_lib/habit.ts) is worked out from all cached games. Free gets its summary numbers only, never game ids.
 // Premium gets every game. Free gets one (the newest with item buys): the rest never leaves the server.
 // Only ever the signed-in Steam ID: there is no way to ask about someone else.
 //
@@ -23,6 +25,7 @@ export const DAILY_CAP = 300;
 export const RETRY_SECONDS = 60;         // after a try (failed or still running), wait before the next one
 export const KEEP_SECONDS = 30 * 24 * 60 * 60;
 export const CACHE_VERSION = 1;          // bump when the cached shape or the query changes
+export const HABIT_WAIT_MS = 1500;       // /data/report.json slower than this: answer without the habit
 
 type Row = { data: string | null; fetched_at: number; tried_at: number };
 type Cached = History & { v: number; since: number };
@@ -71,6 +74,26 @@ export function gate(history: History, premium: boolean): { total: number; games
   return { total, games: teaser ? [teaser] : [] };
 }
 
+/** The repeat habit this plan may see. Any trouble with /data/report.json means no habit, never a failed report. */
+async function habitFor(env: Env, request: Request, games: Game[], premium: boolean) {
+  if (!env.ASSETS) return undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const load = env.ASSETS.fetch(new URL("/data/report.json", request.url).toString())
+      .then((res) => (res.ok ? (res.json() as Promise<HabitData>) : null));
+    const slow = new Promise<null>((done) => { timer = setTimeout(() => done(null), HABIT_WAIT_MS); });
+    const data = await Promise.race([load, slow]);
+    const found = data && habit(data, games);
+    if (!found) return undefined;
+    const { ids, ...summary } = found;
+    return premium ? found : summary;
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export const onRequestGet: Handler = async ({ request, env }) => {
   const bad = notConfigured(env);
   if (bad) return bad;
@@ -84,7 +107,8 @@ export const onRequestGet: Handler = async ({ request, env }) => {
     // Local premium tests (functions/_lib/dev.ts): the made-up fixture, through the same gate. No STRATZ, no cache.
     const fixture = devGames as History;
     const history = { ...fixture, games: fixture.games.slice(0, GAMES) };   // the real fetch returns at most 20
-    return json({ plan, ...gate(history, premium), private: history.private, fetched_at: Math.floor(Date.now() / 1000), stale: false });
+    return json({ plan, ...gate(history, premium), habit: await habitFor(env, request, history.games, premium),
+                  private: history.private, fetched_at: Math.floor(Date.now() / 1000), stale: false });
   }
   const src = source(env);
   if (!src) {
@@ -102,8 +126,9 @@ export const onRequestGet: Handler = async ({ request, env }) => {
     return json({ error: "unavailable" }, 503);
   }
   const cached = parse(row);
-  const answer = (c: History, fetchedAt: number, stale: boolean) =>
-    json({ plan, ...gate(c, premium), private: c.private, fetched_at: fetchedAt, stale });
+  const answer = async (c: History, fetchedAt: number, stale: boolean) =>
+    json({ plan, ...gate(c, premium), habit: await habitFor(env, request, c.games, premium),
+           private: c.private, fetched_at: fetchedAt, stale });
 
   if (cached && row) {
     const ttl = cached.private ? PRIVATE_SECONDS : FRESH_SECONDS;

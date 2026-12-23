@@ -706,6 +706,8 @@ img[tabindex="0"]:focus-visible { outline: 2px solid var(--gold); outline-offset
 .rg-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .rg-list li { display: flex; gap: 10px; align-items: flex-start; }
 .rg-list img { flex: none; border-radius: 5px; }
+.rg-habit { margin-bottom: 14px; }
+.rg-habit-line { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 8px; }
 .rg { margin-bottom: 12px; padding: 16px; border-radius: 14px; background: var(--slate); }
 .rg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .rg-head > img { border-radius: 6px; }
