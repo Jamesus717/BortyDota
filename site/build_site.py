@@ -1813,8 +1813,8 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             emit("matchups/", [("matchups", "Matchups", hb_block(
                 "matchups", f"{name}’s best and worst matchups",
                 "Which enemy heroes make this hero win more or less often. All positions together.", matchups))],
-                 f"{name} matchups {patch}: best and worst enemies | {NAME}",
-                 fit(f"{name}'s best and worst matchups, patch {patch}: win rate against {len(matchup_rows(h['id']))} enemy heroes.",
+                 f"{name} counters {patch}: best and worst matchups | {NAME}",
+                 fit(f"Who counters {name}? Best and worst matchups, patch {patch}: win rate against {len(matchup_rows(h['id']))} enemy heroes.",
                      "With the likely range."),
                  tabs=False)
         if pos == "all":
@@ -2249,7 +2249,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
             f"{LABEL[v].lower()}, from {overall['n']:,} buys. Its win rate is {overall['wr']:.1f}%, "
             f"and buyers already had a {overall['w0']:.0f}% chance when they bought it.")
     if solid:
-        h, s = max(solid, key=lambda p: p[1]["dw"])
+        h, s = max([p for p in solid if p[1]["n"] >= HOME_MIN_BUYS] or solid, key=lambda p: p[1]["dw"])
         lead += f" Best on <strong>{e(h['name'])}</strong> at <strong>{hb.dwp(s['dw'])}</strong>."
     if five:
         lead += f" Counted until it's sold or the game ends, it's {hb.dwp(end['dw'])}."
@@ -2288,10 +2288,10 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
 {premium()}"""
     new = card_facts_new(key)  # the headline's row, also for items under the core cost
     shown = new["row"] if new else overall
-    helped = [(s["dw"], h["name"]) for h, s in solid if verdict(s) == "helps"]
+    helped = [(s["n"] >= HOME_MIN_BUYS, s["dw"], h["name"]) for h, s in solid if verdict(s) == "helps"]  # 500+ buys first
     card = f"Report card {facts['grade']} ({facts['label'].lower()}). " if facts else ""
     desc = fit(f"{card}{it['name']} item stats: {hb.dwp(shown['dw'])} win chance added from {shown['n']:,} buys.",
-               f"Best on {max(helped)[1]}." if helped else "", f"Patch {S['scope']['patch']}, {S['scope']['rank']}.",
+               f"Best on {max(helped)[2]}." if helped else "", f"Patch {S['scope']['patch']}, {S['scope']['rank']}.",
                "Timing and heroes.")
     if when:  # after the head (title + data sentence), before the report card
         cut = body.find("</section>")
