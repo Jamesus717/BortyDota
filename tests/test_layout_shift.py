@@ -1,0 +1,35 @@
+"""Guards against pages jumping while they load (browser CLS itself is not measured in CI)."""
+
+import re
+
+import pytest
+
+import build_site as bs
+
+
+@pytest.fixture
+def out(tmp_path, monkeypatch):
+    monkeypatch.setattr(bs, "OUT", tmp_path)
+    return tmp_path
+
+
+def test_every_image_has_a_size_and_late_changes_happen_while_parsing(out):
+    heroes = [h for h in bs.S["heroes"] if bs.S["by_hero"].get(h["id"])][:2]
+    bs.build_hero(heroes[0], {}, heroes)
+    bs.build_items()
+    bs.build_search(heroes)
+    pages = {f: f.read_text(encoding="utf-8") for f in out.rglob("*.html")}
+    images = [tag for page in pages.values() for tag in re.findall(r"<img\b[^>]*>", page)]
+    assert images and not [t for t in images if " width=" not in t or " height=" not in t]
+    for page in pages.values():
+        assert page.count("data-wide-open>") == page.count(bs.OPEN_WIDE)
+        assert len(re.findall(r'rel="preload" href="/assets/fonts/', page)) == 3
+    assert bs.SEARCH_BOOT in pages[out / "search" / "index.html"]
+
+
+def test_web_fonts_have_fallbacks_of_the_same_shape():
+    css = (bs.SITE / "static" / "site.css").read_text(encoding="utf-8")
+    for fam in ("Plex Arial", "Plex Roboto", "Unbounded Arial", "Unbounded Roboto"):
+        assert re.search(rf'@font-face {{ font-family: "{fam}";[^}}]*size-adjust', css)
+        assert css.count(f'"{fam}"') > 1, f"{fam} is declared but not used"
+    assert all("font-display: optional" in f for f in re.findall(r'@font-face { font-family: "IBM Plex Sans"[^}]*}', css))
