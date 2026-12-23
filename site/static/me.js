@@ -106,6 +106,7 @@
       $("[data-me-cancel]").hidden = !membership || membership.cancelling;
       note("That didn't go through. Check what your membership says below, then try again in a minute.");
       await loadMembership();   // show what Stripe really has now
+      $(membership && membership.cancelling ? "[data-me-resume]" : "[data-me-cancel]").focus();
     }
   }
 

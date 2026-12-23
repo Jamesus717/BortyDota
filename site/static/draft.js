@@ -85,7 +85,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   // Only ask /api/me when the wpa_hint cookie says a session exists. Always fresh (not the 5-minute nav cache),
   // so a founder who just paid gets unlimited counter builds straight away.
   const signedIn = /(?:^|;\s*)wpa_hint=1/.test(document.cookie);
-  const planCheck = !signedIn ? Promise.resolve() : fetch("/api/me", { credentials: "same-origin" })
+  const planCheck = !signedIn ? Promise.resolve() : fetch("/api/me", { credentials: "same-origin", signal: AbortSignal.timeout(8000) })   // Go waits for this
     .then(r => r.json()).then(d => { premium = !!(d && d.signedIn && d.user && d.user.plan === "premium"); })
     .catch(() => { /* stay on the free limit */ });
 
