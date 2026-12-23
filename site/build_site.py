@@ -2223,7 +2223,7 @@ def state_switch() -> str:
     return f"""<div data-states="/items/states.json" data-for="items-table" hidden>
 <div class="view-toggle" role="group" aria-label="Game state when the item was bought">{buttons}</div>
 <p class="faint view-note">Behind, Even and Ahead: the buyer's team was over 3,000 net worth behind, within 3,000, or over 3,000 ahead
-when the item was bought. A pattern in past games, not proof.</p>
+when the item was bought. A pattern in past games, not proof. Items with overlapping likely ranges are too close to call, so don't read much into one place up or down.</p>
 <p class="faint" role="status"></p></div>"""
 
 
