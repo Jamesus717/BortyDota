@@ -51,3 +51,19 @@ test("a shared link opens its state without a new entry; a bad value means all g
   assert.equal(bad.entries.length, 1);
   assert.equal(bad.location.search, "");
 });
+
+// The signed-in header link's spoken name, run from site.js on a fake link.
+const linkCode = src.slice(src.indexOf('const span = document.createElement("span");\n  span.textContent = user.display_name'),
+  src.indexOf("/* Home: numbers count up")).split("})();")[0];
+
+function ariaLabel(user) {
+  let label;
+  const link = { replaceChildren() {}, append() {}, classList: { add() {} }, setAttribute: (_a, v) => { label = v; } };
+  new Function("document", "link", "user", linkCode)({ createElement: () => ({}) }, link, user);
+  return label;
+}
+
+test("a founder with no name gets 'Your profile' once", () => {
+  assert.equal(ariaLabel({ plan: "premium" }), "Your profile Founder");
+  assert.equal(ariaLabel({ plan: "premium", display_name: "Sam" }), "Your profile: Sam Founder");
+});

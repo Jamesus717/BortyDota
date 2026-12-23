@@ -604,7 +604,8 @@ function tagFounderLinks(user) {
     link.append(" ", tag);   // the space keeps the visible text inside the aria-label (axe)
   }
   link.classList.add("signed-in");
-  link.setAttribute("aria-label", `Your profile: ${span.textContent}${user.plan === "premium" ? " Founder" : ""}`);
+  const label = user.display_name ? `Your profile: ${span.textContent}` : span.textContent;
+  link.setAttribute("aria-label", `${label}${user.plan === "premium" ? " Founder" : ""}`);
 })();
 
 /* Home: numbers count up once on load. The real number is in the HTML, so no JS or reduced motion shows it as is. */
