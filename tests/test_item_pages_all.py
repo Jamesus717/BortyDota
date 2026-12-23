@@ -12,7 +12,7 @@ def test_every_export_item_has_a_page_search_entry_and_sitemap_entry(tmp_path, m
     bs.main()
     keys = [r["key"] for r in bs.HB.index["items"] if (r.get("buys") or 0) >= bs.MIN and r.get("dw5") is not None
             and r.get("wr") is not None and bs.HB.item_file(r["key"])]
-    found = {u for _, u, _ in json.loads((tmp_path / "assets" / "search-index.json").read_text(encoding="utf-8"))}
+    found = {u for _, u, *_ in json.loads((tmp_path / "assets" / "search-index.json").read_text(encoding="utf-8"))}
     sitemap = (tmp_path / "sitemap.xml").read_text(encoding="utf-8")
     listed = (tmp_path / "items" / "index.html").read_text(encoding="utf-8")
     for url in map(bs.item_url, keys):

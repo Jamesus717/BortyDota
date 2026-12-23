@@ -74,6 +74,27 @@ function heroRow(hero) {
   return [img, hero.name];
 }
 
+/* search ranking: one order for the header, home, hero and /search/ boxes (tests/search.test.mjs runs this block) */
+const searchNorm = text => text.toLowerCase().replace(/[\s\-'’]/g, "");
+// 0 exact name, 1 exact alias, 2 name starts with, 3 initials, 4 substring, -1 no match.
+function searchRank(name, aliases, q) {
+  const n = searchNorm(name);
+  if (n === q) return 0;
+  if (aliases.some(a => searchNorm(a) === q)) return 1;
+  if (n.startsWith(q)) return 2;
+  const words = name.split(/[\s-]+/);
+  const main = words.filter(w => !/^(the|of|and|&)$/i.test(w));
+  if ([words, main].some(list => list.length > 1 && list.map(w => searchNorm(w)[0]).join("") === q)) return 3;
+  return n.includes(q) ? 4 : -1;
+}
+function searchMatches(options, text) {
+  const q = searchNorm(text);
+  if (!q) return [];
+  return options.map(o => [searchRank(o.name, o.aliases || [], q), o]).filter(([rank]) => rank >= 0)
+    .sort((a, b) => a[0] - b[0]).map(([, o]) => o);
+}
+/* end search ranking */
+
 /* Filter chips, name search and sort for a table the build marked data-tools. */
 function tableTools(tools) {
   const body = document.getElementById(tools.dataset.tools).querySelector("tbody");
@@ -116,9 +137,9 @@ function tableTools(tools) {
 
 document.querySelectorAll("[data-hero-search]").forEach(box => {
   const heroes = JSON.parse(document.getElementById("hero-index").textContent)
-    .map(([name, slug, img]) => ({ name, slug, img }));
+    .map(([name, slug, img, aliases]) => ({ name, slug, img, aliases }));
   combo(box.querySelector("input"), box.querySelector("ul"), {
-    options: text => heroes.filter(h => h.name.toLowerCase().includes(text)),
+    options: text => searchMatches(heroes, text),
     draw: heroRow,
     choose: hero => { location.href = `/heroes/${hero.slug}/`; },
     empty: "No hero by that name",
@@ -132,7 +153,7 @@ document.querySelectorAll("[data-site-search]").forEach(form => {
   function load() {
     loading = loading || fetch("/assets/search-index.json", FRESH).then(r => r.json())
       .then(rows => {
-        index = rows.map(([name, url, kind]) => ({ name, url, kind }));
+        index = rows.map(([name, url, kind, aliases]) => ({ name, url, kind, aliases }));
         // Typed before the index arrived: redraw the list for what is in the box now.
         if (document.activeElement === input && input.value.trim()) input.dispatchEvent(new Event("input"));
       })
@@ -141,7 +162,7 @@ document.querySelectorAll("[data-site-search]").forEach(form => {
   }
   input.addEventListener("focus", load);
   combo(input, list, {
-    options: text => index.filter(o => o.name.toLowerCase().includes(text)),
+    options: text => searchMatches(index, text),
     draw: o => { const k = document.createElement("small"); k.textContent = o.kind; return [o.name, " ", k]; },
     choose: o => { location.href = o.url; },
     empty: "No hero or item by that name",
@@ -152,9 +173,15 @@ document.querySelectorAll("[data-site-search]").forEach(form => {
   const page = document.querySelector("[data-search-page]");
   if (q && page) {
     input.value = q;
-    const term = q.trim().toLowerCase();
+    document.getElementById("search-pre")?.remove();  // the plain filter used until this script ran
     let n = 0;
-    page.querySelectorAll("li").forEach(li => { const hit = li.dataset.name.includes(term); li.hidden = !hit; n += hit; });
+    page.querySelectorAll("ul").forEach(ul => {
+      const rows = [...ul.children].map(li => ({ li, name: li.textContent, aliases: li.dataset.alias.split(" ") }));
+      const hits = searchMatches(rows, q);
+      rows.forEach(r => { r.li.hidden = !hits.includes(r); });
+      ul.append(...hits.map(r => r.li));
+      n += hits.length;
+    });
     document.getElementById("search-note").textContent = `${n} match${n === 1 ? "" : "es"} for "${q}"`;
   }
 });
