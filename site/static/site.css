@@ -696,7 +696,7 @@ img[tabindex="0"]:focus-visible { outline: 2px solid var(--gold); outline-offset
 
 /* /me/: the "your games" report (report.js) */
 .report [hidden] { display: none; }
-.report.rg-loading { min-height: 100vh; }
+.report.rg-loading, .me-panel[data-me-state="loading"] { min-height: 100vh; }   /* keeps the footer below the fold */
 .report [data-report-status] { max-width: 68ch; margin: 0 0 14px; }
 .rg-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
 .rg-tile { padding: 14px 16px; border-radius: 12px; border: 1px solid var(--gold-dim); background: var(--slate); }
