@@ -196,9 +196,6 @@ main section.ans-wrap { padding: 14px 0 22px; border-top: 0; }
 @keyframes rg-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes tl-in { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translateX(-50%); } }
 @keyframes open-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) {
-  .hbnav-wrap .hbnav-list > li > a::after, .xp > summary::before { transition: none; }
-}
 
 /* ---- New hero (Bex & Bogg): Start / Core / Late rows of wrapping cards, answer bar on top ---- */
 .nh-ans { margin: 6px 0 18px; }

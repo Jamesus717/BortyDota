@@ -176,7 +176,11 @@ footer .wrap { display: grid; gap: 6px; }
   .timing { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bar { min-width: 90px; }
 }
-@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+/* Reduced motion, every file and both pseudo-elements: nothing runs longer than 0.01s, and reveals land on their end state. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-delay: 0s !important;
+    animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
+}
 
 /* home draft call-to-action */
 .cta { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 20px 22px; border-radius: 12px; text-decoration: none; color: var(--haze); border: 1px solid var(--line); background: var(--slate); }
@@ -259,7 +263,7 @@ tr.thin .dw { color: var(--haze); }
 .rec .conf { margin-top: 1px; }
 .out > .muted { padding: 14px 16px; border: 1px dashed var(--fog); border-radius: 10px; }
 footer a { color: var(--haze); }
-@media (prefers-reduced-motion: reduce) { .tile { transition: none; } .tile:hover { outline: 1px solid var(--gold-dim); } }
+@media (prefers-reduced-motion: reduce) { .tile:hover { outline: 1px solid var(--gold-dim); } }
 @media (max-width: 640px) {
   main section { padding: 32px 0; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
