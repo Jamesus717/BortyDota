@@ -38,7 +38,8 @@ function splitRows(scored) {
 }
 
 function signedTenths(v) {
-  return (v >= 0 ? "+" : "−") + Math.abs(v / 10).toFixed(1) + "%";
+  const s = Math.abs(v / 10).toFixed(1);
+  return (+s === 0 ? "" : v > 0 ? "+" : "−") + s + "%"; // zero has no sign, like signedNum in site.js
 }
 
 /** The hero's most played role in D.roles, or null. */

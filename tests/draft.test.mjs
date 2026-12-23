@@ -49,7 +49,7 @@ test("splitRows separates solid from early signs", () => {
 test("signedTenths shows one decimal and a true minus", () => {
   assert.equal(signedTenths(15), "+1.5%");
   assert.equal(signedTenths(-4), "−0.4%");
-  assert.equal(signedTenths(0), "+0.0%");
+  assert.equal(signedTenths(0), "0.0%");
 });
 
 test("parsePicks drops unknown, duplicate and own-hero enemies and caps at 5", () => {
