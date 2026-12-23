@@ -1661,7 +1661,7 @@ def buy_against_body(h: dict) -> str:
 
     found = (f'<div class="mpeek">{col("Did better than usual", better, "helps")}{col("Did worse than usual", worse, "hurts")}</div>'
              if better or worse else f"<p>No item has done clearly better or worse than usual against {name} yet.</p>")
-    return f'{found}<p class="more"><a class="btn line" href="/draft/?vs={h["slug"]}">Counter build against {name}</a></p>'
+    return f'{found}<p><a class="btn line" href="/draft/?vs={h["slug"]}">Counter build against {name}</a></p>'
 
 
 def matchups_section(h: dict) -> str:
@@ -1916,9 +1916,11 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                     "buy-against", f"What to buy against {name}",
                     f"Items that did better or worse than usual against {name}, in points of win chance added. "
                     "All buyers together: a pattern in past games, not proof.", buys)))
-            what = "and items to buy" if buys and any(buy_against(h["id"])) else "win rate"
+            n_enemies = len(matchup_rows(h["id"]))
+            what = (f"win rate against {n_enemies} enemy heroes, and items to buy against {name}" if buys and any(buy_against(h["id"]))
+                    else f"win rate against {n_enemies} enemy heroes")
             emit("matchups/", blocks, f"{name} counters {patch}: best and worst matchups | {NAME}",
-                 fit(f"Who counters {name}? Best and worst matchups, patch {patch}: {what} against {len(matchup_rows(h['id']))} enemy heroes.",
+                 fit(f"Who counters {name}? Best and worst matchups, patch {patch}: {what}.",
                      "With the likely range."),
                  tabs=False)
         if pos == "all":
