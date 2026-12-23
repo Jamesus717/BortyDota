@@ -123,10 +123,10 @@ function tableTools(tools) {
   if (text) tools.after(none);
 
   function apply() {
-    const term = text ? text.value.trim().toLowerCase() : "";
+    const term = text ? searchNorm(text.value) : "";
     let seen = 0;
     rows.forEach(row => {
-      const show = (verdict === "all" || row.dataset.v === verdict) && row.dataset.name.includes(term);
+      const show = (verdict === "all" || row.dataset.v === verdict) && (!term || searchRank(row.dataset.name, (row.dataset.alias || "").split(" "), term) >= 0);
       row.hidden = !show;
       seen += show;
     });

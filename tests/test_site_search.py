@@ -89,3 +89,10 @@ def test_consumables_are_searchable_only_when_they_have_a_page(tmp_path, monkeyp
     monkeypatch.setattr(bs, "home_pages", lambda: pages | {"tpscroll", "ward_observer"})
     rows = {r[0]: r for r in bs.search_index(heroes)}
     assert rows["Town Portal Scroll"][3] == ["tp"] and rows["Observer Ward"][3] == ["obs"]
+
+
+def test_table_rows_carry_the_same_nicknames_as_search():
+    stats = {"dw": 1.0, "wr": 50.0, "n": 100}
+    assert 'data-alias="bkb"' in bs.row_attrs("Black King Bar", stats, "helps")
+    assert 'data-alias="am"' in bs.row_attrs("Anti-Mage", stats, "helps")
+    assert "data-alias" not in bs.row_attrs("No Such Item", stats, "helps")

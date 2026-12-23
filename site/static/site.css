@@ -893,6 +893,8 @@ main section.lead { padding: clamp(20px, 3vw, 34px) 0 clamp(28px, 4vw, 44px); }
 .home-search li { padding: 9px 10px; border-radius: 7px; cursor: pointer; color: var(--bone); }
 .home-search li[aria-selected="true"], .home-search li:hover { background: var(--slate-2); }
 .home-search li.none { color: var(--haze); cursor: default; }
+/* "Nothing found" has its own Clear search button: hide the browser's x then. visibility keeps its space, so nothing moves. */
+section:has(#search-note button) #page-q::-webkit-search-cancel-button { visibility: hidden; }
 .home-search small { color: var(--haze); margin-left: 6px; }
 .lead-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 16px; }
 .btn.steam { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; text-align: left; line-height: 1.25; }

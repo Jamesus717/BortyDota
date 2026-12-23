@@ -201,9 +201,17 @@ def item_url(key: str) -> str:
     return f"/items/{key.replace('_', '-')}/"
 
 
+@functools.lru_cache
+def row_aliases(site: Path) -> dict[str, list[str]]:
+    """The nickname list, read once for the table rows. search_aliases() is what checks it."""
+    return json.loads((site / "search_aliases.json").read_text(encoding="utf-8"))
+
+
 def row_attrs(name: str, s: dict, v: str) -> str:
+    aliases = row_aliases(SITE).get(name)
+    nick = f' data-alias="{e(" ".join(aliases))}"' if aliases else ""
     return (f'class="{v}" data-v="{v}" data-name="{e(name.lower())}" data-dw="{s["dw"]}" '
-            f'data-wr="{s["wr"]}" data-n="{s["n"]}"')
+            f'data-wr="{s["wr"]}" data-n="{s["n"]}"{nick}')
 
 
 def edge(v: float) -> str:
