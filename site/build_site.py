@@ -3406,6 +3406,12 @@ def build_embeds(heroes: list[dict]) -> int:
     return count
 
 
+def cancel_how() -> str:
+    """What the /me/ button really does: functions/api/subscription.ts sets cancel_at_period_end."""
+    return (f'To cancel, press Cancel membership on <a href="{ME_PATH}">your profile</a>: no more payments are taken, '
+            "and you keep founder features until the end of the month you've paid for.")
+
+
 def build_premium() -> None:
     p = cfg["premium"]
     free = int(p.get("free_draft_uses_per_day", 3))
@@ -3439,6 +3445,7 @@ def build_premium() -> None:
 </tbody></table></div>
 <div class="premium gap"><div><h2>What about Premium?</h2><p>Premium comes later at {e(p['price'])}. Some things that are free today, like item timings and counter picks, may move into it. Founders keep them.</p></div>
 {f'<a class="btn primary" href="{FOUNDERS_PATH}">{e(founder_label())}</a>' if on else '<button class="btn" type="button" disabled>Coming soon</button>'}</div>
+{f'<p class="faint">{cancel_how()}</p>' if on else ''}
 </div></div></div></section>"""
     page("/premium/", f"{'Free vs Founder' if on else 'Premium'}: what you get | {NAME}",
          f"What's free on {NAME} and what founders get: unlimited counter builds and your full games report. {price_line()}.", body, active="premium",
@@ -3548,7 +3555,7 @@ def build_go_premium() -> None:
         manage = f' Already a founder? <a href="{e(f["manage"])}" rel="noopener">Manage or cancel your plan</a>.' if f["manage"] else ""
     body = go_premium.body(live=go_premium.live_features(SITE / "static"), cta=founder_cta("go-premium"), price_line=price_line(),
                            me_path=ME_PATH, draft_path="/draft/", founders_path=FOUNDERS_PATH,
-                           free_drafts=int(cfg["premium"].get("free_draft_uses_per_day", 3)), manage=manage)
+                           free_drafts=int(cfg["premium"].get("free_draft_uses_per_day", 3)), manage=f"{manage} {cancel_how()}")
     page(go_premium.PATH, f"Go premium: your games graded | {NAME}",
          f"What {NAME} founders get: a grade for every game, a hero pool coach and builds inside Dota 2. {price_line()}.",
          body + panel, active="premium", extra_head=go_premium.CSS + (PAY_SCRIPT if panel else ""), body_class="pg-wide")
