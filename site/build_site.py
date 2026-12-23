@@ -2795,6 +2795,8 @@ def build_draft() -> None:
     for key, item in d["items"].items():
         item[0] = hb.level_name(key, item[0])
     (OUT / "data" / "draft.json").write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
+    # slug -> name, so functions/_middleware.ts can name a shared lineup without reading all of draft.json
+    (OUT / "data" / "draft-heroes.json").write_text(json.dumps({h[2]: h[1] for h in d["heroes"]}), encoding="utf-8")
     if HB and not HB.mock:   # per-role item numbers for the role picker; without them the page falls back to all-role numbers
         (OUT / "data" / "draft-roles.json").write_text(
             json.dumps(draft_roles.draft_roles(d, HB.hero), separators=(",", ":")), encoding="utf-8")
@@ -2815,7 +2817,7 @@ adjusted for each enemy, from {d['totals']['buys']:,} core-item buys in {d['tota
 <div class="pick"><h3>Enemy heroes <span class="faint" id="ecount">0 of 5</span></h3><div id="enemies" class="chips"></div>
 <div class="search" id="enemy-box"><label class="faint" for="q-enemy">Add an enemy</label>
 <input id="q-enemy" type="search" placeholder="Like Phantom Assassin" autocomplete="off"><ul id="r-enemy"></ul></div></div>
-<div class="go-row"><button id="go" class="btn primary" type="button" disabled>Recommend items</button><button id="clear" class="btn line" type="button" hidden>Clear</button><span class="faint" id="quota"></span></div>
+<div class="go-row"><button id="go" class="btn primary" type="button" disabled>Recommend items</button><button id="clear" class="btn line" type="button" hidden>Clear</button><button id="share" class="btn line" type="button" hidden>Copy link</button><span class="faint" id="shared" role="status"></span><span class="faint" id="quota"></span></div>
 </div>{draft_example(d)}</div>
 <div id="out" class="out" aria-live="polite"></div>
 <div id="limit" class="premium" hidden><div><h2>That's today's free counter builds</h2>

@@ -162,7 +162,8 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     enemies.forEach((h, i) => en.append(chip(h, () => { enemies.splice(i, 1); changed(); })));
     $("#enemy-box").hidden = enemies.length >= 5;
     $("#ecount").textContent = `${enemies.length} of 5`;
-    $("#clear").hidden = !mine && !enemies.length;
+    $("#clear").hidden = $("#share").hidden = !mine && !enemies.length;
+    $("#shared").textContent = "";
     go.disabled = !mine || !pos;
     drawRoles();
     sync();
@@ -186,6 +187,11 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   picker("#q-mine", "#r-mine", h => { mine = h; }, () => enemies.map(h => h.id));
   picker("#q-enemy", "#r-enemy", h => { enemies.push(h); }, () => [...(mine ? [mine.id] : []), ...enemies.map(h => h.id)]);
   $("#clear").addEventListener("click", () => { mine = null; enemies = []; pos = null; posManual = false; changed(); $("#q-mine").focus(); });
+
+  $("#share").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(location.href); $("#shared").textContent = "Copied"; }
+    catch { $("#shared").textContent = "Copy the link from the address bar"; }
+  });
 
   function confidence(n) {
     return n >= 300 ? ["solid", "Plenty of games"] : n >= SOLID_BUYS ? ["fair", "Fair sample"] : ["early", "Early sign"];
