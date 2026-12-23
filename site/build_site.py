@@ -1589,6 +1589,31 @@ def matchup_table(rows: list[dict], scale: float) -> str:
             + "".join(body) + "</tbody></table></div>")
 
 
+def matchup_card_rows(rows: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Worst and best 3 for the share card: only clear rows among those the page's tables show.
+    Both empty unless each side has one, so the page keeps the site card."""
+    good, bad = matchup_peek(rows, MATCHUP_ROWS)
+    good = [r for r in good if r["v"] == "helps"][:PEEK_ROWS]
+    bad = [r for r in bad if r["v"] == "hurts"][:PEEK_ROWS]
+    return (bad, good) if good and bad else ([], [])
+
+
+def matchups_share_image(h: dict) -> tuple[str, str]:
+    """Draw the matchups card next to its page; returns (URL, alt text), or ("", "") without clear rows or Pillow."""
+    worst, best = matchup_card_rows(matchup_rows(h["id"]))
+    if not worst or not SHARE_IMAGES or not share_card.available(FONTS):
+        return "", ""
+    url = f"/heroes/{h['slug']}/matchups/share-card.png"
+    facts = {"name": h["name"], "worst": [(r["enemy"]["name"], r["edge"]) for r in worst],
+             "best": [(r["enemy"]["name"], r["edge"]) for r in best]}
+    scope = f"Patch {HB.meta['patch']} · {HB.meta['rank_floor']}"
+    share_card.cached("matchups", facts, scope, NAME, FONTS, OUT / url.lstrip("/"), CARD_CACHE)
+
+    def words(picks: list) -> str:
+        return ", ".join(f"{n} {hb.dwp(v)}" for n, v in picks)
+    return url, f"{h['name']} matchups. Worst against {words(facts['worst'])}. Best against {words(facts['best'])}."
+
+
 def matchups_body(h: dict) -> str:
     """Best and worst enemy heroes for this hero (no section wrapper). Empty if the matchup file isn't built."""
     if not MATCHUPS:
@@ -1887,7 +1912,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
         sample = f"patch {patch}, from {build.get('games') or 0:,} ranked games."
 
         def emit(sub: str, blocks: list[tuple[str, str, str]], title: str, desc: str, extra: str = "",
-                 tabs: bool = True) -> None:
+                 tabs: bool = True, image: str = "", image_alt: str = "") -> None:
             """blocks: (anchor id, nav title, html). The overview (sub == "") opens with the quick guide."""
             cp = card.render_parts(HB, h["id"], pos, sub if tabs else None, updated, item_pages_built,
                                    title=card.SUB_TITLE.get(sub)) if card else {}
@@ -1914,7 +1939,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             if sub:
                 trail.append((next(lb for sb, lb, _ in HERO_SUBS if sb == sub), path))
             page(path, title, desc, body, active="heroes",
-                 extra_head=hb_head() + GUIDE_CSS + crumbs_ld(*trail), scope=hb_scope())
+                 extra_head=hb_head() + GUIDE_CSS + crumbs_ld(*trail), image=image, image_alt=image_alt, scope=hb_scope())
             written.append(path)
 
         # Build (overview): the quick guide (in emit), then the rest behind clear section names
@@ -1972,8 +1997,9 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             if buys and any(buy_against(h["id"])):
                 long = len(f"{lead}, and items to buy against {name}. {tail}") > 160  # a long name is said once, not twice
                 lead += f", and items to buy against {'them' if long else name}"
+            image, image_alt = matchups_share_image(h)
             emit("matchups/", blocks, f"{name} counters {patch}: best and worst matchups | {NAME}",
-                 fit(f"{lead}.", tail), tabs=False)
+                 fit(f"{lead}.", tail), tabs=False, image=image, image_alt=image_alt)
         if pos == "all":
             all_base, all_hrefs, all_items_anchor = base, dict(hrefs), has_items_anchor
     if card and all_base:
