@@ -42,7 +42,9 @@ describe("routes", () => {
     const r = await call(login, new Request("https://bortybranch.dotawpa.pages.dev/auth/steam/login"), envWith());
     const to = new URL(r.headers.get("location")!);
     expect(to.host).toBe("steamcommunity.com");
-    expect(to.searchParams.get("openid.return_to")).toBe("https://bortybranch.dotawpa.pages.dev/auth/steam/callback");
+    const back = new URL(to.searchParams.get("openid.return_to")!);
+    expect(back.origin + back.pathname).toBe("https://bortybranch.dotawpa.pages.dev/auth/steam/callback");
+    expect(r.headers.get("set-cookie")).toContain(`wpa_state=${back.searchParams.get("state")}; Path=/auth/steam; HttpOnly`);
   });
   it("a bad callback goes back to /me/ with an error and no cookie", async () => {
     const r = await call(callback, new Request("https://x.test/auth/steam/callback?openid.mode=cancel"), envWith());
@@ -71,6 +73,50 @@ describe("routes", () => {
     const set: string[] = (r.headers as unknown as { getSetCookie(): string[] }).getSetCookie();
     expect(set.some((c) => c.startsWith("wpa_session=;") && c.includes("Max-Age=0"))).toBe(true);
     expect(set.some((c) => c.startsWith("wpa_hint=;") && c.includes("Max-Age=0"))).toBe(true);
+  });
+});
+
+describe("Steam sign-in is tied to the browser that started it", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  /** Log in, then come back from Steam with this Cookie header. */
+  async function roundTrip(cookieFor: (state: string) => string, loginCookie = "") {
+    const start = await call(login, new Request("https://x.test/auth/steam/login", { headers: { cookie: loginCookie } }), envWith());
+    const returnTo = new URL(start.headers.get("location")!).searchParams.get("openid.return_to")!;
+    const state = new URL(returnTo).searchParams.get("state")!;
+    const asked: URLSearchParams[] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (init?.method !== "POST") return Response.json({ response: { players: [] } });
+      asked.push(new URLSearchParams(String(init.body)));
+      return new Response("is_valid:true\n");
+    });
+    const id = `https://steamcommunity.com/openid/id/${ID}`;
+    const back = new URL(returnTo);
+    for (const [k, v] of Object.entries({
+      mode: "id_res", op_endpoint: "https://steamcommunity.com/openid/login", claimed_id: id, identity: id, return_to: returnTo,
+      response_nonce: new Date().toISOString().slice(0, 19) + "Zabc", signed: "op_endpoint,claimed_id,identity,return_to,response_nonce", sig: "s",
+    })) back.searchParams.set(`openid.${k}`, v);
+    const r = await call(callback, new Request(back, { headers: { cookie: cookieFor(state) } }), envWith());
+    return { to: r.headers.get("location"), set: r.headers.get("set-cookie") ?? "", state, asked };
+  }
+  it("signs in with the matching cookie, clears it, and doesn't send our state to Steam", async () => {
+    const { to, set, asked } = await roundTrip((s) => `a=1; wpa_state=${s}`);
+    expect(to).toBe("/me/");
+    expect(set).toContain("wpa_session=");
+    expect(set).toContain("wpa_state=; ");
+    expect(asked).toHaveLength(1);
+    expect(asked[0].has("state")).toBe(false);
+  });
+  it("refuses a callback link from someone else's sign-in, without asking Steam", async () => {
+    for (const cookie of ["", "wpa_state=", `wpa_state=${crypto.randomUUID()}`]) {
+      const { to, set, asked } = await roundTrip(() => cookie);
+      expect(to).toBe("/me/?error=steam");
+      expect(set).not.toContain("wpa_session=");
+      expect(asked).toHaveLength(0);
+    }
+  });
+  it("a second sign-in tab keeps the first one's state", async () => {
+    const mine = crypto.randomUUID();
+    expect((await roundTrip((s) => `wpa_state=${s}`, `wpa_state=${mine}`)).state).toBe(mine);
   });
 });
 

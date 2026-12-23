@@ -49,7 +49,7 @@ export async function verifySteamCallback(
   const steamId = steamIdFromParams(params);
   if (!steamId || params.get("openid.identity") !== params.get("openid.claimed_id")) return null;
 
-  const body = new URLSearchParams(params);
+  const body = new URLSearchParams([...params].filter(([k]) => k.startsWith("openid.")));   // Steam's fields only, not our state
   body.set("openid.mode", "check_authentication");
   const res = await fetchFn(STEAM_OPENID, {
     method: "POST",

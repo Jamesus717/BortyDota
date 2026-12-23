@@ -35,6 +35,7 @@ Steam sign-in lives on the same domain as the static site. Code came from the ol
 
 ## Security choices
 - OpenID `return_to` must exactly match our callback (origin and path), and the fields we use must be signed by Steam.
+- A sign-in only finishes in the browser that started it: `/auth/steam/login` puts a random value in the `wpa_state` cookie (30 minutes) and in `return_to`, and the callback compares them. No match: `/me/?error=steam`, and trying again works.
 - Nonces older than 5 minutes are refused (replay guard).
 - Session cookie: `steamId.expiry.HMAC-SHA256`, HttpOnly, Secure, SameSite=Lax, 30 days. `SESSION_SECRET` must be 32+ characters or every route returns 500.
 - `wpa_hint=1` is a readable cookie with nothing in it. It only tells static pages that `/api/me` is worth calling.
