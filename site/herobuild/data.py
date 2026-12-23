@@ -40,6 +40,11 @@ def stats_dir() -> Path | None:
     return None
 
 
+def level_name(key: str, name: str) -> str:
+    """All five Dagon levels share one name; lists need to tell them apart."""
+    return f"Dagon {key.partition('_')[2] or 1}" if key == "dagon" or key.startswith("dagon_") else name
+
+
 class Stats:
     """One loaded stats folder: meta, constants, index, and hero/item files on demand."""
 
@@ -51,6 +56,8 @@ class Stats:
         for h in (self.const.get("heroes") or {}).values():
             if h.get("slug"):
                 h["slug"] = h["slug"].replace("_", "-")
+        for key, it in (self.const.get("items") or {}).items():
+            it["name"] = level_name(key, it.get("name"))
         self.index = self._read("index.json")
         self._heroes: dict[str, dict] = {}
         self._item_heroes: dict | None = None
@@ -167,8 +174,9 @@ def dw_edge(v: float) -> str:
 
 
 def dw_range(lo: float, hi: float) -> str:
-    """"+0.9% to +2.5%"."""
-    return f"{dw_edge(lo)} to {dw_edge(hi)}"
+    """"+0.9% to +2.5%". Ends that would print the same at one decimal get two, so it never looks zero-width."""
+    a, b = dw_edge(lo), dw_edge(hi)
+    return f"{signed(lo, 2)}% to {signed(hi, 2)}%" if a == b else f"{a} to {b}"
 
 
 def good_window(item: dict) -> dict:
@@ -194,7 +202,7 @@ def dw_chip(row: dict, val: str = "dw5", lo: str = "lo", hi: str = "hi", big: bo
     v = verdict(row, val, lo, hi)
     cls = "dwchip" + (" big" if big else "")
     title = VERDICT_LABEL[v]  # short: hundreds of chips per page; the key under the tabs explains ΔW once
-    if row.get(lo) is not None and row.get(hi) is not None:
+    if v != "thin" and row.get(lo) is not None and row.get(hi) is not None:
         title += f", likely {dw_range(row[lo], row[hi])}"
     return (f'<span class="{cls} v-{v}" title="{e(title)}"><span class="vm vm-{v}" aria-hidden="true">{VERDICT_MARK[v]}</span>'
             f'<b class="num">{dwp(row.get(val))}</b><span class="sr">{e(VERDICT_LABEL[v])}</span></span>')

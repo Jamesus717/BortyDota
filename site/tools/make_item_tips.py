@@ -53,6 +53,8 @@ def main(src: str) -> None:
             continue
         base = (c.get("img") or it.get("img") or key).split("/")[-1].split("?")[0].removesuffix(".png") or key
         out[base] = tip(it)
+        if key == "dagon" or key.startswith("dagon_"):  # same "Dagon N" as the pages
+            out[base]["n"] = f"Dagon {key.partition('_')[2] or 1}"
     OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":"), sort_keys=True), encoding="utf-8", newline="\n")
     print(f"{len(out)} items, {OUT.stat().st_size // 1024} KB -> {OUT}")
 

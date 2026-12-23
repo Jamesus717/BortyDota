@@ -23,6 +23,7 @@ def fake(monkeypatch, heroes, all_rows, vs):
     m = {h["id"]: {"all": all_rows[i], "vs": {}} for i, h in enumerate(heroes)}
     for (i, j), row in vs.items():
         m[heroes[i]["id"]]["vs"][heroes[j]["id"]] = row
+    monkeypatch.setattr(bs, "HB", None)  # hero numbers from these matchup rows, not the export
     monkeypatch.setattr(bs, "MATCHUPS", {"hero": m})
 
 

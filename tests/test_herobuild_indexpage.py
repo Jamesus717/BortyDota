@@ -62,8 +62,8 @@ def test_hero_grid_filters_and_sorts():
     assert "Jug <b>" not in html
     allh = ix.hero_grid(s, "all")
     assert allh.index("Jug") < allh.index("Axe") < allh.index("Pudge")
-    assert "No clear best item yet" in html  # fixtures have no hero file, so nothing clearly helps
-    assert "Too few games" not in html
+    assert "No clear best item yet" in allh  # fixtures have no hero file, so nothing clearly helps
+    assert "Too few games here" in html and "win rate" not in html  # and no data for any position
 
 
 def test_glance_solid_positive_and_dw_first():

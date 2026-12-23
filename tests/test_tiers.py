@@ -15,6 +15,7 @@ def out(tmp_path, monkeypatch):
 
 def fake(monkeypatch, entries):
     """entries: {hero_id: [games, win rate]} for the first heroes with data."""
+    monkeypatch.setattr(bs, "HB", None)  # hero numbers from these matchup rows, not the export
     monkeypatch.setattr(bs, "MATCHUPS", {"hero": {i: {"all": a, "vs": {}} for i, a in entries.items()}})
 
 
