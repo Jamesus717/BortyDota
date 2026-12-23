@@ -1917,12 +1917,13 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                     f"Items that did better or worse than usual against {name}, in points of win chance added. "
                     "All buyers together: a pattern in past games, not proof.", buys)))
             n_enemies = len(matchup_rows(h["id"]))
-            what = (f"win rate against {n_enemies} enemy heroes, and items to buy against {name}" if buys and any(buy_against(h["id"]))
-                    else f"win rate against {n_enemies} enemy heroes")
+            lead = f"Who counters {name}? Best and worst matchups, patch {patch}: win rate against {n_enemies} enemy heroes"
+            tail = "With the likely range."
+            if buys and any(buy_against(h["id"])):
+                long = len(f"{lead}, and items to buy against {name}. {tail}") > 160  # a long name is said once, not twice
+                lead += f", and items to buy against {'them' if long else name}"
             emit("matchups/", blocks, f"{name} counters {patch}: best and worst matchups | {NAME}",
-                 fit(f"Who counters {name}? Best and worst matchups, patch {patch}: {what}.",
-                     "With the likely range."),
-                 tabs=False)
+                 fit(f"{lead}.", tail), tabs=False)
         if pos == "all":
             all_base, all_hrefs, all_items_anchor = base, dict(hrefs), has_items_anchor
     if card and all_base:
