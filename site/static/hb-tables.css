@@ -51,6 +51,16 @@
 .hbt .pstep .sname { font-size: 0.8rem; color: var(--haze); max-width: 14ch; line-height: 1.2; overflow-wrap: break-word; }
 @media (min-width: 641px) { .hbt .psteps { align-items: flex-start; } .hbt .parr { margin-top: 8px; } .hbt .pstep .sname { min-height: 2.4em; } } /* two lines kept, so a row stays level */
 .hbt .parr { color: var(--dusk); font-size: 1.3rem; padding: 0 2px; }
+/* wide screens: each step is one tile (icon, name, then minute and ΔW), in columns that line up from path to path */
+@media (min-width: 1000px) {
+  .hbt .psteps { display: grid; grid-template-columns: 192px 16px 192px 16px 192px; align-items: center; justify-content: start; }
+  .hbt .pstep { grid-template-columns: 40px auto 1fr; align-items: center; gap: 2px 8px; }
+  .hbt .pstep .iicon { grid-row: 1 / 3; }
+  .hbt .pstep .sname { grid-column: 2 / -1; max-width: none; min-height: 0; }
+  .hbt .pstep .sub { grid-column: 2; min-width: 3.5ch; }
+  .hbt .pstep .dwchip { grid-column: 3; grid-row: 2; }
+  .hbt .parr { margin-top: 0; padding: 0; text-align: center; }
+}
 .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .badge { font-size: 0.75rem; font-weight: 600; padding: 1px 8px; border-radius: 6px; white-space: nowrap; border: 1px solid var(--gold-dim); color: var(--gold-text); background: var(--slate); }
 .hbt tr.best > * { background: var(--slate); }
