@@ -176,6 +176,35 @@ def render_hero(facts: dict, scope: str, site: str, fonts: Path, target: Path) -
     return target
 
 
+def render_matchups(facts: dict, scope: str, site: str, fonts: Path, target: Path) -> Path:
+    """Draw one hero's matchups card. facts: name, worst and best ((enemy name, edge) up to 3 each).
+    Only rows already on the matchups page: no match data. Text is large so it reads at 400 px wide."""
+    f, img, d = _frame(fonts, site, "Matchups")
+    x, right = 72, W - 72
+    nf, name = fit(d, facts["name"], lambda s: f.display(s, "Bold"), 72, right - x, 36)
+    d.text((x, 164), name, font=nf, fill=BONE, anchor="lm")
+    cw = (right - x - 24) // 2
+    for cx, label, picks, color in ((x, "Worst against", facts["worst"], "#e2552a"),
+                                    (x + cw + 24, "Best against", facts["best"], "#179dac")):
+        d.rounded_rectangle((cx, 218, cx + cw, 500), radius=18, fill=PANEL_2, outline=color, width=3)
+        d.text((cx + 22, 253), label, font=f.body(34, 600), fill=color, anchor="lm")
+        for i, (enemy, edge) in enumerate(picks[:3]):
+            y = 320 + i * 66
+            value, vf = signed(edge) + "%", f.display(32, "SemiBold")
+            ef, et = fit(d, enemy, lambda s: f.body(s, 600), 36, int(cw - 60 - d.textlength(value, font=vf)), 22)
+            d.text((cx + 22, y), et, font=ef, fill=BONE, anchor="lm")
+            d.text((cx + cw - 22, y), value, font=vf, fill=color, anchor="rm")
+    d.line((x, 520, right, 520), fill=LINE, width=2)
+    tag = "Win rate vs their usual"
+    tag_w = d.textlength(tag, font=f.body(26, 600))
+    sf, st = fit(d, scope, lambda s: f.body(s), 26, int(right - x - tag_w - 32), 16)
+    d.text((x, 556), st, font=sf, fill=HAZE, anchor="lm")
+    d.text((right, 556), tag, font=f.body(26, 600), fill=GOLD, anchor="rm")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    img.save(target, "PNG", optimize=True)
+    return target
+
+
 def render_tiers(facts: dict, scope: str, site: str, fonts: Path, target: Path) -> Path:
     """Draw the hero tier list card. facts: counts (above/avg/below/thin), top and bottom ((name, win rate) x3), min.
     Only numbers already on the page: no match data."""
@@ -249,13 +278,13 @@ def card_hash(kind: str, facts: dict, scope: str, site: str) -> str:
 
 
 def cached(kind: str, facts: dict, scope: str, site: str, fonts: Path, target: Path, cache: Path) -> Path:
-    """Render kind ('item', 'hero', 'tiers' or 'site') to target, reusing cache/<hash>.png when nothing on the card changed."""
+    """Render kind ('item', 'hero', 'matchups', 'tiers' or 'site') to target, reusing cache/<hash>.png when nothing on the card changed."""
     hit = cache / f"{card_hash(kind, facts, scope, site)}.png"
     target.parent.mkdir(parents=True, exist_ok=True)
     if hit.exists():
         shutil.copyfile(hit, target)
         return target
-    {"hero": render_hero, "tiers": render_tiers, "site": render_site}.get(kind, render)(facts, scope, site, fonts, target)
+    {"hero": render_hero, "matchups": render_matchups, "tiers": render_tiers, "site": render_site}.get(kind, render)(facts, scope, site, fonts, target)
     cache.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(target, hit)
     return target
