@@ -124,14 +124,15 @@ main section.tl-head { padding: clamp(24px, 4vw, 44px) 0 16px; border-top: 0; }
 .tl-S .tl-label { background: var(--gold); } .tl-S .tl-label b, .tl-S .tl-label span { color: var(--on-gold); }
 .tl-A .tl-label { background: var(--tint); } .tl-A .tl-label b { color: var(--gold-text); }
 .tl-D .tl-label b { color: var(--hurts-text); }
-.tl-items { list-style: none; margin: 0; padding: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; min-width: 0; }
-.tl-item { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 84px; text-align: center; }
+.tl-items { list-style: none; margin: 0; padding: 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; align-content: flex-start; min-width: 0; } /* 3 across at 375 */
+.tl-item { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; text-align: center; }
 .tl-a { display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--bone); text-decoration: none; font-size: 0.74rem; line-height: 1.2; }
 a.tl-a:hover .tl-n, a.tl-a:focus-visible .tl-n { color: var(--gold-text); text-decoration: underline; }
 .tl-a img { border-radius: 5px; background: var(--slate-2); }
-.tl-n { overflow-wrap: anywhere; }
+.tl-a, .tl-n { max-width: 100%; } .tl-n { overflow-wrap: break-word; }
+.tl-item > .faint { font-size: 0.75rem; line-height: 1.3; }
 .tl-item .dwchip { font-size: 0.78rem; padding: 0 6px; }
-.tl-none { color: var(--dusk); font-size: 0.85rem; align-self: center; }
+.tl-none { grid-column: 1 / -1; color: var(--dusk); font-size: 0.85rem; align-self: center; }
 .tl-thin .tl-label b { color: var(--dusk); }
 .tl-how { margin: 0 0 10px; padding-left: 18px; }
 .tl-how li { margin: 4px 0; }
@@ -139,7 +140,6 @@ a.tl-a:hover .tl-n, a.tl-a:focus-visible .tl-n { color: var(--gold-text); text-d
   .tl-row { grid-template-columns: 1fr; }
   .tl-label { flex-direction: row; align-items: baseline; gap: 10px; border-right: 0; border-bottom: 1px solid var(--line); }
   .tl-label b { font-size: 1.35rem; }
-  .tl-item { width: 72px; }
 }
 .tm-title, .tm-link { display: grid; gap: 4px; margin: 0 0 12px; max-width: 420px; font-size: 0.85rem; color: var(--haze); }
 .tm-title input, .tm-link input, .tm-poolhead input { font: inherit; font-size: 1rem; color: var(--bone); background: var(--abyss); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-height: 44px; width: 100%; }
@@ -186,7 +186,7 @@ a.tl-a:hover .tl-n, a.tl-a:focus-visible .tl-n { color: var(--gold-text); text-d
 .tm-dock-x { font: 600 0.85rem var(--body); padding: 0 12px; margin-left: auto; }
 @media (min-width: 521px) { .tm-dock-n { flex: 0 1 auto; margin-right: 6px; } }
 /* contract v1.3: items whose value shows up by the end of the game, not in the first 5 minutes */
-.tl-item .latebadge { font-size: 0.66rem; }  /* base rule in site.css */
+.tl-item .latebadge { font-size: 0.66rem; padding-inline: 4px; }  /* base rule in site.css */
 
 /* Best 6-slot build: 6 tiles in buy order (6 across on wide screens, 3 on phones) */
 .six { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
