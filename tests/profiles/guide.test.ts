@@ -65,6 +65,11 @@ describe("the guide file", () => {
     expect(t).toContain("across all heroes in our data (per-hero enemy data isn't ready yet)");
     expect(t).toContain('"Title"\t\t"BortyDota Juggernaut pos 1 vs lineup"');
   });
+  it("leaves 'vs lineup' out of the title when the Vs list is empty", () => {
+    const t = guideText(FILE, "1", NOW, [999]);   // no enemy data, so nothing moves up
+    expect(t).not.toContain('"Vs ');
+    expect(t).toContain('"Title"\t\t"BortyDota Juggernaut pos 1"');
+  });
   it("marks a thin role and uses the support role for pos 4-5", () => {
     const t = guideText(FILE, "3", NOW);
     expect(t).toContain("Smaller sample");

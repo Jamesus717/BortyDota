@@ -166,7 +166,7 @@ export function guideText(file: HeroBuildFile, pos: string, now: number, enemies
   const vs = enemies?.length ? scoreVs(file, enemies) : null;
   const names = (enemies ?? []).map((id) => file.heroes[String(id)] || `hero ${id}`);
 
-  const { cats } = guideCats(g, vs, names);
+  const { cats, picks } = guideCats(g, vs, names);
 
   const games = g.games.toLocaleString("en-GB");
   const overview = [
@@ -195,7 +195,7 @@ export function guideText(file: HeroBuildFile, pos: string, now: number, enemies
   const L: string[] = [
     `"guidedata"`, "{",
     `\t"Hero"\t\t${kv(`npc_dota_hero_${file.hero}`)}`,
-    `\t"Title"\t\t${kv(guideTitle(file, pos, !!vs))}`,
+    `\t"Title"\t\t${kv(guideTitle(file, pos, picks.length > 0))}`,
     `\t"Role"\t\t${kv(role(file, pos))}`,
     `\t"GameplayVersion"\t\t${kv(file.patch)}`,
     `\t"Overview"\t\t${kv(overview)}`,
