@@ -17,6 +17,15 @@
   /* Keeps Tab and clicks inside the panel. Only our own page regions: Stripe's overlays must stay usable. */
   const behind = on => document.querySelectorAll("body > .skip, body > header, body > .page").forEach(el => { el.inert = on; });
 
+  /* Tab guards: reaching either end of the panel wraps to the other, also out of Stripe's iframe. */
+  const guard = () => Object.assign(document.createElement("span"), { tabIndex: 0 });
+  const head = guard(), tail = guard();
+  panel.prepend(head);
+  panel.append(tail);
+  head.addEventListener("focus", () => [...panel.querySelectorAll("button, a[href], iframe, input, select, textarea")]
+    .filter(el => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length).pop().focus());
+  tail.addEventListener("focus", () => closeBtn.focus());
+
   const say = text => { statusEl.textContent = text; statusEl.hidden = !text; };
 
   function loadStripe() {
