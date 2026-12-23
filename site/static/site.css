@@ -228,7 +228,7 @@ footer .wrap { display: grid; gap: 6px; }
 .ac { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 2px; border-radius: 7px; font-size: 0.875rem; font-variant-numeric: tabular-nums; border: 1px solid var(--line); }
 .ac img { width: 28px; height: 16px; object-fit: cover; border-radius: 4px; }
 .ac.helps { color: var(--arcane); border-color: color-mix(in srgb, var(--arcane) 50%, transparent); } .ac.hurts { color: var(--ember); border-color: color-mix(in srgb, var(--ember) 50%, transparent); }
-.ac.weak { opacity: 0.55; border-style: dashed; }
+.ac.weak { color: var(--dusk); border-style: dashed; } .ac.weak img { opacity: 0.55; }
 .plans td:first-child { color: var(--bone); }
 
 /* mobile: tabs move to a bottom bar */
