@@ -1623,17 +1623,21 @@ def buy_against_offsets() -> dict[str, float]:
     return {key: sum(adj * (n + k) for adj, n in v.values()) / sum(n for _, n in v.values()) for key, v in DRAFT_VS["vs"].items()}
 
 
+def clear_pair(key: str, adj: int, n: int) -> bool:
+    """One item-vs-enemy number worth showing. adj is shrunk toward zero; the test undoes that and asks for
+    BUY_AGAINST_Z standard errors from the item's usual."""
+    if n < BUY_AGAINST_MIN_BUYS or abs(adj) < BUY_AGAINST_MIN_TENTHS:
+        return False
+    z = (adj * (n + DRAFT_VS["method"]["k_enemy"]) / n - buy_against_offsets()[key]) * math.sqrt(n) / BUY_AGAINST_SD
+    return abs(z) >= BUY_AGAINST_Z and z * adj > 0
+
+
 def buy_against(hero_id: int) -> tuple[list[tuple[str, int, int]], list[tuple[str, int, int]]]:
-    """(better, worse) items against this enemy hero as (key, adj in tenths, buys), strongest first. adj is shrunk
-    toward zero; the test undoes that and asks for BUY_AGAINST_Z standard errors from the item's usual."""
-    k, off = DRAFT_VS["method"]["k_enemy"], buy_against_offsets()
+    """(better, worse) items against this enemy hero as (key, adj in tenths, buys), strongest first."""
     found = []
     for key, v in DRAFT_VS["vs"].items():
         adj, n = v.get(str(hero_id), (0, 0))
-        if n < BUY_AGAINST_MIN_BUYS or abs(adj) < BUY_AGAINST_MIN_TENTHS or key not in DRAFT_VS["items"]:
-            continue
-        z = (adj * (n + k) / n - off[key]) * math.sqrt(n) / BUY_AGAINST_SD
-        if abs(z) >= BUY_AGAINST_Z and z * adj > 0:
+        if key in DRAFT_VS["items"] and clear_pair(key, adj, n):
             found.append((key, adj, n))
     found.sort(key=lambda r: -abs(r[1]))
     return [r for r in found if r[1] > 0][:6], [r for r in found if r[1] < 0][:4]
@@ -1662,6 +1666,52 @@ def buy_against_body(h: dict) -> str:
     found = (f'<div class="mpeek">{col("Did better than usual", better, "helps")}{col("Did worse than usual", worse, "hurts")}</div>'
              if better or worse else f"<p>No item has done clearly better or worse than usual against {name} yet.</p>")
     return f'{found}<p><a class="btn line" href="/draft/?vs={h["slug"]}">Counter build against {name}</a></p>'
+
+
+def item_against(key: str) -> tuple[list[tuple[int, int, int]], list[tuple[int, int, int]]]:
+    """(better, worse) enemy heroes for one item as (hero id, adj in tenths, buys), strongest first."""
+    found = [(int(hid), adj, n) for hid, (adj, n) in DRAFT_VS.get("vs", {}).get(key, {}).items() if clear_pair(key, adj, n)]
+    found.sort(key=lambda r: -abs(r[1]))
+    return [r for r in found if r[1] > 0][:6], [r for r in found if r[1] < 0][:6]
+
+
+def item_against_section(key: str, name: str) -> str:
+    """The item page's enemy-hero block. Empty when no pair is clear: no weak filler."""
+    heroes = {int(h["id"]): h for h in S["heroes"]}
+    better, worse = ([r for r in rows if r[0] in heroes] for rows in item_against(key))
+    if not (better or worse):
+        return ""
+
+    def col(title: str, rows: list, cls: str) -> str:
+        if not rows:
+            return ""
+        lis = "".join(
+            f'<li class="{cls}"><img src="{e(heroes[hid]["img"])}" alt="" width="48" height="27" loading="lazy">'
+            f'<span class="mn"><a class="name" href="{hero_matchups_href(heroes[hid])}">{e(heroes[hid]["name"])}</a>'
+            f'<span class="faint num">{n:,} buys</span></span>'
+            f'<span class="me num"><b class="{cls}">{hb.dwp(adj / 10)}</b></span></li>' for hid, adj, n in rows)
+        return f'<div class="mcol"><h3>{title}</h3><ol>{lis}</ol></div>'
+
+    return (f'<section><div class="wrap"><div class="head" id="against"><h2>Who it does better and worse against</h2>'
+            f"<p>Enemy heroes {name} did better or worse than usual against, in points of win chance added. "
+            "All buyers together: linked in past games, not proof of cause.</p></div>"
+            f'<div class="mpeek">{col("Did better than usual", better, "helps")}{col("Did worse than usual", worse, "hurts")}</div>'
+            "</div></section>")
+
+
+def item_title(name: str, patch: str, when: bool, against: bool) -> str:
+    """The item page's <title>: the longest wording that fits in 60 characters, with the site name if there is room."""
+    if when and against:
+        options = [f"{name}: when to buy and against whom, by hero, {patch}",
+                   f"{name}: when to buy, against whom, by hero, {patch}", f"{name}: when to buy, against whom, {patch}"]
+    elif when:
+        options = [f"{name}: when to buy, win chance by hero, {patch}", f"{name}: when to buy, by hero, {patch}"]
+    elif against:
+        options = [f"{name}: against whom, win chance by hero, {patch}", f"{name}: against whom, by hero, {patch}"]
+    else:
+        return f"{name} item stats by hero, patch {patch} | {NAME}"
+    title = next((t for t in options if len(t) <= 60), options[-1])
+    return f"{title} | {NAME}" if len(f"{title} | {NAME}") <= 60 else title
 
 
 def matchups_section(h: dict) -> str:
@@ -2420,14 +2470,16 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
         orders = f"""<section><div class="wrap"><div class="head" id="orders"><h2>{name} as 1st, 2nd or 3rd item</h2>
 <p>All heroes, 5 minutes after the buy. An item can be strong early in a build and weak later, or the other way round.</p></div>
 {summary}<div id="timing">{curve}</div></div></section>"""
+    against = item_against_section(key, name)
     body = f"""<section><div class="wrap">
 <div class="hp item-head"><img src="{e(it['img'])}" alt="{name}" width="88" height="64">
 <div><p class="ifrom" data-from hidden></p><p class="crumbs"><a href="/items/">Items</a> / {name}</p>
 <h1>{name}: which heroes it helps</h1>
 {'' if top else f'<p class="answer num">{lead}</p>'}
 </div></div>
-{top}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so it is not counted as a core item. The by hero table below uses the old first-item rule (1,900+ gold, or Drum, Vanguard, Veil, Distiller, Mekansm), counted until it is sold or the game ends.</p>' if not_core and not now_rows and key not in EXPORT_ONLY else ''}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so builds don&#8217;t count it as a core item.</p>' if not_core and now_rows else ''}{f'<p class="faint small iblurb">What it does: {e(blurb)}</p>' if blurb else ''}{jump_links([("when", "Timing")] * bool(when) + [("by-hero", "All heroes")] + [("report-card", "Report card")] * bool(facts))}</div></section>
+{top}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so it is not counted as a core item. The by hero table below uses the old first-item rule (1,900+ gold, or Drum, Vanguard, Veil, Distiller, Mekansm), counted until it is sold or the game ends.</p>' if not_core and not now_rows and key not in EXPORT_ONLY else ''}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so builds don&#8217;t count it as a core item.</p>' if not_core and now_rows else ''}{f'<p class="faint small iblurb">What it does: {e(blurb)}</p>' if blurb else ''}{jump_links([("when", "Timing")] * bool(when) + [("against", "Against heroes")] * bool(against) + [("by-hero", "All heroes")] + [("report-card", "Report card")] * bool(facts))}</div></section>
 {ad('item-top')}
+{against}
 {fold(f"Report card: grade {facts['grade']}", report_card(key, image)) if facts else ''}
 {item_heroes_section(key) if five and not when else ''}
 {orders}
@@ -2441,15 +2493,16 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
     shown = new["row"] if new else overall
     helped = [(s["n"] >= HOME_MIN_BUYS, s["dw"], h["name"]) for h, s in solid if verdict(s) == "helps"]  # 500+ buys first
     card = f"Report card {facts['grade']} ({facts['label'].lower()}). " if facts else ""
-    desc = fit(f"{card}{it['name']} item stats: {hb.dwp(shown['dw'])} win chance added from {shown['n']:,} buys.",
-               f"Best on {max(helped)[2]}." if helped else "", f"Patch {S['scope']['patch']}, {S['scope']['rank']}.",
-               "Timing and heroes.")
+    asks = " and ".join(["when to buy"] * bool(when) + ["who it did better or worse against"] * bool(against))
+    desc = fit(f"{card}{it['name']}{': ' + asks if asks else ' item stats'}, patch {S['scope']['patch']}.",
+               f"{hb.dwp(shown['dw'])} win chance added from {shown['n']:,} buys.",
+               f"Best on {max(helped)[2]}." if helped else "", f"{S['scope']['rank']}.")
     if when:  # after the head (title + data sentence), before the report card
         cut = body.find("</section>")
         cut = cut + len("</section>") if cut >= 0 else 0
         body = body[:cut] + fold("When to buy: chart and numbers", f'<div class="wrap">{when}</div>') + body[cut:]
-    page(item_url(key), f"{it['name']} item stats by hero, patch {S['scope']['patch']} | {NAME}", desc, body, active="items",
-         extra_head=(hb_css(ip.head_assets()) if when else "") + crumbs_ld(("Items", "/items/"), (it["name"], item_url(key))), image=image, image_alt=f"{it['name']} report card: grade {facts['grade']}, {facts['label'].lower()}" if facts else "")
+    page(item_url(key), item_title(it["name"], S["scope"]["patch"], bool(when), bool(against)), desc, body, active="items",
+         extra_head=hb_css((ip.head_assets() if when else []) + ["hb-card.css"] * bool(against)) + crumbs_ld(("Items", "/items/"), (it["name"], item_url(key))), image=image, image_alt=f"{it['name']} report card: grade {facts['grade']}, {facts['label'].lower()}" if facts else "")
 
 
 SITE_CARD_PATH = "/share-card.png"
