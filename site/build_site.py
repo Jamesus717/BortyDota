@@ -522,6 +522,8 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="manifest" href="/site.webmanifest">
 <meta name="application-name" content="{e(NAME)}"><meta name="apple-mobile-web-app-title" content="{e(brand.SHORT_NAME)}">
 <link rel="preload" href="/assets/fonts/unbounded-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/ibm-plex-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site.css"><link rel="stylesheet" href="/assets/sort.css">
 <script src="/assets/site.js" defer></script><script src="/assets/sort.js" defer></script>
 <script src="/assets/itemtip.js" defer></script>
