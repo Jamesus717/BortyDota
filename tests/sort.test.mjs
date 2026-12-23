@@ -96,3 +96,12 @@ test("names sort A to Z, ignoring case", () => {
   assert.deepEqual(sortBy(names, 1, false, false), ["a", "b", "c"]);
   assert.deepEqual(sortBy(names, -1, false, false), ["c", "b", "a"]);
 });
+
+test("a hidden new-item rate has no sort number: last both ways, never 0%", () => {
+  const value = cellValue(cell("New, small sample"), true);
+  assert.equal(value, null);
+  for (const dir of [1, -1]) {
+    const rows = [{ value, index: 0 }, { value: 0, index: 1 }, { value: 12.5, index: 2 }];
+    assert.equal(rows.sort((a, b) => compareRows(a, b, dir, true, false))[2].value, null);
+  }
+});
