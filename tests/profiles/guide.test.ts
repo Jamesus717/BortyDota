@@ -80,6 +80,12 @@ describe("the guide file", () => {
   });
 });
 
+/** The item keys in a guide's Vs category ([] when it has none). */
+function vsList(text: string): string[] {
+  const block = /\t\t\t"Vs [^"]*"\n\t\t\t\{\n([\s\S]*?)\n\t\t\t\}/.exec(text)?.[1] ?? "";
+  return [...block.matchAll(/"item_(\w+)"/g)].map((m) => m[1]);
+}
+
 /** A fake D1 whose users row says `plan` (null: no row). */
 function fakeDb(plan: string | null) {
   const calls: string[] = [];
@@ -160,12 +166,24 @@ describe("GET /api/build preview=1 (free lineup preview)", () => {
     }
   });
   it("counts what the enemies change, and names the biggest effect that matches its direction", () => {
-    // No enemies: Vs = abyssal, basher, bkb, silver_edge, skadi. These three reorder the first four and push skadi out.
-    expect(previewMoves(FILE, "1", [1, 14, 26])).toEqual({ count: 5, item: "skadi", dir: "down" });
+    const p = previewMoves(FILE, "1", [1, 14, 26]);
+    expect(p).toMatchObject({ item: "black_king_bar", dir: "up" });
+    expect(p.count).toBeGreaterThanOrEqual(vsList(guideText(FILE, "1", NOW, [1, 14, 26])).length);
+  });
+  it("puts an item in the Vs list only if these enemies raise it, and drops an empty list", () => {
+    for (const enemies of [[1], [14], [26], [1, 14, 26], [86]]) {
+      const effect = new Map(scoreVs(FILE, enemies).map((r) => [r.key, r.score - r.base]));
+      const list = vsList(guideText(FILE, "1", NOW, enemies));
+      for (const k of list) expect(effect.get(k), `${k} vs ${enemies}`).toBeGreaterThan(0);
+      expect(previewMoves(FILE, "1", enemies).count).toBeGreaterThanOrEqual(list.length);   // the preview counts them all
+    }
+    const t = guideText(FILE, "1", NOW, [86]);
+    expect(t).not.toMatch(/\t\t\t"Vs /);
+    expect(t).not.toMatch(/\t\t\t"Situational[^\n]*\n\t\t\t\{\n\t\t\t\}/);
   });
   it("counts differently for different lineups", () => {
     expect(previewMoves(FILE, "1", [1]).count).toBe(1);
-    expect(previewMoves(FILE, "1", [14]).count).toBeGreaterThan(1);
+    expect(previewMoves(FILE, "1", [26]).count).toBe(2);
   });
   it("counts a reordered situational list", () => {
     const file = { ...FILE, draft: { abyssal_blade: [-1, 200], black_king_bar: [-2, 200] }, vs: { black_king_bar: { "1": [2, 200] } } };
