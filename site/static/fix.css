@@ -163,6 +163,10 @@
   .items-list .table-wrap .v { line-height: 18px; }
   .items-list .tools:has(option[value^="wr"]:checked) ~ .table-wrap .col-wr,
   .items-list .tools:has(option[value^="n"]:checked) ~ .table-wrap .col-n { display: block; grid-area: auto; grid-column: 1 / -1; text-align: right; }
+  /* One game state picked: each row also gives its likely range and buys. */
+  .items-list tbody[data-state]:not([data-state=""]) .col-dw { text-align: right; }
+  .items-list tbody[data-state]:not([data-state=""]) .col-dw :is(br, .range) { display: inline; }
+  .items-list tbody[data-state]:not([data-state=""]) .col-n { display: block; grid-area: auto; grid-column: 1 / -1; text-align: right; }
 }
 
 /* Item art comes 88x64 or 81x64: fit it inside whatever box a list gives it, never stretch or crop it. */

@@ -137,12 +137,17 @@ function tableTools(tools) {
   function order() {
     const [key, sign] = sort.value.split(":");
     const value = row => Number(row.dataset[key]);
-    // Thin rows stay under the rest on the default sort, like the built page.
-    const thin = key === "dw" ? row => row.dataset.v === "thin" : () => false;
+    // Thin rows stay under the rest on the default sort, like the built page, and on every sort within one game state.
+    const thin = key === "dw" || body.dataset.state ? row => row.dataset.v === "thin" : () => false;
     body.append(...[...rows].sort((a, b) => thin(a) - thin(b) || (value(b) - value(a)) * Number(sign)));
   }
   // A filter that would leave the table empty is not offered.
-  chips.forEach(c => { c.hidden = c.dataset.v !== "all" && !rows.some(r => r.dataset.v === c.dataset.v); });
+  function offer() {
+    chips.forEach(c => { c.hidden = c.dataset.v !== "all" && !rows.some(r => r.dataset.v === c.dataset.v); });
+    const on = chips.find(c => c.dataset.v === verdict);
+    if (on && on.hidden) chips[0].click();
+  }
+  offer();
   chips.forEach(chip => chip.addEventListener("click", () => {
     verdict = chip.dataset.v;
     chips.forEach(c => c.setAttribute("aria-pressed", String(c === chip)));
@@ -152,6 +157,69 @@ function tableTools(tools) {
   sort.addEventListener("change", order);
   tools.hidden = false;
   apply();
+  const states = document.querySelector(`[data-states][data-for="${tools.dataset.tools}"]`);
+  if (states) stateSwitch(states, rows, body, sort, () => { offer(); order(); apply(); });
+}
+
+/* "All games / Behind / Even / Ahead" over a table: swaps each row's numbers for that game state and re-ranks.
+   The numbers load on first use. ?state= in the address keeps the pick shareable. */
+function stateSwitch(box, rows, body, sort, redraw) {
+  const buttons = [...box.querySelectorAll("[data-state]")];
+  const note = box.querySelector("[role=status]");
+  const table = body.parentElement;
+  const cells = row => [row.querySelector(".col-bar"), row.querySelector(".col-dw"), row.querySelector(".col-n"), row.querySelector(".v")];
+  const all = rows.map(row => ({ dw: row.dataset.dw, n: row.dataset.n, v: row.dataset.v, html: cells(row).map(c => c.outerHTML) }));
+  let data, wanted = "";
+
+  function draw(state) {
+    rows.forEach((row, i) => {
+      const s = state && data[state][row.dataset.name];
+      const [bar, dw, n, tag] = cells(row);
+      if (s) {
+        bar.innerHTML = s.bar;
+        dw.innerHTML = s.cell;
+        n.textContent = s.n.toLocaleString("en-US");
+        tag.outerHTML = s.tag;
+      } else [bar, dw, n, tag].forEach((c, k) => { c.outerHTML = all[i].html[k]; });
+      const now = s || all[i];
+      Object.assign(row.dataset, { dw: now.dw, n: now.n, v: now.v });
+      row.className = now.v;
+    });
+    body.dataset.state = state;
+    // There is no win rate per game state, so the column and its sort go.
+    table.querySelectorAll(".col-wr").forEach(c => { c.hidden = !!state; });
+    const wr = sort.querySelector('[value^="wr"]');
+    wr.hidden = wr.disabled = !!state;
+    if (sort.selectedIndex < 0 || sort.selectedOptions[0].disabled) sort.selectedIndex = 0;
+    sort.dispatchEvent(new Event("change"));   // clears the column header arrows
+    buttons.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.state === state)));
+    redraw();
+  }
+
+  async function show(state) {
+    wanted = state;
+    note.textContent = "";
+    if (state && !data) {
+      try {
+        const res = await fetch(box.dataset.states);
+        if (!res.ok) throw new Error(res.status);
+        data = await res.json();
+      } catch {
+        note.textContent = "Couldn't load these numbers. Try again.";
+        return;
+      }
+    }
+    if (wanted !== state) return;
+    draw(state);
+    const url = new URL(location.href);
+    if (state) url.searchParams.set("state", state); else url.searchParams.delete("state");
+    history.replaceState(history.state, "", url);
+  }
+
+  buttons.forEach(b => b.addEventListener("click", () => show(b.dataset.state)));
+  box.hidden = false;
+  const asked = new URLSearchParams(location.search).get("state");
+  if (buttons.some(b => asked && b.dataset.state === asked)) show(asked);
 }
 
 document.querySelectorAll("[data-hero-search]").forEach(box => {
