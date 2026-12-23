@@ -28,6 +28,9 @@ THIN_ROLE = 300  # a role with fewer games is thin: muted tab, "numbers are roug
 #                  POSITION_MIN_GAMES (100) games; which pos-N pages get their own data follows the blocks it wrote.
 
 
+# Right after a <details data-wide-open>: wide screens open it while the page is parsed, not after first paint.
+OPEN_WIDE = "<script>if(matchMedia('(min-width:601px)').matches)document.currentScript.previousElementSibling.open=true</script>"
+
 def stats_dir() -> Path | None:
     """Real 7.42a export if present, else the mock, else None. DOTAWPA_STATS_742A overrides."""
     env = os.environ.get("DOTAWPA_STATS_742A")

@@ -111,3 +111,14 @@ def test_filter_page_summary_counts_match_its_listed_heroes(out, monkeypatch):
         assert tuple(map(int, m.groups())) == (listed["above"], listed["below"], listed["avg"], thin)
     main = (out / "tiers" / "index.html").read_text(encoding="utf-8")
     assert "Across all heroes:" in main
+
+
+def test_tier_rows_keep_range_and_games_and_jump_links_count(out, monkeypatch):
+    a, b, c = hero_ids(3)
+    fake(monkeypatch, {a: [5000, 55.0], b: [5000, 45.0], c: [5000, 50.0]})
+    bs.build_tiers()
+    page = (out / "tiers" / "index.html").read_text(encoding="utf-8")
+    assert page.count("table-wrap games tiers-list") == 3
+    assert page.count('class="range"') >= 3 and page.count('class="r col-n">5,000<') == 3   # hidden on phones by CSS only
+    for anchor, title in (("above", "Clearly above average"), ("avg", "About average"), ("below", "Clearly below average")):
+        assert f'<a href="#{anchor}">{title} (1)</a>' in page

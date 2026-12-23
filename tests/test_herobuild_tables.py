@@ -91,7 +91,7 @@ def html(**kw):
 
 
 def section(h, sid):
-    m = re.search(rf'<section class="hbt-sec hbblock" id="{sid}".*?</section>', h, re.S)
+    m = re.search(rf'<(section|details) class="hbt-sec hbblock[^"]*" id="{sid}".*?</\1>', h, re.S)
     return m.group(0) if m else ""
 
 
@@ -100,6 +100,14 @@ def test_wrapper_and_ids():
     assert h.startswith('<section class="hbpanel')
     for sid in ("paths", "situational", "starting", "early", "skills", "slots", "items"):
         assert f'id="{sid}"' in h and f'id="{sid}-h"' in h
+
+
+def test_long_lists_fold_on_phones_core_builds_do_not():
+    h = html()
+    assert section(h, "paths").startswith("<section")
+    for sid in ("situational", "early"):
+        assert section(h, sid).startswith("<details") and f"{section(h, sid)}{data.OPEN_WIDE}" in h
+        assert "data-wide-open><summary>" in section(h, sid)
 
 
 def test_paths_most_played_first_never_summed_with_badges():

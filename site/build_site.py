@@ -408,8 +408,7 @@ THEME_BOOT = ("document.documentElement.classList.add('js');try{var t=localStora
               "if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}")
 
 
-# Right after a <details data-wide-open>: wide screens open it while the page is parsed, not after first paint.
-OPEN_WIDE = "<script>if(matchMedia('(min-width:601px)').matches)document.currentScript.previousElementSibling.open=true</script>"
+OPEN_WIDE = hb.OPEN_WIDE
 # /search/?q=: the filter and the note line are in place before the list is drawn (site.js then counts the matches).
 SEARCH_BOOT = ("<script>var q=(new URLSearchParams(location.search).get('q')||'').trim();if(q){var s=document.createElement('style');"
                "s.textContent='[data-search-page] li:not([data-name*=\"'+CSS.escape(q.toLowerCase())+'\"]){display:none}';"
@@ -2695,7 +2694,7 @@ def tier_table(rows: list[dict], start: int, v: str) -> str:
 <td class="col-bar">{bar(s, 10.0, v)}</td>
 <td class="r col-dw"><span class="dw">{r['wr']:.1f}%</span><br><span class="range">{r['lo']:.1f}% to {r['hi']:.1f}%</span></td>
 <td class="r col-n">{r['n']:,}</td></tr>""")
-    return ("""<div class="table-wrap games"><table><thead><tr><th scope="col">Hero</th><th scope="col" class="col-bar">Win rate against 50% (line = likely range)</th>
+    return ("""<div class="table-wrap games tiers-list"><table><thead><tr><th scope="col">Hero</th><th scope="col" class="col-bar">Win rate against 50% (line = likely range)</th>
 <th scope="col" class="r">Win rate (likely range)</th><th scope="col" class="r">Games</th></tr></thead><tbody>"""
             + "".join(body) + "</tbody></table></div>")
 
@@ -2834,7 +2833,7 @@ def build_tiers() -> None:
             links = "".join(f'<li><a href="/heroes/{r["hero"]["slug"]}/">{e(r["hero"]["name"])}</a>' + (f' <span class="faint">({r["n"]:,} games)</span>' if r["n"] else "") + "</li>" for r in thin)
             sections.append(f'<section><div class="wrap"><div class="head" id="thin"><h2>Not enough games <span class="faint">({len(thin)})</span></h2>'
                             f'<p>Under {MIN} games, or too few to count yet. We show no win rate or verdict for these.</p></div><ul class="plain-list">{links}</ul></div></section>')
-        jumps = jump_links([(k, t) for k, t, *_ in TIER_DEFS] + ([("thin", "Not enough games")] if thin else []))
+        jumps = jump_links([(k, f"{t} ({fc[k]})") for k, t, *_ in TIER_DEFS] + ([("thin", f"Not enough games ({len(thin)})")] if thin else []))
         body = f"""<section><div class="wrap"><div class="head tiers-head"><h1 class="page-title">{pre}Dota 2 hero tier list, patch {e(S['scope']['patch'])}</h1>
 {tier_answer(rows, kind, label, roles)}
 <p>Heroes ranked by overall win rate in {site_matches():,} ranked games ({e(S['scope']['rank'])}). Each win rate has a 95% likely range.
