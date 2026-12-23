@@ -36,7 +36,7 @@
     empty.hidden = false;
     let data = null, status = null;
     try {
-      const r = await fetch("/api/friends", { credentials: "same-origin" });
+      const r = await fetch("/api/friends", { credentials: "same-origin", signal: AbortSignal.timeout(20000) });
       data = await r.json();
       if (!r.ok) { status = data && data.status; data = null; }
     } catch { /* data stays null */ }
@@ -76,10 +76,16 @@
   async function loadMembership() {
     if (!subBox) return;
     try {
-      const r = await fetch("/api/subscription", { credentials: "same-origin" });
+      const r = await fetch("/api/subscription", { credentials: "same-origin", signal: AbortSignal.timeout(20000) });
       const m = await r.json();
-      if (r.ok && m.member) drawMembership(m);
-    } catch { /* leave the portal link */ }
+      if (!r.ok) throw new Error();
+      if (m.member) drawMembership(m);
+    } catch {
+      // Say so: without this a founder sees no way to cancel. Buttons stay hidden; the portal link stays.
+      $("[data-me-sub-text]").textContent = "Couldn't load your membership just now. Refresh the page in a minute to see it or cancel.";
+      $("[data-me-cancel]").hidden = $("[data-me-resume]").hidden = true;
+      subBox.hidden = false;
+    }
   }
 
   async function changeMembership(action) {
@@ -87,7 +93,7 @@
     buttons.forEach(b => { b.disabled = true; });
     try {
       const r = await fetch("/api/subscription", { method: "POST", credentials: "same-origin",
-        headers: { "content-type": "application/json" }, body: JSON.stringify({ action }) });
+        headers: { "content-type": "application/json" }, body: JSON.stringify({ action }), signal: AbortSignal.timeout(30000) });
       const m = await r.json();
       if (!r.ok || !m.member) throw new Error();
       err.hidden = true;
@@ -100,6 +106,7 @@
       $("[data-me-cancel]").hidden = !membership || membership.cancelling;
       note("That didn't go through. Check what your membership says below, then try again in a minute.");
       await loadMembership();   // show what Stripe really has now
+      $(membership && membership.cancelling ? "[data-me-resume]" : "[data-me-cancel]").focus();
     }
   }
 
@@ -129,7 +136,7 @@
   async function load() {
     let data;
     try {
-      const r = await fetch("/api/me", { credentials: "same-origin" });
+      const r = await fetch("/api/me", { credentials: "same-origin", signal: AbortSignal.timeout(20000) });
       data = await r.json();
       if (!r.ok) throw new Error(data && data.error);
     } catch {

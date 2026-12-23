@@ -490,7 +490,7 @@ h2 .newbadge { margin: 0 6px 0 0; }
 .side nav a[aria-current]::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 4px; border-radius: 0 3px 3px 0; background: var(--gold); }
 .nav-more { padding-top: 12px; border-top: 1px solid var(--line); }
 .nav-more a { font-size: 0.92rem; }
-.side-foot { margin-top: auto; display: grid; gap: 10px; }
+.side-foot { margin-top: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .prem { display: flex; align-items: center; justify-content: center; min-height: 42px; border-radius: 9px; text-decoration: none;
   font-weight: 600; color: var(--on-gold); background: var(--gold); }
 .prem:hover { filter: brightness(1.06); }
@@ -504,7 +504,7 @@ h2 .newbadge { margin: 0 6px 0 0; }
 .signin:hover { border-color: var(--gold); }
 .signin[aria-current] { background: var(--tint); }
 .signin img { width: 26px; height: 26px; border-radius: 6px; flex: none; }
-.signin span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.signin span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .theme { font: inherit; font-size: 0.9rem; color: var(--haze); background: none; border: 1px solid var(--line); border-radius: 9px; min-height: 42px; cursor: pointer; }
 .theme:hover { color: var(--bone); border-color: var(--fog); }
 .sponsor { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 10px; border: 1px solid var(--line);

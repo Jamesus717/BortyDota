@@ -79,7 +79,7 @@
     say("Loading the payment form…");
     let r = null, data = null;
     try {
-      r = await fetch("/api/checkout", { method: "POST", credentials: "same-origin" });
+      r = await fetch("/api/checkout", { method: "POST", credentials: "same-origin", signal: AbortSignal.timeout(20000) });
       data = await r.json();
     } catch { /* handled below */ }
     if (r && r.status === 503) { const url = opener.href; close(); location.href = url; return; }   // no key yet: the payment link, as before
@@ -123,12 +123,13 @@
   async function succeeded() {
     paid = true;
     box.hidden = true;
+    closeBtn.focus();   // the form that had focus is gone
     say("Payment received. Turning on your founder status…");
     try { sessionStorage.removeItem("dotawpa-me"); } catch { /* storage off */ }
     for (let i = 0; i < 10; i++) {
       await new Promise(res => setTimeout(res, 2000));
       try {
-        const d = await (await fetch("/api/me", { credentials: "same-origin" })).json();
+        const d = await (await fetch("/api/me", { credentials: "same-origin", signal: AbortSignal.timeout(5000) })).json();
         if (d.user && d.user.plan === "premium") { say("You're a founder ✓ Thank you!"); done.hidden = false; done.focus(); return; }
       } catch { /* try again */ }
     }
