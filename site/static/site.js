@@ -584,6 +584,11 @@ document.querySelectorAll("[data-count]").forEach(el => {
   });
 })();
 
+// Tier lists on phones: the filter rows swipe, so start each one with the current filter in view (only the row scrolls).
+document.querySelectorAll('.tiers-head .jump[aria-label^="Filter"] [aria-current]').forEach(a => {
+  a.parentNode.scrollLeft = a.offsetLeft - a.parentNode.offsetLeft - (a.parentNode.clientWidth - a.offsetWidth) / 2;
+});
+
 /* A link to something inside a closed item-page fold opens it (for browsers that don't do it themselves). */
 (() => {
   const reveal = () => {

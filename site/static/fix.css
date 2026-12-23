@@ -208,3 +208,44 @@ span.dwchip > b.num { color: inherit; }
 /* Jump links to a tier group: the heading lands below the sticky top bar. */
 @media (max-width: 1023px) { .head[id] { scroll-margin-top: 64px; } }
 @media (max-width: 600px) { .card-heroes a { display: inline-block; min-height: 24px; } } /* "best heroes" names on item pages */
+
+/* Core build paths up to 640px: one compact card per path. Tags, games and win rate on the first line, then one line
+   per item in buying order (three columns cannot hold "Eul's Scepter of Divinity" at 320px). */
+@media (max-width: 640px) {
+  .hbt.paths, .hbt.paths tbody { display: block; }
+  .hbt.paths thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .hbt.paths tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 10px; }
+  .hbt.paths tbody tr.best { border-color: var(--gold-dim); background: var(--slate); }
+  .hbt.paths tbody th { display: contents; }
+  .hbt.paths tbody td { display: flex; align-items: baseline; gap: 4px; padding: 0; border: 0; }
+  .hbt.paths tbody td::before { content: attr(data-label); color: var(--dusk); font-size: 0.75rem; }
+  .hbt.paths tbody td.col-wr { margin-left: auto; }
+  .hbt.paths .badges { margin: 0; }
+  .hbt.paths .psteps { order: 1; flex: 1 0 100%; flex-direction: column; align-items: stretch; gap: 4px; }
+  .hbt.paths .parr { display: none; }
+  .hbt.paths .pstep { grid-template-columns: 40px minmax(0, 1fr) auto auto; align-items: center; justify-items: start; gap: 8px; }
+  .hbt.paths .pstep > * { grid-row: 1; }
+  .hbt.paths .pstep .sname { grid-column: 2; max-width: none; white-space: normal; overflow: visible; text-align: left; font-size: 0.875rem; line-height: 1.2; }
+  .hbt.paths .pstep .sub { grid-column: 3; }
+  .hbt.paths .pstep .dwchip { grid-column: 4; }
+}
+/* Narrower than 375px the time goes under the name, so the longest names still take only two lines. */
+@media (max-width: 374px) {
+  .hbt.paths .pstep { grid-template-columns: 32px minmax(0, 1fr) auto; gap: 0 6px; }
+  .hbt.paths .pstep .iicon { width: 32px; height: auto; grid-row: 1 / 3; }
+  .hbt.paths .pstep .sub { grid-column: 2; grid-row: 2; }
+  .hbt.paths .pstep .dwchip { grid-column: 3; grid-row: 1 / 3; }
+}
+
+/* Hero list up to 640px: portrait, name and the best item on one line, games and win rate under them. "Best item" is
+   read out but not drawn (the line above the list says what the icon is); "No clear best item yet" stays. */
+@media (max-width: 640px) {
+  .hbgrid:has(> .hbtile) { gap: 4px; }
+  .hbtile { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; grid-template-areas: "img name best" "img meta meta"; align-content: center; align-items: center; gap: 0 8px; min-height: 44px; padding: 3px 8px; line-height: 1.2; }
+  .hbtile .hbportrait { grid-area: img; width: 48px; height: 27px; }
+  .hbtile .hbtext { display: contents; }
+  .hbtile .hbname { grid-area: name; }
+  .hbtile .hbbest { grid-area: best; position: relative; justify-content: flex-end; max-width: 9.5em; text-align: right; }
+  .hbtile .hbbest > .sub:not(:only-child) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .hbtile > .hbtext > .sub { grid-area: meta; }
+}
