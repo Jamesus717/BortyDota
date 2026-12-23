@@ -3,6 +3,7 @@ built in tmp_path or read from the stats files tracked in git."""
 
 from __future__ import annotations
 
+import os
 import re
 import socket
 import sys
@@ -13,10 +14,11 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 for folder in ("src", "pipeline", "site"):
     sys.path.insert(0, str(ROOT / folder))
+os.environ["DOTAWPA_FIXTURE"] = "1"  # lets build_site build the made-up stats (make_fixture_stats.py)
 
 
 # The published stats (web/public/stats) are not in the public repo yet (see its README.md).
-# Test files that load them skip cleanly when they are missing; copy them in for the full run.
+# Test files that load them skip cleanly when they are missing; copy them in (or run make_fixture_stats.py, as CI does).
 STATS_MISSING = not (ROOT / "web" / "public" / "stats" / "site.json").exists()
 NEEDS_STATS = re.compile(r"build_site|herobuild|public/stats|\"public\" / \"stats\"|test_site_data|site_config")
 

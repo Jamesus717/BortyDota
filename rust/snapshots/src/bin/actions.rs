@@ -4,7 +4,7 @@
 
 use rayon::prelude::*;
 use serde_json::Value;
-use snapshots::games::{chunks_in, read_games, Game};
+use snapshots::games::{chunk_dir, finish_reading, read_games, remove_outputs, Game};
 use snapshots::*;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::Write;
@@ -370,44 +370,26 @@ fn main() {
     if matches_dir.is_some() == chunks_dir.is_some() {
         usage();
     }
-    for path in [&output, &diagnostics] {
-        // a failed run must not leave an older result behind
-        if let Err(e) = std::fs::remove_file(path) {
-            assert!(e.kind() == std::io::ErrorKind::NotFound, "{}: {e}", path.display());
-        }
-    }
-    // the games scripts/pull_pi.sh put in the chunks: without it a lost chunk would only shrink the data
-    let mut expected: HashSet<String> = HashSet::new();
-    let mut chunks = Vec::new();
-    if let Some(dir) = &chunks_dir {
-        let list = dir.join("list.txt");
-        let text = std::fs::read_to_string(&list).unwrap_or_else(|e| panic!("{}: {e}", list.display()));
-        expected = text.lines().filter(|l| !l.is_empty()).map(Into::into).collect();
-        chunks = chunks_in(dir);
-    }
+    // a failed run must not leave an older result behind
+    remove_outputs(&[output.clone(), diagnostics.clone()]);
+    let (chunks, expected) = chunks_dir.as_deref().map(chunk_dir).unwrap_or_default();
     let (patch, game_mode, lobby) = target_constants(&constants, patch, game_mode, lobby);
     let min_rank = read_json(&config)["min_avg_rank_tier"].as_i64().expect("min_avg_rank_tier");
     let rules = load_rules(&constants, &config, &split_plan, Params { patch, game_mode, lobby, min_rank });
     rayon::ThreadPoolBuilder::new().num_threads(threads.max(1)).build_global().expect("pool");
 
     let (tx, rx) = sync_channel::<Vec<Game>>(2);
-    let reader = std::thread::spawn(move || read_games(matches_dir.as_deref(), &chunks, usize::MAX, |_| true, tx));
+    let reader =
+        std::thread::spawn(move || read_games(matches_dir.as_deref(), &chunks, expected, usize::MAX, |_| true, tx));
     let mut found: Vec<Found> = Vec::new();
     for batch in rx {
         found.par_extend(batch.par_iter().map(|g| process(g, &rules)));
     }
-    reader.join().expect("reading the matches failed (see above)");
+    finish_reading(reader, &[]); // nothing written yet
 
     // Python reads the files in name order; chunks come in any order
     found.sort_by(|a, b| a.source.cmp(&b.source));
     assert!(found.windows(2).all(|w| w[0].source != w[1].source), "a match file name appears twice");
-    for f in &found {
-        expected.remove(Path::new(&f.source).file_name().and_then(|n| n.to_str()).unwrap_or(""));
-    }
-    if let Some(example) = expected.iter().min() {
-        eprintln!("error: {} matches in list.txt are in no chunk, e.g. {example}", expected.len());
-        std::process::exit(1);
-    }
     assert!(!found.is_empty(), "No match JSON files found");
 
     let mut reasons: BTreeMap<&str, usize> = BTreeMap::new();

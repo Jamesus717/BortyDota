@@ -16,6 +16,8 @@ def out(tmp_path, monkeypatch):
 
 
 def test_proof_json_is_tracked_and_sane():
+    if bs.S.get("fixture"):
+        pytest.skip("needs real numbers: checks the model's published scores")
     p = json.loads(bs.PROOF_JSON.read_text(encoding="utf-8"))
     m = p["model"]
     assert 50 < m["accuracy"] < 100 and 0.5 < m["auc"] < 1

@@ -77,6 +77,9 @@ e = html.escape
 cfg = json.loads((SITE / "site_config.json").read_text(encoding="utf-8"))
 S = json.loads(STATS.read_text(encoding="utf-8"))
 MIN = S["totals"]["min_support"]
+# Made-up test stats (tests/make_fixture_stats.py) must never be built into a real site.
+if (S.get("fixture") or (HB and HB.meta.get("fixture"))) and not os.environ.get("DOTAWPA_FIXTURE"):
+    raise SystemExit("these are made-up test stats, not real results: refusing to build (web/public/stats, site/mock/out)")
 for _k, _it in S["items"].items():  # all five Dagon levels share one name; lists need to tell them apart
     if _k == "dagon" or _k.startswith("dagon_"):
         _it["name"] = f"Dagon {_k.partition('_')[2] or 1}"
@@ -488,7 +491,8 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
     body_class: a page-wide hook for CSS (e.g. "pg-wide": a wider column on big screens, scope bar and footer included).
     overlay: fixed layers outside the page column, last in <body> (the home's first-visit intro)."""
     url = f"{BASE}{path}"
-    for spare in (f" | {NAME}", f", patch {S['scope']['patch']}", ": win chance added"):  # search results cut a title off at about 70
+    for spare in (f" | {NAME}", f", patch {S['scope']['patch']}", f", patch {HB.meta['patch'] if HB else ''}",  # they differ on patch day
+                  ": win chance added"):  # search results cut a title off at about 70
         if len(title) > 70:
             title = title.replace(spare, "")
     if not image:

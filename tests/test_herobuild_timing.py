@@ -135,7 +135,7 @@ def test_mock_sweep_never_raises():
             continue
         for pos in hero["positions"]:
             out = timing.render(stats, hid, pos)
-            assert out.startswith('<section class="hbpanel" id="timing">')
+            assert out.startswith('<section class="hbpanel hbblock" id="timing">')
 
 
 def test_good_window_ignores_bins_under_100_buys_and_edges_never_round_to_zero():

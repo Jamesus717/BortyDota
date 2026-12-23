@@ -424,7 +424,8 @@ class Mock:
                 "good_window": self.good_window(timing) if timing else None,
                 "context": [{"state": s, "n": n // 3, "dw5": round(row["dw"] + d, 2), **dict(zip(("lo", "hi"), dw_range(row["dw"] + d, n // 3)))}
                             for s, d in (("behind", 0.9), ("even", 0.0), ("ahead", -0.6))],
-                "by_order": [{"order": o, "n": n // (o + 1), "dw5": round(row["dw"] + 0.3 * (o - 1), 2)} for o in (1, 2, 3)],
+                "by_order": [{"order": o, "n": n // (o + 1), "dw5": round(row["dw"] + 0.3 * (o - 1), 2),
+                              **dict(zip(("lo", "hi"), dw_range(row["dw"] + 0.3 * (o - 1), n // (o + 1))))} for o in (1, 2, 3)],
                 "heroes": {"best": best[:5], "worst": worst}}
 
 

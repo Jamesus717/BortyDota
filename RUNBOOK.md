@@ -1,7 +1,7 @@
 # RUNBOOK: full 228k retrain (planned for 26 Dec 2026)
 
 Stages 1-4 run on the server (8 GB, the data is there); the stage 5 export runs on Kirbyon. All paths are server paths; set once, stay in the repo root. Run one stage at a time; each is resumable by re-running it.
-Every stage reads the matches straight from the chunks (no unpacking). Disk for `$DATA_DIR`: about 50 GB (extrapolated). Check `df -h /srv/immich` first.
+Every stage reads the matches straight from the chunks (no unpacking). Stages 1, 3, 4 and 5 stop with an error and leave no output if `list.txt` is missing from the chunk folder, a listed game is in no chunk, or a chunk cannot be read. Disk for `$DATA_DIR`: about 50 GB (extrapolated). Check `df -h /srv/immich` first.
 Server: wrap each command in `~/overnight/bin/heavy systemd-run --user --scope -p MemoryMax=5G -p CPUQuota=300% <cmd>` and check `free -m` first (need >= 5 GB available; stop Immich-heavy jobs).
 
 ```bash
@@ -44,7 +44,7 @@ rust/target/release/snap2mat --snapshots $DATA_DIR/snapshots.csv --out $DATA_DIR
 rust/target/release/actions --chunks-dir $DATA/full --constants-dir $DATA_DIR/constants \
   --output $DATA_DIR/wpa/actions.csv --diagnostics $DATA_DIR/wpa/diagnostics.json
 ```
-It stops if a game listed in `$DATA/full/list.txt` (written by `scripts/pull_pi.sh`) is in no chunk, or a chunk cannot be read. `source_path` in `actions.csv` is the name inside the chunk (`<id>.json`). The reference is `src/extract_item_actions.py`, which needs the JSON unpacked into a folder.
+`source_path` in `actions.csv` is the name inside the chunk (`<id>.json`). The reference is `src/extract_item_actions.py`, which needs the JSON unpacked into a folder.
 
 ## 4. Cross-fit (5 folds, 300 trees, hero bag, thinned fit: ~3.7 GB at 228k, extrapolated; see docs/rust-port.md)
 ```bash
@@ -85,7 +85,7 @@ export LIVE=$DATA/live && mkdir -p $LIVE/{wpa,model}
    `$PY pipeline/calibration_check.py $DATA_DIR --out $DATA_DIR/calibration.json`. Rules: overall match-balanced slope in [0.9, 1.1]; minute 0-10 slope in [0.8, 1.2]; per-minute ECE minutes 0-10 each <= 5%; crossfit ECE(20) <= 3.0%.
 2. **20% holdout vs current model**:
    `$PY pipeline/holdout_check.py --matrix $DATA_DIR/matrix --production-minutes $LIVE/wpa/minute_wp.csv --fit-minute-step 2 --trees 300 --jobs 3 --out $DATA_DIR/holdout.json --holdout-ids $DATA_DIR/holdout_ids.txt`
-   Pass: new log loss <= production (bootstrap hi95 of new minus prod <= 0), AUC >= prod - 0.002, ECE <= prod + 0.5 pt. (`--matrix` ran on 3k but not at 228k; fall back to `--snapshots $DATA_DIR/snapshots.csv` on Kirbyon if it fails.) It stops with an error if the live build shares no match with this run.
+   Pass: new log loss <= production (bootstrap hi95 of new minus prod <= 0), AUC >= prod - 0.002, ECE <= prod + 0.5 pt. (`--matrix` matched the `--snapshots` metrics on 3k: 0:22 and 1.32 GB against 0:23 and 2.12 GB at 30 trees, docs/rust-port.md. Not run at 228k; fall back to `--snapshots $DATA_DIR/snapshots.csv` on Kirbyon if it fails.) It stops with an error if the live build shares no match with this run.
 3. **Item sanity** vs the live build: `$PY pipeline/compare_runs.py $LIVE $DATA_DIR --min-buys 500 --out $DATA_DIR/compare.json`. Pass: Pearson of item dW5 >= 0.85 on items with 500+ buys in both, no item with |dW5| > 10 pts, no item beyond 3 SE.
 4. **500+ buys** (where the export is; the Kirbyon one is `../retrain/export`, with `python` for `$PY`): count item files with >= 500 buys (`$PY -c "import json,sys; x=json.load(open(sys.argv[1]))['items']; print(sum(i['buys']>=500 for i in x), 'of', len(x))" $DATA_DIR/export/index.json`; `config/core_items.json` `grades.min_buys`; 111k build had 115 of 119 and the floor is not enforced: Borty's call). Run `$PY site/contract_check.py $DATA_DIR/export` (data contract) and confirm the largest hero file <= 150 KB (the export prints it).
 5. Parity guard: `$PY -m pytest tests/test_rust_parity.py` and `cargo test -j 2 --release --manifest-path rust/Cargo.toml` stay green.

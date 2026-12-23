@@ -170,12 +170,36 @@ Extrapolated to 228,887 games (x76, **not measured**): ~3 min from the chunks. T
 
 RUNBOOK stages 1-5 ran on the rehearsal chunks with no match folder at all (10 trees, 5 folds; `runbook.sh`, `runbook.log`), so stage 0 is removed.
 
+### Missing or broken chunks (branch rust/finish-checks)
+
+`snapshots` (also with `--requests`) and `flatten` now apply the check `actions` already had, from the same code (`games.rs`): `--chunks-dir` needs `list.txt`, every listed game must be in a chunk and every chunk readable, or the run ends with an error and leaves no output files. `--limit` stops early on purpose, so it skips the listed-game check; `--chunk FILE` has no list to check. On good input all outputs of the four binaries are unchanged (`cmp`, 28 files each from the 3k slice dir and the 3k rehearsal chunks, against `main`; `dota-data/out/finish_checks/cmp.sh`).
+
+### Holdout check with `--matrix`
+
+3k slice, production = 1,500 games drawn with a fixed seed, 300 held out (12,272 rows), 30 trees, jobs 2, `--fit-minute-step 2`, 3 GB / 200% CPU cap, one run each (`dota-data/out/finish_checks/`). It ran without code changes.
+
+| | wall | peak RSS |
+|---|---|---|
+| `--snapshots` | 0:23 | 2.12 GB |
+| `--matrix` | 0:22 | 1.32 GB |
+
+| match-balanced, `--snapshots` / `--matrix` | log loss | Brier | AUC | accuracy | ECE(20) |
+|---|---|---|---|---|---|
+| production recipe | 0.55130 / 0.55130 | 0.18820 / 0.18820 | 0.78533 / 0.78532 | 0.70046 / same | 0.02678 / 0.02678 |
+| new | 0.55323 / 0.55323 | 0.18923 / 0.18923 | 0.78643 / 0.78643 | 0.70190 / same | 0.04097 / 0.04097 |
+
+Row-weighted metrics and calibration slopes agree to 5 decimals too (largest metric difference: 0.0001, one early-minute ECE). New minus production log loss: 0.00193 / 0.00192, same 95% range.
+
+Per-row p_radiant: new model max difference 0.0024; production recipe max **0.018**, with only 2 of 12,272 rows above 0.000001. Traced for one of them: its value in one feature sits exactly on a tree split. `--matrix` trains on float32 and both score in float64, so the two thresholds (2.6e-8 apart) send the row different ways in 8 of 30 trees. **Tolerance used:** metrics within 0.002 (the crossfit limit), and at most 0.1% of rows more than 0.005 apart. A max-per-row limit is not useful, because a tie can move one row by a few trees' worth.
+
+**Known difference on small data:** LightGBM's `feature_pre_filter` drops features that can never satisfy `min_child_samples=30` from an array, but not from the streamed `Sequence`. The column sampling then differs and the models drift apart (80 synthetic games: raw probabilities up to 0.15 apart; identical with the filter off in both). On the 3k slice the two production-recipe models had the same trees apart from thresholds within 1.1e-7. Reasoning, not measured: at full size even fewer features are rare enough to matter. The CI test (`test_holdout_check_matrix_matches_normal_mode`) switches the filter off in both modes; crossfit `--matrix` shares this behaviour. Nothing was changed, so the default Python path trains as before.
+
 ## What is left (honest list)
 
 1. **Done: crossfit action scoring (`--fast-scoring`, then `--state-rows`, see above).** Original note: `score_match_actions` rebuilds snapshot rows per purchase in Python, single core: on 3k games it is ~6 of the 7.9 minutes. Scaled x76 that is ~7-8 hours for 228k. Next port: run it per fold in a process pool, or in Rust.
 2. **Done: `export_v2 --tables`, batched (see above).** Extrapolated peak is still at or just over 6 GB at 228k. Next, if wanted: `Data.__init__` keeps `flat` (the original `pg` and `buys`) alive through `_derive`, and that `buys` frame is 167 MB at 30k (about 1.3 GB at 228k). Releasing it (`del flat` in `Data.__init__`) was tried and reverted: `_derive` fell from 905 to 745 MB at 30k, but the whole-run peak only went from 951 to 935 MB (15k: 562 to 541) and the 228k estimate did not improve (~6,200 MB from 15k and 30k). The peak moved to a short spike in `build_meta`, which merges `minute_wp` with the match results; that merge and `_derive` would both need work.
 3. `actions` and `aggregate_wpa.py` not measured at scale.
 4. `train_model.py` (non-blind and `--action-blind`) is not ported. The retrain recipe in `docs/retrain-111k.md` does not need it (crossfit + holdout_check train their own fold models).
-5. `pipeline/holdout_check.py --matrix` is written but **not run** (no 3k holdout baseline to compare with). It uses the same `train_fold_matrix` as crossfit.
+5. **Done on 3k: `holdout_check.py --matrix` (see above).** Not run at 228k: wall time and memory there are not known.
 6. rust-anything `record`/`diff`/`gate` were not used: the output-file comparison (byte parity) replaced it, as the recon predicted for DataFrame-heavy code.
 7. **Done:** no RUNBOOK stage needs the match JSON unpacked. Other tools that read a match folder (`score_wpa.py`, `audit_wpa.py`, `export_v2.py` without `--tables`) still do.

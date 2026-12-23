@@ -45,7 +45,7 @@ def test_home_inlines_the_boot_and_never_blocks_the_page(out):
     head = page.split("</head>", 1)[0]
     if bs.INTRO_CFG["enabled"]:
         assert f"<script>{bs.intro_boot()}</script>" in head
-        assert "dotawpa.intro" in head
+        assert "dotawpaIntro" in head
     assert '<script src="/assets/intro.js' in head and re.search(r'<script src="/assets/intro\.js[^"]*" defer>', head)
     assert re.search(r'<link rel="stylesheet" href="/assets/intro\.css', head)
     assert "/*" not in bs.intro_boot(), "comments stripped from the inline boot"
@@ -66,7 +66,7 @@ def test_the_intro_stays_on_the_home_page(out):
     home(out)
     bs.page("/x/", "X", "x", "<h1>X</h1>")
     other = (out / "x" / "index.html").read_text(encoding="utf-8")
-    assert "dotawpa.intro" not in other and "intro.js" not in other and 'id="tour-data"' not in other
+    assert "dotawpaIntro" not in other and "intro.js" not in other and 'id="tour-data"' not in other
 
 
 def test_every_page_has_the_site_tour_button(out):
@@ -117,7 +117,7 @@ def test_tour_json_cannot_close_its_script_tag(monkeypatch):
 def test_intro_off_in_the_config_drops_the_animation_but_keeps_the_tour(monkeypatch, out):
     monkeypatch.setitem(bs.INTRO_CFG, "enabled", False)
     page = home(out)
-    assert "dotawpa.intro" not in page.split("</head>", 1)[0]
+    assert "dotawpaIntro" not in page.split("</head>", 1)[0]
     assert 'class="intro"' not in page
     assert 'id="tour-data"' in page and json.loads(
         page.split('id="tour-data">', 1)[1].split("</script>", 1)[0])["intro"] is False
