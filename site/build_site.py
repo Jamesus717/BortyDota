@@ -881,7 +881,8 @@ def home_trust(games: int, buys: int, acc: float) -> str:
     )
     lis = "".join(f'<li><h3>{t}</h3><p>{body}</p></li>' for t, body in steps)
     return (f'<div class="trust-how"><div class="head"><h2>How it works</h2>'
-            f'<p>Not a win rate: a before and after for every buy.</p></div><ol class="hsteps">{lis}</ol>'
+            f'<p>Not a win rate: a before and after for every buy.</p></div><details class="myth-fold" data-wide-open>'
+            f'<summary>The {len(steps)} steps</summary><ol class="hsteps">{lis}</ol></details>{OPEN_WIDE}'
             f'<p class="more"><a href="/how-dw-works/">How ΔW works</a> · <a href="{proof_page.PATH}">Can you trust it?</a></p>'
             f'</div>')
 

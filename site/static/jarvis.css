@@ -196,9 +196,6 @@ main section.ans-wrap { padding: 14px 0 22px; border-top: 0; }
 @keyframes rg-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes tl-in { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translateX(-50%); } }
 @keyframes open-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) {
-  .hbnav-wrap .hbnav-list > li > a::after, .xp > summary::before { transition: none; }
-}
 
 /* ---- New hero (Bex & Bogg): Start / Core / Late rows of wrapping cards, answer bar on top ---- */
 .nh-ans { margin: 6px 0 18px; }
@@ -215,7 +212,7 @@ main section.ans-wrap { padding: 14px 0 22px; border-top: 0; }
    Premium pages (/premium/, /go-premium/, /founders/): live or coming soon on every feature, an example, plain limits
    ====================================================================================== */
 .st { display: inline-block; vertical-align: middle; margin-left: .4em; padding: 1px 8px; border-radius: 999px;
-  font: 700 0.72rem/1.5 var(--body); letter-spacing: 0; white-space: nowrap; }
+  font: 700 0.75rem/1.5 var(--body); letter-spacing: 0; white-space: nowrap; }
 .st.live { color: var(--helps-text); border: 1px solid currentColor; }
 .st.soon { color: var(--haze); border: 1px dashed var(--fog); }
 h2 > .st { position: relative; top: -0.15em; }
