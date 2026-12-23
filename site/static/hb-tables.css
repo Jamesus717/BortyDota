@@ -2,10 +2,9 @@
    House rules: no gradients, no hover lifts, AA contrast, colour never the only signal.
    Every width here is fluid or sits inside its own overflow container, so the page never scrolls sideways. */
 .hbt-sec { padding: 28px 0; }
-.hbt-sec + .hbt-sec { border-top: 1px solid var(--line); }
+.hbt-sec ~ .hbt-sec { border-top: 1px solid var(--line); }
 .hbt-sec h2 { margin-bottom: 8px; }
 /* Sections that fold on phones look like the plain ones on wide screens, where they are open. */
-main .hbmain details.hbt-sec { border-top: 0; }
 @media (min-width: 601px) {
   details.hbt-sec > summary { padding-right: 0; }
   details.hbt-sec > summary::after { display: none; }

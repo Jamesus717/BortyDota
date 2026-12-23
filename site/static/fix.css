@@ -189,8 +189,8 @@ span.dwchip > b.num { color: inherit; }
 }
 /* The rest of a tier page on phones, tightened: filters on one swipeable row each, sort chips on one row, less padding. */
 @media (max-width: 640px) {
-  .tiers-head .jump[aria-label^="Filter"] { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-block: 4px; } /* padding: room for the focus ring */
-  .tiers-head .jump[aria-label^="Filter"] a { flex: none; }
+  .tiers-head .jump[aria-label^="Filter"] { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tiers-head .jump[aria-label^="Filter"] a { flex: none; outline-offset: -2px; } /* ring inside the link: the row clips anything outside */
   main section:has(.tiers-head, .tiers-list) { padding: 8px 0; }
   .head.tiers-head { gap: 10px; margin: 8px 0 0; }
   .tiers-head > p { font-size: 0.875rem; line-height: 1.4; }

@@ -588,6 +588,12 @@ document.querySelectorAll("[data-count]").forEach(el => {
 document.querySelectorAll('.tiers-head .jump[aria-label^="Filter"] [aria-current]').forEach(a => {
   a.parentNode.scrollLeft = a.offsetLeft - a.parentNode.offsetLeft - (a.parentNode.clientWidth - a.offsetWidth) / 2;
 });
+// Browsers leave a half-hidden link where it is when you Tab to it: bring it fully into the row.
+document.querySelectorAll('.tiers-head .jump[aria-label^="Filter"]').forEach(row => {
+  row.addEventListener("focusin", ev => {
+    if (ev.target.matches(":focus-visible")) ev.target.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+});
 
 /* A link to something inside a closed item-page fold opens it (for browsers that don't do it themselves). */
 (() => {
