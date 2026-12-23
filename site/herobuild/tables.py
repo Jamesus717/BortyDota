@@ -68,7 +68,8 @@ def _share(v: float | None) -> str:
 def _item_cell(stats: d.Stats, key: str, extra: str = "", href: str | None = None) -> str:
     name = e(stats.item_name(key))
     label = f'<a class="name" href="{e(href)}">{name}</a>' if href else f'<span class="name">{name}</span>'
-    return f'<div class="hbt-item">{d.item_icon(stats, key)}<div>{label}{extra}</div></div>'
+    icon = d.item_icon(stats, key, label="" if href else f"Details: {stats.item_name(key)}")
+    return f'<div class="hbt-item">{icon}<div>{label}{extra}</div></div>'
 
 
 def _ab_name(stats: d.Stats, key: str) -> str:
@@ -88,7 +89,7 @@ def _path_cell(stats: d.Stats, p: dict, badges: list[str]) -> str:
         m_ = _at(p.get("avg_min"), i)
         m = f'<span class="sub num">{d.minute(m_)}</span>' if m_ is not None else ""
         arrow = '<li class="parr" aria-hidden="true">›</li>' if i else ""
-        steps.append(f'{arrow}<li class="pstep">{d.item_icon(stats, k, 40)}<span class="sname">{e(stats.item_name(k))}</span>{m}{chip}</li>')
+        steps.append(f'{arrow}<li class="pstep">{d.item_icon(stats, k, 40, f"Details: {stats.item_name(k)}")}<span class="sname">{e(stats.item_name(k))}</span>{m}{chip}</li>')
     b = "".join(f'<span class="badge">{e(x)}</span>' for x in badges)
     return (f'<div class="badges">{b}</div>' if b else "") + f'<ol class="psteps">{"".join(steps)}</ol>'
 

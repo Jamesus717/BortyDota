@@ -371,7 +371,7 @@ def age_notice(w: dict, today: date | None = None, threshold: int | None = None)
 def scope_bar(stats: dict, today: date | None = None, threshold: int | None = None) -> str:
     w = data_window(stats)
     plural = "Patches" if len(w["patches"]) > 1 else "Patch"
-    return (f'<div class="scope-bar"><div class="wrap num">'
+    return (f'<div class="scope-bar" role="region" aria-label="About the data"><div class="wrap num" tabindex="0">'  # it scrolls on phones
             f'<span>{plural} <b>{e(" and ".join(w["patches"]))}</b></span><span>Rank <b>{e(stats["scope"]["rank"])}</b></span>'
             f'<span>Games from <b>{e(date_range(w))}</b></span>'
             f'<span><b>{site_matches() if stats is S else w["matches"]:,}</b> ranked games</span><span class="upd">Updated <b>{stats["generated"][:10]}</b></span>'
@@ -514,6 +514,7 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
 <meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f7f6f2" media="(prefers-color-scheme: light)">
 <script>{THEME_BOOT}</script>
+<link rel="preconnect" href="https://cdn.cloudflare.steamstatic.com">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="manifest" href="/site.webmanifest">
 <meta name="application-name" content="{e(NAME)}"><meta name="apple-mobile-web-app-title" content="{e(brand.SHORT_NAME)}">
 <link rel="preload" href="/assets/fonts/unbounded-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -786,7 +787,7 @@ def home_search(prefix: str = "home", label: str = "Find a hero or item", button
     """Heroes and items, the same index as the header box. Without JS it submits to /search/.
     Also on /search/ and the 404 page (prefix keeps the ids unique next to the header box). The home passes an outline
     button: yellow there is for the hero build."""
-    return f"""<form class="search home-search" role="search" action="/search/" method="get" data-site-search>
+    return f"""<form class="search home-search" role="search" aria-label="{label}" action="/search/" method="get" data-site-search>
 <label for="{prefix}-q">{label}</label>
 <div class="hs-row"><input id="{prefix}-q" name="q" type="search" placeholder="Try Bex &amp; Bogg or Rapier…" autocomplete="off">
 <button class="{button}" type="submit">Search</button></div>
@@ -1580,7 +1581,7 @@ def hb_scope() -> str:
     w = m.get("window", {})
     mock = ('<div class="mockbar"><div class="wrap">Mock data while 7.42a games come in: these hero numbers are '
             'not real results yet.</div></div>') if HB.mock else ""
-    return (f'<div class="scope-bar"><div class="wrap num"><span>Patch <b>{e(m["patch"])}</b></span>'
+    return (f'<div class="scope-bar" role="region" aria-label="About the data"><div class="wrap num" tabindex="0"><span>Patch <b>{e(m["patch"])}</b></span>'
             f'<span>Rank <b>{e(m["rank_floor"])}</b></span><span>Games from <b>{e(date_range({"first": str(w.get("from", ""))[:10], "last": str(w.get("to", ""))[:10]}))}</b></span><span><b>{m["matches"]:,}</b> ranked games</span><span class="upd">Updated <b>{S["generated"][:10]}</b></span></div></div>{mock}')
 
 
@@ -2084,9 +2085,9 @@ def build_items() -> None:
     count = len(now or order_rows("1")) or len(rows)
     kind = "items" if now else "first core items"
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">{"Every item" if now else "Every first core item"}</h1>
-<p>All heroes together, ranked by the win chance each item added{"" if now else " as a first core item"}. Compare the ΔW and win rate columns:
-they disagree more often than you'd think.</p></div>
-{explainer(five)}{new_items_section()}{myth_lists()}<div class="spacer"></div>{item_list_views(rows)}</div></section>{premium()}{ad('items-bottom')}"""
+<p>All heroes together, ranked by the win chance each item added{"" if now else " as a first core item"}. Compare it with the win rate:
+the two disagree more often than you'd think.</p></div>
+{explainer(five)}{new_items_section()}{myth_lists(fold=True)}<div class="spacer"></div><div class="items-list">{item_list_views(rows)}</div></div></section>{premium()}{ad('items-bottom')}"""
     page("/items/", f"Dota 2 {kind} ranked by win chance added, patch {S['scope']['patch']} | {NAME}",
          f"{count} Dota 2 items ranked by the win chance they add, next to their win rate. Ranked {S['scope']['rank']}.",
          body, active="items", extra_head=hb_css(["hb-base.css"]) if new_items() else "")
@@ -2118,7 +2119,8 @@ def new_items_section() -> str:
                  f'<span class="faint num">{r.get("buys", 0):,} buys</span></li>' for r in rows)
     note = new_sample().get("note", "")
     return (f'<section class="newitems" aria-labelledby="new-h"><h2 id="new-h">{NEW_BADGE} New items</h2>'
-            f'<p class="faint">{e(note)}</p><ul class="newlist">{li}</ul></section>')
+            f'<details class="myth-fold" data-wide-open><summary>{len(rows)} new items, small sample</summary>'
+            f'<p class="faint">{e(note)}</p><ul class="newlist">{li}</ul></details></section>')
 
 
 def build_new_item(r: dict) -> str:
