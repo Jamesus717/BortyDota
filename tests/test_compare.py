@@ -100,7 +100,7 @@ def test_article_before_names():
 
 def test_matchups_link_only_built_compare_pages(out, monkeypatch):
     a, b, c = hero_list(3)
-    fake(monkeypatch, [a, b, c], [[5000, 55.0], [5000, 45.0], [5000, 50.0]], {(0, 1): [900, 52.0, 48.7, 55.3]})
+    fake(monkeypatch, [a, b, c], [[5000, 55.0], [5000, 45.0], [5000, 50.0]], {(0, 1): [900, 52.0, 48.7, 55.3], (1, 0): [900, 48.0, 44.7, 51.3]})
     monkeypatch.setattr(bs, "COMPARE_LINKS", {})
     paths = bs.build_compare([a, b, c])
     for h, other in ((a, b), (b, a)):
