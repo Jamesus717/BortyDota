@@ -1,3 +1,4 @@
+import { logStripeError, runningSubs } from "../_lib/billing";
 import { json, type Handler } from "../_lib/env";
 import { PAID_STATUSES, verifyStripeSignature } from "../_lib/stripe";
 
@@ -5,6 +6,8 @@ import { PAID_STATUSES, verifyStripeSignature } from "../_lib/stripe";
 //  - checkout.session.completed: client_reference_id is the buyer's SteamID64 (me.js adds it to the payment link).
 //    Upserts the user (they may pay before their first sign-in finishes) and stores the Stripe customer ID.
 //  - customer.subscription.updated / .deleted: no Steam ID in these, so match on the stored customer ID.
+//    Events can arrive late, twice or out of order, and a customer can have two subscriptions, so with
+//    STRIPE_SECRET_KEY set we ask Stripe what is running now. Without it, or if that fails, the event decides.
 // Secret: STRIPE_WEBHOOK_SECRET (whsec_...) in Cloudflare Pages env vars, never in the repo.
 // Any 2xx tells Stripe to stop retrying, so return 400 only for bad signatures and 500 only for real failures.
 
@@ -45,7 +48,11 @@ export const onRequestPost: Handler = async ({ request, env }) => {
   if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
     const cust = customerId(o);
     if (!cust) return json({ ok: true, matched: false });
-    const plan = event.type === "customer.subscription.updated" && PAID_STATUSES.has(String(o.status)) ? "premium" : "free";
+    let paid = event.type === "customer.subscription.updated" && PAID_STATUSES.has(String(o.status));
+    if (env.STRIPE_SECRET_KEY) {
+      try { paid = (await runningSubs(env, cust)).length > 0; } catch (err) { logStripeError("webhook lookup", err); }
+    }
+    const plan = paid ? "premium" : "free";
     const r = await env.DB.prepare("UPDATE users SET plan = ?2 WHERE stripe_customer_id = ?1").bind(cust, plan).run();
     const matched = ((r as { meta?: { changes?: number } }).meta?.changes ?? 0) > 0;
     if (!matched) console.warn("stripe-webhook: no user for customer", cust, event.id);
