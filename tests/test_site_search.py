@@ -22,7 +22,8 @@ def test_index_is_names_and_urls_only(built):
     idx = json.loads(raw)
     assert len(idx) == len(heroes) + len(bs.home_pages()) + 6  # + the new hero, the tier list, the two compare pages, counter picks and the glossary
     for row in idx:
-        assert len(row) == 3 and all(isinstance(x, str) for x in row)
+        assert len(row) in (3, 4) and all(isinstance(x, str) for x in row[:3])
+        assert all(isinstance(a, str) for extra in row[3:] for a in extra)
         assert row[1].startswith(("/heroes/", "/items/", "/tiers/", "/compare/", "/compare-items/", "/counter/", "/glossary/")) and row[1].endswith("/")
         assert row[2] in ("Hero", "Item", "Page")
     assert len(raw) < 60_000
@@ -57,3 +58,22 @@ def test_search_page_has_its_own_box_in_the_page(built):
     page = (out / "search" / "index.html").read_text(encoding="utf-8")
     assert "box at the top" not in page
     assert page.count("data-site-search") == 2 and '<label for="page-q">' in page and 'id="page-qres"' in page
+
+
+def test_aliases_ride_along_and_one_alias_can_mean_two_things(built):
+    out, _ = built
+    idx = json.loads((out / "assets" / "search-index.json").read_text(encoding="utf-8"))
+    aliases = {row[0]: row[3] for row in idx if len(row) == 4}
+    assert aliases["Anti-Mage"] == ["am"]
+    assert [n for n, a in aliases.items() if "ss" in a] == ["Shadow Shaman", "Storm Spirit"]
+    page = (out / "search" / "index.html").read_text(encoding="utf-8")
+    assert 'data-name="anti-mage" data-alias="am"' in page
+
+
+def test_an_alias_with_no_target_fails_the_build(tmp_path, monkeypatch):
+    (tmp_path / "search_aliases.json").write_text('{"Black King Bra": ["bkb"]}', encoding="utf-8")
+    (tmp_path / "static").mkdir()
+    (tmp_path / "static" / "item-tips.json").write_bytes((bs.SITE / "static" / "item-tips.json").read_bytes())
+    monkeypatch.setattr(bs, "SITE", tmp_path)
+    with pytest.raises(ValueError, match="Black King Bra"):
+        bs.search_aliases()

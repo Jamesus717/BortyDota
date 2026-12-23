@@ -414,7 +414,7 @@ THEME_BOOT = ("document.documentElement.classList.add('js');try{var t=localStora
 
 OPEN_WIDE = hb.OPEN_WIDE
 # /search/?q=: the filter and the note line are in place before the list is drawn (site.js then counts the matches).
-SEARCH_BOOT = ("<script>var q=(new URLSearchParams(location.search).get('q')||'').trim();if(q){var s=document.createElement('style');"
+SEARCH_BOOT = ("<script>var q=(new URLSearchParams(location.search).get('q')||'').trim();if(q){var s=document.createElement('style');s.id='search-pre';"
                "s.textContent='[data-search-page] li:not([data-name*=\"'+CSS.escape(q.toLowerCase())+'\"]){display:none}';"
                "document.head.append(s);document.getElementById('search-note').textContent='Matches for \"'+q+'\"'}</script>")
 
@@ -643,8 +643,20 @@ def build_new_hero() -> str:
     return NEW_HERO_PATH
 
 
-def search_index(heroes: list[dict]) -> list[list[str]]:
-    """Names and page URLs only, as [name, url, kind]. No match data."""
+def search_aliases() -> dict[str, list[str]]:
+    """{hero or item name: short names players type}, from search_aliases.json. A name that is no hero or item
+    (a typo, or something renamed or removed) fails the build."""
+    aliases = json.loads((SITE / "search_aliases.json").read_text(encoding="utf-8"))
+    known = {h["name"] for h in json.loads(ROLES_PATH.read_text(encoding="utf-8"))["heroes"].values()}
+    known |= {i["n"] for i in json.loads((SITE / "static" / "item-tips.json").read_text(encoding="utf-8")).values()}
+    dead = sorted(set(aliases) - known)
+    if dead:
+        raise ValueError(f"search_aliases.json: no hero or item called {', '.join(dead)}")
+    return aliases
+
+
+def search_index(heroes: list[dict]) -> list[list]:
+    """Names and page URLs only, as [name, url, kind] plus [aliases] where there are any. No match data."""
     rows = [[h["name"], f"/heroes/{h['slug']}/", "Hero"] for h in sorted(heroes, key=lambda h: h["name"])]
     items = {k: S["items"].get(k, {}).get("name") or HB.item_name(k) for k in sorted(home_pages())}
     rows.append([NEW_HERO["name"], NEW_HERO_PATH, "Hero"])
@@ -654,7 +666,8 @@ def search_index(heroes: list[dict]) -> list[list[str]]:
     rows.append(["Compare items", ICOMPARE_PATH, "Page"])
     rows.append(["Counter picks", COUNTER_PATH, "Page"])
     rows.append(["Glossary", GLOSSARY_PATH, "Page"])
-    return rows
+    aliases = search_aliases()
+    return [[*r, aliases[r[0]]] if r[0] in aliases else r for r in rows]
 
 
 def build_search(heroes: list[dict]) -> None:
@@ -663,7 +676,8 @@ def build_search(heroes: list[dict]) -> None:
     (OUT / "assets" / "search-index.json").write_text(json.dumps(idx, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
 
     def block(kind: str, title: str) -> str:
-        links = "".join(f'<li data-name="{e(n.lower())}"><a href="{u}">{e(n)}</a></li>' for n, u, k in idx if k == kind)
+        links = "".join(f'<li data-name="{e(n.lower())}" data-alias="{e(" ".join(sum(a, [])))}"><a href="{u}">{e(n)}</a></li>'
+                        for n, u, k, *a in idx if k == kind)
         return f'<h2>{title}</h2><ul class="plain-list">{links}</ul>'
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Search</h1>
 <p>Every hero and item page. Type a name below to jump to it, or press Search to filter this list.</p>
@@ -675,7 +689,9 @@ def build_search(heroes: list[dict]) -> None:
 
 
 def search_box(heroes: list[dict]) -> str:
-    data = json.dumps([[h["name"], h["slug"], h["img"]] for h in [NEW_HERO, *heroes]], separators=(",", ":")).replace("<", "\\u003c")
+    aliases = search_aliases()
+    data = json.dumps([[h["name"], h["slug"], h["img"], aliases.get(h["name"], [])] for h in [NEW_HERO, *heroes]],
+                      separators=(",", ":")).replace("<", "\\u003c")
     return f"""<div class="search" data-hero-search>
 <label class="faint" for="q">Find your hero</label>
 <input id="q" type="search" placeholder="Search a hero, like Sniper" autocomplete="off">
