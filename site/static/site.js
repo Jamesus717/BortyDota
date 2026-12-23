@@ -601,7 +601,7 @@ function tagFounderLinks(user) {
   if (user.plan === "premium") {
     const tag = document.createElement("small");
     tag.className = "founder-tag"; tag.textContent = "Founder";
-    link.append(tag);
+    link.append(" ", tag);   // the space keeps the visible text inside the aria-label (axe)
   }
   link.classList.add("signed-in");
   link.setAttribute("aria-label", `Your profile: ${span.textContent}${user.plan === "premium" ? " Founder" : ""}`);
