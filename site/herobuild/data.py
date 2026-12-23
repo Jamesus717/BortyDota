@@ -61,6 +61,7 @@ class Stats:
         for key, it in (self.const.get("items") or {}).items():
             it["name"] = level_name(key, it.get("name"))
         self.index = self._read("index.json")
+        self._new = {r.get("key") for r in self.index.get("items") or [] if r.get("is_new")}
         self._heroes: dict[str, dict] = {}
         self._item_heroes: dict | None = None
 
@@ -104,7 +105,7 @@ class Stats:
 
     # lookups -------------------------------------------------------------
     def is_new(self, key: str) -> bool:
-        return any(r.get("key") == key and r.get("is_new") for r in self.index.get("items") or [])
+        return key in self._new
 
     def item(self, key: str) -> dict:
         return self.const["items"].get(key) or {"name": key.replace("_", " ").title(), "img": "", "cost": 0,

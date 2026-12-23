@@ -1,8 +1,9 @@
 /* BortyDota public site: hero search and the table filter/sort. Pages work without it. */
-/* A signed number; one that prints as zero has no sign. */
-const signedNum = (v, d = 1) => { const s = Math.abs(v).toFixed(d); return (+s === 0 ? "" : v > 0 ? "+" : "−") + s; };
 
 "use strict";
+
+/* A signed number; one that prints as zero has no sign. */
+const signedNum = (v, d = 1) => { const s = Math.abs(v).toFixed(d); return (+s === 0 ? "" : v > 0 ? "+" : "−") + s; };
 
 /* /assets/ is cached for a year, and these data files keep one name: always ask the server
    whether the copy changed (a 304 when it did not), or visitors keep old numbers. */

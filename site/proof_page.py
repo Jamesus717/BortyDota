@@ -15,7 +15,7 @@ PATH = "/proof/"
 
 
 def signed(v: float, d: int = 1) -> str:
-    v = round(v, d) + 0.0  # no "−0.0"
+    v = round(v, d)
     return f"{'+' if v > 0 else '−' if v < 0 else ''}{abs(v):.{d}f}%"
 
 
