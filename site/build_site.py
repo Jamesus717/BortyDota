@@ -44,6 +44,7 @@ import go_premium
 import guide_data
 import out_dir
 import proof_page
+import wpa_page
 import report_data
 import share_card
 from herobuild import data as hb
@@ -2563,6 +2564,16 @@ def build_proof() -> None:
              body, active="proof", extra_head=PROOF_CSS)
 
 
+def build_wpa_lab() -> None:
+    """/lab/wpa-calculator/: the win chance model in the browser via WASM (site/wpa_page.py). Skipped without the exported model."""
+    if not all((SITE / "static" / a).exists() for a in wpa_page.ASSETS):
+        print("No WASM model assets (see docs/wasm-wpa.md); skipping /lab/wpa-calculator/")
+        return
+    page(wpa_page.PATH, f"What-if win chance calculator (Labs) | {NAME}",
+         f"Labs: move the net worth, experience and level leads and watch the {NAME} win chance model respond live in your browser.",
+         wpa_page.body(NAME), extra_head=wpa_page.CSS + '<meta name="robots" content="noindex,follow">')
+
+
 def glossary_terms() -> list[tuple[str, str, str]]:
     """(anchor, term, plain-English entry HTML). Numbers come from the live config, so they stay right."""
     cut, rule = GRADE_CUT, core_rule_text()
@@ -3953,7 +3964,7 @@ def build_tier_maker() -> list[str]:
 # site/static files copied into /assets/. A script a page asks for must be listed, or it 404s.
 STATIC_ASSETS = ["site.css", "site.js", "draft.js", "report.js", "reportcard.js", "reportcard.css", "heropool.js", "heropool.css",
                  "me.js", "founders.js", "tiermaker.js", "itemtip.js", "intro.js", "intro.css",
-                 "item-tips.json", "secretleague.png", "bortydota-wordmark.svg", "bortydota-wordmark-light.svg", "fix.css", "jarvis.css", "sort.js", "sort.css", "guide.js", "guide.css", "gopremium.css"]
+                 "item-tips.json", "secretleague.png", "bortydota-wordmark.svg", "bortydota-wordmark-light.svg", "fix.css", "jarvis.css", "sort.js", "sort.css", "guide.js", "guide.css", "gopremium.css"] + wpa_page.ASSETS
 
 
 def main() -> None:
@@ -3989,6 +4000,7 @@ def main() -> None:
     build_how()
     build_method()
     build_proof()
+    build_wpa_lab()
     build_glossary()
     build_draft()
     build_premium()
