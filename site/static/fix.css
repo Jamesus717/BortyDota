@@ -37,6 +37,10 @@
   /* Same trick for the item names on the home hook card, so the card does not grow. */
   a.hk-name { position: relative; }
   a.hk-name::after { content: ""; position: absolute; inset: -12px 0; }
+  /* Standalone links, folds and sort buttons that were under 44px. */
+  .ans-next > a, .ans-item a, .fnav-foot a { display: inline-flex; align-items: center; min-height: 44px; }
+  .hbg-how > summary { padding-block: 9px; }
+  .sort-btn { min-height: 44px; }
 }
 
 /* Items "overrated / underrated" cards: on narrow phones the name was crushed under the win rate. */
@@ -51,7 +55,7 @@
 /* Phones (320-420px): long item names and the "best heroes" chips pushed the item page sideways. */
 @media (max-width: 480px) {
   .hp.item-head { grid-template-columns: 64px minmax(0, 1fr); column-gap: 12px; }
-  .hp.item-head > img { width: 64px; height: auto; }
+  .hp.item-head > img { width: 64px; height: auto; aspect-ratio: 11 / 8; }
   .hp.item-head > div { min-width: 0; }
   .item-head h1 { overflow-wrap: break-word; font-size: 1.6rem; }
   .ibest, .ibest ul, .ibest li { min-width: 0; max-width: 100%; }
@@ -165,3 +169,7 @@
 
 /* Item art comes 88x64 or 81x64: fit it inside whatever box a list gives it, never stretch or crop it. */
 img[src*="/dota_react/items/"] { object-fit: contain; }
+/* A verdict chip keeps its own text colour inside a paragraph that brightens its <b> (dark theme: 1.9:1). */
+span.dwchip > b.num { color: inherit; }
+/* Phones: nothing that says something is under 12px. */
+@media (max-width: 600px) { .gp-strip li span.faint, .tm-hint, .tl-a, .hbmul, .tl-axis span, .latebadge { font-size: 0.75rem; } }

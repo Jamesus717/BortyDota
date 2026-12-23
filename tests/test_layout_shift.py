@@ -34,3 +34,12 @@ def test_web_fonts_have_fallbacks_of_the_same_shape():
         assert re.search(rf'@font-face {{ font-family: "{fam}";[^}}]*size-adjust', css)
         assert css.count(f'"{fam}"') > 1, f"{fam} is declared but not used"
     assert all("font-display: optional" in f for f in re.findall(r'@font-face { font-family: "(?:IBM Plex Sans|Unbounded)";[^}]*}', css))
+
+
+def test_phone_folds_and_calm_motion():
+    css = "".join((bs.SITE / "static" / f).read_text(encoding="utf-8") for f in ("site.css", "fix.css"))
+    calm = re.search(r"@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{[^}]*\}", css)[0]
+    assert "animation-duration: 0.01ms !important" in calm and "transition-duration: 0.01ms !important" in calm
+    assert 'img[src*="/dota_react/items/"] { object-fit: contain; }' in css
+    steps = bs.home_trust(1, 1, 60)
+    assert "data-wide-open>" in steps and bs.OPEN_WIDE in steps and "Can you trust it?" in steps

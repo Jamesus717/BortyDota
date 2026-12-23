@@ -721,7 +721,8 @@ def home_board(pages: set[str], limit: int = 6) -> str:
     return (f'<div class="board"><div class="board-head"><h2>Adding the most win chance</h2>'
             f'<p class="faint">Win chance gained in the 5 minutes after the buy, vs where the buyer already was. All heroes. '
             f'Only items that clearly help, with {HOME_MIN_BUYS}+ buys.</p></div>'
-            f'<ol class="board-list">{li}</ol><p class="board-more"><a href="/items/">Every item, ranked</a></p></div>')
+            f'<details class="myth-fold" data-wide-open><summary>Top {len(rows)} items</summary><ol class="board-list">{li}</ol>'
+            f'</details>{OPEN_WIDE}<p class="board-more"><a href="/items/">Every item, ranked</a></p></div>')
 
 
 # The first screen's main button. site_config.json "games_report_live": false points it at the free counter build
@@ -881,7 +882,8 @@ def home_trust(games: int, buys: int, acc: float) -> str:
     )
     lis = "".join(f'<li><h3>{t}</h3><p>{body}</p></li>' for t, body in steps)
     return (f'<div class="trust-how"><div class="head"><h2>How it works</h2>'
-            f'<p>Not a win rate: a before and after for every buy.</p></div><ol class="hsteps">{lis}</ol>'
+            f'<p>Not a win rate: a before and after for every buy.</p></div><details class="myth-fold" data-wide-open>'
+            f'<summary>The {len(steps)} steps</summary><ol class="hsteps">{lis}</ol></details>{OPEN_WIDE}'
             f'<p class="more"><a href="/how-dw-works/">How ΔW works</a> · <a href="{proof_page.PATH}">Can you trust it?</a></p>'
             f'</div>')
 

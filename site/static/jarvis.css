@@ -212,7 +212,7 @@ main section.ans-wrap { padding: 14px 0 22px; border-top: 0; }
    Premium pages (/premium/, /go-premium/, /founders/): live or coming soon on every feature, an example, plain limits
    ====================================================================================== */
 .st { display: inline-block; vertical-align: middle; margin-left: .4em; padding: 1px 8px; border-radius: 999px;
-  font: 700 0.72rem/1.5 var(--body); letter-spacing: 0; white-space: nowrap; }
+  font: 700 0.75rem/1.5 var(--body); letter-spacing: 0; white-space: nowrap; }
 .st.live { color: var(--helps-text); border: 1px solid currentColor; }
 .st.soon { color: var(--haze); border: 1px dashed var(--fog); }
 h2 > .st { position: relative; top: -0.15em; }
