@@ -110,13 +110,8 @@ function role(file: HeroBuildFile, pos: string): string {
   return Number(p) >= 4 ? "#DOTA_HeroGuide_Role_Support" : "#DOTA_HeroGuide_Role_Core";
 }
 
-/** The whole .build file. enemies: hero ids for the premium "vs this lineup" variant, else undefined. */
-export function guideText(file: HeroBuildFile, pos: string, now: number, enemies?: number[]): string {
-  const g = file.positions[pos];
-  if (!g) throw new Error(`no ${pos} build for hero ${file.id}`);
-  const vs = enemies?.length ? scoreVs(file, enemies) : null;
-  const names = (enemies ?? []).map((id) => file.heroes[String(id)] || `hero ${id}`);
-
+/** The guide's categories, in shop order. vs: the lineup scores for the founder variant, null for the standard one. */
+function guideCats(g: PositionGuide, vs: VsRow[] | null, names: string[]) {
   const cats: [string, string[]][] = [];
   if (g.start.length) cats.push(["#DOTA_Item_Build_Starting_Items", g.start]);
   let picks: string[] = [];
@@ -136,6 +131,40 @@ export function guideText(file: HeroBuildFile, pos: string, now: number, enemies
   }
   if (situational.length) cats.push([vs ? "Situational (best vs this lineup first)" : "Situational", situational]);
   cats.push([SITE, []]);   // an empty category: the site's name shows in the shop's guide panel
+  return { cats, picks, situational };
+}
+
+export interface Preview { count: number; item: string | null; dir: "up" | "down" | null }
+
+/** The free preview: how many items sit in a different place in the founder guide for this lineup than in the
+ *  standard guide, and the one that moves furthest. Added to the Vs list = up; Situational = its order changed. */
+export function previewMoves(file: HeroBuildFile, pos: string, enemies: number[]): Preview {
+  const g = file.positions[pos];
+  const std = guideCats(g, null, []);
+  const tuned = guideCats(g, scoreVs(file, enemies), []);
+  const flat = (c: [string, string[]][]) => [...new Set(c.flatMap(([, keys]) => keys))];
+  const from = flat(std.cats), to = flat(tuned.cats);
+  const moves = tuned.picks.map((item) => {
+    const was = from.indexOf(item);
+    return { item, dir: "up" as const, by: (was < 0 ? from.length : was) - to.indexOf(item) };
+  });
+  const before = std.situational.filter((k) => tuned.situational.includes(k));
+  const situational = tuned.situational.flatMap((item, i) => {
+    const by = before.indexOf(item) - i;
+    return by ? [{ item, dir: by > 0 ? "up" as const : "down" as const, by: Math.abs(by) }] : [];
+  });
+  const all = [...moves, ...situational].sort((a, b) => b.by - a.by);
+  return { count: all.length, item: all[0]?.item ?? null, dir: all[0]?.dir ?? null };
+}
+
+/** The whole .build file. enemies: hero ids for the premium "vs this lineup" variant, else undefined. */
+export function guideText(file: HeroBuildFile, pos: string, now: number, enemies?: number[]): string {
+  const g = file.positions[pos];
+  if (!g) throw new Error(`no ${pos} build for hero ${file.id}`);
+  const vs = enemies?.length ? scoreVs(file, enemies) : null;
+  const names = (enemies ?? []).map((id) => file.heroes[String(id)] || `hero ${id}`);
+
+  const { cats } = guideCats(g, vs, names);
 
   const games = g.games.toLocaleString("en-GB");
   const overview = [

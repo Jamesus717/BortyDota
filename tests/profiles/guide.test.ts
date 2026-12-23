@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { fileName, guideText, kv, parseHero, parsePos, parseVs, scoreVs, type HeroBuildFile } from "../../functions/_lib/guide";
+import { fileName, guideText, kv, parseHero, parsePos, parseVs, previewMoves, scoreVs, type HeroBuildFile } from "../../functions/_lib/guide";
 import { onRequestGet as build } from "../../functions/api/build";
 import { makeSession } from "../../functions/_lib/session";
 import { DEV_STEAM_ID } from "../../functions/_lib/dev";
@@ -140,6 +140,42 @@ describe("GET /api/build", () => {
     const { env: e } = env("premium");
     for (const qs of ["hero=abc", "hero=9", "hero=8&pos=6", "hero=8&pos=2", "hero=8&vs=1,2,3,4,5,6", "hero=8&vs=8", "hero=8&vs=999"]) {
       const r = await call(await req(qs), e);
+      expect(r.status, qs).toBe(400);
+    }
+  });
+});
+
+describe("GET /api/build preview=1 (free lineup preview)", () => {
+  const url = "hero=8&pos=1&vs=1,14,26&preview=1";
+  it("gives signed-out, free and founder users only count, item and dir", async () => {
+    for (const [plan, signedIn] of [[null, false], ["free", true], ["premium", true]] as const) {
+      const { env: e, calls } = env(plan);
+      const r = await call(await req(url, signedIn), e);
+      expect(r.status).toBe(200);
+      expect(r.headers.get("content-disposition")).toBeNull();
+      const body = (await r.json()) as Record<string, unknown>;
+      expect(Object.keys(body).sort()).toEqual(["count", "dir", "item"]);
+      expect(body).toEqual(previewMoves(FILE, "1", [1, 14, 26]));
+      expect(calls).toEqual([]);
+    }
+  });
+  it("counts the items added to the Vs list", () => {
+    // black_king_bar, silver_edge, abyssal_blade and basher go to the Vs list; bfury and manta are core and stay.
+    const d = previewMoves(FILE, "1", [1, 14, 26]);
+    expect(d).toEqual({ count: 4, item: "black_king_bar", dir: "up" });
+  });
+  it("counts a reordered situational list", () => {
+    const file = { ...FILE, draft: { abyssal_blade: [-1, 200], black_king_bar: [-2, 200] }, vs: { black_king_bar: { "1": [2, 200] } } };
+    expect(previewMoves(file as unknown as HeroBuildFile, "1", [1])).toEqual({ count: 2, item: "black_king_bar", dir: "up" });
+  });
+  it("says 0 when the founder guide would not differ", () => {
+    expect(previewMoves({ ...FILE, draft: {}, vs: {} }, "1", [1])).toEqual({ count: 0, item: null, dir: null });
+  });
+  it("is a 400 on junk or missing data, never a file", async () => {
+    const { env: e } = env(null);
+    for (const qs of ["hero=8&preview=1", "hero=8&vs=&preview=1", "hero=8&vs=999&preview=1", "hero=8&vs=8&preview=1",
+      "hero=abc&vs=1&preview=1", "hero=9&vs=1&preview=1", "hero=8&pos=2&vs=1&preview=1"]) {
+      const r = await call(await req(qs, false), e);
       expect(r.status, qs).toBe(400);
     }
   });

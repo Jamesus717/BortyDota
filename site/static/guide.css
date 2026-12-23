@@ -13,4 +13,6 @@
 .dg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 10px 0; }
 .dg select { font: inherit; color: inherit; background: var(--abyss); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; max-width: 100%; }
 .dg-lock { border-style: dashed; }
+.dg-preview { margin: 10px 0; min-height: 3em; line-height: 1.5; }
+@media (max-width: 520px) { .dg-preview { min-height: 4.5em; } }
 .dg-note { margin: 6px 0; min-height: 1.2em; }

@@ -41,9 +41,21 @@ function guideRoles(file) {
     .sort((a, b) => (a.pos === "all" ? -1 : b.pos === "all" ? 1 : b.games - a.games));
 }
 
-if (typeof module !== "undefined") module.exports = { guideUrl, guideFileName, guideFailMessage, guideRoles };
+/** The free line from a preview=1 answer, or null if the answer isn't one. */
+function guidePreviewText(d, enemyCount, itemName) {
+  if (!d || !Number.isInteger(d.count) || d.count < 0) return null;
+  if (d.count === 0) return "The standard guide already fits this lineup.";
+  if (!d.item || (d.dir !== "up" && d.dir !== "down")) return null;
+  const who = enemyCount === 1 ? "this hero" : "these heroes";
+  const moved = d.count === 1 ? "1 item moves" : `${d.count} items move`;
+  return `Against ${who}, ${moved} in your guide. Biggest: ${itemName(d.item)}, moves ${d.dir}.`;
+}
 
-if (typeof window !== "undefined") window.dotawpaGuide = async ({ hero, enemies, pos, premium, out }) => {
+const previewCache = new Map();   // url -> answer, so the same lineup is asked once per page
+
+if (typeof module !== "undefined") module.exports = { guideUrl, guideFileName, guideFailMessage, guideRoles, guidePreviewText };
+
+if (typeof window !== "undefined") window.dotawpaGuide = async ({ hero, enemies, pos, premium, out, items }) => {
   const root = document.getElementById("draft");
   const founders = (root && root.dataset.founders) || "/premium/";
   const el = (tag, cls, text) => {
@@ -151,6 +163,39 @@ if (typeof window !== "undefined") window.dotawpaGuide = async ({ hero, enemies,
       lock.title = "For founders";
       buttons.append(lock, standard);
       note.textContent = posGap + "The standard build is free. Founders get one tuned to this enemy lineup.";
+
+      // Free preview: one line above the buttons. The CSS holds its room; on any failure it stays empty.
+      const line = el("p", "dg-preview");
+      line.setAttribute("role", "status");
+      box.append(line);
+      const itemName = (key) => (items && items[key] && items[key][0]) || key.replace(/_/g, " ");
+      let timer, wanted;
+      const show = (d) => {
+        const text = guidePreviewText(d, n, itemName);
+        line.textContent = text || "";
+        const fits = !!text && d.count === 0;   // nothing to sell: hide the founder button but keep its room
+        lock.style.visibility = fits ? "hidden" : "";
+        lock.style.order = fits ? "1" : "";
+        note.textContent = posGap + (fits ? "The standard build is free." : "The standard build is free. Founders get one tuned to this enemy lineup.");
+      };
+      const preview = () => {
+        clearTimeout(timer);
+        const url = `${guideUrl(hero.id, select.value, enemies.map(h => h.id).sort((a, b) => a - b))}&preview=1`;
+        wanted = url;
+        if (previewCache.has(url)) { show(previewCache.get(url)); return; }
+        show(null);
+        timer = setTimeout(async () => {
+          try {
+            const r = await fetch(url);
+            if (!r.ok) return;
+            const d = await r.json();
+            previewCache.set(url, d);
+            if (wanted === url) show(d);   // a later role pick wins
+          } catch { /* no preview: the box is as before */ }
+        }, 250);
+      };
+      select.addEventListener("change", preview);
+      preview();
     }
   } else {
     buttons.append(standard);
