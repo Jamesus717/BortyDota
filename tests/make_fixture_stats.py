@@ -173,6 +173,21 @@ def main() -> None:
                     "--constants", str(Path(data) / "constants")], check=True)
     meta = json.loads((MOCK / "meta.json").read_text(encoding="utf-8"))
     write(MOCK / "meta.json", {**meta, "fixture": True, "generated": NOW})
+    # Real site.json lacks items the export has: take one out again, after the mock has copied it.
+    gone = "mask_of_madness"
+    del site["items"][gone]
+    dropped = sum(r["n"] for r in site["overall"] if r["key"] == gone)
+    site["overall"] = [r for r in site["overall"] if r["key"] != gone]
+    site["overall"][0]["n"] += dropped  # the totals still add up
+    first = site["build"]["first_item"]
+    first["overall"] = [r for r in first["overall"] if r["key"] != gone]
+    for by_hero in (site["by_hero"], first["by_hero"]):
+        for hid, rows in by_hero.items():
+            by_hero[hid] = [r for r in rows if r["key"] != gone]
+    curves = site["build"]["curves"]
+    curves["item"].pop(gone, None)
+    curves["hero_item"] = {k: v for k, v in curves["hero_item"].items() if not k.endswith(f":{gone}")}
+    write(STATS / "site.json", site)
 
 
 if __name__ == "__main__":
