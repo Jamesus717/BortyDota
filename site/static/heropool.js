@@ -29,7 +29,7 @@
     if (!buy.compared) return null;
     const points = (R.curves && R.curves.hero_item[`${game.hero}:${buy.key}`]) || [];
     if (!points.length) return null;
-    const pos = game.position && (R.pos_minutes || {})[`${game.hero}:${game.position}:${buy.key}`];
+    const pos = usualRow(R.pos_minutes, game.hero, game.position, buy.key);
     const usual = pos ? pos[0] : buy.typical;
     if (Math.round(buy.minute) <= Math.round(usual)) return null;
     const solid = points.filter(p => p[2] >= CITE_BUYS && Math.abs(p[0] - usual) <= WINDOW);

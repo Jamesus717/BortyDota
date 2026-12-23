@@ -6,6 +6,7 @@
    ΔW values are tenths of a win chance point, like draft.json. */
 "use strict";
 (() => {
+  if (typeof require === "function") require("./usual.js");
   const draft = typeof scoreDraft === "function" ? { scoreDraft, signedTenths } : require("./draft.js");
 
   const PART_SECONDS = 180;   // a part built straight into its bigger item shows as the bigger item (site rule)
@@ -70,7 +71,9 @@
     const buys = core.map(b => {
       const minute = Math.max(0, b.t / 60), s = scores.get(b.key);
       if (!s) return { key: b.key, minute, compared: false };
-      const buy = { key: b.key, minute, compared: true, score: s.score, base: s.base, n: s.n, typical: s.minute,
+      const usual = usualRow(R.pos_minutes, game.hero, game.position, b.key);
+      const buy = { key: b.key, minute, compared: true, score: s.score, base: s.base, n: s.n,
+                    typical: usual ? usual[0] : s.minute,   // this position's usual minute, else all roles
                     small: s.n < R.small_hero_buys,
                     adj: s.adj.filter(a => a.n >= CITE_BUYS && Math.abs(a.v) >= CITE_SIZE),
                     timing: timing(R, game.hero, b.key, minute) };
@@ -391,6 +394,7 @@
       } else {
         const cta = root.querySelector("[data-report-locked] .btn")?.cloneNode(true);
         if (cta) {
+          box.append(el("p", "faint", "Founders see which games."));
           if (!cta.disabled) cta.textContent = "See which games";
           box.append(cta);
         }
@@ -490,7 +494,10 @@
     if (!root) return;
     const status = root.querySelector("[data-report-status]"), locked = root.querySelector("[data-report-locked]");
     const premium = user && user.plan === "premium";
-    locked.hidden = premium;
+    // Nothing below the status line shows until the whole report is drawn in one go, and the room is held
+    // meanwhile (.rg-loading in site.css), so the founder box and footer don't jump down.
+    locked.hidden = true;
+    root.classList.add("rg-loading");
     status.textContent = "Loading your games…";
     try {
       const [d, r, g] = await Promise.all([
@@ -508,11 +515,14 @@
         return;
       }
       if (!d.ok || !r.ok) throw new Error("data");
-      locked.hidden = data.plan === "premium";
       draw(await d.json(), await r.json(), root, data);
+      locked.hidden = data.plan === "premium";
+      if (data.games.length) root.classList.remove("rg-loading");   // an empty report keeps the room: nothing moves
       status.textContent = statusText(data);
     } catch {
       status.textContent = "Your games report didn't load. Refresh the page to try again.";
+    } finally {
+      if (locked.hidden && !premium && !root.querySelector("[data-report-games] > *")) locked.hidden = false;
     }
   };
 })();

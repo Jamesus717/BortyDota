@@ -1,4 +1,7 @@
+import "../../site/static/usual.js";   // sets usualRow, shared with the cards
 import type { Game } from "./stratz";
+
+declare const usualRow: (posMinutes: HabitData["pos_minutes"], hero: number, position: number, key: string) => [number, number] | undefined;
 
 // The one repeat habit across all of a player's cached games: the item they most often buy later than usual
 // for the same hero and position. Reads ids, parts and pos_minutes from /data/report.json (site/report_data.py).
@@ -26,7 +29,7 @@ export function habit(data: HabitData, games: Game[]): Habit | null {
     });
     const seen = new Set<string>();
     for (const b of buys) {
-      const usual = data.pos_minutes[`${g.hero}:${g.position}:${b.key}`];
+      const usual = usualRow(data.pos_minutes, g.hero, g.position, b.key);
       if (!usual || seen.has(b.key)) continue;
       if (buys.some((big) => (data.parts[big.key] ?? []).includes(b.key) && big.t >= b.t && big.t - b.t <= PART_SECONDS)) continue;
       seen.add(b.key);

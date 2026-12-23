@@ -3864,7 +3864,8 @@ def build_me() -> None:
 </div></section>{pay_panel()}"""
     page(ME_PATH, f"Your profile | {NAME}", f"Sign in to {NAME} with Steam to see your own item buys scored by ΔW.", body,
          active="me", extra_head='<meta name="robots" content="noindex"><script src="/assets/draft.js" defer></script>'
-                                 '<script src="/assets/report.js" defer></script><script src="/assets/reportcard.js" defer></script>'
+                                 '<script src="/assets/usual.js" defer></script><script src="/assets/report.js" defer></script>'
+                                 '<script src="/assets/reportcard.js" defer></script>'
                                  '<script src="/assets/heropool.js" defer></script>'
                                  '<link rel="stylesheet" href="/assets/reportcard.css"><link rel="stylesheet" href="/assets/heropool.css">'
                                  + ('<link rel="stylesheet" href="/assets/gopremium.css">' if GAMES_REPORT_LIVE else "") +
@@ -4109,7 +4110,7 @@ def build_tier_maker() -> list[str]:
 
 
 # site/static files copied into /assets/. A script a page asks for must be listed, or it 404s.
-STATIC_ASSETS = ["site.css", "site.js", "draft.js", "report.js", "reportcard.js", "reportcard.css", "heropool.js", "heropool.css",
+STATIC_ASSETS = ["site.css", "site.js", "draft.js", "usual.js", "report.js", "reportcard.js", "reportcard.css", "heropool.js", "heropool.css",
                  "me.js", "founders.js", "tiermaker.js", "itemtip.js", "intro.js", "intro.css",
                  "item-tips.json", "secretleague.png", "bortydota-wordmark.svg", "bortydota-wordmark-light.svg", "fix.css", "jarvis.css", "sort.js", "sort.css", "guide.js", "guide.css", "gopremium.css"]
 
