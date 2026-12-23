@@ -54,5 +54,6 @@
 .itop .istate-h { margin: 12px 0 8px; }
 .itop .iclear { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 10px; }
 .itop .iclear .sub, .itop .ians > div > .sub { display: block; color: var(--haze); font-size: 0.875rem; }
+.itop .iclear .dwchip { vertical-align: middle; }
 .itop .ians p { margin: 0 0 6px; }
 .itop .iclear .hcell, .itop .ians > div > .sub a { display: inline-flex; align-items: center; min-height: 44px; }

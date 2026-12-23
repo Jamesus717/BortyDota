@@ -123,9 +123,11 @@ def render(stats: Stats, key: str, split: bool = True) -> str:
 
 
 def clear_heroes(stats: Stats, item: dict, key: str, k: int = 3) -> list[dict]:
-    """Heroes where the item clearly helps (100+ buys, whole likely range above 0), biggest ΔW first. No fallback."""
+    """Heroes where the item clearly helps (100+ buys, whole likely range above 0), biggest ΔW first.
+    Heroes under HEADLINE_BUYS only count when no hero has that many."""
     rows = stats.item_heroes(key) or (item.get("heroes") or {}).get("best") or []
     sure = [r for r in rows if r.get("dw5") is not None and data.verdict(r) == "helps"]
+    sure = [r for r in sure if (r.get("n") or 0) >= data.HEADLINE_BUYS] or sure
     return sorted(sure, key=lambda r: -r["dw5"])[:k]
 
 

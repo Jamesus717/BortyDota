@@ -277,7 +277,7 @@ def _orders(stats: d.Stats, sb: dict) -> str:
         figs = "".join(
             f'<li class="lv{" lvtier" if i in TALENT_LEVELS else ""}">{c.skill_icon(stats, k, 30)}'
             f'<span class="lvn num">{i}</span>'
-            + (f'<span class="lvtag">{e(c.skill_tag(stats, k))}</span>' if i in TALENT_LEVELS else "")
+            + (f'<span class="lvtag{" alt" if c.skill_kind(stats, k) == "ability" else ""}">{e(c.skill_tag(stats, k))}</span>' if i in TALENT_LEVELS else "")
             + "</li>" for i, k in enumerate(lv, 1))
         rows.append(("<tr>" + _td("Skill order", f'<ol class="lvs">{figs}</ol>', "col-item", True)
                     + _td("Games", f'<span class="num">{o.get("n", 0):,}</span>', "col-n")

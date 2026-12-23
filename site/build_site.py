@@ -100,7 +100,7 @@ CURRENT = ' aria-current="page"'  # kept out of f-strings for Python < 3.12
 MYTH_GAP = 1.0    # win rate points from average before an item counts as over/underrated
 HOME_SKIP = frozenset({"soul_booster", "bfury"})  # Borty: too familiar for the home page; /items/ keeps them
 MYTH_BUYS = 300   # solid samples only (wpa_breakdown.SOLID_BUYS): a wide range isn't "no gain", just noise
-HOME_MIN_BUYS = 500  # home page lists (top board, at a glance, win rate lies): only well-sampled items can rank there
+HOME_MIN_BUYS = hb.HEADLINE_BUYS  # home page lists (top board, at a glance, win rate lies): only well-sampled items can rank there
 BUILD = S.get("build")  # 5-minute window: 1st/2nd/3rd core item tables + timing curves (src/export_build.py)
 MATCHUPS = json.loads(MATCHUPS_PATH.read_text(encoding="utf-8")) if MATCHUPS_PATH.exists() else {}  # src/export_matchups.py
 MATCHUP_ROWS = 5  # best and worst this many each
@@ -1813,8 +1813,8 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             emit("matchups/", [("matchups", "Matchups", hb_block(
                 "matchups", f"{name}’s best and worst matchups",
                 "Which enemy heroes make this hero win more or less often. All positions together.", matchups))],
-                 f"{name} matchups {patch}: best and worst enemies | {NAME}",
-                 fit(f"{name}'s best and worst matchups, patch {patch}: win rate against {len(matchup_rows(h['id']))} enemy heroes.",
+                 f"{name} counters {patch}: best and worst matchups | {NAME}",
+                 fit(f"Who counters {name}? Best and worst matchups, patch {patch}: win rate against {len(matchup_rows(h['id']))} enemy heroes.",
                      "With the likely range."),
                  tabs=False)
         if pos == "all":
@@ -2028,7 +2028,7 @@ def build_heroes_pos(ix) -> list[str]:
         name = hb.POS_NAME[pos]
         body = (f'<section><div class="wrap"><div class="head"><h1 class="page-title">{e(name)} heroes</h1>'
                 f'<p>Heroes played at position {pos} in patch {e(HB.meta["patch"])}, most games first. Each tile shows the '
-                f'item that adds the most win chance (ΔW) for them.</p>{ix.positions_nav(pos)}</div>{ix.hero_grid(HB, pos)}</div></section>')
+                f'item that adds the most win chance (ΔW) for them, from {hb.HEADLINE_BUYS}+ buys.</p>{ix.positions_nav(pos)}</div>{ix.hero_grid(HB, pos)}</div></section>')
         path = f"/heroes/pos-{pos}/"
         page(path, f"Best Dota 2 {name.lower()} heroes, patch {HB.meta['patch']}: builds by win chance added | {NAME}",
              f"Dota 2 {name.lower()} heroes in patch {HB.meta['patch']}, with each hero's item that adds the most win chance.",
@@ -2050,7 +2050,7 @@ def build_heroes_index(heroes: list[dict]) -> None:
             # Search and positions come first; the OpenDota role tags are tucked away.
             tags, nav = (f'<details class="role-tags"><summary>Filter by role tag</summary>{nav}</details>' if nav else ""), ""
         body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">{e(title)}</h1>
-<p>{intro}Pick a hero to see which first core items add win chance. Each tile shows the item that adds the most win chance (ΔW) for that hero, then games and win rate.{" Roles are OpenDota's tags: a hero can have several." if role else ""}</p>{nav}</div>
+<p>{intro}Pick a hero to see which first core items add win chance. Each tile shows the item that adds the most win chance (ΔW) for that hero, from {hb.HEADLINE_BUYS}+ buys, then games and win rate.{" Roles are OpenDota's tags: a hero can have several." if role else ""}</p>{nav}</div>
 {search_box(heroes) if not role else ''}<div class="spacer"></div>{((ix.positions_nav("all") if hb_has_positions() else "") + ix.hero_grid(HB, "all")) if ix and not role else hero_grid(sorted(part, key=lambda h: h['name']))}{tags}</div></section>{role_items_section(role) if role else ''}{ad('heroes-index')}"""
         page(f"/heroes/role/{role_slug(role)}/" if role else "/heroes/",
              (f"{role} Dota 2 heroes: first core items, patch {S['scope']['patch']} | {NAME}" if role else
@@ -2249,7 +2249,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
             f"{LABEL[v].lower()}, from {overall['n']:,} buys. Its win rate is {overall['wr']:.1f}%, "
             f"and buyers already had a {overall['w0']:.0f}% chance when they bought it.")
     if solid:
-        h, s = max(solid, key=lambda p: p[1]["dw"])
+        h, s = max([p for p in solid if p[1]["n"] >= HOME_MIN_BUYS] or solid, key=lambda p: p[1]["dw"])
         lead += f" Best on <strong>{e(h['name'])}</strong> at <strong>{hb.dwp(s['dw'])}</strong>."
     if five:
         lead += f" Counted until it's sold or the game ends, it's {hb.dwp(end['dw'])}."
@@ -2288,10 +2288,10 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
 {premium()}"""
     new = card_facts_new(key)  # the headline's row, also for items under the core cost
     shown = new["row"] if new else overall
-    helped = [(s["dw"], h["name"]) for h, s in solid if verdict(s) == "helps"]
+    helped = [(s["n"] >= HOME_MIN_BUYS, s["dw"], h["name"]) for h, s in solid if verdict(s) == "helps"]  # 500+ buys first
     card = f"Report card {facts['grade']} ({facts['label'].lower()}). " if facts else ""
     desc = fit(f"{card}{it['name']} item stats: {hb.dwp(shown['dw'])} win chance added from {shown['n']:,} buys.",
-               f"Best on {max(helped)[1]}." if helped else "", f"Patch {S['scope']['patch']}, {S['scope']['rank']}.",
+               f"Best on {max(helped)[2]}." if helped else "", f"Patch {S['scope']['patch']}, {S['scope']['rank']}.",
                "Timing and heroes.")
     if when:  # after the head (title + data sentence), before the report card
         cut = body.find("</section>")
@@ -2654,6 +2654,8 @@ def build_draft() -> None:
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Counter build</h1>
 <p>Pick your hero, your role and up to five enemies. We rank your items by the win chance they add on your hero in that role,
 adjusted for each enemy, from {d['totals']['buys']:,} core-item buys in {d['totals']['matches']:,} ranked games with a scored buy, a slightly different sample from the rest of the site.</p></div>
+<noscript><p>Counter build needs JavaScript. Without it, each <a href="/heroes/">hero page</a> has its own build, all items and matchups.</p>
+<style>#draft {{ display: none; }}</style></noscript>
 <div class="draft-lay"><div class="draft" id="draft" data-free="{free}" data-founders="{FOUNDERS_PATH if founders_cfg()["enabled"] else "/premium/"}">
 <div class="pick"><h3>Your hero</h3><div id="mine" class="chips"></div>
 <div class="search" id="mine-box"><label class="faint" for="q-mine">Search your hero</label>

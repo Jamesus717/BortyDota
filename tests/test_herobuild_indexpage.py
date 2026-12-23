@@ -100,3 +100,27 @@ def test_mock_renders():
 def test_glance_does_not_link_items_without_a_page():
     html = ix.glance(FakeStats(mock=True), item_pages={"bf"})
     assert 'href="/items/bf/"' in html and 'href="/items/bkb/"' not in html and "hbnolink" in html
+
+
+def _row(key, n, dw):
+    return {"key": key, "hero": key, "n": n, "dw5": dw, "lo": dw - 1, "hi": dw + 1}
+
+
+def test_best_picks_need_500_buys():
+    rows = [_row("1", 166, 4.2), _row("2", 870, 3.0), _row("3", 9000, 1.5)]
+    assert ix._clear_best(FakeStats(), {"items": rows})["key"] == "2"
+    assert ix._clear_best(FakeStats(), {"items": rows[:1]}) is None  # the tile then says "No clear best item yet"
+
+
+def test_item_page_heroes_prefer_500_buys():
+    from herobuild import itempage
+
+    class S:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def item_heroes(self, key):
+            return self.rows
+    rows = [_row("1", 166, 4.2), _row("2", 870, 3.0), _row("3", 9000, 1.5)]
+    assert [r["hero"] for r in itempage.clear_heroes(S(rows), {}, "x")] == ["2", "3"]
+    assert [r["hero"] for r in itempage.clear_heroes(S(rows[:1]), {}, "x")] == ["1"]  # a small sample beats no answer; its buys are shown

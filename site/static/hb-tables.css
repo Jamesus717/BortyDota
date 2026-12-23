@@ -166,5 +166,12 @@ ol.talents { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .lvs { flex-wrap: wrap; }
 .lv.lvtier { border: 1px solid var(--gold-dim); border-radius: 8px; padding: 2px 4px; }
 .lvtag { font-size: 0.68rem; line-height: 1.15; color: var(--bone); max-width: 80px; text-align: center; overflow-wrap: anywhere; }
+.aicon.hbchip { justify-content: center; padding: 0 4px; border-radius: 6px; }  /* not the filter chip of hb-index.css */
+@media (max-width: 600px) { /* 8 across, so levels 1 and 9 line up; the key under the table says what a skill icon in a gold box means */
+  .lvs { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .lv.lvtier { padding: 2px 0; }
+  .lv.lvtier:has(.talent) { grid-column: span 2; }
+  .lvtag.alt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 .hbt.tlevels b.num { color: var(--bone); font-weight: 700; }
 .hbt-lvgrid th.gl .hbchip { width: 28px; min-width: 28px; height: 28px; font-size: 0.75rem; margin-right: 6px; vertical-align: middle; }

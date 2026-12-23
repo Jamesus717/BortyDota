@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from html import escape as e
 
-from .data import POS_NAME, Stats, default_position, dw_chip, item_icon, pct, plural, verdict
+from .data import HEADLINE_BUYS, POS_NAME, Stats, default_position, dw_chip, item_icon, pct, plural, verdict
 
 POS_ORDER = ["all", "1", "2", "3", "4", "5"]
 DEFAULT_SHARE = 60.0   # a position holding this % of a hero's games is that hero's default page
@@ -70,8 +70,8 @@ def _block(stats: Stats, h: dict, pos: str) -> dict:
 
 
 def _clear_best(stats: Stats, block: dict) -> dict | None:
-    """Highest-ΔW item row in that build that clearly helps (SOLID+ buys, range above 0)."""
-    rows = [r for r in block.get("items") or [] if r.get("dw5") is not None and verdict(r) == "helps"]
+    """Highest-ΔW item row in that build that clearly helps (HEADLINE_BUYS+ buys, range above 0)."""
+    rows = [r for r in block.get("items") or [] if r.get("dw5") is not None and (r.get("n") or 0) >= HEADLINE_BUYS and verdict(r) == "helps"]
     return max(rows, key=lambda r: r["dw5"]) if rows else None
 
 
