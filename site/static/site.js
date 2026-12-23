@@ -205,7 +205,7 @@ document.querySelectorAll("[data-site-search]").forEach(form => {
         n += hits.length;
       });
       if (all) note.textContent = "";
-      else if (!n) nothingFound(note, text, input);
+      else if (!n) { list.replaceChildren(); nothingFound(note, text, input); }  // the dropdown would cover the button
       else note.textContent = `${n} match${n === 1 ? "" : "es"} for "${text}"`;
     };
     input.addEventListener("input", filter);
