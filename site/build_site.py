@@ -80,6 +80,11 @@ MIN = S["totals"]["min_support"]
 # Made-up test stats (tests/make_fixture_stats.py) must never be built into a real site.
 if (S.get("fixture") or (HB and HB.meta.get("fixture"))) and not os.environ.get("DOTAWPA_FIXTURE"):
     raise SystemExit("these are made-up test stats, not real results: refusing to build (web/public/stats, site/mock/out)")
+# Items site.json's short list lacks but the export has enough buys of: they get pages from the export alone.
+EXPORT_ONLY = [r["key"] for r in ((HB.index.get("items") or []) if HB else [])
+               if r["key"] not in S["items"] and not r.get("is_new") and (r.get("buys") or 0) >= MIN
+               and None not in (r.get("dw5"), r.get("wr")) and (HB.folder / "items" / f"{r['key']}.json").exists()]
+S["items"].update({k: {f: HB.item(k).get(f) for f in ("name", "img", "cost")} for k in EXPORT_ONLY})
 for _k, _it in S["items"].items():
     _it["name"] = hb.level_name(_k, _it["name"])
 BASE = (os.environ.get("DOTAWPA_BASE_URL") or cfg["base_url"]).rstrip("/")  # the one place the site address lives
@@ -603,7 +608,7 @@ def new_hero_early(d: dict | None) -> str:
     """Early item builds from new_hero_items.json, or "" (the holding page alone) when the file or 7.42a stats are missing."""
     if not d:
         return ""
-    pages = {s["key"] for s in S["overall"]}
+    pages = home_pages()
     return f'<div class="nh-early-builds">{hb_mod("newhero").render(HB, d, NEW_HERO["slug"], pages)}</div>'
 
 
@@ -641,7 +646,7 @@ def build_new_hero() -> str:
 def search_index(heroes: list[dict]) -> list[list[str]]:
     """Names and page URLs only, as [name, url, kind]. No match data."""
     rows = [[h["name"], f"/heroes/{h['slug']}/", "Hero"] for h in sorted(heroes, key=lambda h: h["name"])]
-    items = {s["key"]: S["items"].get(s["key"], {}).get("name", s["key"]) for s in S["overall"]}
+    items = {k: S["items"].get(k, {}).get("name") or HB.item_name(k) for k in sorted(home_pages())}
     rows.append([NEW_HERO["name"], NEW_HERO_PATH, "Hero"])
     rows += [[name, item_url(k), "Item"] for k, name in sorted(items.items(), key=lambda kv: kv[1].lower())]
     rows.append(["Hero tier list", TIERS_PATH, "Page"])
@@ -707,8 +712,8 @@ def hero_grid(heroes: list[dict]) -> str:
 
 
 def home_pages() -> set[str]:
-    """Item keys that have a page: the old-shape items plus the new 7.42 items."""
-    return {s["key"] for s in S["overall"]} | {r["key"] for r in new_items()}
+    """Item keys that have a page: the old-shape items, the export-only ones and the new 7.42 items."""
+    return {s["key"] for s in S["overall"]} | set(EXPORT_ONLY) | {r["key"] for r in new_items()}
 
 
 def home_item_link(key: str, name: str, pages: set[str]) -> str:
@@ -1709,7 +1714,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
     patch = HB.meta["patch"]
     matchups = matchups_body(h) if MATCHUPS else ""
     match_href = f"/heroes/{slug}/matchups/"
-    item_pages_built = {s["key"] for s in S["overall"]}
+    item_pages_built = home_pages()
     updated = S["generated"][:10]
     tbl = mods.get("tables")
     card = mods.get("card")
@@ -1830,7 +1835,7 @@ def build_thin_roles(h: dict, hero: dict, neighbours: list[dict], mods: dict, al
     written = []
     for pos, games in hb.missing_roles(HB, h["id"], hero):
         path = hb_path(slug, pos, default, mods)
-        tp = card.render_thin(HB, h["id"], pos, games, S["generated"][:10], {s["key"] for s in S["overall"]})
+        tp = card.render_thin(HB, h["id"], pos, games, S["generated"][:10], home_pages())
         if not tp:
             continue
         role = hb.POS_NAME[pos].lower()
@@ -2067,7 +2072,7 @@ def items_now() -> list[dict]:
 
 def grade_chip(key: str) -> str:
     """The item page's report card letter as a small link; "" when that page has no card."""
-    f = card_facts_new(key) if any(r["key"] == key for r in order_rows("1")) else None
+    f = card_facts_new(key) if any(r["key"] == key for r in order_rows("1")) or (key in EXPORT_ONLY and not under_core_cost(key)) else None
     if not f:
         return ""
     g = f["grade"]
@@ -2252,7 +2257,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
     else:
         scale = max(10, *[max(abs(s["lo"] or 0), abs(s["hi"] or 0)) for _, s in rows]) if rows else 10
     blurb = ITEM_BLURBS.get(key)
-    facts = card_facts(key) if five else None
+    facts = card_facts(key) if five or (key in EXPORT_ONLY and not not_core) else None
     image = share_image(facts) if facts else ""
     table_html = (hero_rows(rows, scale, "item-table", DW5 if five or now_rows else "ΔW") if rows
                   else '<p class="muted">Too few games on any one hero yet.</p>')
@@ -2270,7 +2275,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
 <h1>{name}: which heroes it helps</h1>
 {'' if top else f'<p class="answer num">{lead}</p>'}
 </div></div>
-{top}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so it is not counted as a core item. The by hero table below uses the old first-item rule (1,900+ gold, or Drum, Vanguard, Veil, Distiller, Mekansm), counted until it is sold or the game ends.</p>' if not_core and not now_rows else ''}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so builds don&#8217;t count it as a core item.</p>' if not_core and now_rows else ''}{f'<p class="faint small iblurb">What it does: {e(blurb)}</p>' if blurb else ''}{jump_links([("when", "Timing")] * bool(when) + [("by-hero", "All heroes")] + [("report-card", "Report card")] * bool(facts))}</div></section>
+{top}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so it is not counted as a core item. The by hero table below uses the old first-item rule (1,900+ gold, or Drum, Vanguard, Veil, Distiller, Mekansm), counted until it is sold or the game ends.</p>' if not_core and not now_rows and key not in EXPORT_ONLY else ''}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so builds don&#8217;t count it as a core item.</p>' if not_core and now_rows else ''}{f'<p class="faint small iblurb">What it does: {e(blurb)}</p>' if blurb else ''}{jump_links([("when", "Timing")] * bool(when) + [("by-hero", "All heroes")] + [("report-card", "Report card")] * bool(facts))}</div></section>
 {ad('item-top')}
 {fold(f"Report card: grade {facts['grade']}", report_card(key, image)) if facts else ''}
 {item_heroes_section(key) if five and not when else ''}
@@ -3162,7 +3167,7 @@ def icompare_facts(heroes: list[dict]) -> dict[str, dict]:
     five = {r["key"]: r for r in order_rows("1")}
     pairs = item_pages(heroes, "1") if five else item_pages(heroes)
     out = {}
-    for s in S["overall"]:
+    for s in S["overall"] + [now[k] for k in EXPORT_ONLY if k in now]:
         key = s["key"]
         if key not in S["items"]:
             continue
@@ -3276,7 +3281,7 @@ def build_item_compare(heroes: list[dict]) -> list[str]:
                                   for k, f in facts.items()}}   # aggregates only: no match ids
     (OUT / "assets").mkdir(parents=True, exist_ok=True)
     (OUT / "assets" / "compare-items-data.json").write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
-    pairs = icompare_pairs(facts)
+    pairs = icompare_pairs({k: f for k, f in facts.items() if k not in EXPORT_ONLY})  # pair page addresses don't move
     scope = f"{e(S['scope']['rank'])}, patch {e(S['scope']['patch'])}"
     for fa, fb in pairs:
         body = f"""<section><div class="wrap"><div class="head"><p class="crumbs"><a href="{ICOMPARE_PATH}">Compare items</a> / {e(fa['name'])} vs {e(fb['name'])}</p>
@@ -4006,6 +4011,9 @@ def main() -> None:
             build_item(s["key"], old_pages.get(s["key"], []), s, None, not_core=under_core_cost(s["key"]))
         else:
             build_item(s["key"], by_item.get(s["key"], []), s, later)
+    for r in items_now():
+        if r["key"] in EXPORT_ONLY:
+            build_item(r["key"], [], r, not_core=under_core_cost(r["key"]))
     built = {s["key"] for s in S["overall"]}
     new_paths = [build_new_item(r) for r in new_items() if r["key"] not in built]
     mods = hb_modules() if HB else {}
@@ -4018,7 +4026,7 @@ def main() -> None:
             build_hero(h, meta.get(h["id"], {}), neighbours)
             hero_paths.append(f"/heroes/{h['slug']}/")
     paths = ["/", "/heroes/"] + [f"/heroes/role/{role_slug(r)}/" for r in site_roles(heroes)] + ["/items/", "/draft/", "/premium/", "/how-it-works/", METHOD_PATH, GLOSSARY_PATH, PRIVACY_PATH] + ([FOUNDERS_PATH, go_premium.PATH] if founders_cfg()["enabled"] else []) + ([proof_page.PATH] if PROOF_JSON.exists() else []) + hero_paths + pos_paths + new_paths
-    paths += [item_url(s["key"]) for s in S["overall"]]
+    paths += [item_url(k) for k in [s["key"] for s in S["overall"]] + EXPORT_ONLY]
     if MATCHUPS:
         paths += [tier_path(a) for a in [""] + [a for a, _ in ATTR_PAGES]]
         paths += [f"{TIERS_PATH}role/{role_slug(r)}/" for r in site_roles(heroes)]
