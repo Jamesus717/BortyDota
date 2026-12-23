@@ -125,7 +125,12 @@
     return h ? h[1] : "this hero";
   }
 
-  if (typeof module !== "undefined") module.exports = { letter, usual, timingMiss, gradeCard, season, SUBTITLE };
+  const posText = g => (g.position ? `Pos ${g.position}` : "Any role");
+  const date = typeof window === "undefined" ? require("./report.js").date : window.dotawpaDate;
+  /* The share card's top line. A missing or junk start time drops out, separator and all. */
+  const kicker = g => [g.won ? "Won" : "Lost", posText(g), date(g.start)].filter(Boolean).join(" · ");
+
+  if (typeof module !== "undefined") module.exports = { letter, usual, timingMiss, gradeCard, season, kicker, SUBTITLE };
   if (typeof window === "undefined") return;
 
   /* ---- drawing ---- */
@@ -138,7 +143,6 @@
   const gradeClass = g => (g ? `rc-grade g-${g.toLowerCase()}` : "rc-grade g-none");
   const TAG = { timing: "Timing", swap: "Swap" };   // the strongest-buy line says so in its heading
   const smallTag = () => el("span", "rg-small", "smaller sample");
-  const posText = g => (g.position ? `Pos ${g.position}` : "Any role");
 
   function badge(card) {
     const b = el("span", gradeClass(card.grade), card.grade || "–");
@@ -299,7 +303,6 @@
     return b;
   }
 
-  const date = t => new Date(t * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
   const dwKey = D => `ΔW = change in win chance after buying an item, in points. From ${n(D.totals ? D.totals.matches : 0)} ranked games, ${D.scope ? D.scope.patch : ""}.`;
@@ -309,7 +312,7 @@
     const enemies = g.enemies.map(id => heroName(D, id)).join(", ");
     return {
       grade: card.grade,
-      kicker: `${g.won ? "Won" : "Lost"} · ${posText(g)} · ${date(g.start)}`,
+      kicker: kicker(g),
       title: hero,
       meta: `${Math.round(g.duration / 60)} min · ${g.kda.join("/")} · vs ${enemies}`,
       lines: card.lines.length ? card.lines : [{ kind: "best", head: "No clear misses", text: "No timing miss or same-job swap stood out in this game." }],

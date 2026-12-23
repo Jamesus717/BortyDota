@@ -3821,7 +3821,7 @@ def me_example() -> str:
     The same made-up season strip and game card as /go-premium/, each tagged as made up. Only while the report is live."""
     if not GAMES_REPORT_LIVE:
         return ""
-    return f"""<div class="me-eg" aria-labelledby="me-eg-h"><div class="head gap"><h2 id="me-eg-h">What you get when you sign in</h2>
+    return f"""<div class="me-eg" role="region" aria-labelledby="me-eg-h"><div class="head gap"><h2 id="me-eg-h">Example report: what you get when you sign in</h2>
 <p>Your latest ranked games, each graded A to F on item choices, with up to 3 plain lines: an item bought past its best time, a swap the data prefers against
 those enemies, and your strongest buy. Free: your latest game. {"Founders" if founders_cfg()["enabled"] else "Premium"}: every game, plus a season card.</p></div>
 <div class="me-eg-row">{go_premium.card_preview()}{go_premium.season_strip()}</div></div>"""
