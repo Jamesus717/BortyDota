@@ -20,7 +20,9 @@ POS_SHORT = {"all": "All", "1": "Pos 1", "2": "Pos 2", "3": "Pos 3", "4": "Pos 4
 VERDICT_LABEL = {"helps": "Clearly helps", "hurts": "Clearly hurts", "unsure": "Not sure yet", "thin": "Too few games"}
 VERDICT_MARK = {"helps": "✓", "hurts": "✗", "unsure": "~", "thin": "·"}  # colour is never the only signal
 SOLID = 100   # verdicts need this many buys
-SHOWN = 30    # rows under this are hidden
+SHOWN = 30    # rows under this are hidden; a choice still listed with fewer games shows no win rate
+FEW = '<span class="sub toofew">few games</span>'
+NEW_SMALL = "New, small sample"  # not a buy rate: a new item's export rate divides by games that never report it
 PATH_MIN_SHARE = 5.0   # "Best-supported" path must appear in 5%+ of this position's games (rare builds can't top the card)
 ITEM_MIN_RATE = 5.0    # "Then, if…" items in the card need a 5%+ buy rate, same reason
 THIN_ROLE = 300  # a role with fewer games is thin: muted tab, "numbers are rough" banner (the export's
@@ -101,6 +103,9 @@ class Stats:
         return self._item_heroes.get(key, [])
 
     # lookups -------------------------------------------------------------
+    def is_new(self, key: str) -> bool:
+        return any(r.get("key") == key and r.get("is_new") for r in self.index.get("items") or [])
+
     def item(self, key: str) -> dict:
         return self.const["items"].get(key) or {"name": key.replace("_", " ").title(), "img": "", "cost": 0,
                                                  "is_core": False, "is_neutral": False}
@@ -143,6 +148,11 @@ def signed(v: float | None, d: int = 1) -> str:
     if float(s) == 0:
         return f"{0:.{d}f}"
     return ("+" if v > 0 else "−") + s
+
+
+def plural(n: int, word: str) -> str:
+    """"1 game", "1,200 games"."""
+    return f"{n:,} {word[:-1] if n == 1 else word}"
 
 
 def pct(v: float | None, d: int = 0) -> str:

@@ -37,7 +37,7 @@ except ImportError:  # Pillow is optional: no share images without it
 def signed(v: float) -> str:
     """+1.3 / −1.3, with a real minus sign, and never −0.0."""
     v = round(v, 1) + 0.0
-    return f"{'+' if v >= 0 else '−'}{abs(v):.1f}"
+    return f"{'+' if v > 0 else '−' if v < 0 else ''}{abs(v):.1f}"
 
 
 def available(fonts: Path) -> bool:

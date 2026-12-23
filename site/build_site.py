@@ -113,8 +113,8 @@ SHARE_IMAGES = os.environ.get("DOTAWPA_SHARE_IMAGES", "1") != "0"  # 0 skips the
 
 
 def signed(v: float, d: int = 1) -> str:
-    v = round(v, d) + 0.0  # so -0.04 shows as +0.0, not −0.0
-    return f"{'+' if v >= 0 else '−'}{abs(v):.{d}f}"
+    v = round(v, d)
+    return f"{'+' if v > 0 else '−' if v < 0 else ''}{abs(v):.{d}f}"
 
 
 def verdict(s: dict) -> str:
@@ -3855,6 +3855,8 @@ def tier_tile(r: dict, pages: set[str]) -> str:
     late = '<span class="latebadge" title="Adds more win chance by the end of the game than in its first 5 minutes">Pays off late</span>' if r.get("pays_off_late") else ""
     inner = f'{pic}<span class="tl-n">{e(name)}</span>{late}'
     link = f'<a class="tl-a" href="{item_url(key)}">{inner}</a>' if key in pages else f'<span class="tl-a">{inner}</span>'
+    if HB.is_new(key):
+        link += f'<span class="faint">{hb.NEW_SMALL}, {hb.plural(r.get("buys") or 0, "buys")}</span>'
     return f'<li class="tl-item">{link}{hb.dw_chip(dict(r, n=r.get("buys") or r.get("n") or 0))}</li>'
 
 

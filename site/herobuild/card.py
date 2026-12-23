@@ -193,8 +193,9 @@ def _then_li(stats: Stats, build: dict, r: dict) -> str:
     return (f'<li class="hbnext">{_icon(stats, build, r["key"])}<div class="hbnext-t">'
             f'<span class="hbname">{e(stats.item_name(r["key"]))}</span>'
             f'<span class="hbnext-n"><span class="hbnext-l">Win chance added</span>{data.dw_chip(r)}</span>'
-            f'<span class="hbnext-n"><span class="hbnext-l">Bought in</span><span><b class="num">{e(data.pct(r.get("buy_rate")))}</b>'
-            f' of games</span></span>'
+            f'<span class="hbnext-n"><span class="hbnext-l">Bought in</span><span>'
+            + (f'{data.NEW_SMALL}, {data.plural(r["n"], "buys")}' if stats.is_new(r["key"]) else
+               f'<b class="num">{e(data.pct(r.get("buy_rate")))}</b> of games') + '</span></span>'
             f'<span class="hbnext-n"><span class="hbnext-l">When</span>{e(_reason(stats, r))}</span></div></li>')
 
 
@@ -256,7 +257,7 @@ def _states(item: dict | None) -> str:
         v = data.verdict(c)
         mark = " top" if clear and top and top[0] == state else ""
         lis.append(f'<li class="v-{v}{mark}" title="{e(rule)}"><span class="gs-l"><b>{label}</b></span>{data.dw_chip(c)}'
-                   f'<span class="gs-n">{c.get("n", 0) or 0:,} buys</span></li>')
+                   f'<span class="gs-n">{data.plural(c.get("n", 0) or 0, "buys")}</span></li>')
     if clear and top:
         said = {"behind": "Adds the most when bought while behind.", "even": "Adds the most when the game is even.",
                 "ahead": "Adds the most when bought while ahead."}.get(top[0], "")
@@ -376,7 +377,7 @@ def answer_bar(stats: Stats, build: dict, pos: str, back: str, pages: set | None
     games = build.get("games") or 0
     thin_note = ""
     if thin_role and all_roles:
-        thin_note = (f'<p class="thinbox"><b>All roles combined.</b> Only {int(role_games or 0):,} games as '
+        thin_note = (f'<p class="thinbox"><b>All roles combined.</b> Only {data.plural(int(role_games or 0), "games")} as '
                      f'{e(role.lower())}, too few for a build of its own. Treat this as a starting point.</p>')
         role = f"All roles ({role.lower()} has too few games)"
     if not path or not path.get("path") or (most or path)["n"] < data.SHOWN or (thin_role and not all_roles):
@@ -389,7 +390,7 @@ def answer_bar(stats: Stats, build: dict, pos: str, back: str, pages: set | None
                         ("Confidence", "Too few games for a build", "thin")])
         return (f'<section class="ans-wrap" aria-labelledby="ans-h"><div class="wrap"><div class="ans hud">'
                 f'<div><p class="ans-k" id="ans-h"><b>Not enough games for a build yet</b></p>'
-                f'<p class="thinbox">Only {games:,} games{" as " + e(role.lower()) if thin_role else ""} so far, too few to name an order with any confidence. '
+                f'<p class="thinbox">Only {data.plural(games, "games")}{" as " + e(role.lower()) if thin_role else ""} so far, too few to name an order with any confidence. '
                 f'These are the core items players buy most. Numbers will firm up as games come in.</p></div>'
                 f'<ol class="rail" aria-label="Most bought core items">{lis}</ol>{ev}</div></div></section>')
     rows = _core_rows(build, path)
@@ -519,7 +520,7 @@ def _talents(stats: Stats, build: dict) -> str:
         o = max(opts, key=lambda x: x.get("share", 0))
         chip = data.dw_chip(o) if o.get("dw5") is not None else ""
         lis.append(f'<li><span class="hblv num">{lvl}</span><span class="hbtal">{e(stats.ability(o["ability"])["name"])}</span>'
-                   f'{chip}<span class="sub num">{e(data.pct(o.get("share")))}</span></li>')
+                   f'{chip}<span class="sub num">{e(data.pct(o.get("share")))}</span>{data.FEW if (o.get("n") or 0) < data.SHOWN else ""}</li>')
     return _block("talents", "Talents", f'<ul class="hbtals">{"".join(lis)}</ul>') if lis else ""
 
 
@@ -584,7 +585,7 @@ def _header(stats: Stats, hid: str, block: dict, pos: str = "all", answer: str =
     name = hm.get("name", f"Hero {hid}")
     img = f'<img class="hbport" src="{e(hm["img"])}" alt="" width="96" height="54">' if hm.get("img") else ""
     bits = [f"Patch {stats.meta.get('patch', '')}", str(stats.meta.get("rank_floor", "")),
-            f"{block.get('games', 0):,} games" + ("" if pos == "all" else f" as {POS_NAME.get(pos, 'this role').lower()}")]
+            data.plural(block.get("games", 0), "games").replace(" ", "\xa0") + ("" if pos == "all" else f" as {POS_NAME.get(pos, 'this role').lower()}")]
     line = " · ".join(b for b in bits if b.strip())
     return (f'<section class="hbhead">{img}<div><h1>{e(name)} build</h1>{answer}<p class="hbmeta">{e(line)}</p>'
             f'<p class="hbtag">We rank by win chance added (ΔW), not win rate.</p></div></section>')
@@ -593,7 +594,7 @@ def _header(stats: Stats, hid: str, block: dict, pos: str = "all", answer: str =
 def _thin_banner(pos: str, games: int) -> str:
     role = POS_NAME.get(pos, "this role").lower()
     return (f'<p class="hbearly hbthin-note"><strong>Few games in this role: numbers are rough.</strong> '
-            f'{int(games):,} games as {e(role)} so far.</p>')
+            f'{data.plural(int(games), "games")} as {e(role)} so far.</p>')
 
 
 def _early(block: dict, pos: str = "all") -> str:
@@ -604,14 +605,14 @@ def _early(block: dict, pos: str = "all") -> str:
     if data.is_thin_role(pos, g):
         return _thin_banner(pos, g)
     if g < data.THIN_ROLE:
-        return (f'<p class="hbearly">Early data: {int(g):,} games so far. '
+        return (f'<p class="hbearly">Early data: {data.plural(int(g), "games")} so far. '
                 f'Numbers will firm up as more 7.42a games come in.</p>')
     return ""
 
 
 def _thin_tab(href: str, p: str, games: int, cur: bool) -> str:
     c = ' aria-current="page"' if cur else ""
-    return f'<a class="hbpos-thin" href="{e(href)}"{c}>{e(POS_NAME.get(p, f"pos {p}"))} · {int(games):,} games</a>'
+    return f'<a class="hbpos-thin" href="{e(href)}"{c}>{e(POS_NAME.get(p, f"pos {p}"))} · {data.plural(int(games), "games")}</a>'
 
 
 def _tabs(stats: Stats, hid: str, hero: dict, pos: str, sub: str = "") -> str:
@@ -816,7 +817,7 @@ def slot_alts(build: dict, slot: int, exclude: set, k: int = ALT_MAX) -> list[di
 def _alt_li(stats: Stats, build: dict, r: dict, back: str, pages: set | None) -> str:
     when = f'~{round(r["avg_min"])} min · ' if r.get("avg_min") is not None else ""
     return (f'<li>{_qicon(stats, build, r["key"], 32, back, pages)}{_verdict_line(r)}'
-            f'<p class="hbq-n num">{e(when)}{r.get("n", 0) or 0:,} buys</p></li>')
+            f'<p class="hbq-n num">{e(when)}{data.plural(r.get("n", 0) or 0, "buys")}</p></li>')
 
 
 BEST_NOTE = '<p class="hblabel">Best-supported path: each step’s own evidence; not a combined score.</p>'
@@ -1045,7 +1046,7 @@ def _top(stats: Stats, hid: str, block: dict, pos: str, updated: str, title: str
     name = hm.get("name", f"Hero {hid}")
     img = f'<img class="hbport" src="{e(hm["img"])}" alt="" width="96" height="54">' if hm.get("img") else ""
     bits = [POS_NAME.get(pos, "All roles"), f"Patch {stats.meta.get('patch', '')}", str(stats.meta.get("rank_floor", "")),
-            f"{block.get('games', 0):,} games", f"Updated {updated}" if updated else ""]
+            data.plural(block.get("games", 0), "games"), f"Updated {updated}" if updated else ""]
     line = " · ".join(b for b in bits if b.strip())
     return (f'<section class="hbhead hbhead-q">{img}<div><h1>{e(name)} {e(title)}</h1>'
             f'<p class="hbmeta">{e(line)}</p>{answer}</div></section>')

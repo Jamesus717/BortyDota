@@ -16,7 +16,7 @@ PATH = "/proof/"
 
 def signed(v: float, d: int = 1) -> str:
     v = round(v, d) + 0.0  # no "−0.0"
-    return f"{'+' if v >= 0 else '−'}{abs(v):.{d}f}%"
+    return f"{'+' if v > 0 else '−' if v < 0 else ''}{abs(v):.{d}f}%"
 
 
 # ---------- charts (inline SVG, theme colours from site.css) ----------

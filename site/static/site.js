@@ -1,4 +1,6 @@
 /* BortyDota public site: hero search and the table filter/sort. Pages work without it. */
+/* A signed number; one that prints as zero has no sign. */
+const signedNum = (v, d = 1) => { const s = Math.abs(v).toFixed(d); return (+s === 0 ? "" : v > 0 ? "+" : "−") + s; };
 
 "use strict";
 
@@ -199,7 +201,7 @@ document.querySelectorAll("[data-compare]").forEach(form => {
   let data = null;
   const el = (tag, text, cls) => { const x = document.createElement(tag); if (text != null) x.textContent = text; if (cls) x.className = cls; return x; };
   const rate = h => h[3] == null ? `Not enough games yet (${h[2].toLocaleString()}; we need ${data.min}+)` : `${h[3].toFixed(1)}% (${h[4].toFixed(1)}% to ${h[5].toFixed(1)}%)`;
-  const items = h => h[6].length ? h[6].map(i => `${i[0]} (${i[1].toLocaleString()} buys, ΔW ${i[2] >= 0 ? "+" : "−"}${Math.abs(i[2]).toFixed(1)}%)`).join("; ") : "No core item data";
+  const items = h => h[6].length ? h[6].map(i => `${i[0]} (${i[1].toLocaleString()} buys, ΔW ${signedNum(i[2])}%)`).join("; ") : "No core item data";
   function draw(a, b) {
     const A = data.heroes[a], B = data.heroes[b];
     out.replaceChildren();
@@ -241,7 +243,7 @@ document.querySelectorAll("[data-counter]").forEach(form => {
   const ROWS = 10;
   let data = null;
   const el = (tag, text, cls) => { const x = document.createElement(tag); if (text != null) x.textContent = text; if (cls) x.className = cls; return x; };
-  const sg = v => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}`;
+  const sg = signedNum;
   function scores(enemies) {
     const need = Math.floor((enemies.length + 1) / 2), res = [];
     for (const hid in data.heroes) {
@@ -306,11 +308,11 @@ document.querySelectorAll("[data-icompare]").forEach(form => {
   const out = document.querySelector("[data-icompare-result]");
   let data = null;
   const el = (tag, text, cls) => { const x = document.createElement(tag); if (text != null) x.textContent = text; if (cls) x.className = cls; return x; };
-  const sg = v => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}`;
-  const end = v => v !== 0 && Math.abs(v) < 0.05 ? `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}` : sg(v);
+  const sg = signedNum;
+  const end = v => v !== 0 && Math.abs(v) < 0.05 ? signedNum(v, 2) : sg(v);
   const dw = i => i[5] == null ? `Not enough games yet (${i[2].toLocaleString()}; we need ${data.min}+)` : `${sg(i[4])}% (${span(i[5], i[6])})`;
   /* Same as dw_range() in build_site.py: ends that print alike at one decimal get two. */
-  const span = (lo, hi) => end(lo) === end(hi) ? `${lo >= 0 ? "+" : "−"}${Math.abs(lo).toFixed(2)}% to ${hi >= 0 ? "+" : "−"}${Math.abs(hi).toFixed(2)}%` : `${end(lo)}% to ${end(hi)}%`;
+  const span = (lo, hi) => end(lo) === end(hi) ? `${signedNum(lo, 2)}% to ${signedNum(hi, 2)}%` : `${end(lo)}% to ${end(hi)}%`;
   const best = i => i[8] ? `${i[8]} (ΔW ${sg(i[9])}%)` : "No clear one yet";
   function draw(a, b) {
     const A = data.items[a], B = data.items[b];

@@ -71,6 +71,10 @@ def _share(v: float | None) -> str:
     return f'<span class="num">{d.pct(v, 1)}</span>' if v is not None else "–"
 
 
+def _rate(stats: d.Stats, key: str, v: float | None) -> str:
+    return f'<span class="sub">{d.NEW_SMALL}</span>' if stats.is_new(key) else _share(v)
+
+
 def _item_cell(stats: d.Stats, key: str, extra: str = "", href: str | None = None) -> str:
     name = e(stats.item_name(key))
     label = f'<a class="name" href="{e(href)}">{name}</a>' if href else f'<span class="name">{name}</span>'
@@ -235,7 +239,7 @@ def _simple_items(stats: d.Stats, rows_in: list[dict], cls: str, caption: str) -
         if r.get("n", 0) < MIN_N:
             continue
         rows.append("<tr>" + _td("Item", _item_cell(stats, r["key"]), "col-item", True)
-                    + _td("Share", _share(r.get("share")), "col-share")
+                    + _td("Share", _rate(stats, r["key"], r.get("share")), "col-share")
                     + _td("Minute", f'<span class="num">{d.minute(r.get("avg_min"))}</span>', "col-min")
                     + _td("ΔW", d.dw_chip(r), "col-dw")
                     + _td("Buys", f'<span class="num">{r["n"]:,}</span>', "col-n")
@@ -303,6 +307,8 @@ def _grid(stats: d.Stats, sb: dict) -> str:
     for r in bl:
         for p in r.get("picks") or []:
             k = p["ability"]
+            if k.startswith("nevermore_shadowraze"):  # three keys, one ability when levelling
+                k = "nevermore_shadowraze1"
             kind = c.skill_kind(stats, k)
             if kind == "talent":
                 k = "@talent"
@@ -369,6 +375,8 @@ def _talent_opt(stats: d.Stats, o: dict, side: str) -> str:
 def _talent_wr(o: dict) -> str:
     # labelled: two bare percentages side by side read as the same kind of number
     v = o.get("wr")
+    if (o.get("n") or 0) < d.SHOWN:
+        return d.FEW
     return f'<span class="sub"><span class="num">{d.pct(v, 1)}</span> win rate</span>' if v is not None else ""
 
 
@@ -407,9 +415,10 @@ def _neutrals(stats: d.Stats, build: dict) -> str:
         return ""
     out = []
     for t in sorted(tiers, key=lambda t: t.get("tier", 0)):
+        enough = [p for p in t["picks"] if (p.get("n") or 0) >= d.SHOWN]
         rows = ["<tr>" + _td("Item", _item_cell(stats, p["key"]), "col-item", True)
-                + _td("Share", _share(p.get("share")), "col-share") + _td("Win %", _wr(p), "col-wr") + "</tr>"
-                for p in t["picks"][:5]]
+                + _td("Share", _share(p.get("share")), "col-share") + _td("Win %", _wr(p) if enough else d.FEW, "col-wr") + "</tr>"
+                for p in (enough or t["picks"])[:5]]
         heads = [("Item", "col-item"), ("Share", "col-share r"), ("Win %", "col-wr r")]
         out.append(f'<h3 class="hbt-h3">Tier {e(str(t.get("tier")))}</h3>' + _table("neut", f'Neutral tier {t.get("tier")}', heads, rows))
     note = ('<p class="sub">Neutral items drop rather than being bought, so there is no buy minute to measure ΔW from. '
@@ -453,7 +462,7 @@ def _all_items(stats: d.Stats, build: dict, pages: dict[str, str] | None = None)
         rows.append(f'<tr id="row-{e(r["key"])}">' + _td("Item", _item_cell(stats, r["key"], more, href), "col-item", True)
                     + _td("ΔW", d.dw_chip(r), "col-dw")
                     + _td("ΔW to end", f'<span class="plain num">{d.dwp(r.get("dw_end"))}</span>', "col-dwend")
-                    + _td("Buy rate", _share(r.get("buy_rate")), "col-share")
+                    + _td("Buy rate", _rate(stats, r["key"], r.get("buy_rate")), "col-share")
                     + _td("Median minute", f'<span class="num">{d.minute(r.get("median_min"))}</span>', "col-min")
                     + _td("Buys", f'<span class="num">{r["n"]:,}</span>', "col-n")
                     + _td("Win %", _wr(r), "col-wr") + "</tr>")

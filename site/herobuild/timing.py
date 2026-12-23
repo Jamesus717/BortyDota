@@ -49,7 +49,14 @@ def verdict_text(item: dict) -> str:
     else:
         later = [b for b in bs if verdict(b) == "hurts"]
     if later:
-        parts.append(f"After {_m(later[0]['from'])} min it costs you")
+        start = later[0]["from"]
+        if all(verdict(b) == "hurts" for b in bs if b["from"] >= start and verdict(b) != "thin"):
+            parts.append(f"After {_m(start)} min it costs you")
+        else:  # only some windows hurt: name those
+            curve = "at" in later[0]
+            spans = [str(_m(b["at"])) if curve else f'{_m(b["from"])} and {_m(b["to"])}' for b in later]
+            said = spans[-1] if len(spans) == 1 else ", ".join(spans[:-1]) + (" and " if curve else " and between ") + spans[-1]
+            parts.append(f'Costs you {"around" if curve else "between"} {said} min')
     if parts:
         return ". ".join(parts)
     if all(v in ("unsure", "thin") for v in verdicts):
@@ -166,6 +173,8 @@ def svg_chart(item: dict, label: str) -> str:
                    f'<text class="tick" x="{sx(m):.1f}" y="{bottom + 20}" text-anchor="middle">{m}</text>')
         m += xstep
     out.append(f'<text class="tick" x="{W - R}" y="{bottom + 37}" text-anchor="end">minute bought</text>')
+    if wvals:
+        label = label.removesuffix(".") + ", with win rate below."
     return (f'<svg class="tchart" viewBox="0 0 {W} {bottom + 40}" role="img" aria-label="{e(label)}">'
             f'{"".join(out)}</svg>')
 
@@ -207,7 +216,7 @@ def card(stats: Stats, key: str, item: dict, light: bool = False, source: str = 
     ov = dict(item)
     ov.setdefault("n", ov.get("buys", 0))
     text = verdict_text(item)
-    label = f"{name}: {text}. ΔW by the minute bought, with win rate below."
+    label = f"{name}: {text}. ΔW by the minute bought."
     med = item.get("median_min")
     meta = f'<span class="sub">median buy {minute(med)}</span>' if med is not None else ""
     chart = "" if light else svg_chart(item, label)  # light cards (beyond the first 8) keep the verdict, drop the chart
