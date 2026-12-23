@@ -29,3 +29,16 @@ test("case, spaces, hyphens and apostrophes are ignored", () => {
   assert.deepEqual(find(["Sange and Yasha"], "S&Y"), ["Sange and Yasha"]);
   assert.deepEqual(find(["Axe"], " - "), []);
 });
+
+test("no match: one line with the typed text as text, and a button that clears the box", () => {
+  const src = read("../site/static/site.js").split("/* nothing found")[1].split("/* end nothing found */")[0];
+  const button = { addEventListener(type, fn) { this[type] = fn; } };
+  const nothingFound = new Function("document", `/*${src}; return nothingFound;`)({ createElement: () => button });
+  const box = { append(el) { this.child = el; } };
+  const input = { value: "<b>obs", dispatchEvent(e) { this.sent = e.type; }, focus() {} };
+  nothingFound(box, "<b>obs", input);
+  assert.equal(box.textContent, "Nothing found for “<b>obs”. ");
+  assert.equal(box.child.textContent, "Clear search");
+  button.click();
+  assert.deepEqual([input.value, input.sent], ["", "input"]);
+});
