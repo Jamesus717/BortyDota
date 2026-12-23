@@ -104,6 +104,7 @@ MYTH_BUYS = 300   # solid samples only (wpa_breakdown.SOLID_BUYS): a wide range 
 HOME_MIN_BUYS = hb.HEADLINE_BUYS  # home page lists (top board, at a glance, win rate lies): only well-sampled items can rank there
 BUILD = S.get("build")  # 5-minute window: 1st/2nd/3rd core item tables + timing curves (src/export_build.py)
 MATCHUPS = json.loads(MATCHUPS_PATH.read_text(encoding="utf-8")) if MATCHUPS_PATH.exists() else {}  # src/export_matchups.py
+DRAFT_VS = json.loads(DRAFT.read_text(encoding="utf-8")) if DRAFT.exists() else {}  # src/export_draft.py, for matchups pages
 MATCHUP_ROWS = 5  # best and worst this many each
 MATCHUP_LABEL = {"helps": "Clearly good", "hurts": "Clearly bad", "unsure": "Not sure yet"}
 ORDINAL = {"1": "1st", "2": "2nd", "3": "3rd"}
@@ -1608,6 +1609,61 @@ It&#8217;s win rate, not ΔW: player skill and the rest of the draft are mixed i
 {parts}"""
 
 
+# "What to buy against" (matchups page): which of draft.json's item-vs-enemy numbers are clear enough to show.
+BUY_AGAINST_MIN_BUYS = 300   # smaller pairs are mostly noise
+BUY_AGAINST_MIN_TENTHS = 5   # half a point: smaller is not worth reading
+BUY_AGAINST_Z = 3.5          # about 4 of the ~8,800 pairs with enough buys would pass by luck alone
+BUY_AGAINST_SD = 190         # spread of one buy's 5-minute dW in tenths of a point (published ranges imply 15 to 19 points)
+
+
+@functools.cache
+def buy_against_offsets() -> dict[str, float]:
+    """Each item's average leftover over all enemies (not exactly zero), so a pair is tested against the item's own usual."""
+    k = DRAFT_VS["method"]["k_enemy"]
+    return {key: sum(adj * (n + k) for adj, n in v.values()) / sum(n for _, n in v.values()) for key, v in DRAFT_VS["vs"].items()}
+
+
+def buy_against(hero_id: int) -> tuple[list[tuple[str, int, int]], list[tuple[str, int, int]]]:
+    """(better, worse) items against this enemy hero as (key, adj in tenths, buys), strongest first. adj is shrunk
+    toward zero; the test undoes that and asks for BUY_AGAINST_Z standard errors from the item's usual."""
+    k, off = DRAFT_VS["method"]["k_enemy"], buy_against_offsets()
+    found = []
+    for key, v in DRAFT_VS["vs"].items():
+        adj, n = v.get(str(hero_id), (0, 0))
+        if n < BUY_AGAINST_MIN_BUYS or abs(adj) < BUY_AGAINST_MIN_TENTHS or key not in DRAFT_VS["items"]:
+            continue
+        z = (adj * (n + k) / n - off[key]) * math.sqrt(n) / BUY_AGAINST_SD
+        if abs(z) >= BUY_AGAINST_Z and z * adj > 0:
+            found.append((key, adj, n))
+    found.sort(key=lambda r: -abs(r[1]))
+    return [r for r in found if r[1] > 0][:6], [r for r in found if r[1] < 0][:4]
+
+
+def buy_against_body(h: dict) -> str:
+    """The matchups page's item section (no section wrapper). Empty when draft.json has no `vs`."""
+    if not DRAFT_VS.get("vs"):
+        return ""
+    name, pages = e(h["name"]), home_pages()
+    better, worse = buy_against(h["id"])
+
+    def col(title: str, rows: list, cls: str) -> str:
+        if not rows:
+            return ""
+        lis = ""
+        for key, adj, n in rows:
+            item, img = DRAFT_VS["items"][key][:2]
+            item = e(hb.level_name(key, item))
+            label = f'<a class="name" href="{item_url(key)}">{item}</a>' if key in pages else f"<b>{item}</b>"
+            lis += (f'<li class="{cls}"><img src="{e(img)}" alt="" width="44" height="32" loading="lazy">'
+                    f'<span class="mn">{label}<span class="faint num">{n:,} buys</span></span>'
+                    f'<span class="me num"><b class="{cls}">{hb.dwp(adj / 10)}</b></span></li>')
+        return f'<div class="mcol"><h3>{title}</h3><ol>{lis}</ol></div>'
+
+    found = (f'<div class="mpeek">{col("Did better than usual", better, "helps")}{col("Did worse than usual", worse, "hurts")}</div>'
+             if better or worse else f"<p>No item has done clearly better or worse than usual against {name} yet.</p>")
+    return f'{found}<p class="more"><a class="btn line" href="/draft/?vs={h["slug"]}">Counter build against {name}</a></p>'
+
+
 def matchups_section(h: dict) -> str:
     """Matchups as a full-width page section (old one-page hero page)."""
     body = matchups_body(h)
@@ -1851,11 +1907,18 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                  f"{name}{role} item timings {patch}: when to buy | {NAME}",
                  fit(f"When to buy {name}{role} items, {sample}", "Win chance added by the minute bought."))
         if matchups and pos == default:
-            emit("matchups/", [("matchups", "Matchups", hb_block(
+            blocks = [("matchups", "Matchups", hb_block(
                 "matchups", f"{name}’s best and worst matchups",
-                "Which enemy heroes make this hero win more or less often. All positions together.", matchups))],
-                 f"{name} counters {patch}: best and worst matchups | {NAME}",
-                 fit(f"Who counters {name}? Best and worst matchups, patch {patch}: win rate against {len(matchup_rows(h['id']))} enemy heroes.",
+                "Which enemy heroes make this hero win more or less often. All positions together.", matchups))]
+            buys = buy_against_body(h)
+            if buys:
+                blocks.append(("buy-against", "What to buy", hb_block(
+                    "buy-against", f"What to buy against {name}",
+                    f"Items that did better or worse than usual against {name}, in points of win chance added. "
+                    "All buyers together: a pattern in past games, not proof.", buys)))
+            what = "and items to buy" if buys and any(buy_against(h["id"])) else "win rate"
+            emit("matchups/", blocks, f"{name} counters {patch}: best and worst matchups | {NAME}",
+                 fit(f"Who counters {name}? Best and worst matchups, patch {patch}: {what} against {len(matchup_rows(h['id']))} enemy heroes.",
                      "With the likely range."),
                  tabs=False)
         if pos == "all":
