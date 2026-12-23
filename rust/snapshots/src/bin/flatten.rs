@@ -6,7 +6,7 @@
 
 use rayon::prelude::*;
 use serde_json::{json, Value};
-use snapshots::games::{chunk_dir, finish_reading, read_games, remove_outputs, Game};
+use snapshots::games::{chunk_dir, fail, finish_reading, read_games, remove_outputs, Game};
 use snapshots::truthy;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs::File;
@@ -268,7 +268,7 @@ fn main() {
     // meta.json marks a finished build; no file of an earlier build may survive this run
     let outputs: Vec<PathBuf> = COLUMNS.iter().chain(&["meta.json"]).map(|n| out.join(n)).collect();
     remove_outputs(&outputs);
-    let (chunks, expected) = chunks_dir.as_deref().map(chunk_dir).unwrap_or_default();
+    let (chunks, expected) = chunks_dir.as_deref().map(|d| chunk_dir(d).unwrap_or_else(|e| fail(&e))).unwrap_or_default();
     let f = filters(&constants, &config, &wp);
     let wp_matches = f.wp_ids.len();
     rayon::ThreadPoolBuilder::new().num_threads(threads.max(1)).build_global().expect("pool");
