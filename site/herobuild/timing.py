@@ -29,6 +29,26 @@ def _m(v: float) -> str:
     return f"{round(v):d}"
 
 
+def _windows(bs: list[dict]) -> str:
+    """"around 16 min", "between 16 and 24 min and between 30 and 36 min": windows that touch read as one span."""
+    runs: list[list[dict]] = []
+    for b in bs:
+        if runs and abs(runs[-1][-1]["to"] - b["from"]) < 0.01:
+            runs[-1].append(b)
+        else:
+            runs.append([b])
+    said = []
+    for r in runs:
+        a, z = r[0], r[-1]
+        if "at" not in a:  # export buckets have real edges
+            said.append(f'between {_m(a["from"])} and {_m(z["to"])} min')
+        elif len(r) == 1:  # curve points: name the buys' own average minute
+            said.append(f'around {_m(a["at"])} min')
+        else:
+            said.append(f'between {_m(a["at"])} and {_m(z["at"])} min')
+    return said[0] if len(said) == 1 else ", ".join(said[:-1]) + " and " + said[-1]
+
+
 def verdict_text(item: dict) -> str:
     """One plain-words line about ΔW by minute, from the buckets that have enough games."""
     bs = _counted(item)
@@ -49,7 +69,11 @@ def verdict_text(item: dict) -> str:
     else:
         later = [b for b in bs if verdict(b) == "hurts"]
     if later:
-        parts.append(f"After {_m(later[0]['from'])} min it costs you")
+        start = later[0]["from"]
+        if all(verdict(b) == "hurts" for b in bs if b["from"] >= start and verdict(b) != "thin"):
+            parts.append(f"After {_m(start)} min it costs you")
+        else:  # only some windows hurt: name those
+            parts.append(f"Costs you {_windows(later)}")
     if parts:
         return ". ".join(parts)
     if all(v in ("unsure", "thin") for v in verdicts):
@@ -166,6 +190,8 @@ def svg_chart(item: dict, label: str) -> str:
                    f'<text class="tick" x="{sx(m):.1f}" y="{bottom + 20}" text-anchor="middle">{m}</text>')
         m += xstep
     out.append(f'<text class="tick" x="{W - R}" y="{bottom + 37}" text-anchor="end">minute bought</text>')
+    if wvals:
+        label = label.removesuffix(".") + ", with win rate below."
     return (f'<svg class="tchart" viewBox="0 0 {W} {bottom + 40}" role="img" aria-label="{e(label)}">'
             f'{"".join(out)}</svg>')
 
@@ -207,7 +233,7 @@ def card(stats: Stats, key: str, item: dict, light: bool = False, source: str = 
     ov = dict(item)
     ov.setdefault("n", ov.get("buys", 0))
     text = verdict_text(item)
-    label = f"{name}: {text}. ΔW by the minute bought, with win rate below."
+    label = f"{name}: {text}. ΔW by the minute bought."
     med = item.get("median_min")
     meta = f'<span class="sub">median buy {minute(med)}</span>' if med is not None else ""
     chart = "" if light else svg_chart(item, label)  # light cards (beyond the first 8) keep the verdict, drop the chart

@@ -22,6 +22,7 @@ class FakeStats(data.Stats):
                        "2": {"name": "Axe", "slug": "axe", "img": ""}},
         }
         self._hero = hero
+        self._new = set()
 
     def hero(self, hero_id):
         return self._hero

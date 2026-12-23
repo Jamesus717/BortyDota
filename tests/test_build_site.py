@@ -250,7 +250,7 @@ def test_no_share_image_without_pillow(out, monkeypatch):
 
 def test_share_card_signs_use_a_real_minus_and_keep_hyphens():
     import share_card
-    assert share_card.signed(-1.26) == "−1.3" and share_card.signed(-0.04) == "+0.0" and share_card.signed(2) == "+2.0"
+    assert share_card.signed(-1.26) == "−1.3" and share_card.signed(-0.04) == "0.0" and share_card.signed(2) == "+2.0"
 
 
 def test_how_dw_works_page_builds_with_live_numbers(out):

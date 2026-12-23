@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from html import escape as e
 
-from .data import POS_NAME, Stats, default_position, dw_chip, item_icon, pct, verdict
+from .data import POS_NAME, Stats, default_position, dw_chip, item_icon, pct, plural, verdict
 
 POS_ORDER = ["all", "1", "2", "3", "4", "5"]
 DEFAULT_SHARE = 60.0   # a position holding this % of a hero's games is that hero's default page
@@ -96,7 +96,7 @@ def _tile(stats: Stats, h: dict, pos: str) -> str:
     g = _games_at(h, pos)
     return (f'<a class="hbtile" href="{e(hero_link(stats, h["id"], pos))}">{img}<span class="hbtext">'
             f'<b class="hbname">{name}</b>{best}'
-            f'<span class="sub">{g:,} games{"" if wr is None else f" · {pct(wr, 1)} win rate"}</span></span></a>')
+            f'<span class="sub">{plural(g, "games")}{"" if wr is None else f" · {pct(wr, 1)} win rate"}</span></span></a>')
 
 
 def hero_grid(stats: Stats, pos: str) -> str:

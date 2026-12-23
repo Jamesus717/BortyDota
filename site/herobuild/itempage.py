@@ -111,7 +111,7 @@ def render(stats: Stats, key: str, split: bool = True) -> str:
         timing_html = '<p class="tempty">Not enough games to read timing yet.</p>'
     else:
         text = timing.verdict_text(item)
-        label = f"{name}: {text}. ΔW by the minute bought, with win rate below."
+        label = f"{name}: {text}. ΔW by the minute bought."
         # chart and core slots beside the by-minute numbers on wide screens (hb-item.css .iwhen)
         timing_html = (f'<p class="tverdict">{e(text)}</p><div class="iwhen"><div class="iwhen-a">{timing.svg_chart(item, label)}'
                        f'{order}</div>{_open(timing.numbers_table(item))}</div>')

@@ -22,6 +22,11 @@ class FakeStats:
     def hero(self, hid):
         return self._hero
 
+    new: set = set()
+
+    def is_new(self, key):
+        return key in self.new
+
     def item(self, key):
         return self.items.get(key) or {"name": key, "img": "", "is_core": False}
 

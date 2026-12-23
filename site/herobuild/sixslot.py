@@ -120,19 +120,20 @@ def render(stats: Stats, build: dict, name: str, items_href: str | None) -> tupl
         tiles.append(
             f'<li class="six-i"><span class="six-n" aria-hidden="true">{i}</span>{data.item_icon(stats, k, 56)}'
             f'<span class="six-name">{e(stats.item_name(k))}</span>{data.dw_chip(r)}'
-            f'<span class="sub num">{r.get("n", 0):,} buys · {e(data.minute(r.get("avg_min")))}</span></li>')
+            f'<span class="sub num">{data.plural(r.get("n", 0), "buys")} · {e(data.minute(r.get("avg_min")))}</span></li>')
     link = f' <a href="{items_href}">See every item</a>.' if items_href else ""
     has_boots = any(_is_boots(build, r) for r in six)
     full = len(six) - (1 if has_boots else 0)
     thin = any(r.get("n", 0) < data.SOLID for r in six)
     buys = (f"{data.SOLID}+ buys where we have them; fewer are marked" if thin else f"{data.SOLID}+ buys each")
-    why = (f'<p class="six-why">Why these: the {full} full items with the most win chance added (ΔW) that at least '
+    why = (f'<p class="six-why">Why these: the {data.plural(full, "full items")} with the most win chance added (ΔW) that at least '
            f'{MIN_RATE:g}% of {e(name)} players buy ({buys}){", plus the best boots" if has_boots else ""}. '
            f'A part is left out when the item it builds into is a common buy. Shown in the order they are usually '
            f'bought. Each number counts every buy of that item, so it can differ from the core build below, which '
            f'counts one exact order.{link}</p>')
     html = f'<ol class="six">{"".join(tiles)}</ol>{why}'
-    what = f"A full 6-slot inventory for {e(name)}, early to late, picked from the items that add the most win chance."
+    size = "A full 6-slot inventory" if len(six) == SLOTS + 1 else f"{len(six)} of the 6 slots"
+    what = f"{size} for {e(name)}, early to late, picked from the items that add the most win chance."
     return html, what
 
 
