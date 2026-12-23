@@ -258,3 +258,8 @@ span.dwchip > b.num { color: inherit; }
   .tiers-head .jump[aria-label="On this page"] { gap: 4px; }
   .tiers-head .jump[aria-label="On this page"] a { padding-inline: 8px; font-size: 0.8125rem; }
 }
+
+/* Compare and search link rows with a mouse: 32px tall (touch widths already get 44px above). */
+@media (min-width: 769px) {
+  [data-search-page] .plain-list a, .cfold .plain-list a { display: inline-flex; align-items: center; min-height: 32px; }
+}

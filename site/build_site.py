@@ -4014,12 +4014,24 @@ def use_local_icons() -> None:
                 f.write_text(text, encoding="utf-8")
 
 
+# A comment or a quoted string. Strings are matched so a "/*" inside one is left alone.
+CSS_COMMENT = re.compile(r"""("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|/\*.*?\*/""", re.S)
+
+
+def minify_css(css: str) -> str:
+    """Comments, indents and blank lines out; nothing inside a line is touched."""
+    css = CSS_COMMENT.sub(lambda m: m.group(1) or " ", css)
+    return "".join(f"{line.strip()}\n" for line in css.splitlines() if line.strip())
+
+
 def main() -> None:
     out_dir.clear(OUT, ROOT)
     (OUT / "assets" / "fonts").mkdir(parents=True)
     for asset in STATIC_ASSETS + HB_ASSETS:
         if (SITE / "static" / asset).exists():
             shutil.copy(SITE / "static" / asset, OUT / "assets" / asset)
+    for f in (OUT / "assets").glob("*.css"):
+        f.write_text(minify_css(f.read_text(encoding="utf-8")), encoding="utf-8")
     for f in FONT_FILES:
         shutil.copy(FONTS / f, OUT / "assets" / "fonts" / Path(f).name)
     # Only the fallback hero blurb reads these, so a laptop without data/ still builds.
