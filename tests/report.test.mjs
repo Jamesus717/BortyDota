@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { coreBuys, compareGame, summarize, buildsByHero, paceText, timelineMarks } = createRequire(import.meta.url)("../site/static/report.js");
+const { counterLink, coreBuys, compareGame, summarize, buildsByHero, paceText, timelineMarks } = createRequire(import.meta.url)("../site/static/report.js");
 
 // draft.json shape: item = [name, img, cost]; hero row = [base, buys, raw, wr, w0, typical minute].
 const D = {
@@ -153,4 +153,17 @@ test("timeline marks: position in the game, pace against the usual minute, lanes
   // more buys than lanes at one minute: reuse the lane that ended furthest left, never a 4th lane
   const crowd = timelineMarks(game, ["a", "b", "c", "d"].map(key => ({ key, minute: 20, compared: false })));
   assert.ok(crowd.every(m => m.lane < 3));
+});
+
+test("counter build link: ids become the draft page's slugs, with the role when known", () => {
+  const D = { heroes: [[1, "Anti-Mage", "anti-mage"], [2, "Axe", "axe"], [3, "Bane", "bane"]] };
+  assert.equal(counterLink(D, { hero: 1, position: 1, enemies: [2, 3] }), "/draft/?hero=anti-mage&vs=axe%2Cbane&pos=1");
+  assert.equal(counterLink(D, { hero: 1, position: null, enemies: [2, 99] }), "/draft/?hero=anti-mage&vs=axe");
+});
+
+test("counter build link: none without a known hero and a known enemy", () => {
+  const D = { heroes: [[1, "Anti-Mage", "anti-mage"], [2, "Axe", "axe"]] };
+  for (const game of [{ hero: 99, enemies: [2] }, { hero: 1, enemies: [] }, { hero: 1 }, { hero: 1, enemies: [99] }]) {
+    assert.equal(counterLink(D, game), null);
+  }
 });
