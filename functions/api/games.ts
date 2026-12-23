@@ -90,7 +90,7 @@ async function habitFor(env: Env, request: Request, games: Game[], premium: bool
   } catch {
     return undefined;
   } finally {
-    clearTimeout(timer);
+    clearTimeout(timer ?? null);
   }
 }
 
