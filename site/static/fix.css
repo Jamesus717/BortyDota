@@ -207,3 +207,4 @@ span.dwchip > b.num { color: inherit; }
 }
 /* Jump links to a tier group: the heading lands below the sticky top bar. */
 @media (max-width: 1023px) { .head[id] { scroll-margin-top: 64px; } }
+@media (max-width: 600px) { .card-heroes a { display: inline-block; min-height: 24px; } } /* "best heroes" names on item pages */
