@@ -32,4 +32,4 @@ def test_web_fonts_have_fallbacks_of_the_same_shape():
     for fam in ("Plex Arial", "Plex Roboto", "Unbounded Arial", "Unbounded Roboto"):
         assert re.search(rf'@font-face {{ font-family: "{fam}";[^}}]*size-adjust', css)
         assert css.count(f'"{fam}"') > 1, f"{fam} is declared but not used"
-    assert all("font-display: optional" in f for f in re.findall(r'@font-face { font-family: "IBM Plex Sans"[^}]*}', css))
+    assert all("font-display: optional" in f for f in re.findall(r'@font-face { font-family: "(?:IBM Plex Sans|Unbounded)";[^}]*}', css))
