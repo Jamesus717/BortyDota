@@ -159,17 +159,22 @@ describe("GET /api/build preview=1 (free lineup preview)", () => {
       expect(calls).toEqual([]);
     }
   });
-  it("counts the items added to the Vs list", () => {
-    // black_king_bar, silver_edge, abyssal_blade and basher go to the Vs list; bfury and manta are core and stay.
-    const d = previewMoves(FILE, "1", [1, 14, 26]);
-    expect(d).toEqual({ count: 4, item: "black_king_bar", dir: "up" });
+  it("counts what the enemies change, and names the biggest effect that matches its direction", () => {
+    // No enemies: Vs = abyssal, basher, bkb, silver_edge, skadi. These three reorder the first four and push skadi out.
+    expect(previewMoves(FILE, "1", [1, 14, 26])).toEqual({ count: 5, item: "skadi", dir: "down" });
+  });
+  it("counts differently for different lineups", () => {
+    expect(previewMoves(FILE, "1", [1]).count).toBe(1);
+    expect(previewMoves(FILE, "1", [14]).count).toBeGreaterThan(1);
   });
   it("counts a reordered situational list", () => {
     const file = { ...FILE, draft: { abyssal_blade: [-1, 200], black_king_bar: [-2, 200] }, vs: { black_king_bar: { "1": [2, 200] } } };
     expect(previewMoves(file as unknown as HeroBuildFile, "1", [1])).toEqual({ count: 2, item: "black_king_bar", dir: "up" });
   });
-  it("says 0 when the founder guide would not differ", () => {
-    expect(previewMoves({ ...FILE, draft: {}, vs: {} }, "1", [1])).toEqual({ count: 0, item: null, dir: null });
+  it("says 0 with no enemy data, or an enemy with no effect", () => {
+    const none = { count: 0, item: null, dir: null };
+    expect(previewMoves({ ...FILE, vs: {} }, "1", [1, 14, 26])).toEqual(none);
+    expect(previewMoves(FILE, "1", [86])).toEqual(none);
   });
   it("is a 400 on junk or missing data, never a file", async () => {
     const { env: e } = env(null);

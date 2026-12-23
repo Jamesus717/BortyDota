@@ -136,25 +136,29 @@ function guideCats(g: PositionGuide, vs: VsRow[] | null, names: string[]) {
 
 export interface Preview { count: number; item: string | null; dir: "up" | "down" | null }
 
-/** The free preview: how many items sit in a different place in the founder guide for this lineup than in the
- *  standard guide, and the one that moves furthest. Added to the Vs list = up; Situational = its order changed. */
+/** The free preview: what these enemies change in the founder guide. Compares it with the same guide scored with no
+ *  enemies: items entering (up) or leaving (down) the Vs list, and items reordered within Vs or Situational.
+ *  "item" is the moved one with the largest enemy effect that points the way it moved. */
 export function previewMoves(file: HeroBuildFile, pos: string, enemies: number[]): Preview {
   const g = file.positions[pos];
-  const std = guideCats(g, null, []);
-  const tuned = guideCats(g, scoreVs(file, enemies), []);
-  const flat = (c: [string, string[]][]) => [...new Set(c.flatMap(([, keys]) => keys))];
-  const from = flat(std.cats), to = flat(tuned.cats);
-  const moves = tuned.picks.map((item) => {
-    const was = from.indexOf(item);
-    return { item, dir: "up" as const, by: (was < 0 ? from.length : was) - to.indexOf(item) };
-  });
-  const before = std.situational.filter((k) => tuned.situational.includes(k));
-  const situational = tuned.situational.flatMap((item, i) => {
-    const by = before.indexOf(item) - i;
-    return by ? [{ item, dir: by > 0 ? "up" as const : "down" as const, by: Math.abs(by) }] : [];
-  });
-  const all = [...moves, ...situational].sort((a, b) => b.by - a.by);
-  return { count: all.length, item: all[0]?.item ?? null, dir: all[0]?.dir ?? null };
+  const rows = scoreVs(file, enemies);
+  const before = guideCats(g, scoreVs(file, []), []);
+  const after = guideCats(g, rows, []);
+  const move = (item: string, up: boolean) => ({ item, dir: up ? "up" as const : "down" as const });
+  const reordered = (a: string[], b: string[]) => {
+    const was = a.filter((k) => b.includes(k));
+    return b.filter((k) => a.includes(k)).flatMap((k, i) => (was[i] === k ? [] : [move(k, was.indexOf(k) > i)]));
+  };
+  const moves = [
+    ...after.picks.filter((k) => !before.picks.includes(k)).map((k) => move(k, true)),
+    ...before.picks.filter((k) => !after.picks.includes(k)).map((k) => move(k, false)),
+    ...reordered(before.picks, after.picks),
+    ...reordered(before.situational, after.situational),
+  ];
+  const effect = new Map(rows.map((r) => [r.key, r.score - r.base]));
+  const by = (m: { item: string; dir: "up" | "down" }) => (effect.get(m.item) ?? 0) * (m.dir === "up" ? 1 : -1);
+  const big = moves.filter((m) => by(m) > 0).sort((a, b) => by(b) - by(a))[0];
+  return { count: moves.length, item: big?.item ?? null, dir: big?.dir ?? null };
 }
 
 /** The whole .build file. enemies: hero ids for the premium "vs this lineup" variant, else undefined. */
