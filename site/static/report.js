@@ -381,8 +381,7 @@
       const box = el("div", "rg-list rg-habit", el("h3", null, "Your repeat habit"),
         el("p", "rg-habit-line", itemImg(h.key), el("span", null, el("b", null, item(h.key).name),
           `: later than usual in ${h.late} of ${h.of} games, about ${h.minutes} min later on average in those.`)),
-        el("p", "faint", `Looked at ${h.looked} games. Usual means the typical minute for the same hero and position; ` +
-          `${h.of} of the games had this item and could be compared.`));
+        el("p", "faint", `Looked at ${h.looked} games. Usual means the typical minute for the same hero and position.`));
       if (h.ids) {
         box.append(el("ul", "rg-habit-games", ...results.filter(r => h.ids.includes(r.game.id)).map(r => {
           const a = el("a", "rg-counter", `${hero(r.game.hero).name}, ${date(r.game.start)}`);
