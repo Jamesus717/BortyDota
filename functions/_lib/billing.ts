@@ -62,8 +62,8 @@ export type Subscription = {
   items: { data: { price: { id: string }; current_period_end?: number }[] };
 };
 
-/** This customer's founder subscriptions that are still running (ended ones aren't listed). */
-export async function founderSubs(env: Env, customer: string): Promise<Subscription[]> {
+/** This customer's subscriptions that are still running, whatever the price (ended ones aren't listed). */
+export async function runningSubs(env: Env, customer: string): Promise<Subscription[]> {
   let list: { data: Subscription[] };
   try {
     list = await stripeApi<{ data: Subscription[] }>(env, "GET", "/subscriptions", { customer, limit: "20" });
@@ -71,8 +71,13 @@ export async function founderSubs(env: Env, customer: string): Promise<Subscript
     if (err instanceof StripeError && err.code === "resource_missing") return [];   // a customer Stripe no longer has
     throw err;
   }
+  return list.data.filter(s => PAID_STATUSES.has(s.status));
+}
+
+/** The running ones that are founder memberships. */
+export async function founderSubs(env: Env, customer: string): Promise<Subscription[]> {
   const prices = new Set([founderPrice(env), ...OLD_FOUNDER_PRICES]);
-  return list.data.filter(s => PAID_STATUSES.has(s.status) && s.items.data.some(i => prices.has(i.price.id)));
+  return (await runningSubs(env, customer)).filter(s => s.items.data.some(i => prices.has(i.price.id)));
 }
 
 /** Scheduled to end? The portal sets cancel_at (flexible billing), our button sets cancel_at_period_end. */

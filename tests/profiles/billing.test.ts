@@ -224,13 +224,13 @@ describe("/api/subscription", () => {
 
 describe("the webhook with the embedded form's events", () => {
   const WHSEC = "whsec_test_" + "a".repeat(24);
-  async function send(type: string, object: unknown) {
+  async function send(type: string, object: unknown, extra: Record<string, unknown> = {}) {
     const { db, writes } = fakeDb(null);
     const body = JSON.stringify({ id: "evt", type, data: { object } });
     const r = await run(webhook, new Request("https://x.test/api/stripe-webhook", {
       method: "POST", body, headers: { "stripe-signature": await signStripePayload(body, WHSEC) },
-    }), { DB: db, STRIPE_WEBHOOK_SECRET: WHSEC });
-    return { out: await r.json(), writes };
+    }), { DB: db, STRIPE_WEBHOOK_SECRET: WHSEC, ...extra });
+    return { status: r.status, out: await r.json(), writes };
   }
 
   it("a paid form session unlocks premium for the Steam ID", async () => {
@@ -244,5 +244,30 @@ describe("the webhook with the embedded form's events", () => {
     expect(pending.writes).toEqual([["cus_1", "premium"]]);
     const ended = await send("customer.subscription.deleted", sub({ customer: "cus_1", status: "canceled" }));
     expect(ended.writes).toEqual([["cus_1", "free"]]);
+  });
+  it("with a Stripe key, what is running at Stripe decides, not the event", async () => {
+    const key = { STRIPE_SECRET_KEY: KEY };
+    const ended = sub({ customer: "cus_1", status: "canceled" });
+    // One of two memberships ended: the other is still paid for.
+    const calls = fakeStripe(() => [200, { data: [sub({ id: "sub_2" })] }]);
+    expect((await send("customer.subscription.deleted", ended, key)).writes).toEqual([["cus_1", "premium"]]);
+    expect(calls[0].url.pathname).toBe("/v1/subscriptions");
+    expect(calls[0].url.searchParams.get("customer")).toBe("cus_1");
+    // An old "updated: active" delivered after the cancel must not bring premium back.
+    fakeStripe(() => [200, { data: [] }]);
+    expect((await send("customer.subscription.updated", sub({ customer: "cus_1" }), key)).writes).toEqual([["cus_1", "free"]]);
+    // A price we don't list still counts, as it does without the key.
+    fakeStripe(() => [200, { data: [sub({}, "price_other")] }]);
+    expect((await send("customer.subscription.updated", sub({ customer: "cus_1" }), key)).writes).toEqual([["cus_1", "premium"]]);
+  });
+  it("changes nothing and asks Stripe to retry when Stripe can't be asked", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const key = { STRIPE_SECRET_KEY: KEY };
+    for (const status of [401, 500]) {
+      fakeStripe(() => [status, {}]);
+      for (const type of ["customer.subscription.updated", "customer.subscription.deleted"]) {
+        expect(await send(type, sub({ customer: "cus_1" }), key)).toMatchObject({ status: 500, writes: [] });
+      }
+    }
   });
 });
