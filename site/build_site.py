@@ -2187,6 +2187,46 @@ def grade_chip(key: str) -> str:
             f'title="Report card: {GRADES[g]}" aria-label="Report card grade {g}, {GRADES[g]}">{g}</a>')
 
 
+# /items/ "All games / Behind / Even / Ahead". The limits are export_v2.context_rows' net worth lead at the buy.
+ITEM_STATES = ("behind", "even", "ahead")
+
+
+def item_states(rows: list[dict]) -> dict:
+    """{state: {lower-cased item name: row numbers and cells}} for the items list, from each item file's context[].
+    static/site.js swaps these into the table; the cells are built here so they match the rest of the site."""
+    ctx = {r["key"]: {c.get("state"): c for c in (HB.item_file(r["key"]) or {}).get("context") or []} for r in rows}
+    if not any(ctx.values()):
+        return {}
+    out = {}
+    for state in ITEM_STATES:
+        part = []
+        for r in rows:
+            c = ctx[r["key"]].get(state) or {}
+            part.append({"key": r["key"], "n": c.get("n") or 0, "dw": c.get("dw5"), "lo": c.get("lo"), "hi": c.get("hi")})
+        solid = [s for s in part if s["dw"] is not None and hb.verdict(dict(s, dw5=s["dw"])) != "thin"]
+        scale = five_min_scale(solid)
+        out[state] = {}
+        for s in part:
+            v = hb.verdict(s)
+            bars = bar(s, scale, v) if s["dw"] is not None else ""
+            rng = "too few games" if v == "thin" else span(s["lo"], s["hi"])
+            out[state][S["items"][s["key"]]["name"].lower()] = {
+                "n": s["n"], "dw": s["dw"] if s["dw"] is not None else 0, "v": v, "tag": vtag(v), "bar": bars,
+                "cell": f'<span class="dw">{hb.dwp(s["dw"])}</span><br><span class="range">{rng}</span>'}
+    return out
+
+
+def state_switch() -> str:
+    """Hidden until site.js wakes it, like the filter bar, so the page without JS is unchanged."""
+    buttons = "".join(f'<button type="button" data-state="{k}" aria-pressed="{"false" if k else "true"}">{label}</button>'
+                      for k, label in (("", "All games"), ("behind", "Behind"), ("even", "Even"), ("ahead", "Ahead")))
+    return f"""<div data-states="/items/states.json" data-for="items-table" hidden>
+<div class="view-toggle" role="group" aria-label="Game state when the item was bought">{buttons}</div>
+<p class="faint view-note">Behind, Even and Ahead: the buyer's team was over 3,000 net worth behind, within 3,000, or over 3,000 ahead
+when the item was bought. A pattern in past games, not proof.</p>
+<p class="faint" role="status"></p></div>"""
+
+
 def item_list_views(rows_old: list[dict]) -> str:
     """The items list: core items (1st core item under the rule, 5 minutes) with a toggle to the old
     'first item bought' view, like the hero pages. Without build data, the old table only."""
@@ -2195,6 +2235,7 @@ def item_list_views(rows_old: list[dict]) -> str:
         return f"""<p class="faint view-note">Every buy of each item, at any time in the game, ranked by the win chance it added in
 the 5 minutes after. A part built straight into a bigger item counts as the bigger item. The letter is the item's
 <a href="/how-it-works/#grades">report card grade</a>.</p>
+{state_switch() if item_states(now) else ""}
 {table_tools('items-table', 'items', search=True)}
 {item_rows(now, five_min_scale(now), blurbs=True, table_id='items-table', dw_label=DW5, chips=True)}"""
     core = order_rows("1")
@@ -2230,6 +2271,9 @@ the two disagree more often than you'd think.</p></div>
     page("/items/", f"Dota 2 {kind} ranked by win chance added, patch {S['scope']['patch']} | {NAME}",
          f"{count} Dota 2 items ranked by the win chance they add, next to their win rate. Ranked {S['scope']['rank']}.",
          body, active="items", extra_head=hb_css(["hb-base.css"]) if new_items() else "")
+    states = item_states(now)
+    if states:
+        (OUT / "items" / "states.json").write_text(json.dumps(states, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
 
 
 # --- new 7.42 items: STRATZ doesn't report their buys, so they come only from the OpenDota-parsed sample ---
