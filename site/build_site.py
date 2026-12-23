@@ -2993,6 +2993,11 @@ def compare_answer(fa: dict, fb: dict) -> str:
                         f"<strong>{compare_verdict(fa, fb)}</strong> {compare_head(fa['hero'], fb['hero'])}")
 
 
+def wide_fold(title: str, inner: str) -> str:
+    """A long link list of a compare index: closed on phones, open on wide screens; the links are always in the HTML."""
+    return f'<details class="cfold" data-wide-open><summary><h2>{title}</h2></summary>{inner}</details>{OPEN_WIDE}'
+
+
 def compare_index_answer(pairs: list[tuple[dict, dict, int]]) -> str:
     """Answer box for /compare/: head to head for the most-played pairs (each from the first hero's side)."""
     lines = []
@@ -3056,9 +3061,8 @@ The items below are the most bought, not the best: the ΔW next to each says how
 <label class="tool-sort">Hero 2 <select name="b">{opts}</select></label>
 <button class="btn primary" type="submit">Compare</button></form>
 <div data-compare-result role="status" aria-live="polite"></div>
-<h2>Popular pairs</h2><p class="faint">With JavaScript on, the picker above compares any two heroes. These pages work without it.</p>
-<ul class="plain-list">{plain}</ul>
-<h2>All heroes</h2><ul class="plain-list">{allh}</ul>
+{wide_fold("Popular pairs", f'<p class="faint">With JavaScript on, the picker above compares any two heroes. These pages work without it.</p><ul class="plain-list">{plain}</ul>')}
+{wide_fold("All heroes", f'<ul class="plain-list">{allh}</ul>')}
 </div></section>"""
     page(COMPARE_PATH, f"Compare Dota 2 heroes: win rate, items, matchup, patch {S['scope']['patch']} | {NAME}",
          f"Pick two Dota 2 heroes and compare win rate with 95% ranges, games, top core items and head to head. Patch {S['scope']['patch']}, {S['scope']['rank']}.",
@@ -3305,9 +3309,8 @@ def build_item_compare(heroes: list[dict]) -> list[str]:
 <label class="tool-sort">Item 2 <select name="b">{opts}</select></label>
 <button class="btn primary" type="submit">Compare</button></form>
 <div data-icompare-result role="status" aria-live="polite"></div>
-<h2>Popular pairs</h2><p class="faint">With JavaScript on, the picker above compares any two items. These pages work without it.</p>
-<ul class="plain-list">{plain}</ul>
-<h2>All items</h2><ul class="plain-list">{alli}</ul>
+{wide_fold("Popular pairs", f'<p class="faint">With JavaScript on, the picker above compares any two items. These pages work without it.</p><ul class="plain-list">{plain}</ul>')}
+{wide_fold("All items", f'<ul class="plain-list">{alli}</ul>')}
 </div></section>"""
     page(ICOMPARE_PATH, f"Compare Dota 2 items: win chance added, patch {S['scope']['patch']} | {NAME}",
          f"Pick two Dota 2 items and compare ΔW with 95% ranges, win rate, buys and best hero. Patch {S['scope']['patch']}, {S['scope']['rank']}.",

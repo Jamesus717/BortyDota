@@ -74,6 +74,7 @@ def test_pages_work_without_js_and_ship_aggregates_only(out, monkeypatch):
         assert (out / p.strip("/") / "index.html").exists()
     for h in hs:
         assert f'href="/heroes/{h["slug"]}/"' in hub       # plain list of every hero
+    assert hub.count('<details class="cfold" data-wide-open><summary><h2>') == 2   # long lists fold on phones, links stay
     pair = (out / paths[1].strip("/") / "index.html").read_text(encoding="utf-8")
     assert "95% range" in pair and "Games" in pair and "Most-bought core items" in pair and "Head to head" in pair
     data = json.loads((out / "assets" / "compare-data.json").read_text(encoding="utf-8"))

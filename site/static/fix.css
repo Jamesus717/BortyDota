@@ -11,8 +11,6 @@
   .founder-tag, .ibest-l, .newbadge, .sub, .six-n, .six-name, .six-i .sub, .hbname, .hbctag, .hbnext-l, .badge, .hbt .pstep .sname,
   .ctx .cl, .ctx b, .ctx b span,.tl-label span, .tl-n, .tl-item .dwchip, .tl-item .latebadge, .tm-item span, .gchip,
   .hblvl .hbchip, .hblvl .hbchip.stats, .rg-small, .rg-tag, .rg-result, .aicon.hbchip, .aicon.talent { font-size: 0.875rem; }
-  /* Item names on the build path wrap rather than being cut to "Aghanim'...". */
-  .hbt .pstep .sname { white-space: normal; text-align: center; overflow-wrap: break-word; line-height: 1.2; }
   /* Premium compare table: the header row is hidden on phones, so name the two columns in each card. */
   .plans-wrap.table-wrap tbody tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .plans-wrap.table-wrap td:first-child { grid-column: 1 / -1; font-weight: 600; }
@@ -225,7 +223,7 @@ span.dwchip > b.num { color: inherit; }
   .hbt.paths .parr { display: none; }
   .hbt.paths .pstep { grid-template-columns: 40px minmax(0, 1fr) auto auto; align-items: center; justify-items: start; gap: 8px; }
   .hbt.paths .pstep > * { grid-row: 1; }
-  .hbt.paths .pstep .sname { grid-column: 2; max-width: none; white-space: normal; overflow: visible; text-align: left; font-size: 0.875rem; line-height: 1.2; }
+  .hbt.paths .pstep .sname { grid-column: 2; max-width: none; text-align: left; font-size: 0.875rem; line-height: 1.2; }
   .hbt.paths .pstep .sub { grid-column: 3; }
   .hbt.paths .pstep .dwchip { grid-column: 4; }
 }
@@ -248,4 +246,15 @@ span.dwchip > b.num { color: inherit; }
   .hbtile .hbbest { grid-area: best; position: relative; justify-content: flex-end; max-width: 9.5em; text-align: right; }
   .hbtile .hbbest > .sub:not(:only-child) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .hbtile > .hbtext > .sub { grid-area: meta; }
+}
+
+/* Compare indexes: the two link lists fold on phones; on wide screens they are open and look like plain headings. */
+.cfold { margin-block: 16px; }
+.cfold > summary { cursor: pointer; min-height: 44px; }
+.cfold > summary h2 { display: inline; }
+@media (min-width: 601px) { .cfold > summary { list-style: none; } .cfold > summary::-webkit-details-marker { display: none; } }
+/* Tier pages from 1024px: the three group links and their counts fit the narrow column on one line. */
+@media (min-width: 1024px) {
+  .tiers-head .jump[aria-label="On this page"] { gap: 4px; }
+  .tiers-head .jump[aria-label="On this page"] a { padding-inline: 8px; font-size: 0.8125rem; }
 }
