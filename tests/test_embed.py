@@ -18,6 +18,7 @@ def heroes(n):
 
 
 def fake(monkeypatch, hs, rows):
+    monkeypatch.setattr(bs, "HB", None)  # hero numbers from these matchup rows, not the export
     monkeypatch.setattr(bs, "MATCHUPS", {"hero": {h["id"]: {"all": rows[i], "vs": {}} for i, h in enumerate(hs)}})
 
 
@@ -37,6 +38,7 @@ def test_thin_hero_shows_no_rate(monkeypatch):
 
 def test_no_matchup_row_means_no_card(monkeypatch):
     (h,) = heroes(1)
+    monkeypatch.setattr(bs, "HB", None)
     monkeypatch.setattr(bs, "MATCHUPS", {})
     assert bs.embed_facts(h) is None and bs.embed_block(h) == ""
 

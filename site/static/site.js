@@ -311,7 +311,7 @@ document.querySelectorAll("[data-icompare]").forEach(form => {
   const dw = i => i[5] == null ? `Not enough games yet (${i[2].toLocaleString()}; we need ${data.min}+)` : `${sg(i[4])}% (${span(i[5], i[6])})`;
   /* Same as dw_range() in build_site.py: ends that print alike at one decimal get two. */
   const span = (lo, hi) => end(lo) === end(hi) ? `${lo >= 0 ? "+" : "−"}${Math.abs(lo).toFixed(2)}% to ${hi >= 0 ? "+" : "−"}${Math.abs(hi).toFixed(2)}%` : `${end(lo)}% to ${end(hi)}%`;
-  const best = i => i[8] ? `${i[8]} (ΔW ${sg(i[9])}%)` : "No hero has enough games";
+  const best = i => i[8] ? `${i[8]} (ΔW ${sg(i[9])}%)` : "No clear one yet";
   function draw(a, b) {
     const A = data.items[a], B = data.items[b];
     out.replaceChildren();

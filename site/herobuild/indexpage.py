@@ -60,14 +60,18 @@ def hero_link(stats: Stats, hero_id: str, pos: str) -> str:
 
 
 
-def _clear_best(stats: Stats, h: dict) -> dict | None:
-    """Highest-ΔW item row on the hero's all-positions build that clearly helps (SOLID+ buys, range above 0)."""
+def _block(stats: Stats, h: dict, pos: str) -> dict:
+    """The hero file's build for one position ('all' included); {} when the export has none."""
     try:
         hero = stats.hero(str(h["id"])) or {}
     except Exception:  # noqa: BLE001 - fixtures without hero files
-        return None
-    rows = [r for r in ((hero.get("positions") or {}).get("all") or {}).get("items") or []
-            if r.get("dw5") is not None and verdict(r) == "helps"]
+        return {}
+    return (hero.get("positions") or {}).get(pos) or {}
+
+
+def _clear_best(stats: Stats, block: dict) -> dict | None:
+    """Highest-ΔW item row in that build that clearly helps (SOLID+ buys, range above 0)."""
+    rows = [r for r in block.get("items") or [] if r.get("dw5") is not None and verdict(r) == "helps"]
     return max(rows, key=lambda r: r["dw5"]) if rows else None
 
 
@@ -77,18 +81,22 @@ def _tile(stats: Stats, h: dict, pos: str) -> str:
     img = (f'<img class="hbportrait" src="{e(meta["img"])}" alt="" width="64" height="36" loading="lazy">'
            if meta.get("img") else '<span class="hbportrait none" aria-hidden="true"></span>')
     bi = h.get("best_item") or {}
-    clear = _clear_best(stats, h)
-    if clear:
+    block = _block(stats, h, pos)
+    clear = _clear_best(stats, block)
+    wr = h.get("wr") if pos == "all" else block.get("wr")
+    if pos != "all" and not block:
+        best = '<span class="hbbest"><span class="sub">Too few games here</span></span>'
+    elif clear:
         best = (f'<span class="hbbest"><span class="sub">Best item</span> {item_icon(stats, clear["key"], 32)} '
                 f'{dw_chip(clear)}</span>')
-    elif bi.get("key"):  # no item clearly helps yet: say so rather than show a thin or unsure "best"
+    elif bi.get("key") or pos != "all":  # no item clearly helps yet: say so rather than show a thin or unsure "best"
         best = '<span class="hbbest"><span class="sub">No clear best item yet</span></span>'
     else:
         best = '<span class="hbbest"><span class="sub">Best item: not enough games yet</span></span>'
     g = _games_at(h, pos)
     return (f'<a class="hbtile" href="{e(hero_link(stats, h["id"], pos))}">{img}<span class="hbtext">'
             f'<b class="hbname">{name}</b>{best}'
-            f'<span class="sub">{g:,} games · {pct(h.get("wr"), 1)} win rate</span></span></a>')
+            f'<span class="sub">{g:,} games{"" if wr is None else f" · {pct(wr, 1)} win rate"}</span></span></a>')
 
 
 def hero_grid(stats: Stats, pos: str) -> str:

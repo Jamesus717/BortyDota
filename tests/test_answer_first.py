@@ -30,6 +30,7 @@ def set_matchups(monkeypatch, alls, vs=None):
     m = {i: {"all": a, "vs": {}} for i, a in alls.items()}
     for (i, j), row in (vs or {}).items():
         m[i]["vs"][j] = row
+    monkeypatch.setattr(bs, "HB", None)  # hero numbers from these matchup rows, not the export
     monkeypatch.setattr(bs, "MATCHUPS", {"hero": m})
     return {"hero": m}
 

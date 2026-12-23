@@ -85,9 +85,8 @@ EXPORT_ONLY = [r["key"] for r in ((HB.index.get("items") or []) if HB else [])
                if r["key"] not in S["items"] and not r.get("is_new") and (r.get("buys") or 0) >= MIN
                and None not in (r.get("dw5"), r.get("wr")) and (HB.folder / "items" / f"{r['key']}.json").exists()]
 S["items"].update({k: {f: HB.item(k).get(f) for f in ("name", "img", "cost")} for k in EXPORT_ONLY})
-for _k, _it in S["items"].items():  # all five Dagon levels share one name; lists need to tell them apart
-    if _k == "dagon" or _k.startswith("dagon_"):
-        _it["name"] = f"Dagon {_k.partition('_')[2] or 1}"
+for _k, _it in S["items"].items():
+    _it["name"] = hb.level_name(_k, _it["name"])
 BASE = (os.environ.get("DOTAWPA_BASE_URL") or cfg["base_url"]).rstrip("/")  # the one place the site address lives
 NAME = brand.NAME  # BortyDota (site/brand.py reads site_config.json: name, short_name, brand_spaced, domains)
 TODAY = date.today().isoformat()
@@ -286,9 +285,9 @@ def myth_rows(min_buys: int) -> tuple[list[dict], list[dict], str]:
         pages = home_pages()
         pool = [dict(r, dw=r["dw5"], n=r.get("buys") or r.get("n") or 0) for r in HB.index["items"]
                 if r.get("dw5") is not None and r.get("wr") is not None and r.get("key") in pages]
-        best: dict[str, dict] = {}  # one row per name: Dagon 1-5 share a name, keep the most-bought level
+        best: dict[str, dict] = {}  # one row per item: keep only the most-bought Dagon level
         for r in pool:
-            name = myth_item(r["key"])[0]
+            name = "dagon" if r["key"].startswith("dagon_") else r["key"]
             if name not in best or r["n"] > best[name]["n"]:
                 best[name] = r
         pool = list(best.values())
@@ -685,12 +684,30 @@ def search_box(heroes: list[dict]) -> str:
 <script type="application/json" id="hero-index">{data}</script>"""
 
 
+def index_hero(hero_id: str | None) -> dict:
+    """The 7.42a export's index row for a hero, the one source of hero games and win rate. {} without it."""
+    return next((x for x in (HB.index.get("heroes") or []) if str(x.get("id")) == str(hero_id)), {}) if HB else {}
+
+
+def hero_games(h: dict) -> int:
+    return index_hero(h.get("id")).get("games") or h["buys"]
+
+
+def hero_record(hero_id: str) -> tuple[int, float | None, int | None]:
+    """(games, win rate, wins): from the export, else the matchup file (wins rebuilt from its rounded rate)."""
+    x = index_hero(hero_id)
+    if x:
+        return x.get("games") or 0, x.get("wr"), x.get("wins")
+    n, wr = (MATCHUPS.get("hero", {}).get(hero_id, {}).get("all") or [0, None])[:2]
+    return n, wr, None if wr is None else round(n * wr / 100)
+
+
 def hero_grid(heroes: list[dict]) -> str:
-    top = max(h["buys"] for h in heroes)
+    top = max(map(hero_games, heroes))
     return '<div class="grid">' + "".join(
         f'<a class="tile" href="/heroes/{h["slug"]}/"><img src="{e(h["img"])}" alt="" width="256" height="144" loading="lazy">'
-        f'<span class="meter" aria-hidden="true"><i style="width:{h["buys"] / top * 100:.0f}%"></i></span>'
-        f'<span><b>{e(h["name"])}</b><em class="num">{h["buys"]:,}</em></span></a>'
+        f'<span class="meter" aria-hidden="true"><i style="width:{hero_games(h) / top * 100:.0f}%"></i></span>'
+        f'<span><b>{e(h["name"])}</b><em class="num">{hero_games(h):,}</em></span></a>'
         for h in heroes) + "</div>"
 
 
@@ -770,7 +787,7 @@ def home_hook() -> list[dict]:
                      "note": f'<span class="num">{f["wr"]:.1f}%</span> win rate, but buyers were already at {f["w0"]:.1f}%'})
     first = (item("dagon").get("timing") or [{}])[0]
     if up(first) and first.get("tier") == "solid":
-        rows.append({"key": "dagon", "name": HB.item_name("dagon") + " 1", "word": f"by {first['to']} min", "dw": first["dw5"],
+        rows.append({"key": "dagon", "name": HB.item_name("dagon"), "word": f"by {first['to']} min", "dw": first["dw5"],
                      "note": f"Bought at minute {first['from']} to {first['to']}"})
     return rows
 
@@ -830,7 +847,7 @@ def pick_tile(h: dict, i: int, preview: bool, on: bool) -> str:
     attrs = (' class="pk on"' if on else ' class="pk"') + (f' data-hp="{e(h["slug"])}"' if preview else "")
     lazy = ' loading="lazy"' if i >= 6 else ""  # the first 6 are on the first screen at every width
     return (f'<li><a{attrs} href="/heroes/{e(h["slug"])}/"><img src="{e(h["img"])}" alt="" width="256" height="144"{lazy}>'
-            f'<span class="pk-t"><b>{e(h["name"])}</b><em class="num">{h["buys"]:,} games</em>'
+            f'<span class="pk-t"><b>{e(h["name"])}</b><em class="num">{hero_games(h):,} games</em>'
             f'</span></a></li>')
 
 
@@ -1033,9 +1050,9 @@ def build_home(heroes: list[dict]) -> None:
     offer. Phones get the same order in one column."""
     t = S["totals"]
     m = (HB.meta if HB else {}) or {}
-    games, buys = t["matches"], m.get("buys") or t["buys"]  # games: same count as the scope bar on every page
+    games, buys = site_matches(), m.get("buys") or t["buys"]  # games: same count as the scope bar on every page
     acc = (m.get("model") or {}).get("cf_accuracy") or S["model"]["accuracy"]
-    by_data = sorted(heroes, key=lambda h: -h["buys"])
+    by_data = sorted(heroes, key=lambda h: -hero_games(h))
     pages = home_pages()
     pick, preview = home_pick(by_data, len(heroes), pages)
     body = f"""{new_hero_band()}
@@ -1391,13 +1408,13 @@ def card_facts_new(key: str) -> dict | None:
         r = max(bins, key=lambda x: x["lo"])  # best low end of the range, so a noisy bin can't win
         cells.append(("Strongest bin", f"{r['from']:.0f}–{r['to']:.0f} min", spread(r)))  # evidence, not a set minute
 
-    def picks(side: str, keep: str, sign: int) -> list[tuple[dict, float]]:
-        rows = [r for r in solid((f.get("heroes") or {}).get(side)) if str(r.get("hero")) in heroes
-                and (r["lo"] > 0 if keep == "helps" else r["hi"] < 0)]
-        return [(heroes[str(r["hero"])], r["dw5"]) for r in sorted(rows, key=lambda r: sign * r["dw5"])[:3]]
+    def picks(rows: list[dict]) -> list[tuple[dict, float]]:
+        return [(heroes[str(r["hero"])], r["dw5"]) for r in rows if str(r.get("hero")) in heroes][:3]
+    hurt = [r for r in solid((f.get("heroes") or {}).get("worst")) if r["hi"] < 0]
     g = grade(s)
     return {"key": key, "name": S["items"][key]["name"], "grade": g, "label": GRADES[g], "row": s, "cells": cells,
-            "best": picks("best", "helps", -1), "worst": picks("worst", "hurts", 1)}
+            "best": picks(hb_mod("itempage").clear_heroes(HB, f, key, k=None)),
+            "worst": picks(sorted(hurt, key=lambda r: r["dw5"]))}
 
 
 def card_facts(key: str) -> dict | None:
@@ -2417,7 +2434,14 @@ PROOF_CSS = """<style>
 def method_examples() -> tuple[dict | None, dict | None]:
     """Two real rows for the methodology page: the most bought core item and the least bought one that still
     has a range (MIN buys or more), so the page can show a range shrinking as buys pile up."""
-    rows = [r for r in (BUILD or {}).get("any", []) if r["key"] in S["items"]]
+    rows = []
+    for r in (BUILD or {}).get("any", []):
+        if r["key"] not in S["items"]:
+            continue
+        f = HB.item_file(r["key"]) if HB else None
+        if f and f.get("dw5") is not None:  # the same numbers as the item's own page
+            r = {"key": r["key"], "n": f.get("buys") or 0, "dw": f["dw5"], **{k: f.get(k) for k in ("lo", "hi", "wr", "w0")}}
+        rows.append(r)
     if not rows:
         return None, None
     big = max(rows, key=lambda r: r["n"])
@@ -2618,8 +2642,10 @@ def build_draft() -> None:
         print("No draft.json (run src/export_draft.py); skipping the draft page")
         return
     (OUT / "data").mkdir(parents=True, exist_ok=True)
-    shutil.copy(DRAFT, OUT / "data" / "draft.json")
     d = json.loads(DRAFT.read_text(encoding="utf-8"))
+    for key, item in d["items"].items():
+        item[0] = hb.level_name(key, item[0])
+    (OUT / "data" / "draft.json").write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
     if HB and not HB.mock:   # per-role item numbers for the role picker; without them the page falls back to all-role numbers
         (OUT / "data" / "draft-roles.json").write_text(
             json.dumps(draft_roles.draft_roles(d, HB.hero), separators=(",", ":")), encoding="utf-8")
@@ -2627,7 +2653,7 @@ def build_draft() -> None:
     role_buttons = "".join(f'<button type="button" data-pos="{p}" aria-pressed="false">Pos {p} {e(n)}</button>' for p, n in DRAFT_ROLES)
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Counter build</h1>
 <p>Pick your hero, your role and up to five enemies. We rank your items by the win chance they add on your hero in that role,
-adjusted for each enemy, from {d['totals']['buys']:,} core-item buys in {d['totals']['matches']:,} ranked games with a scored buy.</p></div>
+adjusted for each enemy, from {d['totals']['buys']:,} core-item buys in {d['totals']['matches']:,} ranked games with a scored buy, a slightly different sample from the rest of the site.</p></div>
 <div class="draft-lay"><div class="draft" id="draft" data-free="{free}" data-founders="{FOUNDERS_PATH if founders_cfg()["enabled"] else "/premium/"}">
 <div class="pick"><h3>Your hero</h3><div id="mine" class="chips"></div>
 <div class="search" id="mine-box"><label class="faint" for="q-mine">Search your hero</label>
@@ -2679,11 +2705,11 @@ def tier_rows() -> list[dict]:
     for h in S["heroes"]:
         if not S["by_hero"].get(h["id"]):
             continue
-        n, wr = (MATCHUPS.get("hero", {}).get(h["id"], {}).get("all") or [0, None])[:2]
+        n, wr, wins = hero_record(h["id"])
         if wr is None or n < MIN:
             rows.append({"hero": h, "n": n, "wr": wr, "lo": None, "hi": None, "tier": "thin"})
             continue
-        lo, hi = wilson_pct(round(n * wr / 100), n)
+        lo, hi = wilson_pct(wins, n)
         lo, hi = round(lo, 1), round(hi, 1)
         tier = "above" if lo > TIER_AVG else "below" if hi < TIER_AVG else "avg"
         rows.append({"hero": h, "n": n, "wr": wr, "lo": lo, "hi": hi, "tier": tier})
@@ -2863,11 +2889,11 @@ COMPARE_ITEMS = 3
 def compare_facts(h: dict) -> dict | None:
     """Overall win rate with a 95% Wilson range, games and the most-bought core items for one hero.
     None if the matchup file has no row for the hero."""
-    n, wr = (MATCHUPS.get("hero", {}).get(h["id"], {}).get("all") or [0, None])[:2]
+    n, wr, wins = hero_record(h["id"])
     if wr is None:
         return None
     thin = n < MIN
-    lo, hi = (None, None) if thin else tuple(round(x, 1) for x in wilson_pct(round(n * wr / 100), n))
+    lo, hi = (None, None) if thin else tuple(round(x, 1) for x in wilson_pct(wins, n))
     rows = export_core_rows(h["id"]) or order_rows("1", h["id"]) or sort_rows(S["by_hero"].get(h["id"], []))
     items = [{"name": HB.item_name(r["key"]) if HB else S["items"][r["key"]]["name"], "n": r["n"],
               "dw": round(r["dw"], 1), "v": verdict(r)}
@@ -3149,12 +3175,11 @@ def icompare_facts(heroes: list[dict]) -> dict[str, dict]:
             if key not in now:
                 continue
             row = now[key]
-            listed = (HB.item_file(key) or {}).get("heroes") or {}
-            solid = [(names[str(r["hero"])], {"dw": r["dw5"]}) for r in listed.get("best") or []
-                     if str(r.get("hero")) in names and (r.get("n") or 0) >= MIN and r.get("dw5") is not None]
+            clear = hb_mod("itempage").clear_heroes(HB, HB.item_file(key) or {}, key, k=None)
+            solid = [(names[str(r["hero"])], {"dw": r["dw5"]}) for r in clear if str(r.get("hero")) in names]
         else:
             row = five.get(key, s) if five else s
-            solid = [(h, r) for h, r in pairs.get(key, []) if verdict(r) != "thin"]
+            solid = [(h, r) for h, r in pairs.get(key, []) if verdict(r) == "helps"]
         best = max(solid, key=lambda p: p[1]["dw"]) if solid else None
         out[key] = {"key": key, "name": S["items"][key]["name"], "row": row, "v": verdict(row),
                     "best": {"name": best[0]["name"], "slug": best[0]["slug"], "dw": round(best[1]["dw"], 1)} if best else None}
@@ -3187,7 +3212,7 @@ def icompare_cell(f: dict) -> str:
 def icompare_best(f: dict) -> str:
     b = f["best"]
     if not b:
-        return '<span class="faint">No hero has enough games</span>'
+        return '<span class="faint">No clear one yet</span>'
     return f'<a class="name" href="/heroes/{b["slug"]}/">{e(b["name"])}</a> <span class="faint">(ΔW {hb.dwp(b["dw"])})</span>'
 
 
@@ -3949,7 +3974,7 @@ def main() -> None:
             if hid not in have and HB.hero(hid):
                 page_heroes.append({"id": hid, "slug": c["slug"], "name": c["name"], "attr": c.get("attr", ""),
                                     "img": c.get("img", ""), "buys": games.get(hid, 0), "focus": False})
-    by_data = sorted(page_heroes, key=lambda h: -h["buys"])
+    by_data = sorted(page_heroes, key=lambda h: -hero_games(h))
 
     build_home(heroes)
     new_hero_path = build_new_hero()
