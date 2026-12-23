@@ -20,6 +20,7 @@ POS_SHORT = {"all": "All", "1": "Pos 1", "2": "Pos 2", "3": "Pos 3", "4": "Pos 4
 VERDICT_LABEL = {"helps": "Clearly helps", "hurts": "Clearly hurts", "unsure": "Not sure yet", "thin": "Too few games"}
 VERDICT_MARK = {"helps": "✓", "hurts": "✗", "unsure": "~", "thin": "·"}  # colour is never the only signal
 SOLID = 100   # verdicts need this many buys
+HEADLINE_BUYS = 500  # a "best" pick needs this many: the top of a list of small samples is mostly luck
 SHOWN = 30    # rows under this are hidden; a choice still listed with fewer games shows no win rate
 FEW = '<span class="sub toofew">few games</span>'
 NEW_SMALL = "New, small sample"  # not a buy rate: a new item's export rate divides by games that never report it

@@ -133,9 +133,10 @@ main section.ans-wrap { padding: 14px 0 22px; border-top: 0; }
   .ans { padding: 16px 14px 12px; }
   .ans-next .iicon { width: 56px; }
   .rail { flex-direction: column; gap: 10px; }
-  .rail li, .rail li + li { padding: 0; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  /* the ΔW chip and the late items' names sit under their items, not under the label */
+  .rail li, .rail li + li { display: grid; grid-template-columns: 6.6rem minmax(0, 1fr); padding: 0; align-items: center; gap: 4px 10px; }
+  .rail li > :not(.r-k) { grid-column: 2; justify-self: start; }
   .rail li + li::before { display: none; }
-  .rail .r-k { min-width: 7.5em; }
   .ev > div { padding: 4px 12px 4px 0; border-left: 0; }
   .gs li { padding: 6px 8px; }
 }
