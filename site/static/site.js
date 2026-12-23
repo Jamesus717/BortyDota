@@ -604,7 +604,7 @@ function tagFounderLinks(user) {
     link.append(tag);
   }
   link.classList.add("signed-in");
-  link.setAttribute("aria-label", `Your profile: ${span.textContent}`);
+  link.setAttribute("aria-label", `Your profile: ${span.textContent}${user.plan === "premium" ? " Founder" : ""}`);
 })();
 
 /* Home: numbers count up once on load. The real number is in the HTML, so no JS or reduced motion shows it as is. */
