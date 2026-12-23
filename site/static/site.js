@@ -162,7 +162,7 @@ function tableTools(tools) {
 }
 
 /* "All games / Behind / Even / Ahead" over a table: swaps each row's numbers for that game state and re-ranks.
-   The numbers load on first use. ?state= in the address keeps the pick shareable. */
+   The numbers load on first use. ?state= in the address keeps the pick shareable, and Back returns to the pick before. */
 function stateSwitch(box, rows, body, sort, redraw) {
   const buttons = [...box.querySelectorAll("[data-state]")];
   const note = box.querySelector("[role=status]");
@@ -196,7 +196,13 @@ function stateSwitch(box, rows, body, sort, redraw) {
     redraw();
   }
 
-  async function show(state) {
+  // The state named in the address; anything unknown means all games.
+  function asked() {
+    const value = new URLSearchParams(location.search).get("state");
+    return buttons.some(b => b.dataset.state === value) ? value : "";
+  }
+
+  async function show(state, push) {
     wanted = state;
     note.textContent = "";
     if (state && !data) {
@@ -213,13 +219,14 @@ function stateSwitch(box, rows, body, sort, redraw) {
     draw(state);
     const url = new URL(location.href);
     if (state) url.searchParams.set("state", state); else url.searchParams.delete("state");
-    history.replaceState(history.state, "", url);
+    history[push && state !== asked() ? "pushState" : "replaceState"](history.state, "", url);
   }
 
-  buttons.forEach(b => b.addEventListener("click", () => show(b.dataset.state)));
+  buttons.forEach(b => b.addEventListener("click", () => show(b.dataset.state, true)));
+  // popstate also fires for in-page links, so redraw only when the state differs.
+  window.addEventListener("popstate", () => { if (asked() !== wanted) show(asked()); });
   box.hidden = false;
-  const asked = new URLSearchParams(location.search).get("state");
-  if (buttons.some(b => asked && b.dataset.state === asked)) show(asked);
+  if (asked()) show(asked());
 }
 
 document.querySelectorAll("[data-hero-search]").forEach(box => {
