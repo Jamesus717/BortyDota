@@ -92,3 +92,19 @@ def test_nav_search_sitemap_and_a11y_sample_include_compare(tmp_path, monkeypatc
     assert 'href="/compare/">Compare heroes</a>' in (tmp_path / "index.html").read_text(encoding="utf-8")  # footer (main nav has 4 tabs)
     js = (bs.ROOT / "web" / "scripts" / "check-a11y-mobile.mjs").read_text(encoding="utf-8")
     assert '"/compare/"' in js
+
+
+def test_article_before_names():
+    assert [bs.article(w) for w in ("offlane", "Axe", "Aghanim's", "Invoker", "mid", "Pudge")] == ["an", "an", "an", "an", "a", "a"]
+
+
+def test_matchups_link_only_built_compare_pages(out, monkeypatch):
+    a, b, c = hero_list(3)
+    fake(monkeypatch, [a, b, c], [[5000, 55.0], [5000, 45.0], [5000, 50.0]], {(0, 1): [900, 52.0, 48.7, 55.3]})
+    monkeypatch.setattr(bs, "COMPARE_LINKS", {})
+    paths = bs.build_compare([a, b, c])
+    for h, other in ((a, b), (b, a)):
+        links = re.findall(r'href="(/compare/[^"]+)"', bs.matchups_body(h))
+        assert links and set(links) <= set(paths) and all((out / p.strip("/") / "index.html").exists() for p in links)
+        assert f'>{bs.e(other["name"])}</a>' in bs.compare_links(h)
+    assert bs.compare_links(c) == ""          # no pair page: no empty box

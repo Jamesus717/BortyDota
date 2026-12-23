@@ -1631,7 +1631,13 @@ def matchups_body(h: dict) -> str:
     return f"""<p>{name} wins <strong>{base:.1f}%</strong> of games overall. This is how that changes when one enemy hero is on the other team.
 Only enemies met {MIN}+ times are listed ({len(rows)} of them), and a matchup is only called good or bad when the whole likely range of the edge is above or below zero.
 It&#8217;s win rate, not ΔW: player skill and the rest of the draft are mixed in, so treat it as a hint, not a rule.</p>
-{parts}"""
+{parts}{compare_links(h)}"""
+
+
+def compare_links(h: dict) -> str:
+    """Links to this hero's built /compare/ pages. Empty when it has none."""
+    links = "".join(f'<a href="{path}">{e(other)}</a>' for other, path in COMPARE_LINKS.get(h["id"], ()))
+    return f'<p>Compare {e(h["name"])} with:</p><p class="jump">{links}</p>' if links else ""
 
 
 # "What to buy against" (matchups page): which of draft.json's item-vs-enemy numbers are clear enough to show.
@@ -2007,6 +2013,11 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
     return written
 
 
+def article(word: str) -> str:
+    """"a" or "an" before a hero, item or role name."""
+    return "an" if word[:1].lower() in "aeiou" else "a"
+
+
 def build_thin_roles(h: dict, hero: dict, neighbours: list[dict], mods: dict, all_base: str, all_hrefs: dict,
                      all_items_anchor: bool) -> None:
     """One page per role that has games but no export block (fewer than the export's position_min_games): the role's own game
@@ -2037,7 +2048,7 @@ def build_thin_roles(h: dict, hero: dict, neighbours: list[dict], mods: dict, al
 {ad('hero-bottom')}"""
         body = hb_relink(body, all_base, "", all_items_anchor)
         page(path, f"{name} {role} build {patch}: few games so far | {NAME}",
-             fit(f"{name} as {role} in patch {patch}: only {games:,} ranked games so far, too few for a {role} build.",
+             fit(f"{name} as {role} in patch {patch}: only {games:,} ranked games so far, too few for {article(role)} {role} build.",
                  "Shows the all-roles build."),
              body, active="heroes",
              extra_head='<meta name="robots" content="noindex,follow">' + hb_head()
@@ -3113,6 +3124,7 @@ A hero only moves out of "about average" when the whole range is above or below 
 
 
 COMPARE_PATH = "/compare/"
+COMPARE_LINKS: dict[str, list[tuple[str, str]]] = {}  # hero id -> (other hero, pair page); filled by build_compare
 COMPARE_PAIRS = 40   # pre-built pair pages: the pairs with the most head-to-head games
 COMPARE_ITEMS = 3
 
@@ -3252,6 +3264,7 @@ def compare_index_answer(pairs: list[tuple[dict, dict, int]]) -> str:
 def build_compare(heroes: list[dict]) -> list[str]:
     """/compare/ plus pre-built pages for the most-played pairs. The picker needs JS for any other pair;
     without JS the page lists the popular pairs and every hero. Returns the paths built."""
+    COMPARE_LINKS.clear()
     if not MATCHUPS:
         print("No matchups.json (run src/export_matchups.py); skipping hero compare")
         return []
@@ -3280,6 +3293,8 @@ The items below are the most bought, not the best: the ΔW next to each says how
         page(compare_path(a, b), f"{a['name']} vs {b['name']}: win rate, items and matchup, patch {S['scope']['patch']} | {NAME}",
              f"{a['name']} against {b['name']} in Dota 2: win rates with 95% ranges, sample sizes, top core items and head to head. Patch {S['scope']['patch']}.",
              body, active="compare")
+        for hero, other in ((a, b), (b, a)):
+            COMPARE_LINKS.setdefault(hero["id"], []).append((other["name"], compare_path(a, b)))
     by_name = sorted(facts.values(), key=lambda f: f["hero"]["name"])
     opts = "".join(f'<option value="{f["hero"]["id"]}">{e(f["hero"]["name"])}</option>' for f in by_name)
     plain = "".join(f'<li><a href="{compare_path(a, b)}">{e(a["name"])} vs {e(b["name"])}</a> <span class="faint">({n:,} games head to head)</span></li>' for a, b, n in pairs)
