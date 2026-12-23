@@ -174,6 +174,8 @@ if (typeof window !== "undefined") window.dotawpaGuide = async ({ hero, enemies,
         const text = guidePreviewText(d, n, itemName);
         line.textContent = text || "";
         const fits = !!text && d.count === 0;   // nothing to sell: hide the founder button but keep its room
+        if (fits === (lock.style.visibility === "hidden")) return;   // leave the note (and any download message) alone
+        note.style.minHeight = `${note.offsetHeight}px`;   // the shorter note mustn't shrink the box
         lock.style.visibility = fits ? "hidden" : "";
         lock.style.order = fits ? "1" : "";
         note.textContent = posGap + (fits ? "The standard build is free." : "The standard build is free. Founders get one tuned to this enemy lineup.");
