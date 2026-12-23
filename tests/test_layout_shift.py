@@ -9,6 +9,7 @@ import build_site as bs
 
 @pytest.fixture
 def out(tmp_path, monkeypatch):
+    (tmp_path / "assets").mkdir()  # build_search writes its index there
     monkeypatch.setattr(bs, "OUT", tmp_path)
     return tmp_path
 
