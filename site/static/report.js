@@ -301,8 +301,12 @@
       const late = marks.filter(m => m.pace === "late").length;
       const key = el("p", "tl-key faint", el("span", "tl-sw ok"), " within 3 min of the usual time ",
         el("span", "tl-sw late"), " 3+ min later (+min) ", el("span", "tl-sw na"), " too few games to compare");
+      const scroller = el("div", "tl-scroll", el("div", "tl-in", track, ticks));
+      scroller.tabIndex = 0;   // it scrolls sideways on phones: keyboard users need to reach it
+      scroller.setAttribute("role", "group");
+      scroller.setAttribute("aria-label", `Buy timeline, ${name}`);
       return el("div", "tl", el("p", "tl-h", el("b", null, "Buy timeline"), ` · ${late ? `${late} of ${marks.length} buys` : "no buys"} 3+ min later than usual, minutes into the game`),
-        el("div", "tl-scroll", el("div", "tl-in", track, ticks)), key);
+        scroller, key);
     }
 
     function gameCard(r, open, i) {
@@ -329,7 +333,7 @@
       const s = summarize(results);
       const tile = (big, small) => el("div", "rg-tile", el("b", null, big), el("span", "faint", small));
       const tiles = el("div", "rg-tiles",
-        tile(String(s.games), `ranked games, ${s.wins} won`),
+        tile(String(s.games), `ranked ${s.games === 1 ? "game" : "games"}, ${s.wins} won`),
         tile(String(s.buys), "item buys compared"),
         tile(s.buys ? draft.signedTenths(s.average) : "–", "average ΔW of your buys, vs your enemies"),
         tile(s.buys ? `${s.swappable} of ${s.buys}` : "–", "buys where an item for the same job was linked to a bigger ΔW"));
@@ -433,7 +437,7 @@
     if (!data.total) return "No analysed ranked All Pick games on this patch yet. Play one, then check back in about six hours.";
     const at = new Date(data.fetched_at * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
     const saved = data.stale ? ` We couldn't refresh just now, so this is your saved report from ${at}.` : ` Fetched ${at}; new games show up after about six hours.`;
-    if (data.plan === "premium") return `Your last ${data.total} analysed ranked games, newest first.${saved}`;
+    if (data.plan === "premium") return `${data.total === 1 ? "Your latest analysed ranked game" : `Your last ${data.total} analysed ranked games, newest first`}.${saved}`;
     return `Free preview: one of your recent games.${saved}`;
   }
 
@@ -446,11 +450,13 @@
     status.textContent = "Loading your games…";
     try {
       const [d, r, g] = await Promise.all([
-        fetch("/data/draft.json"), fetch("/data/report.json"), fetch("/api/games", { credentials: "same-origin" }),
+        fetch("/data/draft.json"), fetch("/data/report.json"), fetch("/api/games", { credentials: "same-origin", signal: AbortSignal.timeout(60000) }),
       ]);
       const data = await g.json();
       if (!g.ok) {
-        status.textContent = data.error === "busy"
+        status.textContent = g.status === 401
+          ? "You've been signed out. Refresh the page and sign in with Steam again."
+          : data.error === "busy"
           ? "Couldn't get your games just now. Try again in a few minutes."
           : data.error === "offline"
             ? "The games report is offline right now. We're on it: check back later."
