@@ -200,7 +200,14 @@
     return `/draft/?${p}`;
   }
 
-  if (typeof module !== "undefined") module.exports = { counterLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, LATE_MINUTES };
+  // A missing or junk start time gives "" and drops out of the line, separator and all.
+  const date = t => {
+    const d = new Date(t * 1000);
+    return t > 0 && !isNaN(d) ? d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "";
+  };
+  const meta = (start, ...rest) => [date(start), ...rest].filter(Boolean).join(" · ");
+
+  if (typeof module !== "undefined") module.exports = { counterLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, meta, LATE_MINUTES };
   if (typeof window === "undefined") return;
 
   /* ---- drawing ---- */
@@ -216,7 +223,6 @@
     return i;
   }
   const dwText = v => el("b", v > 0 ? "dw helps" : v < 0 ? "dw hurts" : "dw", draft.signedTenths(v));
-  const date = t => new Date(t * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
   function draw(D, R, root, data) {
     const H = new Map(D.heroes.map(h => [h[0], { name: h[1], img: h[3] }]));
@@ -329,7 +335,7 @@
       const enemies = el("span", "rg-vs", el("span", "faint", "vs"), ...g.enemies.map(id => img(hero(id).img, 36, 20, hero(id).name)));
       const head = el("div", "rg-head", el("span", `rg-result ${g.won ? "won" : "lost"}`, g.won ? "Won" : "Lost"), img(h.img, 64, 36),
         el("div", "rg-who", el("h3", null, h.name),
-          el("span", "faint", `${date(g.start)} · ${Math.round(g.duration / 60)} min · ${g.kda.join("/")}${g.position ? ` · pos ${g.position}` : ""}`)),
+          el("span", "faint", meta(g.start, `${Math.round(g.duration / 60)} min`, g.kda.join("/"), g.position && `pos ${g.position}`))),
         enemies);
       const card = el("article", "rg", head, timeline(r), callouts(r));
       card.id = `game-${g.id}`;
@@ -387,7 +393,7 @@
         el("p", "faint", `Looked at ${h.looked} games. Usual means the typical minute for the same hero and position.`));
       if (h.ids) {
         box.append(el("ul", "rg-habit-games", ...results.filter(r => h.ids.includes(r.game.id)).map(r => {
-          const a = el("a", "rg-counter", `${hero(r.game.hero).name}, ${date(r.game.start)}`);
+          const a = el("a", "rg-counter", [hero(r.game.hero).name, date(r.game.start)].filter(Boolean).join(", "));
           a.href = `#game-${r.game.id}`;
           return el("li", null, a);
         })));
@@ -398,6 +404,41 @@
           if (!cta.disabled) cta.textContent = "See which games";
           box.append(cta);
         }
+      }
+      return box;
+    }
+
+    /* Free only: the games that aren't in the preview ("locked" from /api/games: hero, result, date and K/D/A,
+       nothing else). The founder button is the locked box's, right under this list. */
+    function otherGames(others) {
+      const SHOWN = 5;
+      const rows = others.map((g, i) => {
+        const h = hero(g.hero);
+        const li = el("li", null, img(h.img, 48, 27), el("b", "rg-other-hero", h.name),
+          el("span", `rg-result ${g.won ? "won" : "lost"}`, g.won ? "Won" : "Lost"),
+          el("span", "faint", meta(g.start, g.kda.join("/"))), el("span", "rg-lock", "Locked"));
+        li.hidden = i >= SHOWN;
+        return li;
+      });
+      const list = el("ul", null, ...rows);
+      list.id = "rg-others-list";
+      const box = el("div", "rg-list rg-others",
+        el("h3", null, `Your other ${others.length === 1 ? "game" : `${others.length} games`}`),
+        el("p", "faint", "For each of these, the founder report adds your item timings, any item for the same job that was linked to a bigger ΔW, and takeaways."),
+        list);
+      if (rows.length > SHOWN) {
+        const all = `Show all ${rows.length}`;
+        const more = el("button", "btn line", all);
+        more.type = "button";
+        more.setAttribute("aria-controls", list.id);
+        more.setAttribute("aria-expanded", "false");
+        more.addEventListener("click", () => {
+          const open = more.getAttribute("aria-expanded") !== "true";
+          more.setAttribute("aria-expanded", open);
+          more.textContent = open ? "Show fewer" : all;
+          rows.forEach((li, i) => { li.hidden = !open && i >= SHOWN; });
+        });
+        box.append(more);
       }
       return box;
     }
@@ -443,6 +484,9 @@
       });
       return box;
     }
+
+    root.querySelector(".rg-others")?.remove();
+    if (data.locked?.length) root.querySelector("[data-report-locked]").before(otherGames(data.locked));
 
     const premium = data.plan === "premium";
     let buildsBox = root.querySelector("[data-report-builds]");

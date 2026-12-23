@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { counterLink, coreBuys, compareGame, summarize, buildsByHero, paceText, timelineMarks } = createRequire(import.meta.url)("../site/static/report.js");
+const { counterLink, coreBuys, compareGame, summarize, buildsByHero, paceText, timelineMarks, meta } = createRequire(import.meta.url)("../site/static/report.js");
 
 // draft.json shape: item = [name, img, cost]; hero row = [base, buys, raw, wr, w0, typical minute].
 const D = {
@@ -174,4 +174,9 @@ test("a card uses the same position's usual minute as the habit, else all roles"
   assert.equal(at({ position: 2 }), 11);   // hero + position known: late on the card too
   assert.equal(at({ position: 1 }), 15);   // too few buys in that position: all roles
   assert.equal(at({}), 15);
+});
+
+test("a missing or junk start time leaves the date out, with no stray separator", () => {
+  for (const start of [undefined, null, 0, "junk", NaN, 1e20]) assert.equal(meta(start, "0/0/0"), "0/0/0");
+  assert.equal(meta(Date.UTC(2026, 2, 5, 12) / 1000, "1/2/3"), "5 Mar · 1/2/3");
 });

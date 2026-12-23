@@ -133,6 +133,19 @@ describe("/api/games", () => {
     expect(JSON.stringify(r.body)).not.toContain('"id":1,');
   });
 
+  it("leaks nothing but hero, won, start and K/D/A of a free account's locked games", async () => {
+    stratz(match(3, 300, []), match(2, 200), match(1, 100));
+    const { body } = await call(env(fakeDb("free").db));
+    expect(Object.keys(body).sort()).toEqual(["fetched_at", "games", "locked", "plan", "private", "stale", "total"]);
+    expect(body.locked.map((g: { start: number }) => g.start)).toEqual([300, 100]);
+    for (const row of body.locked) expect(Object.keys(row).sort()).toEqual(["hero", "kda", "start", "won"]);
+  });
+
+  it("sends a founder no locked list", async () => {
+    stratz(match(1, 100), match(2, 200));
+    expect((await call(env(fakeDb("premium").db))).body).not.toHaveProperty("locked");
+  });
+
   it("never looks up anyone but the signed-in player", async () => {
     const f = stratz(match(1, 100));
     await call(env(fakeDb("premium").db), true, "https://x.test/api/games?steam_id=7656119" + "8999999999");
