@@ -158,8 +158,8 @@
   .items-list .table-wrap .item { align-items: center; }
   .items-list .table-wrap .item .name { min-height: 0; padding: 0; }
   .items-list .table-wrap .item .name::after { content: ""; position: absolute; inset: 0; }
-  .items-list .table-wrap .gchip { position: relative; z-index: 1; height: 18px; }
-  .items-list .table-wrap .gchip::after { inset: -13px -10px; } /* the chip is shorter here: still a 44px target */
+  .items-list .table-wrap .gchip { position: relative; z-index: 1; margin-block: -3px; } /* 24px box, 18px row */
+  .items-list .table-wrap .gchip::after { inset: -10px; } /* still a 44px target */
   .items-list .table-wrap .v { line-height: 18px; }
   .items-list .tools:has(option[value^="wr"]:checked) ~ .table-wrap .col-wr,
   .items-list .tools:has(option[value^="n"]:checked) ~ .table-wrap .col-n { display: block; grid-area: auto; grid-column: 1 / -1; text-align: right; }
