@@ -402,7 +402,10 @@ def answer_bar(stats: Stats, build: dict, pos: str, back: str, pages: set | None
     conf, cls = _confidence(rows, path)
     order = "best-supported order" if most and most["path"] != path["path"] else "most played order"
     ev = _evidence([(f"Games, {order}", f"{path.get('n', 0):,} of {games:,}", ""), ("Role", role, ""),
-                    ("Patch", patch, ""), ("Rank", rank, ""), ("Confidence", conf, cls)])
+                    ("Patch", patch, ""), ("Rank", rank, ""), ("Confidence", conf, cls)]
+                   # the order's record, only with enough games, and never without why it runs high
+                   + ([("Won with this order", f"{data.pct(path.get('wr'), 1)} (runs high: winning games finish builds more)",
+                        "long")] if path.get("n", 0) >= THIN and path.get("wr") is not None else []))
     side = _states(item)
     return (f'<section class="ans-wrap" aria-labelledby="ans-h"><div class="wrap"><div class="ans hud">'
             f'<div><p class="ans-k" id="ans-h"><b>Build next</b>, after your starting items</p>{thin_note}'
@@ -410,8 +413,8 @@ def answer_bar(stats: Stats, build: dict, pos: str, back: str, pages: set | None
             f'<p class="ans-item"><a href="{e(href)}">{e(stats.item_name(key))}</a>{when}</p></div>'
             f'<p class="ans-why">{data.dw_chip(row, big=True)} {_why(row, item, in_order, path.get("n", 0))}</p>'
             f'</div>'
-            f'<div class="ans-side">{side}</div>'
-            f'{_rail(stats, build, path, back, pages)}{ev}'
+            f'{_rail(stats, build, path, back, pages)}'
+            f'<div class="ans-side">{side}</div>{ev}'
             f'<p class="ans-more">ΔW = win chance gained in the 5 minutes after a buy, compared with where you already were. '
             f'It shows what tends to go with winning, not a guarantee. <a href="/how-dw-works/">How ΔW works</a></p>'
             f'</div></div></section>')
