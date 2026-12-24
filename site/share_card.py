@@ -312,7 +312,7 @@ def wrap(draw, text: str, font, width: int, lines: int) -> list[str]:
 
 def render_story(facts: dict, scope: str, site: str, fonts: Path, target: Path) -> Path:
     """Draw one /insights/ page's card. facts: question, big (the headline number), caption."""
-    f, img, d = _frame(fonts, site, "Insights")
+    f, img, d = _frame(fonts, site, facts.get("tag", "Insights"))
     x, right = 72, W - 72
     qf = f.display(48, "Bold")
     for i, text in enumerate(wrap(d, facts["question"], qf, right - x, 2)):

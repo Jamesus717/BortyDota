@@ -84,7 +84,7 @@ from sitekit.compare import (  # noqa: F401 - re-exported
     tier_card_facts, tier_path, tier_pick_line, tier_picks, wide_fold,
 )
 from sitekit.members import (  # noqa: F401 - re-exported
-    CSS_COMMENT, FOUNDERS_PATH, GUIDES, ITEM_ROLES, ITEM_TIERS, ITEM_TIER_A, ITEM_TIER_S, ME_PATH,
+    CSS_COMMENT, FOUNDERS_PATH, GRADE_PATH, GUIDES, ITEM_ROLES, ITEM_TIERS, ITEM_TIER_A, ITEM_TIER_S, ME_PATH,
     PATCH_WINDOW, PAY_SCRIPT, STATIC_ASSETS, STEAM_SVG, TIER_MAKER_PATH, _founders_foot, _manage_link, cancel_how,
     founder_box, founder_cta, founder_label, founders_cfg, item_tier, membership_block, minify_css, pay_panel,
     payments_privacy, premium, price_line, publishable_key,
@@ -410,6 +410,12 @@ def search_index(heroes: list[dict]) -> list[list]:
     rows.append(["Hero tier list", TIERS_PATH, "Page"])
     if neutral_rows()[0]:
         rows.append(["Neutral item tier list", NEUTRAL_PATH, "Page"])
+    if hb_has_positions():
+        rows += [[f"{label} tier list", pos_tier_path(pos), "Page"] for pos, _, label in POS_TIERS]
+    if new_items() and hb_mod("itempage"):
+        rows.append(["New items in 7.42", NEW_ITEMS_PATH, "Page"])
+    if (OUT / "data" / "report.json").exists():
+        rows.append(["Grade a game", GRADE_PATH, "Page"])
     rows.append(["Compare heroes", COMPARE_PATH, "Page"])
     rows.append(["Compare items", ICOMPARE_PATH, "Page"])
     rows.append(["Counter picks", COUNTER_PATH, "Page"])
@@ -1871,7 +1877,65 @@ def new_items_section() -> str:
     note = new_sample().get("note", "")
     return (f'<section class="newitems" aria-labelledby="new-h"><h2 id="new-h">{NEW_BADGE} New items</h2>'
             f'<details class="myth-fold" data-wide-open><summary>{len(rows)} new items, small sample</summary>'
-            f'<p class="faint">{e(note)}</p><ul class="newlist">{li}</ul></details>{OPEN_WIDE}</section>')
+            f'<p class="faint">{e(note)}</p><p><a href="{NEW_ITEMS_PATH}">All new items on one page</a></p><ul class="newlist">{li}</ul></details>{OPEN_WIDE}</section>')
+
+
+NEW_ITEMS_PATH = "/items/new/"
+
+
+def new_items_link(key: str) -> str:
+    """The way from a new item's page to the page with all of them."""
+    if key not in {r["key"] for r in new_items()}:
+        return ""
+    return f'<p><a href="{NEW_ITEMS_PATH}">All new 7.42 items on one page</a></p>'
+
+
+def new_item_block(r: dict, ip) -> str:
+    """One item on /items/new/, from the item's own file and the item page's rules. Few buys: no number, no heroes."""
+    key, name = r["key"], HB.item_name(r["key"])
+    f = HB.item_file(key)
+    buys, med = f.get("buys") or 0, f.get("median_min")
+    row = dict(f, n=buys)
+    v = hb.verdict(row)
+    facts = f'{buys:,} buys' + ("" if med is None else f", usually bought at {hb.minute(med)}")
+    if v == "thin" or f.get("dw5") is None:
+        answer = '<p><strong>Not sure yet.</strong> Too few buys to say what it does.</p>'
+    else:
+        heroes = ip.hero_list(HB, f, key) or "<p>No hero clearly stands out yet.</p>"
+        answer = (f'<p>Win chance added: {hb.dw_chip(row)} <span class="faint num">likely {hb.dw_range(f["lo"], f["hi"])}</span> '
+                  f'{vtag(v)}</p><h3>Heroes it clearly helps</h3>{heroes}')
+    return (f'<section id="{e(key)}"><div class="wrap"><div class="hp item-head">'
+            f'<img src="{e(HB.item(key).get("img", ""))}" alt="" width="88" height="64" loading="lazy">'
+            f'<div><h2><a href="{item_url(key)}">{e(name)}</a></h2><p class="faint num">{facts}</p></div></div>{answer}</div></section>')
+
+
+def build_new_items() -> list[str]:
+    """/items/new/: every new item of the patch on one page, most bought first (never ranked by result)."""
+    rows, ip = new_items(), hb_mod("itempage")
+    if not rows or not ip:
+        return []
+    patch, rank = HB.meta["patch"], HB.meta["rank_floor"]
+    until = str(HB.meta.get("window", {}).get("to", ""))[:10]
+    blocks = "".join(new_item_block(r, ip) for r in rows)
+    body = f"""<section><div class="wrap"><div class="head"><p class="crumbs"><a href="/items/">Items</a> / New in 7.42</p>
+<h1 class="page-title">Dota 2 new items in 7.42</h1>
+<p>Patch {e(patch)}, games up to {e(until)}, {e(rank)}. Win chance added (ΔW) is the change in the buyer's chance to win
+in the 5 minutes after the buy. It is not win rate. Listed most bought first.</p>
+<p class="faint">{e(new_sample().get("note", ""))} Treat these numbers as early: the sample is small.
+Heroes are listed only where the item clearly helps. {hb.NO_RATE}</p></div></div></section>
+{blocks}
+<section><div class="wrap">{explainer()}</div></section>"""
+    image = ""
+    if SHARE_IMAGES and share_card.available(FONTS):
+        image = NEW_ITEMS_PATH + "share-card.png"
+        share_card.cached("story", {"tag": "New items", "question": "Dota 2 new items in 7.42", "big": f"{len(rows)} new items",
+                                    "caption": "Win chance added, when they are bought and who they help"},
+                          f"Patch {patch} · {rank} · games up to {until}", NAME, FONTS, OUT / image.lstrip("/"), CARD_CACHE)
+    page(NEW_ITEMS_PATH, fit_title("Dota 2 new items in 7.42", ": win chance added", f" | {NAME}"),
+         f"The {len(rows)} new Dota 2 items in 7.42: win chance added, buys, usual buy minute and heroes they help. Patch {patch}.",
+         body, active="items", extra_head=hb_css(ip.head_assets()) + crumbs_ld(("Items", "/items/"), ("New items", NEW_ITEMS_PATH)),
+         image=image, image_alt=f"Dota 2 new items in 7.42: {len(rows)} new items, patch {patch}", scope=hb_scope())
+    return [NEW_ITEMS_PATH]
 
 
 def build_new_item(r: dict) -> str:
@@ -1890,7 +1954,7 @@ def build_new_item(r: dict) -> str:
 <div><p class="ifrom" data-from hidden></p><p class="crumbs"><a href="/items/">Items</a> / {e(name)}</p>
 <h1>{e(name)} {NEW_BADGE}</h1>
 <p class="answer num">Bought in {games:,} of the {pool:,} games where we can see its buys{rate}, {(f.get('buys') or 0):,} buys in all.</p>
-<p class="faint">{e(smp.get('note', ''))} Treat these numbers as early: the sample is small.</p></div></div>
+<p class="faint">{e(smp.get('note', ''))} Treat these numbers as early: the sample is small.</p>{new_items_link(key)}</div></div>
 {top}</div></section>
 <div class="wrap">{when}</div>
 {'' if top else f'<section><div class="wrap">{explainer()}</div></section>'}"""
@@ -1999,7 +2063,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
 <div><p class="ifrom" data-from hidden></p><p class="crumbs"><a href="/items/">Items</a> / {name}</p>
 <h1>{name}: which heroes it helps</h1>
 {'' if top else f'<p class="answer num">{lead}</p>'}
-</div></div>
+{new_items_link(key)}</div></div>
 {top}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so it is not counted as a core item. The by hero table below uses the old first-item rule (1,900+ gold, or Drum, Vanguard, Veil, Distiller, Mekansm), counted until it is sold or the game ends.</p>' if not_core and not now_rows and key not in EXPORT_ONLY else ''}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so builds don&#8217;t count it as a core item.</p>' if not_core and now_rows else ''}{f'<p class="faint small iblurb">What it does: {e(blurb)}</p>' if blurb else ''}{jump_links([("when", "Timing")] * bool(when) + [("against", "Against heroes")] * bool(against) + [("by-hero", "All heroes")] + [("report-card", "Report card")] * bool(facts))}</div></section>
 {ad('item-top')}
 {against}
@@ -2113,7 +2177,8 @@ def build_how() -> None:
 <p><strong>It's not cause and effect.</strong> We remove the "bought when already winning" effect, but not player skill or the enemy draft.</p>
 <p><strong>Small samples wobble.</strong> Every number carries a verdict, and thin ones say so.</p>
 {window_note()}
-{core_note()}</div></section>
+{core_note()}
+<p>Want it on your own game? <a href="{GRADE_PATH}">Grade a game</a> by typing in your items.</p></div></section>
 {guide_data.how_section()}
 {grades_section()}"""
     page("/how-it-works/", f"How {NAME} ranks Dota 2 items | {NAME}",
@@ -2538,7 +2603,7 @@ A hero only moves out of "about average" when the whole range is above or below 
              body, active="tiers", image=image,
              image_alt=f"Hero tier list: {c['above']} clearly above average, {c['avg']} about average, {c['below']} clearly below, patch {S['scope']['patch']}")
 # (position, address, name, what the page title calls them)
-POS_TIERS = [("1", "carry", "Carry"), ("2", "mid", "Mid"), ("3", "offlane", "Offlane"), ("4", "support", "Support"),
+POS_TIERS = [("1", "carry", "Carry"), ("2", "mid", "Mid"), ("3", "offlane", "Offlane"), ("4", "support", "Soft support"),
              ("5", "hard-support", "Hard support")]
 POS_SHARE = 10   # a hero is listed for a position only with this % of its games there
 POS_GROUPS = [("above", "Clearly above average", "helps", "The whole likely range is above 50%."),
@@ -3276,7 +3341,8 @@ def me_example() -> str:
     return f"""<div class="me-eg" role="region" aria-labelledby="me-eg-h"><h2 id="me-eg-h">Example report: what you get when you sign in</h2>
 <div class="me-eg-row">{go_premium.card_preview()}{go_premium.season_strip()}</div>
 <p class="me-eg-how">Your latest ranked games, each graded A to F on item choices, with up to 3 plain lines: an item bought past its best time, a swap the data prefers against
-those enemies, and your strongest buy. Free: your latest game. {"Founders" if founders_cfg()["enabled"] else "Premium"}: every game, plus a season card.</p></div>"""
+those enemies, and your strongest buy. Free: your latest game. {"Founders" if founders_cfg()["enabled"] else "Premium"}: every game, plus a season card.</p>
+<p class="me-eg-how">Not ready to sign in? <a href="{GRADE_PATH}">Type in one game and grade it</a>.</p></div>"""
 
 
 def build_me() -> None:
@@ -3323,6 +3389,49 @@ def build_me() -> None:
                                  + ('<link rel="stylesheet" href="/assets/gopremium.css">' if GAMES_REPORT_LIVE else "") +
                                  '<script src="/assets/me.js" defer></script>'
                                  + (PAY_SCRIPT if pay_panel() else ""))
+
+
+def build_grade() -> str:
+    """/grade/: one typed-in game, the /me/ report card, no sign-in (site/static/grade.js). Returns the path for the sitemap."""
+    paid = "founders" if founders_cfg()["enabled"] else "Premium members"
+    signin = (f'<p class="g-next muted">Sign in with Steam and your games are graded without typing: your latest one free, up to 20 for {paid}. '
+              f'<a href="{ME_PATH}">Sign in on your profile</a></p>') if GAMES_REPORT_LIVE else ""
+    roles = "".join(f'<button type="button" data-pos="{p}" aria-pressed="false">Pos {p} {e(n)}</button>' for p, n in DRAFT_ROLES)
+    body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Grade a game</h1>
+<p>Put in your hero and the items you bought. You get an A to F grade on the item choices, with the reasons. No sign-in.</p></div>
+<noscript><p>Grading a game needs JavaScript.</p></noscript>
+<p class="muted" id="g-status" role="status"></p>
+<div class="gr-lay"><div id="grade" hidden>
+<div class="g-row"><button class="btn line" type="button" id="g-example">Fill in an example game</button><button class="btn line" type="button" id="g-clear">Clear</button></div>
+<div class="pick"><h2>Your hero</h2><div id="g-hero" class="chips"></div>
+<div class="search"><label class="sr-only" for="g-q">Search your hero</label><input id="g-q" type="search" placeholder="Like Sniper…" autocomplete="off" spellcheck="false"><ul id="g-r"></ul></div></div>
+<div class="pick"><h2>Your position</h2><div class="tool-chips" id="g-pos" role="group" aria-label="Your position">{roles}</div></div>
+<div class="pick"><h2>Items you bought</h2><p class="faint" id="g-items-none">Pick your hero to see its usual items.</p>
+<div class="g-grid" id="g-items" role="group" aria-label="The hero's usual items"></div>
+<details id="g-more"><summary>More items</summary><div class="g-grid"></div></details>
+<div id="g-bought-box"><p class="faint">Change a minute if you bought it earlier or later than usual.</p><ul class="g-bought" id="g-bought"></ul></div></div>
+<div class="pick"><h2>Enemy heroes <span class="faint">(optional, changes the grade)</span></h2><div id="g-vs" class="chips"></div>
+<div class="search"><label class="sr-only" for="g-vq">Add an enemy</label><input id="g-vq" type="search" placeholder="Like Phantom Assassin…" autocomplete="off" spellcheck="false"><ul id="g-vr"></ul></div></div>
+<a id="g-jump" href="#g-result" hidden>See the grade</a>
+</div>
+<div id="g-result" aria-live="polite">
+<p id="g-empty">Your grade shows here once you've added a hero and an item. Two items or more get a letter.</p>
+<div id="g-card" hidden>
+<div data-report><div data-report-games></div></div>
+<p class="rg-key"><b>Reading ΔW:</b> how much win chance moved in the 5 minutes after a buy, in other players' games on your hero. <b class="num">+2.0%</b> means about 2 points more. A link, not proof. <a href="{METHOD_PATH}">How ΔW works</a></p>
+<div class="g-row"><button class="btn line" type="button" id="g-share">Copy link</button><span class="faint" id="g-share-status" role="status"></span><input id="g-url" type="text" readonly aria-label="Link to this game" hidden></div>
+{signin}
+</div></div></div>
+</div></section>"""
+    path = GRADE_PATH
+    page(path, f"Grade your Dota 2 item build, game by game | {NAME}",
+         "Type in your Dota 2 hero and items and get an A to F grade on your item choices, with the reasons. Free, no sign-in.",
+         body, extra_head=crumbs_ld(("Home", "/"), ("Grade a game", path)) +
+         '<script src="/assets/draft.js" defer></script><script src="/assets/usual.js" defer></script>'
+         '<script src="/assets/report.js" defer></script><script src="/assets/reportcard.js" defer></script>'
+         '<script src="/assets/grade.js" defer></script>'
+         '<link rel="stylesheet" href="/assets/reportcard.css"><link rel="stylesheet" href="/assets/grade.css">')
+    return path
 
 
 def build_privacy() -> None:
@@ -3569,11 +3678,12 @@ def main() -> None:
     if founders_cfg()["enabled"]:
         build_founders()
         build_go_premium()
-    build_report_data()
+    graded = build_report_data()
     build_guides()
     build_me()
     build_privacy()
     compare_paths = build_compare(heroes) + build_item_compare(heroes) + build_counter(heroes)
+    grade_paths = [build_grade()] if graded else []
     build_tiers()
     tier_list_paths = build_item_tier_list() + build_tier_maker()
     build_search(heroes)
@@ -3609,8 +3719,8 @@ def main() -> None:
     if MATCHUPS:
         paths += [tier_path(a) for a in [""] + [a for a, _ in ATTR_PAGES]]
         paths += [f"{TIERS_PATH}role/{role_slug(r)}/" for r in site_roles(heroes)]
-    paths += build_pos_tiers() + build_neutral_items()
-    paths += compare_paths + tier_list_paths + [new_hero_path] + build_insights()
+    paths += build_pos_tiers() + build_new_items() + build_neutral_items()
+    paths += grade_paths + compare_paths + tier_list_paths + [new_hero_path] + build_insights()
     build_extras(paths)
     web_images.use_webp(OUT, SITE / "static", IMG_CACHE)
     size = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())
