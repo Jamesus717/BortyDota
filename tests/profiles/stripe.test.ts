@@ -77,8 +77,8 @@ describe("/api/stripe-webhook", () => {
     expect(r.status).toBe(200);
     expect(await r.json()).toMatchObject({ matched: true, plan: "premium" });
     expect(calls).toHaveLength(1);
-    expect(calls[0].sql).toMatch(/INSERT INTO users[\s\S]*'premium'[\s\S]*ON CONFLICT\(steam_id\) DO UPDATE SET plan = 'premium'/);
-    expect(calls[0].params).toEqual([ID, "cus_123"]);
+    expect(calls[0].sql).toMatch(/INSERT INTO users[\s\S]*ON CONFLICT\(steam_id\) DO UPDATE SET plan = \?3/);
+    expect(calls[0].params).toEqual([ID, "cus_123", "premium"]);
   });
   it("checkout without a valid Steam ID or unpaid changes nothing but still 200s (no retries)", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
