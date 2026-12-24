@@ -90,6 +90,10 @@
   .pair.table-wrap td[data-l]::before { content: attr(data-l); display: block; font-size: 0.875rem; font-weight: 700; color: var(--haze); }
 }
 
+/* Neutral items page: space between the group tables, no stray line under the last item cell. */
+.neutral-list { margin-bottom: 28px; }
+.neutral-list tbody tr:last-child th { border: 0; }
+
 /* Show the update date on phones too: it is why the numbers can be trusted. */
 @media (max-width: 480px) { .scope-bar .upd { display: inline; } }
 
