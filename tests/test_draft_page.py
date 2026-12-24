@@ -26,7 +26,8 @@ def test_example_is_the_top_three_the_page_would_answer():
         ("+5.4%", "+5.2%"), ("+4.2%", "+3.0%"), ("+0.2%", "+0.9%")]   # SECOND: (240*60 + 60*20) / 300 = 52, +2 Lion
     assert "4,200 buys" in html and "bought ~14 min" in html and "all roles" in html
     assert 'class="ac helps weak"' in html and "−0.7%" in html and 'alt="Axe"' in html
-    assert "+0.2%</span>" not in html                                           # effects under 0.3 aren't drawn
+    assert re.findall(r"<img[^>]*>([^<]+)</span>", html).count("+0.2%") == 0             # effects under 0.3 get no hero tag
+    assert "other enemies +0.2%</span>" in html                                  # they show added together
 
 
 def test_example_drops_out_when_the_data_cannot_answer_it():

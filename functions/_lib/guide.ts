@@ -179,7 +179,7 @@ export function guideText(file: HeroBuildFile, pos: string, now: number, enemies
       const t = g.tips[k], v = vsByKey.get(k);
       const parts: string[] = [];
       if (t) parts.push(`${POS_LABEL[pos]}: ΔW ${signed(t[0])} · ~${t[1]} min · ${buys(t[2])}`);
-      if (v) parts.push(`vs this lineup ${signed(v.score / 10)} = ${signed(v.base / 10)} on ${file.name} (${v.fallback || !file.roles?.[pos] ? "all roles" : POS_LABEL[pos]}) + enemy effects · ${buys(v.n)}`);
+      if (v) parts.push(`vs this lineup ${signed(v.score / 10)} = ${signed(v.base / 10)} on ${file.name} (${v.fallback || !file.roles?.[pos] ? "all roles" : POS_LABEL[pos]}) ${signed((v.score - v.base) / 10)} enemy effects · ${buys(v.n)}`);
       if (parts.length) tips.push(`\t\t\t${kv(`item_${k}`)}\t\t${kv(parts.join(" · "))}`);
     }
   }

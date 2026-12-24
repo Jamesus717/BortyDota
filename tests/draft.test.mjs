@@ -115,7 +115,7 @@ test("copyLink copies the link, or shows it selected when the clipboard is block
 });
 
 // "Playing now": {all|role: {item: [dW, {state: [buys, dW]}]}} in points; scores are tenths
-const { applyState, stateWhy, otherEnemies, groupByMinute, stepMinute, loadGame, canRestore } = createRequire(import.meta.url)("../site/static/draft.js");
+const { applyState, stateWhy, enemyParts, otherRows, groupByMinute, stepMinute, loadGame, canRestore } = createRequire(import.meta.url)("../site/static/draft.js");
 const ING = { all: { bkb: [1, { behind: [540, 2], ahead: [99, 9] }], blink: [2, { behind: [100, 1] }] } };
 const rows = () => scoreDraft(D, 1, []);   // blink 20, bkb 10, gone 5
 
@@ -161,9 +161,18 @@ test("with a state chosen, usual + enemy tags + other enemies + state add up to 
   const parts = scoreDraft({ ...D, vs: { bkb: { 7: [15, 200], 8: [2, 300], 9: [1, 90] } } }, 1, [7, 8, 9]);
   const bkb = applyState(parts, ING, "behind").find(r => r.key === "bkb");
   const tags = bkb.adj.filter(a => Math.abs(a.v) >= 3).reduce((s, a) => s + a.v, 0);
-  assert.equal(otherEnemies(bkb), 3);
-  assert.equal(bkb.base + tags + otherEnemies(bkb) + bkb.shift, bkb.score);
-  assert.equal(otherEnemies(parts.find(r => r.key === "bkb")), 0);   // helper not used: no extra tag
+  assert.equal(enemyParts(bkb).rest, 3);
+  assert.equal(bkb.base + tags + enemyParts(bkb).rest + bkb.shift, bkb.score);
+  const plain = parts.find(r => r.key === "bkb");   // no state chosen: the small effects still show
+  assert.equal(enemyParts(plain).rest, 3);
+  const cited = enemyParts(plain, 250);   // a buy floor (the report has one): thinner effects join "other enemies"
+  assert.deepEqual(cited.tags, []);
+  assert.equal(plain.base + cited.tags.reduce((s, a) => s + a.v, 0) + cited.rest, plain.score);
+});
+
+test("every scored row is in a list or among the other items, best first", () => {
+  const list = ["a", "b", "c", "d"].map(key => ({ key }));
+  assert.deepEqual(otherRows(list, { core: [list[2]], best: [list[0]], rare: [] }).map(r => r.key), ["b", "d"]);
 });
 
 const ROLED = { ...ING, 1: { bkb: [3, { behind: [240, 2] }] } };

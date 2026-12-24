@@ -2326,6 +2326,8 @@ def draft_example(d: dict, roles: dict, d_all: dict) -> str:
             f'<span class="ac {"helps" if a["up"] else "hurts"}{" weak" if a["n"] < 100 else ""}">'
             f'<img src="{e(heroes[a["id"]][3])}" alt="{e(heroes[a["id"]][1])}" width="28" height="16" loading="lazy">{a["v"]}</span>'
             for a in r["adj"])
+        if r["rest"]:
+            chips += f'<span class="ac rest {"helps" if r["rest"]["up"] else "hurts"}">other enemies {r["rest"]["v"]}</span>'
         when = f'<span class="when">bought ~{r["minute"]} min</span>' if r["minute"] else ""
         if r["share"]:
             when += f'<span class="when">in {r["share"]}% of games</span>'
@@ -2338,7 +2340,7 @@ def draft_example(d: dict, roles: dict, d_all: dict) -> str:
             f'<h2 id="draft-eg-h">{e(hero)}, Pos {pos} {e(dict(DRAFT_ROLES)[pos])}, against {" and ".join(e(v) for v in vs)}</h2>'
             + (f'<h3>Core on {e(hero)}</h3>' if rows[0]["share"] else "") + f'<ol class="recs">{lis}</ol>'
             '<p class="faint">The big number is the win chance the item adds against these enemies, in points. '
-            'The hero tags show who pushes it up or down. The bars show how many games back it: '
+            'The hero tags show who pushes it up or down; smaller effects are added together as other enemies. The bars show how many games back it: '
             'three for plenty, two for a fair sample, one for an early sign.</p></aside>')
 
 
