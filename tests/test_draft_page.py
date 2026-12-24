@@ -2,6 +2,8 @@
 
 import re
 
+import pytest
+
 import build_site as bs
 
 # draft.json row: [base, buys, raw dW, win rate, W at buy, minute]
@@ -36,3 +38,12 @@ def test_try_link_is_the_example_lineup_as_a_share_link():
     assert 'href="/draft/?hero=juggernaut&amp;pos=1&amp;vs=axe,lion"' in html
     assert "Load Juggernaut against Axe and Lion" in html
     assert bs.draft_try({**D, "heroes": D["heroes"][:1]}) == ""
+
+
+def test_build_without_node_stops_with_one_clear_line(monkeypatch):
+    monkeypatch.setattr(bs, "DRAFT_VS", {"heroes": []})
+    monkeypatch.setattr(bs.shutil, "which", lambda name: None)
+    monkeypatch.setattr(bs.out_dir, "clear", lambda *a: pytest.fail("touched the output folder"))
+    with pytest.raises(SystemExit, match="needs Node.js") as stop:
+        bs.main()
+    assert "\n" not in str(stop.value.code)

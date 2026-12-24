@@ -2933,6 +2933,7 @@ adjusted for each enemy.</p></div>
 <div class="search" id="enemy-box"><label class="sr-only" for="q-enemy">Add an enemy</label>
 <input id="q-enemy" type="search" placeholder="Like Phantom Assassin" autocomplete="off"><ul id="r-enemy"></ul></div></div>
 <div class="go-row"><button id="go" class="btn primary" type="button" disabled>Recommend items</button><button id="clear" class="btn line" type="button" hidden>Clear</button><span class="faint" id="quota"></span></div>
+<p class="go-row" id="share-row" hidden><button id="share" class="btn line" type="button">Copy link</button><span class="faint" id="share-status" role="status"></span><input id="share-url" type="text" readonly aria-label="Link to this lineup" hidden></p>
 <p class="faint draft-from">Numbers come from {d['totals']['buys']:,} core-item buys in {d['totals']['matches']:,} ranked games with a scored buy, a slightly different sample from the rest of the site.</p>
 </div>{draft_example(d, roles)}</div>
 <div id="out" class="out" aria-live="polite"></div>
@@ -4266,6 +4267,8 @@ def minify_css(css: str) -> str:
 
 
 def main() -> None:
+    if DRAFT_VS and not shutil.which("node"):  # the /draft/ example runs draft.js; say so before touching the output folder
+        raise SystemExit("Site build needs Node.js (the `node` command was not found). Install Node 18 or newer, or add it to PATH, then build again.")
     out_dir.clear(OUT, ROOT)
     (OUT / "assets" / "fonts").mkdir(parents=True)
     for asset in STATIC_ASSETS + HB_ASSETS:

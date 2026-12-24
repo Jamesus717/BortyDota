@@ -160,3 +160,11 @@ def test_behind_even_ahead_split_and_open_numbers():
     assert "Bought while behind</span> <b class=\"num\">+1.7%</b> win chance" in html and "Clearly helps, likely +0.4% to +3.0%" in html
     assert "Bought while ahead" in html and "Too few buys to say</span>" in html and "Bought while even" not in html
     assert '<details class="tnums" open>' in html
+
+
+def test_top_block_marks_a_verdict_on_few_buys_as_a_smaller_sample():
+    def top(n):
+        return itempage.top_block(TopStats(item(buys=n)), "blink")
+    assert "smaller sample" in top(301)
+    assert "smaller sample" not in top(500)
+    assert "smaller sample" not in top(40)   # already says too few games

@@ -60,7 +60,25 @@ function parsePicks(params, bySlug) {
   return { mine, enemies, pos: /^[1-5]$/.test(p || "") ? p : null };
 }
 
-if (typeof module !== "undefined") module.exports = { scoreDraft, splitRows, signedTenths, parsePicks, defaultRole, POS_NAME };
+// After a chip is removed, focus the box that refills the gap: by keyboard (no click count) or mouse. A tap must not open the phone keyboard.
+const refocusAfterRemove = (clicks, finePointer) => !clicks || finePointer;
+
+// Copy the share link; when the clipboard is blocked or missing, show the link selected so it can be copied by hand.
+async function copyLink(url, clipboard, field, say) {
+  field.hidden = true;
+  try {
+    await clipboard.writeText(url);
+    say("Link copied");
+  } catch {
+    field.value = url;
+    field.hidden = false;
+    field.focus();
+    field.select();
+    say("Copy the link below");
+  }
+}
+
+if (typeof module !== "undefined") module.exports = { scoreDraft, splitRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, POS_NAME };
 
 if (typeof document !== "undefined" && document.getElementById("draft")) (async () => {   // /me/ loads this file for scoreDraft only
   const root = document.getElementById("draft");
@@ -135,8 +153,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     c.append(heroImg(h, 44), h.name);
     const x = el("button", "x", "×");
     x.type = "button"; x.setAttribute("aria-label", `Remove ${h.name}`);
-    // by keyboard (no click count) focus goes to the box that refills the gap; a tap must not open the phone keyboard
-    x.onclick = ev => { const box = c.parentNode.id === "mine" ? "#q-mine" : "#q-enemy"; onRemove(); if (!ev.detail) $(box).focus(); };
+    x.onclick = ev => { const box = c.parentNode.id === "mine" ? "#q-mine" : "#q-enemy"; onRemove(); if (refocusAfterRemove(ev.detail, matchMedia("(pointer: fine)").matches)) $(box).focus(); };
     c.append(x);
     return c;
   }
@@ -179,6 +196,9 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     go.disabled = !mine || !pos;
     drawRoles();
     sync();
+    $("#share-row").hidden = !mine && !enemies.length;
+    $("#share-url").hidden = true;
+    $("#share-status").textContent = "";
     drawQuota();
     pin();
   }
@@ -201,6 +221,9 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   picker("#q-mine", "#r-mine", h => { mine = h; }, () => enemies.map(h => h.id));
   picker("#q-enemy", "#r-enemy", h => { enemies.push(h); }, () => [...(mine ? [mine.id] : []), ...enemies.map(h => h.id)]);
   $("#clear").addEventListener("click", () => { mine = null; enemies = []; pos = null; posManual = false; changed(); $("#q-mine").focus(); });
+
+  // The address bar already holds the share link (sync() keeps it up to date).
+  $("#share").addEventListener("click", () => copyLink(location.href, navigator.clipboard, $("#share-url"), text => { $("#share-status").textContent = text; }));
 
   function confidence(n) {
     return n >= 300 ? ["solid", "Plenty of games"] : n >= SOLID_BUYS ? ["fair", "Fair sample"] : ["early", "Early sign"];

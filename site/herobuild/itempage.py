@@ -169,7 +169,8 @@ def top_block(stats: Stats, key: str, heroes_anchor: str = "#by-hero") -> str:
     ov = dict(item)
     ov["n"] = item.get("buys", item.get("n", 0))
     v = data.verdict(ov)
-    nums = " · ".join(x for x in (_likely(ov) if v != "thin" else "", f"{ov['n']:,} buys") if x)
+    small = "smaller sample" if v != "thin" and ov["n"] < data.HEADLINE_BUYS else ""  # same rule and words as the games report
+    nums = " · ".join(x for x in (_likely(ov) if v != "thin" else "", f"{ov['n']:,} buys", small) if x)
     eg = ""
     if item.get("w0") is not None:
         moved = "higher" if item["dw5"] >= 0 else "lower"
