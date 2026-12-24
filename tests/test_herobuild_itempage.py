@@ -193,7 +193,7 @@ def test_common_rows_niche_item_keeps_old_rows_and_new_item_is_not_filtered():
 def stats_folder(tmp_path, rates):
     for sub in ("heroes", "items"):
         (tmp_path / sub).mkdir()
-    for name, body in {"meta": {}, "constants": {}, "index": {}, "items/blink": {"key": "blink"}}.items():
+    for name, body in {"meta": {}, "constants": {"items": {}, "heroes": {}, "abilities": {}}, "index": {}, "items/blink": {"key": "blink"}}.items():
         (tmp_path / f"{name}.json").write_text(json.dumps(body))
     for hid, rate in rates.items():
         row = rated(hid, rate) | {"key": "blink"}
