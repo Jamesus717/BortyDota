@@ -105,7 +105,7 @@ def test_filter_page_summary_counts_match_its_listed_heroes(out, monkeypatch):
     bs.build_tiers()
     for attr, label in bs.ATTR_PAGES:
         page = (out / "tiers" / attr / "index.html").read_text(encoding="utf-8")
-        listed = {k: len(re.findall(rf'<tr class="{v}">', page)) for k, v in (("above", "helps"), ("avg", "unsure"), ("below", "hurts"))}
+        listed = {k: len(re.findall(rf'<tr class="{v}"[ >]', page)) for k, v in (("above", "helps"), ("avg", "unsure"), ("below", "hurts"))}
         thin = int(re.search(r'id="thin"><h2>Not enough games <span class="faint">\((\d+)\)', page).group(1)) if 'id="thin"' in page else 0
         m = re.search(rf"{label} heroes: (\d+) clearly above, (\d+) clearly below, (\d+) about average and (\d+) without", page)
         assert m and "Across all heroes" not in page
@@ -123,3 +123,12 @@ def test_tier_rows_keep_range_and_games_and_jump_links_count(out, monkeypatch):
     assert page.count('class="range"') >= 3 and page.count('class="r col-n">5,000<') == 3   # hidden on phones by CSS only
     for anchor, title in (("above", "Clearly above average"), ("avg", "About average"), ("below", "Clearly below average")):
         assert f'<a href="#{anchor}">{title} (1)</a>' in page
+
+
+def test_name_filter_is_hidden_without_js_and_rows_carry_nicknames(out, monkeypatch):
+    fake(monkeypatch, {h: [60, 40] for h in hero_ids(3)})
+    bs.build_tiers()
+    html = (out / "tiers" / "index.html").read_text(encoding="utf-8")
+    assert '<div class="tools" data-tier-search hidden>' in html
+    for h in bs.S["heroes"][:3]:
+        assert bs.name_attrs(h["name"]) in html

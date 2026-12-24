@@ -104,10 +104,24 @@ function nothingFound(box, text, input) {
     input.dispatchEvent(new Event("input"));
     input.focus();
   });
+  box.style.overflowWrap = "anywhere";   // one long word must not widen the page
   box.textContent = `Nothing found for “${text}”. `;
   box.append(button);
 }
 /* end nothing found */
+
+/* list address: the items list keeps its filter, search and sort in the address, so Back and shared links
+   show the same list. A default is left out. (tests/search.test.mjs runs this block) */
+function listAddress(href, view) {
+  const url = new URL(href);
+  for (const [key, value] of Object.entries(view)) {
+    if (value) url.searchParams.set(key, value); else url.searchParams.delete(key);
+  }
+  return url.href;
+}
+// The search text an address may bring in: 50 characters, longer than any item name.
+const listQuery = params => (params.get("q") || "").slice(0, 50);
+/* end list address */
 
 /* Filter chips, name search and sort for a table the build marked data-tools. */
 function tableTools(tools) {
@@ -118,6 +132,9 @@ function tableTools(tools) {
   const sort = tools.querySelector("select");
   const chips = [...tools.querySelectorAll("[data-v]")];
   let verdict = "all";
+  const keep = tools.dataset.tools.startsWith("items-table");   // /items/ only
+  const want = new URLSearchParams(location.search);            // read before anything here rewrites it
+  const head = body.parentElement.tHead;
   const none = document.createElement("p");
   none.setAttribute("aria-live", "polite");
   if (text) tools.after(none);
@@ -147,18 +164,62 @@ function tableTools(tools) {
     const on = chips.find(c => c.dataset.v === verdict);
     if (on && on.hidden) chips[0].click();
   }
+  function save() {
+    if (!keep) return;
+    const ths = [...head.rows[0].cells];
+    // The menu shows nothing while a column header sorts (sort.js blanks it), and wins as soon as it shows a choice.
+    const col = sort.selectedIndex < 0 ? ths.findIndex(th => th.hasAttribute("aria-sort")) : -1;
+    const next = listAddress(location.href, {
+      show: verdict === "all" ? "" : verdict,
+      q: text.value.trim(),
+      sort: col >= 0 ? `col${col}:${ths[col].getAttribute("aria-sort")}` : sort.selectedIndex > 0 ? sort.value : "",
+    });
+    if (next !== location.href) history.replaceState(history.state, "", next);
+  }
+  // Puts the controls back the way the address says.
+  function restore() {
+    text.value = listQuery(want);
+    const chip = chips.find(c => c.dataset.v === want.get("show") && !c.hidden);
+    if (chip) chip.click();
+    const asked = want.get("sort") || "";
+    if ([...sort.options].some(o => o.value === asked && !o.disabled)) {
+      sort.value = asked;
+      sort.dispatchEvent(new Event("change"));
+    }
+    const [, col, dir] = asked.match(/^col(\d+):(ascending|descending)$/) || [];
+    const th = col && head.rows[0].cells[col], button = th && th.querySelector("button");
+    if (button) {
+      button.click();
+      if (th.getAttribute("aria-sort") !== dir) button.click();
+    }
+    apply();
+    save();
+  }
   offer();
   chips.forEach(chip => chip.addEventListener("click", () => {
     verdict = chip.dataset.v;
     chips.forEach(c => c.setAttribute("aria-pressed", String(c === chip)));
     apply();
+    save();
   }));
-  if (text) text.addEventListener("input", apply);
-  sort.addEventListener("change", order);
+  if (text) text.addEventListener("input", () => { apply(); save(); });
+  sort.addEventListener("change", () => { order(); save(); });
   tools.hidden = false;
   apply();
   const states = document.querySelector(`[data-states][data-for="${tools.dataset.tools}"]`);
-  if (states) stateSwitch(states, rows, body, sort, () => { offer(); order(); apply(); });
+  // A game state in the address redraws the rows once its numbers load: restore again after that.
+  let again = keep && !!want.get("state");
+  if (states) stateSwitch(states, rows, body, sort, () => {
+    offer(); order(); apply();
+    if (again) { again = false; restore(); }
+  });
+  if (keep) {
+    // DOMContentLoaded: sort.js has made the column headers clickable by then.
+    document.addEventListener("DOMContentLoaded", restore);
+    head.addEventListener("click", save);   // column header sorts (sort.js), after its own handler
+    // Back within the page changes only the game state; the filters stay as they are on screen.
+    window.addEventListener("popstate", save);
+  }
 }
 
 /* "All games / Behind / Even / Ahead" over a table: swaps each row's numbers for that game state and re-ranks.
@@ -292,6 +353,47 @@ document.querySelectorAll("[data-site-search]").forEach(form => {
   } else if (q && page) input.value = q;
 });
 document.querySelectorAll("[data-tools]").forEach(tableTools);
+
+/* tier search: find a hero on the tier list by name or nickname. Sections with no match, and their jump links,
+   are hidden; the counts follow the matches.
+   (tests/search.test.mjs runs this block) */
+function tierSearch(box) {
+  const input = box.querySelector("input"), count = box.querySelector("[data-count]");
+  const rows = [...document.querySelectorAll("main [data-name]")];
+  const groups = [...document.querySelectorAll("#above, #avg, #below, #thin")].map(h => h.closest("section"));
+  // Each section's count, on its heading and its jump link, with the number to put back when the filter clears.
+  const tallies = groups.map(g => {
+    const id = g.querySelector(".head").id, link = document.querySelector(`.jump a[href="#${id}"]`);
+    const spots = [link, g.querySelector("h2 span")].map(el => ({ el, all: el.textContent }));
+    return { g, link, spots };
+  });
+  const none = document.createElement("p");
+  none.setAttribute("aria-live", "polite");
+  box.after(none);
+  function apply() {
+    const term = searchNorm(input.value);
+    let seen = 0;
+    rows.forEach(row => {
+      const show = !term || searchRank(row.dataset.name, (row.dataset.alias || "").split(" "), term) >= 0;
+      row.hidden = !show;
+      seen += show;
+    });
+    tallies.forEach(({ g, link, spots }) => {
+      const n = rows.filter(r => !r.hidden && g.contains(r)).length;
+      g.hidden = link.hidden = !!term && !n;
+      spots.forEach(({ el, all }) => { el.textContent = term ? all.replace(/\(\d+\)/, `(${n})`) : all; });
+    });
+    tallies[0].link.parentElement.hidden = !!term && !seen;
+    count.textContent = `${seen} of ${rows.length}`;
+    if (term && !seen) nothingFound(none, input.value.trim(), input);
+    else none.textContent = "";
+  }
+  input.addEventListener("input", apply);
+  box.hidden = false;
+  apply();
+}
+/* end tier search */
+document.querySelectorAll("[data-tier-search]").forEach(tierSearch);
 
 /* Item pages opened from a hero's quick guide (?from=<hero>[/all|/pos-n]) get one link back to that build,
    named for the hero. Only a hero in the search index counts; anything else shows nothing. */
