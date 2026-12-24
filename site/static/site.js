@@ -609,6 +609,21 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 
+/* Insight pages: a button that copies this page's address. */
+document.addEventListener("DOMContentLoaded", () => {
+  const box = document.querySelector("[data-copy-link]");
+  if (!box || !navigator.clipboard) return;
+  const btn = document.createElement("button");
+  btn.type = "button"; btn.className = "btn line"; btn.textContent = "Copy link";
+  btn.setAttribute("aria-live", "polite");
+  btn.addEventListener("click", () => {
+    navigator.clipboard.writeText(location.href).then(() => { btn.textContent = "Link copied"; }, () => { btn.textContent = "Copy it from the address bar"; });
+    setTimeout(() => { btn.textContent = "Copy link"; }, 2000);
+  });
+  box.append(btn);
+});
+
+
 /* Shell: the drawer menu below 1024px. Esc closes it and puts focus back on the button. */
 document.querySelectorAll("[data-search-open]").forEach(link => {
   link.addEventListener("click", ev => {
