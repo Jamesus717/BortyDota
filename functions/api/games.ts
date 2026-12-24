@@ -3,7 +3,7 @@ import { devMode } from "../_lib/dev";
 import devGames from "../_lib/dev_games.json";
 import { json, notConfigured, type Env, type Handler } from "../_lib/env";
 import { freeTarget, habit, habitCount, type HabitData } from "../_lib/habit";   // loads usual.js too
-import { pruneHistory, saveHistory } from "../_lib/history";
+import { pruneHistory, saveHistory, seedHistory } from "../_lib/history";
 import { COOKIE, getCookie, readSession } from "../_lib/session";
 import { fetchHistory, GAMES, StratzError, type Game, type History, type Source } from "../_lib/stratz";
 
@@ -37,6 +37,7 @@ type Row = { data: string | null; fetched_at: number; tried_at: number };
 type Cached = History & { v: number; since: number };
 
 const since: number = patch.min_start_time;
+let prunedAt = 0;   // when this isolate last pruned game_history
 declare const weekSummary: (games: Game[], at: number, full: boolean, patch: number,
   count?: (list: Game[]) => { late: number; of: number } | undefined) => object;
 
@@ -162,13 +163,19 @@ export const onRequestGet: Handler = async ({ request, env }) => {
     json({ plan, ...gate(c, premium), ...await extras(env, request, c, premium, stale),
            private: c.private, fetched_at: fetchedAt, stale });
 
+  // A cached answer: a new premium member's games are kept from it on their first visit (no STRATZ call).
+  const fromCache = async (c: History, fetchedAt: number, stale: boolean) => {
+    if (premium) await seedHistory(env.DB, steamId, c.games, since);
+    return answer(c, fetchedAt, stale);
+  };
+
   if (cached && row) {
     const ttl = cached.private ? PRIVATE_SECONDS : FRESH_SECONDS;
-    if (now - row.fetched_at < ttl) return answer(cached, row.fetched_at, false);
+    if (now - row.fetched_at < ttl) return fromCache(cached, row.fetched_at, false);
   }
   // error "offline": the relay PC or its tunnel is down, so /me/ says the report is offline, not "try again soon".
   const waiting = (error = "busy") =>
-    cached && row ? answer(cached, row.fetched_at, true) : json({ error }, 503, { "retry-after": String(RETRY_SECONDS) });
+    cached && row ? fromCache(cached, row.fetched_at, true) : json({ error }, 503, { "retry-after": String(RETRY_SECONDS) });
   if (row && row.tried_at > row.fetched_at && now - row.tried_at < RETRY_SECONDS) return waiting();
 
   // Claim the try first, so reloads while STRATZ is slow or failing don't add more calls.
@@ -206,13 +213,18 @@ export const onRequestGet: Handler = async ({ request, env }) => {
     await env.DB.prepare("UPDATE report_cache SET data = ?2, fetched_at = ?3, tried_at = ?3 WHERE steam_id = ?1")
       .bind(steamId, JSON.stringify(data), now).run();
     // Housekeeping: drop reports nobody has refreshed in a month (the privacy page promises this).
-    await env.DB.prepare("DELETE FROM report_cache WHERE tried_at < ?1").bind(now - KEEP_SECONDS).run();
+    const dropped = await env.DB.prepare("DELETE FROM report_cache WHERE tried_at < ?1").bind(now - KEEP_SECONDS).run();
+    // The coach's prune reads the whole table: run it when a report was just dropped (so its games go at once),
+    // else at most daily per isolate (old-patch rows, or a prune that failed).
+    if (dropped.meta.changes || now - prunedAt >= 86400) {
+      prunedAt = now;
+      await pruneHistory(env.DB, since);
+    }
   } catch {
     // The games are already here: answer with them; the next visit fetches again.
     console.error("[report] report_cache write failed");
   }
   // Hero pool coach: keep a premium member's games (no extra STRATZ call), and prune with the same 30-day rule.
   if (premium) await saveHistory(env.DB, steamId, history.games, since);
-  await pruneHistory(env.DB, since);
   return answer(history, now, false);
 };

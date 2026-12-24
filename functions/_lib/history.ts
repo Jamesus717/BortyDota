@@ -1,5 +1,5 @@
 // Game history for the premium hero pool coach (db/migrations/0003_game_history.sql).
-// /api/games keeps a premium member's freshly fetched games here, so the coach can look past the latest 20.
+// /api/games keeps a premium member's games here, so the coach can look past the latest 20.
 // No extra STRATZ calls: only games /api/games already fetched are kept.
 import type { Game } from "./stratz";
 
@@ -25,6 +25,18 @@ export async function saveHistory(db: D1Database, steamId: string, games: Game[]
     console.error("[history] game_history table missing: run db/migrations/0003_game_history.sql");
     return false;
   }
+}
+
+/** Someone who became premium while their report was still fresh has nothing kept yet: keep the cached games.
+ *  Writes only when they have no rows and there is something to keep. Never throws. */
+export async function seedHistory(db: D1Database, steamId: string, games: Game[], since: number): Promise<void> {
+  if (!games.some((g) => g.start >= since)) return;
+  try {
+    if (await db.prepare("SELECT 1 FROM game_history WHERE steam_id = ?1 LIMIT 1").bind(steamId).first()) return;
+  } catch {
+    return;   // no table yet: saveHistory logs that after the next fresh fetch
+  }
+  await saveHistory(db, steamId, games, since);
 }
 
 /** Housekeeping, after report_cache's own: drop games from before the patch window, and every game of a player

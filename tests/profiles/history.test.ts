@@ -184,4 +184,61 @@ describe("/api/games keeps history for premium only", () => {
     vi.unstubAllGlobals();
     expect([r.status, r.body.games.length]).toEqual([200, 3]);
   });
+  // A free player pays while their report is still fresh: the cached games are kept on that first visit.
+  const visit = async (db: D1Database) => (await ask(games, db, { url: "https://x.test/api/games", extra: { STRATZ_TOKEN: "t" } }));
+  const founder = async (mock = stratz()) => {
+    const { db, raw } = sqliteD1();
+    user(raw, ID, "free");
+    vi.stubGlobal("fetch", mock);
+    await visit(db);
+    raw.prepare("UPDATE users SET plan = 'premium'").run();
+    const writes = vi.spyOn(db, "batch");
+    return { db, raw, mock, writes };
+  };
+  it("new Founder inside the fresh cache: kept on the first visit, no STRATZ call, nothing written after", async () => {
+    const { db, raw, mock, writes } = await founder();
+    expect(count(raw)).toBe(0);
+    expect((await visit(db)).status).toBe(200);
+    expect(count(raw)).toBe(3);
+    await visit(db);
+    expect(writes).toHaveBeenCalledTimes(1);
+    expect(mock).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+  it("a free player's cached visit writes nothing", async () => {
+    const { db, raw, writes } = await founder();
+    raw.prepare("UPDATE users SET plan = 'free'").run();
+    await visit(db);
+    expect([count(raw), writes.mock.calls.length]).toEqual([0, 0]);
+    vi.unstubAllGlobals();
+  });
+  it("private profile with no games: nothing written", async () => {
+    const hidden = vi.fn(async () => new Response(JSON.stringify({ data: {
+      mine: { steamAccount: { isAnonymous: true }, matches: [] }, sides: { matches: [] },
+    } })));
+    const { db, writes } = await founder(hidden);
+    const r = await visit(db);
+    expect([r.status, r.body.private, writes.mock.calls.length]).toEqual([200, true, 0]);
+    vi.unstubAllGlobals();
+  });
+  it("cached answer still goes out when the history table is missing", async () => {
+    const { db, raw } = await founder();
+    raw.exec("DROP TABLE game_history");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const r = await visit(db);
+    expect([r.status, r.body.games.length]).toEqual([200, 3]);
+    vi.unstubAllGlobals();
+  });
+  it("a report dropped after 30 days takes its games with it, even just after a prune", async () => {
+    const { db, raw } = sqliteD1();
+    user(raw, ID, "free");
+    user(raw, OTHER, "free");
+    vi.stubGlobal("fetch", stratz());
+    await ask(games, db, { url: "https://x.test/api/games", extra: { STRATZ_TOKEN: "t" } });
+    raw.prepare("INSERT INTO report_cache (steam_id, tried_at) VALUES ('gone', 1)").run();
+    await saveHistory(db, "gone", [game(1, since + 1)], since);
+    await ask(games, db, { id: OTHER, url: "https://x.test/api/games", extra: { STRATZ_TOKEN: "t" } });
+    expect(count(raw, "gone")).toBe(0);
+    vi.unstubAllGlobals();
+  });
 });
