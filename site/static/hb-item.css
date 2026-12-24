@@ -43,6 +43,7 @@
 /* the answer at the top of the page */
 .ifrom { margin: 0 0 4px; }
 .ifrom a { display: inline-block; padding: 10px 0; text-decoration: underline; text-underline-offset: 3px; }
+.ifirst { margin: 8px 0 0; font-size: .875rem; line-height: 1.5; }
 .itop { margin-top: 16px; min-width: 0; }
 .itop .iv { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin: 0; }
 .itop .iv b { font-family: var(--display); font-size: 2.2rem; line-height: 1.1; }

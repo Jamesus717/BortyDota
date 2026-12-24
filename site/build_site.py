@@ -1193,6 +1193,22 @@ def matchups_answer(h: dict) -> str:
             f'<a class="btn primary" href="/draft/?vs={h["slug"]}">Counter build against {e(h["name"])}</a></div>')
 
 
+def counters_line(h: dict, buys: bool) -> str:
+    """First line under the matchups h1: up to 3 heroes this hero clearly loses more against (the top of the
+    page's "Worst against" table), and a jump to the items when one did better than usual."""
+    bad = matchup_peek(matchup_rows(h["id"]), MATCHUP_ROWS)[1][:3]
+    name = e(h["name"])
+    if bad:
+        names = [e(r["enemy"]["name"]) for r in bad]
+        who = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+        said = (f"{who} {'counters' if len(names) == 1 else 'counter'} {name}: {name} has won less often against "
+                f"{names[0] if len(names) == 1 else 'them'}.")
+    else:
+        said = f"No hero clearly counters {name} yet."
+    jump = f' <a href="#buy-against">What to buy against {name}</a>' if buys else ""
+    return f'<p class="mu-first">{said}{jump}</p>'
+
+
 def compare_links(h: dict) -> str:
     """Links to this hero's built /compare/ pages. Empty when it has none."""
     links = "".join(f'<a href="{path}">{e(other)}</a>' for other, path in COMPARE_LINKS.get(h["id"], ()))
@@ -1429,6 +1445,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             if sub == "matchups/":  # the title asks who counters this hero: answer under it, before the quick build
                 at = '<p class="hbanswer' if '<p class="hbanswer' in head else "</div></section>"
                 head = head.replace(at, matchups_answer(h) + at, 1)
+                head = head.replace("</h1>", "</h1>" + counters_line(h, bool(buy_against(h["id"])[0])), 1)
             end = "" if sub == "" else (f'<section><div class="wrap">{why}<p class="more"><a href="/draft/?hero={slug}">'
                                        f'Counter build with {e(name)}</a></p></div></section>')
             body = f"""{head}
@@ -1505,8 +1522,9 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                 "matchups", f"{name}’s best and worst matchups",
                 "Which enemy heroes make this hero win more or less often. All positions together.", matchups))]
             buys = buy_against_body(h)
-            if buys:
-                blocks.append(("buy-against", "What to buy", hb_block(
+            better = bool(buys and buy_against(h["id"])[0])
+            if buys:  # first when an item did better than usual, else after the matchup tables
+                blocks.insert(0 if better else 1, ("buy-against", "What to buy", hb_block(
                     "buy-against", f"What to buy against {name}",
                     f"How much better or worse than its usual each item did against {name}, after taking off what all "
                     f"items did against {name}. In points of win chance added. All buyers together: a pattern in past "
@@ -1514,7 +1532,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             n_enemies = len(matchup_rows(h["id"]))
             lead = f"Who counters {name}? Best and worst matchups, patch {patch}: win rate against {n_enemies} enemy heroes"
             tail = "With the likely range."
-            if buys and any(buy_against(h["id"])):
+            if better:
                 long = len(f"{lead}, and items to buy against {name}. {tail}") > 160  # a long name is said once, not twice
                 lead += f", and items to buy against {'them' if long else name}"
             image, image_alt = matchups_share_image(h)
@@ -1967,6 +1985,7 @@ def build_new_item(r: dict) -> str:
 <div class="hp item-head"><img src="{e(HB.item(key).get('img', ''))}" alt="{e(name)}" width="88" height="64">
 <div><p class="ifrom" data-from hidden></p><p class="crumbs"><a href="/items/">Items</a> / {e(name)}</p>
 <h1>{e(name)} {NEW_BADGE}</h1>
+{ip.first_line(HB, key) if top else ""}
 <p class="answer num">Bought in {games:,} of the {pool:,} games where we can see its buys{rate}, {(f.get('buys') or 0):,} buys in all.</p>
 <p class="faint">{e(smp.get('note', ''))} Treat these numbers as early: the sample is small.</p>{new_items_link(key)}</div></div>
 {top}</div></section>
@@ -2078,7 +2097,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
 <h1>{name}: which heroes it helps</h1>
 {'' if top else f'<p class="answer num">{lead}</p>'}
 {new_items_link(key)}</div></div>
-{top}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so it is not counted as a core item. The by hero table below uses the old first-item rule (1,900+ gold, or Drum, Vanguard, Veil, Distiller, Mekansm), counted until it is sold or the game ends.</p>' if not_core and not now_rows and key not in EXPORT_ONLY else ''}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so builds don&#8217;t count it as a core item.</p>' if not_core and now_rows else ''}{f'<p class="faint small iblurb">What it does: {e(blurb)}</p>' if blurb else ''}{jump_links([("when", "Timing")] * bool(when) + [("against", "Against heroes")] * bool(against) + [("by-hero", "All heroes")] + [("report-card", "Report card")] * bool(facts))}</div></section>
+{ip.first_line(HB, key) if top else ""}{top}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so it is not counted as a core item. The by hero table below uses the old first-item rule (1,900+ gold, or Drum, Vanguard, Veil, Distiller, Mekansm), counted until it is sold or the game ends.</p>' if not_core and not now_rows and key not in EXPORT_ONLY else ''}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so builds don&#8217;t count it as a core item.</p>' if not_core and now_rows else ''}{f'<p class="faint small iblurb">What it does: {e(blurb)}</p>' if blurb else ''}{jump_links([("when", "Timing")] * bool(when) + [("against", "Against heroes")] * bool(against) + [("by-hero", "All heroes")] + [("report-card", "Report card")] * bool(facts))}</div></section>
 {ad('item-top')}
 {against}
 {fold(f"Report card: grade {facts['grade']}", report_card(key, image)) if facts else ''}

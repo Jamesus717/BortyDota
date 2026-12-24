@@ -1,0 +1,99 @@
+"""Item and matchups pages answer first, with the same numbers as the tables on the same page."""
+
+import html
+import re
+
+import pytest
+
+import build_site as bs
+
+
+@pytest.fixture(scope="module")
+def dist(tmp_path_factory):
+    out = tmp_path_factory.mktemp("dist")
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(bs, "OUT", out)
+        m.setattr(bs, "SHARE_IMAGES", False)
+        bs.main()
+    return out
+
+
+def text(s):
+    return html.unescape(re.sub(r"<[^>]*>", "", s))
+
+
+def split_names(s):
+    return re.split(r", | and ", s)
+
+
+def test_item_line_sits_before_the_first_h2_and_matches_the_tables(dist):
+    seen = dict.fromkeys(("minute", "window", "most", "best"), 0)
+    for f in (dist / "items").glob("*/index.html"):
+        page = f.read_text(encoding="utf-8")
+        m = re.search(r'<p class="ifirst">(.*?)</p>', page)
+        if not m:
+            continue
+        assert page.index("</h1>") < m.start() < page.index("<h2"), f
+        line = text(m.group(1))
+        if said := re.search(r"bought at (\d+) min\.", line):
+            seen["minute"] += 1
+            assert f"median buy {said[1]}m<" in page, f
+        if said := re.search(r"helps bought (\d+) to (\d+) min\.", line):
+            seen["window"] += 1
+            assert f'between <b class="num">{said[1]} and {said[2]} min</b>' in page, f
+        if said := re.search(r"Most buys: (.*?)\.(?: Helps|$)", line):
+            seen["most"] += 1
+            names = split_names(said[1])
+            assert 1 <= len(names) <= 3, f
+            if 'id="by-hero"' not in page:  # new item pages have no full hero table
+                continue
+            table = page[page.index('id="by-hero"'):]
+            rows = {text(n): int(b) for b, n in
+                    re.findall(r'data-n="(\d+)".*?<a class="name" href="/heroes/[^"]*">([^<]*)</a>', table, re.S)}
+            assert [rows[n] for n in names] == sorted(rows.values(), reverse=True)[:len(names)], f
+        if said := re.search(r"Helps (.*?) most\.", line):
+            seen["best"] += 1
+            first = re.search(r'<ul class="iclear"><li>(.*?)<span class="dwchip', page, re.S)
+            assert first and text(first[1]).strip() == said[1], f
+    if bs.HB:
+        assert all(seen.values()), seen
+
+
+def test_item_without_data_has_no_line():
+    class Empty:
+        def item_file(self, key):
+            return None
+
+    assert bs.hb_mod("itempage").first_line(Empty(), "blink") == ""
+
+
+def test_matchups_first_line_names_the_worst_table_rows(dist):
+    clear = none = 0
+    for f in (dist / "heroes").glob("*/matchups/index.html"):
+        page = f.read_text(encoding="utf-8")
+        h1 = re.search(r"<h1>(.*?)</h1>(.*?)</p>", page, re.S)
+        assert h1[1].endswith(" counters and matchups"), f
+        line = text(h1[2].split("<a ")[0]).strip()
+        worst = re.search(r"<h3>Worst against</h3>\s*<div.*?</table>", page, re.S)
+        rows = [text(n) for n in re.findall(r'<a class="name"[^>]*>([^<]*)</a>', worst[0])] if worst else []
+        if line.startswith("No hero clearly counters"):
+            none += 1
+            assert not rows, f
+        else:
+            clear += 1
+            names = split_names(re.match(r"(.*?) counters? ", line)[1])
+            assert names == rows[:3], f
+    if bs.HB and bs.MATCHUPS:
+        assert clear
+
+
+def test_matchups_link_and_description_promise_items_only_with_a_better_one(dist):
+    heroes = {h["slug"]: h for h in bs.S["heroes"]}
+    for f in (dist / "heroes").glob("*/matchups/index.html"):
+        page = f.read_text(encoding="utf-8")
+        better = bool(bs.buy_against(heroes[f.parent.parent.name]["id"])[0]) if bs.DRAFT_VS.get("vs") else False
+        desc = re.search(r'name="description" content="([^"]*)"', page)[1]
+        assert ("items to buy against" in desc) == better, f
+        assert ('<a href="#buy-against">What to buy against' in page) == better, f
+        if better:
+            assert page.index('id="buy-against"') < page.index('id="matchups"'), f

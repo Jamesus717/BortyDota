@@ -166,6 +166,31 @@ def hero_list(stats: Stats, item: dict, key: str) -> str:
     return f'<ul class="iclear">{rows}</ul>' if rows else ""
 
 
+def first_line(stats: Stats, key: str) -> str:
+    """One line under the h1: usual buy minute, minutes it helps, who buys it most and the hero it helps most.
+    Each part is a number the page shows below; a part without data is left out. "" when there are none."""
+    item = stats.item_file(key)
+    if not item:
+        return ""
+    parts = []
+    if item.get("median_min") is not None:
+        parts.append(f"Usually bought at {round(item['median_min'])} min.")
+    win = data.good_window(item)
+    if win.get("from") is not None and win.get("to") is not None:
+        parts.append(f"Clearly helps bought {round(win['from'])} to {round(win['to'])} min.")
+
+    def name(r: dict) -> str:
+        return (stats.hero_meta(str(r.get("hero"))) or {}).get("name") or ""
+
+    most = sorted((r for r in stats.item_heroes(key) if r.get("n") and name(r)), key=lambda r: -r["n"])[:3]
+    if most:
+        parts.append(f"Most buys: {e(', '.join(name(r) for r in most))}.")
+    best = clear_heroes(stats, item, key, k=1)
+    if best and name(best[0]):
+        parts.append(f"Helps {e(name(best[0]))} most.")
+    return f'<p class="ifirst">{" ".join(parts)}</p>' if parts else ""
+
+
 def _best_on(stats: Stats, item: dict, key: str, anchor: str, total: int) -> str:
     rates = [r for r in stats.item_heroes(key) if r.get("buy_rate") is not None]
     often = (f" Only heroes who buy it in {data.LIST_MIN_RATE:.0f}% of games or more."
