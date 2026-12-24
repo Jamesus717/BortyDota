@@ -525,6 +525,8 @@
     const hint = buildsBox.querySelector("[data-report-builds-n]");
     if (hint) hint.textContent = `${heroes} ${heroes === 1 ? "hero" : "heroes"}, item by item`;
     const sum = root.querySelector("[data-report-summary]"), games = root.querySelector("[data-report-games]");
+    sum.replaceChildren();
+    games.replaceChildren(...results.map((r, i) => gameCard(r, false, i)));
     root.querySelector(".rg-play")?.remove();
     const play = playingLink(D, results);
     if (play) {
@@ -532,8 +534,6 @@
       a.href = play.href;
       games.before(el("p", "more rg-play", a));
     }
-    sum.replaceChildren();
-    games.replaceChildren(...results.map((r, i) => gameCard(r, false, i)));
     root.querySelector(".rg-habit")?.remove();
     if (data.habit && D.items[data.habit.key]) games.before(habitBox(data.habit));
     if (premium && results.length) { sum.append(summary()); sum.hidden = false; }
