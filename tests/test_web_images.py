@@ -1,3 +1,4 @@
+import http.client
 import io
 import sys
 from pathlib import Path
@@ -36,3 +37,31 @@ def test_webp_is_made_and_pages_point_only_at_files_that_exist(tmp_path, monkeyp
         assert (img.format, img.size) == ("WEBP", (256, 144))
     with Image.open(out / "assets/dota_react/items/blink.webp") as img:
         assert img.width == 176
+
+
+class _CutShort(io.BytesIO):
+    def read1(self, *args):
+        raise http.client.IncompleteRead(b"partial", 100)
+
+
+def _time_out(url, timeout):
+    raise TimeoutError("timed out")
+
+
+@pytest.mark.parametrize("fetch", [
+    lambda url, timeout: _CutShort(),
+    lambda url, timeout: io.BytesIO(b"<!doctype html><title>Error</title>"),
+    _time_out,
+], ids=["cut short", "html page", "timeout"])
+def test_failed_download_keeps_png_and_leaves_no_file(tmp_path, monkeypatch, capsys, fetch):
+    monkeypatch.setattr(web_images, "urlopen", fetch)
+    out = tmp_path / "out"
+    out.mkdir()
+    page = f'<img src="{web_images.CDN}heroes/axe.png">'
+    (out / "a.html").write_text(page, encoding="utf-8")
+
+    web_images.use_webp(out, tmp_path / "static", tmp_path / "cache")
+
+    assert (out / "a.html").read_text(encoding="utf-8") == page
+    assert not [f for f in (tmp_path / "cache").rglob("*") if f.is_file()]
+    assert "0 pictures as WebP, 1 fell back to PNG" in capsys.readouterr().out
