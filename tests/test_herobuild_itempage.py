@@ -1,4 +1,5 @@
 """Item page section: mock sweep, empty timing, hero links, chip-before-buys order, missing file."""
+import json
 import re
 import sys
 from pathlib import Path
@@ -171,3 +172,43 @@ def test_top_block_marks_a_verdict_on_few_buys_as_a_smaller_sample():
     assert "smaller sample" in top(301)
     assert "smaller sample" not in top(500)
     assert "smaller sample" not in top(40)   # already says too few games
+
+
+def rated(hero, rate, dw=2.0, n=600):
+    return {"hero": hero, "n": n, "dw5": dw, "lo": dw - 0.5, "hi": dw + 0.5, "buy_rate": rate}
+
+
+def test_common_rows_drop_rare_buyers_and_thin_rows():
+    rows = [rated("1", 2.4, 9.0), rated("2", 10.0), rated("3", 40.0, n=50)]
+    assert data.common_rows(rows) == ([rows[1]], False)
+
+
+def test_common_rows_niche_item_keeps_old_rows_and_new_item_is_not_filtered():
+    niche = [rated("1", 2.4), rated("2", 9.9)]
+    assert data.common_rows(niche) == (niche, True)
+    new = [rated("1", None)]
+    assert data.common_rows(new) == (new, False)
+
+
+def stats_folder(tmp_path, rates):
+    for sub in ("heroes", "items"):
+        (tmp_path / sub).mkdir()
+    for name, body in {"meta": {}, "constants": {}, "index": {}, "items/blink": {"key": "blink"}}.items():
+        (tmp_path / f"{name}.json").write_text(json.dumps(body))
+    for hid, rate in rates.items():
+        row = rated(hid, rate) | {"key": "blink"}
+        (tmp_path / "heroes" / f"{hid}.json").write_text(json.dumps({"positions": {"all": {"items": [row]}}}))
+    return data.Stats(tmp_path)
+
+
+def test_item_file_lists_only_common_buyers(tmp_path):
+    f = stats_folder(tmp_path, {"1": 30.0, "2": 2.0}).item_file("blink")
+    assert [r["hero"] for r in f["heroes"]["best"]] == ["1"] and f["heroes"]["worst"] == []
+    assert f["heroes_rare"] is False
+
+
+def test_item_file_fallback_keeps_rows_and_says_so(tmp_path):
+    st = stats_folder(tmp_path, {"1": 3.0, "2": 2.0})
+    f = st.item_file("blink")
+    assert len(f["heroes"]["best"]) == 2 and f["heroes_rare"] is True
+    assert "include heroes who rarely buy it" in itempage.render(st, "blink")

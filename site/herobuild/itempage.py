@@ -28,10 +28,11 @@ def _hero_cell(stats: Stats, hero_id: object) -> str:
     return f'<a class="hcell" href="/heroes/{e(meta["slug"], quote=True)}/">{img}<span>{name}</span></a>'
 
 
-def _hero_table(stats: Stats, title: str, rows: list[dict], dw_head: str = "ΔW") -> str:
+def _hero_table(stats: Stats, title: str, rows: list[dict], dw_head: str = "ΔW",
+                empty: str = "Not enough games yet.") -> str:
     rows = sorted(rows, key=lambda r: (r.get("n") or 0) < data.SOLID)  # rows with a verdict first, order kept
     if not rows:
-        return f'<div class="ihero"><h3>{e(title)}</h3><p class="tempty">Not enough games yet.</p></div>'
+        return f'<div class="ihero"><h3>{e(title)}</h3><p class="tempty">{e(empty)}</p></div>'
     body = "".join(
         f'<tr><th scope="row">{_hero_cell(stats, r.get("hero"))}</th>'
         f'<td class="dwc">{dw_chip(r)}</td><td class="num">{(r.get("n") or 0):,}</td></tr>' for r in rows)
@@ -117,15 +118,25 @@ def render(stats: Stats, key: str, split: bool = True) -> str:
                        f'{order}</div>{_open(timing.numbers_table(item))}</div>')
         order = ""
     heroes = item.get("heroes") or {}
-    tables = (f'<div class="iheroes">{_hero_table(stats, "Heroes where it helps most", heroes.get("best") or [], "ΔW (win chance added)")}'
-              f'{_hero_table(stats, "Heroes where it helps least", heroes.get("worst") or [])}</div>')
+    best, worst = heroes.get("best") or [], heroes.get("worst") or []
+    note, empty = "", "Not enough games yet."
+    if item.get("heroes_rare"):
+        note = (f"No hero with {data.SOLID}+ buys gets this in {data.LIST_MIN_RATE:.0f}% of games or more, "
+                "so these lists include heroes who rarely buy it.")
+    elif any(r.get("buy_rate") is not None for r in best):
+        note = f"Only heroes who buy it in {data.LIST_MIN_RATE:.0f}% of games or more."
+        empty = "No other hero buys it that often."
+    note = f'<p class="sub">{note}</p>' if note else ""
+    tables = (f'{note}<div class="iheroes">{_hero_table(stats, "Heroes where it helps most", best, "ΔW (win chance added)")}'
+              f'{_hero_table(stats, "Heroes where it helps least", worst, empty=empty)}</div>')
     return f'<section class="hbitem" id="when">{head}{timing_html}{tables}{order}</section>'
 
 
 def clear_heroes(stats: Stats, item: dict, key: str, k: int = 3) -> list[dict]:
     """Heroes where the item clearly helps (100+ buys, whole likely range above 0), biggest ΔW first.
-    Heroes under HEADLINE_BUYS only count when no hero has that many."""
+    Only heroes who often buy it (data.common_rows), unless none does. Heroes under HEADLINE_BUYS only count when no hero has that many."""
     rows = stats.item_heroes(key) or (item.get("heroes") or {}).get("best") or []
+    rows = data.common_rows(rows)[0]
     sure = [r for r in rows if r.get("dw5") is not None and data.verdict(r) == "helps"]
     sure = [r for r in sure if (r.get("n") or 0) >= data.HEADLINE_BUYS] or sure
     return sorted(sure, key=lambda r: -r["dw5"])[:k]
@@ -141,6 +152,9 @@ def _best_on(stats: Stats, item: dict, key: str, anchor: str, total: int) -> str
     rows = "".join(
         f'<li>{_hero_cell(stats, r.get("hero"))} {dw_chip(r)}'
         f'<span class="sub num">{_likely(r)}, {(r.get("n") or 0):,} buys</span></li>' for r in clear_heroes(stats, item, key))
+    rates = [r for r in stats.item_heroes(key) if r.get("buy_rate") is not None]
+    often = (f" Only heroes who buy it in {data.LIST_MIN_RATE:.0f}% of games or more."
+             if rates and not data.common_rows(rates)[1] else "")
     body = (f'<ul class="iclear">{rows}</ul>' if rows else
             '<p>No hero clearly stands out yet.</p>')
     if anchor == "#by-hero" and total > 8:  # over 8 rows the table has a filter box (build_site.py)
@@ -148,7 +162,7 @@ def _best_on(stats: Stats, item: dict, key: str, anchor: str, total: int) -> str
     else:
         more = f' <a href="{anchor}">{"All heroes" if anchor == "#by-hero" else "Best and worst heroes"}</a></p>'
     return (f'<div><h2>Heroes it clearly helps</h2>{body}'
-            f'<p class="sub">The all-heroes number is not true of every hero.{more}'
+            f'<p class="sub">The all-heroes number is not true of every hero.{often}{more}'
             '<a class="inext" href="/draft/">Facing a draft? Open counter build</a></div>')
 
 

@@ -1026,8 +1026,11 @@ def card_facts_new(key: str) -> dict | None:
         return [(heroes[str(r["hero"])], r["dw5"]) for r in rows if str(r.get("hero")) in heroes][:3]
     hurt = [r for r in solid((f.get("heroes") or {}).get("worst")) if r["hi"] < 0]
     g = grade(s)
+    rated = [r for r in HB.item_heroes(key) if r.get("buy_rate") is not None]
+    lists = (f" Helps most and hurts most: only heroes who buy it in {hb.LIST_MIN_RATE:.0f}% of games or more."
+             if rated and not hb.common_rows(rated)[1] else "")
     return {"key": key, "name": S["items"][key]["name"], "grade": g, "label": GRADES[g], "row": s, "cells": cells,
-            "best": picks(hb_mod("itempage").clear_heroes(HB, f, key, k=None)),
+            "lists": lists, "best": picks(hb_mod("itempage").clear_heroes(HB, f, key, k=None)),
             "worst": picks(sorted(hurt, key=lambda r: r["dw5"]))}
 
 
@@ -1055,7 +1058,7 @@ def card_facts(key: str) -> dict | None:
         return [(heroes[str(hid)], dw) for hid, dw, *_ in entries if str(hid) in heroes]
     g = grade(s)
     return {"key": key, "name": S["items"][key]["name"], "grade": g, "label": GRADES[g], "row": s, "cells": cells,
-            "best": picks(card.get("best", [])), "worst": picks(card.get("worst", []))}
+            "lists": "", "best": picks(card.get("best", [])), "worst": picks(card.get("worst", []))}
 
 
 def report_card(key: str, image: str = "") -> str:
@@ -1075,7 +1078,7 @@ def report_card(key: str, image: str = "") -> str:
     return f"""<section><div class="wrap"><div class="card" id="report-card" aria-label="Report card">
 <div class="grade g-{'q' if g == '?' else g.lower()}"><b>{g}</b><span>{f['label']}</span></div>
 <div class="card-body"><h2>Report card</h2>
-<p class="faint">As any core item ({core_rule_text()}), all heroes, win chance added in the 5 minutes after the buy.
+<p class="faint">As any core item ({core_rule_text()}), all heroes, win chance added in the 5 minutes after the buy.{f['lists']}
 <a href="/how-it-works/#grades">How grades work</a></p>
 <div class="card-cells">{cell_html}</div>
 <p class="card-heroes"><span class="k">Helps most</span> {best or '<span class="faint">no hero clearly yet</span>'}</p>
@@ -1104,12 +1107,15 @@ def matchup_rows(hero_id: str) -> list[dict]:
 
 
 def matchup_peek_html(h: dict, href: str, worst_first: bool = False) -> str:
-    """Compact best 3 and worst 3 matchups with signed ranges, linking to the Matchups tab. "" when no rows."""
-    if not MATCHUPS:
+    """Compact best 3 and worst 3 clear matchups with signed ranges, linking to the Matchups tab. "" when no rows,
+    one line when no row is clearly good or bad."""
+    rows = matchup_rows(h["id"]) if MATCHUPS else []
+    if not rows:
         return ""
-    good, bad = matchup_peek(matchup_rows(h["id"]))
+    good, bad = matchup_peek(rows)
+    more = f'<p class="more"><a href="{e(href)}">See every matchup</a></p>'
     if not (good or bad):
-        return ""
+        return f'<p class="faint">No matchup is clearly good or bad yet.</p>{more}'
 
     def col(title: str, rows: list[dict], cls: str) -> str:
         if not rows:
@@ -1123,8 +1129,7 @@ def matchup_peek_html(h: dict, href: str, worst_first: bool = False) -> str:
         return f'<div class="mcol {cls}"><h3>{title}</h3><ol>{lis}</ol></div>'
 
     cols = [col("Best against", good, "good"), col("Worst against", bad, "bad")]
-    return (f'<div class="mpeek">{"".join(cols[::-1] if worst_first else cols)}</div>'
-            f'<p class="more"><a href="{e(href)}">See every matchup</a></p>')
+    return f'<div class="mpeek">{"".join(cols[::-1] if worst_first else cols)}</div>{more}'
 
 
 def matchups_share_image(h: dict) -> tuple[str, str]:
@@ -1431,7 +1436,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
         if peek:
             blocks.append(("peek", "Best and worst matchups", hb_fold(
                 "peek", f"{name}’s best and worst matchups",
-                "Win rate against each enemy hero compared with this hero's usual win rate (likely range under each). "
+                "Only enemies where the whole likely range is above or below this hero's usual win rate. "
                 "Win rate, not ΔW.", peek)))
         more_heroes = f'<section class="hbblock quiet" id="heroes"><h2>More heroes</h2>{hero_grid(neighbours)}</section>'
         more_heroes = hero_versus(h) + more_heroes
@@ -1922,12 +1927,17 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
     now_rows = hero_pairs_now(key) if when else []
     rows = now_rows or rows
     solid = [(h, s) for h, s in rows if verdict(s) != "thin"]
+    if now_rows:  # "Best on" names only a hero the page's own lists would
+        often = {r["hero"] for r in hb.common_rows(HB.item_heroes(key))[0]}
+        named = [(h, s) for h, s in solid if str(h["id"]) in often]
+    else:
+        named = solid
     lead = (f"As a first core item <strong>{name}</strong> changes win chance by <strong>{hb.dwp(overall['dw'])}</strong>"
             f"{' in the 5 minutes after the buy' if five else ''}, "
             f"{LABEL[v].lower()}, from {overall['n']:,} buys. Its win rate is {overall['wr']:.1f}%, "
             f"and buyers already had a {overall['w0']:.0f}% chance when they bought it.")
-    if solid:
-        h, s = max([p for p in solid if p[1]["n"] >= HOME_MIN_BUYS] or solid, key=lambda p: p[1]["dw"])
+    if named:
+        h, s = max([p for p in named if p[1]["n"] >= HOME_MIN_BUYS] or named, key=lambda p: p[1]["dw"])
         lead += f" Best on <strong>{e(h['name'])}</strong> at <strong>{hb.dwp(s['dw'])}</strong>."
     if five:
         lead += f" Counted until it's sold or the game ends, it's {hb.dwp(end['dw'])}."
@@ -1968,7 +1978,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
 {premium()}"""
     new = card_facts_new(key)  # the headline's row, also for items under the core cost
     shown = new["row"] if new else overall
-    helped = [(s["n"] >= HOME_MIN_BUYS, s["dw"], h["name"]) for h, s in solid if verdict(s) == "helps"]  # 500+ buys first
+    helped = [(s["n"] >= HOME_MIN_BUYS, s["dw"], h["name"]) for h, s in named if verdict(s) == "helps"]  # 500+ buys first
     card = f"Report card {facts['grade']} ({facts['label'].lower()}). " if facts else ""
     asks = " and ".join(["when to buy"] * bool(when) + ["who it did better or worse against"] * bool(against))
     desc = fit(f"{card}{it['name']}{': ' + asks if asks else ' item stats'}, patch {S['scope']['patch']}.",

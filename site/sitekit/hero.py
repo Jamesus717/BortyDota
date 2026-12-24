@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 
 from herobuild import data as hb
-from .config import CURRENT, HERO_ROLES, MATCHUP_LABEL, MATCHUP_ROWS, MIN, NAME, ROOT, e
+from .config import CURRENT, HERO_ROLES, MATCHUP_LABEL, MIN, NAME, ROOT, e
 from .markup import bar, signed, verdict
 
 
@@ -113,10 +113,10 @@ PEEK_ROWS = 3  # Build tab: best and worst this many
 
 
 def matchup_peek(rows: list[dict], n: int = PEEK_ROWS) -> tuple[list[dict], list[dict]]:
-    """Best and worst n enemies for the Build tab, from matchup_rows (thin ones are already gone). Best only has
-    edges above zero, worst only below, so a hero with one good matchup never lists it twice."""
-    good = sorted((r for r in rows if r.get("edge", 0) > 0), key=lambda r: -r["edge"])[:n]
-    bad = sorted((r for r in rows if r.get("edge", 0) < 0), key=lambda r: r["edge"])[:n]
+    """Best and worst n enemies for the short lists, from matchup_rows (thin ones are already gone). Only rows
+    whose verdict is clearly good or bad, so there can be fewer than n, or none."""
+    good = sorted((r for r in rows if r["v"] == "helps"), key=lambda r: -r["edge"])[:n]
+    bad = sorted((r for r in rows if r["v"] == "hurts"), key=lambda r: r["edge"])[:n]
     return good, bad
 
 
@@ -136,11 +136,9 @@ def matchup_table(rows: list[dict], scale: float) -> str:
 
 
 def matchup_card_rows(rows: list[dict]) -> tuple[list[dict], list[dict]]:
-    """Worst and best 3 for the share card: only clear rows among those the page's tables show.
+    """Worst and best 3 for the share card: the page's clear rows.
     Both empty unless each side has one, so the page keeps the site card."""
-    good, bad = matchup_peek(rows, MATCHUP_ROWS)
-    good = [r for r in good if r["v"] == "helps"][:PEEK_ROWS]
-    bad = [r for r in bad if r["v"] == "hurts"][:PEEK_ROWS]
+    good, bad = matchup_peek(rows)
     return (bad, good) if good and bad else ([], [])
 
 
