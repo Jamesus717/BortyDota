@@ -489,15 +489,6 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
 /* /me/ buy rows: a ΔW inside a sentence reads at text size (the big display number is the row's score on the right) */
 .rb-text > span .dw { font: 700 1em/1 var(--body); font-variant-numeric: tabular-nums; }
 
-/* ---- /items/ table: one line of item blurb per row from 900px, two below that. The full text stays in
-   the page for search and screen readers, and in full on each item's own page. ---- */
-@media (max-width: 899px) {
-  .table-wrap .item .ib { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
-}
-@media (min-width: 900px) {
-  .table-wrap .item .ib { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden; max-width: 60ch; }
-}
-
 /* ---- Compare pair pages (heroes and items): from 1200px the answer box and the "where these numbers come from" text sit
    side by side, so the comparison table starts higher and the right half isn't empty. ---- */
 @media (min-width: 1200px) {
