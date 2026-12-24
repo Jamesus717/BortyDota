@@ -895,8 +895,8 @@ def pick_tile(h: dict, i: int, preview: bool, on: bool) -> str:
 
 def home_pick(heroes: list[dict], total: int, pages: set[str]) -> tuple[str, str]:
     """(picker, preview): the home's main job, first. Pick a hero (search, or one of the most played) and see what to
-    build next. Wide screens show the build beside the tiles: pointing at or focusing a tile swaps it (site.js); the
-    tiles stay plain links to the hero page. Narrower screens leave the preview out: a tap opens the full build."""
+    build next. Wide screens show the build beside the tiles, narrower ones between the search and the tiles: pointing
+    at or focusing a tile swaps it (site.js); the tiles stay plain links to the hero page."""
     top = heroes[:HOME_PICKS]
     panes = [(h, *home_preview(h, pages)) for h in top]
     panes = [(h, role, html) for h, role, html in panes if html]
@@ -916,7 +916,6 @@ def home_pick(heroes: list[dict], total: int, pages: set[str]) -> tuple[str, str
                    f'<p class="hp-hint">Point at a hero to see their build here.</p>{body}</aside>')
     return (f'<div class="pick" role="group" aria-labelledby="pick-h"><div class="pick-head"><h2 id="pick-h">Pick your hero</h2>'
             f'<a href="/heroes/">All {total} heroes</a></div>'
-            f'{home_search(button="btn line")}'
             f'<ul class="pick-grid" aria-label="Most played heroes">{tiles}</ul>'
             f'<p class="pick-note">Most played first, with the games in our data. More games, sharper answers.</p></div>', preview)
 
@@ -1097,17 +1096,18 @@ def build_home(heroes: list[dict]) -> None:
     by_data = sorted(heroes, key=lambda h: -hero_games(h))
     pages = home_pages()
     pick, preview = home_pick(by_data, len(heroes), pages)
-    body = f"""{new_hero_band()}
-<section class="lead"><div class="wrap home-lead{" has-hp" if preview else ""}">
+    body = f"""<section class="lead"><div class="wrap home-lead{" has-hp" if preview else ""}">
 <div class="hl-main"><h1><s>Win rate</s> lies.</h1>
-<p class="lede">Dota 2 items ranked by the win chance they add after the buy, not by win rate.</p>
-{pick}</div>
+<p class="lede">See what to build next on your hero. Dota 2 items ranked by the win chance they add after the buy, not by win rate.</p>
+{home_search(button="btn line")}</div>
+{pick}
 {preview}
 </div></section>
+{new_hero_band()}
 {home_why(home_hook_card(caption=False))}
-<section class="tight"><div class="wrap">{home_paths()}</div></section>
 {ad('home-top')}
 <section><div class="wrap duo">{home_board(pages)}<div class="duo-myths">{myth_lists(HOME_MIN_BUYS, HOME_SKIP, fold=True)}</div></div></section>
+<section class="tight"><div class="wrap">{home_paths()}</div></section>
 <section class="trust"><div class="wrap proof-duo">{home_trust(games, buys, acc)}{home_founders()}</div></section>
 {ad('home-bottom')}"""
     page("/", f"{NAME}: Dota 2 items ranked by win chance added, patch {S['scope']['patch']}",
