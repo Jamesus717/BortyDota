@@ -699,6 +699,7 @@
     // Match report card (reportcard.js). An add-on: if it ever throws, the report above still counts as loaded.
     try { window.dotawpaCard?.(results, D, R, data); } catch (e) { console.error("[report card]", e); }
     window.dotawpaPool?.({ results, D, R, data, root, compareGame, kept });   // hero pool coach (heropool.js)
+    window.dotawpaGoals?.({ results, D, R, data, root, compareGame, kept });   // timing goals (goals.js)
     // Only the newest game is open; older ones fold under their result and grade note, so 20 games stay scannable.
     [...games.children].slice(1).forEach((card, i) => {
       const head = card.querySelector(".rg-head"), note = card.querySelector(".rc-sub");

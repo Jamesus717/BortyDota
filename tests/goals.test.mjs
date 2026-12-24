@@ -1,0 +1,102 @@
+// Timing goals (site/static/goals.js). Run with: node --test tests/goals.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+// Just enough DOM for the panel: elements, their text and a few lookups.
+class El {
+  constructor(tag) { Object.assign(this, { tag, kids: [], attrs: {}, on: {} }); }
+  append(...k) { this.kids.push(...k); }
+  replaceChildren(...k) { this.kids = k.filter(x => x != null); }
+  setAttribute(k, v) { this.attrs[k] = v; }
+  addEventListener(k, f) { this.on[k] = f; }
+  get all() { return [this, ...this.kids.flatMap(k => (k instanceof El ? k.all : []))]; }
+  get text() { return this.kids.map(k => (k instanceof El ? k.text : String(k))).join(""); }
+  querySelector() { return null; }
+  contains() { return false; }
+}
+globalThis.window = {};
+globalThis.document = { createElement: tag => new El(tag), activeElement: null };
+
+const require = createRequire(import.meta.url);
+const { loadGoals, saveGoals, tally, goalWeeks, streak, heroItems, freeGoal } = require("../site/static/goals.js");
+
+const DAY = 86400, AT = 1_800_000_000;
+const goal = { hero: 8, key: "bfury", minute: 16 };
+const game = (daysAgo, minute, hero = 8) => ({ hero, position: 1, start: AT - daysAgo * DAY,
+  buys: minute == null ? [] : [{ key: "bfury", minute }] });
+
+test("hit, late and not bought are counted apart; another hero doesn't count", () => {
+  assert.deepEqual(tally(goal, [game(1, 16.4), game(1, 16.6), game(1, null), game(1, 10, 14)]),
+    { games: 3, hit: 1, late: 1, notBought: 1, verdict: "missed" });
+  assert.equal(tally(goal, [game(1, 15), game(1, 14), game(1, null)]).verdict, "hit");
+  assert.equal(tally(goal, [game(1, 15), game(1, 14), game(1, null), game(1, 30)]).verdict, "missed");   // half isn't enough
+});
+
+test("under 3 games: counts, no verdict", () => {
+  assert.deepEqual(tally(goal, [game(1, 15), game(1, 14)]), { games: 2, hit: 2, late: 0, notBought: 0, verdict: null });
+});
+
+test("week edges: a game exactly 7 days old is in the week before only", () => {
+  const weeks = goalWeeks(goal, [game(7, 15), game(6.99, 15), game(15, 15)], AT);
+  assert.deepEqual(weeks.map(w => w.games), [1, 1, 1]);
+});
+
+test("streak: hit weeks in a row, passing over weeks without a verdict", () => {
+  const w = verdict => ({ verdict });
+  assert.equal(streak([w(null), w("hit"), w(null), w("hit"), w("missed"), w("hit")]), 2);
+  assert.equal(streak([w("missed"), w("hit")]), 0);
+  assert.equal(streak([]), 0);
+});
+
+test("items and typical minutes come from the most played position first", () => {
+  const R = { pos_minutes: { "8:1:bfury": [15.7, 900], "8:2:bfury": [19, 200], "8:2:manta": [21.2, 200], "14:4:hook": [9, 100] } };
+  assert.deepEqual(heroItems(R, [game(1, 1)], 8), { bfury: 16, manta: 21 });
+  assert.deepEqual(freeGoal({ hero: 8, key: "bfury", usual: 15.7 }), goal);
+  assert.equal(freeGoal(undefined), null);
+});
+
+const memory = text => { let v = text; return { getItem: () => v, setItem: (_, x) => { v = x; } }; };
+const blocked = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
+
+test("broken or blocked storage reads as no goals and never throws", () => {
+  for (const s of [null, blocked, memory("{nope"), memory('{"a":1}'), memory(null)]) assert.deepEqual(loadGoals(s), []);
+  assert.deepEqual(loadGoals(memory(JSON.stringify([null, { hero: "8" }, goal, goal, goal, goal]))), [goal, goal, goal]);
+  assert.equal(saveGoals(blocked, [goal]), false);
+  const s = memory(null);
+  assert.equal(saveGoals(s, [goal]), true);
+  assert.deepEqual(loadGoals(s), [goal]);
+});
+
+async function draw(plan, storage) {
+  const box = new El("div");
+  window.localStorage = storage;
+  const D = { heroes: [[8, "Juggernaut"]], items: { bfury: ["Battle Fury"] } };
+  const R = { pos_minutes: { "8:1:bfury": [15.7, 900] } };
+  const results = [{ game: game(1), buys: [{ key: "bfury", minute: 15 }] }];
+  await window.dotawpaGoals({ results, D, R, root: { querySelector: () => box }, compareGame: null, kept: null,
+    data: { plan, week: { at: AT }, target: { hero: 8, key: "bfury", usual: 15.7 } } });
+  return box;
+}
+
+test("free: one suggested goal for this week, one locked line, no form", async () => {
+  const box = await draw("free", memory(JSON.stringify([{ ...goal, minute: 5 }])));
+  assert.match(box.text, /Battle Fury on Juggernaut by 16 min/);
+  assert.match(box.text, /This week: Hit 1 of 1 gameUnder 3 games: no verdict/);
+  assert.match(box.text, /Founders pick up to 3 goals/);
+  assert.doesNotMatch(box.text, /£|by 5 min/);
+  assert.equal(box.all.find(x => x.tag === "a").href, "/premium/");
+  assert.equal(box.all.filter(x => x.tag === "form").length, 0);
+});
+
+test("founder: saved goals with a streak and a labelled form; blocked storage still draws", async () => {
+  const box = await draw("premium", memory(JSON.stringify([goal])));
+  assert.match(box.text, /Battle Fury on Juggernaut by 16 min/);
+  assert.match(box.text, /Streak: 0 weeks/);
+  assert.match(box.text, /saved on this device/);
+  assert.equal(box.all.filter(x => x.tag === "label").length, 3);
+  const off = await draw("premium", blocked);
+  assert.match(off.text, /couldn't be saved on this device/);
+  off.all.find(x => x.tag === "form").on.submit({ preventDefault() {} });
+  assert.match(off.text, /Battle Fury on Juggernaut by 16 min/);
+});
