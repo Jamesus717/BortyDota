@@ -1,0 +1,256 @@
+"""Tier, compare, counter and embed page pieces."""
+from __future__ import annotations
+
+import itertools
+
+from herobuild import data as hb
+from .chrome import OPEN_WIDE
+from .config import BASE, MIN, NAME, e
+from .hero import METHOD_PATH, fit_title
+from .markup import edge, gl, item_url, signed, vtag
+
+
+TIERS_PATH = "/tiers/"
+ATTR_PAGES = [("strength", "Strength"), ("agility", "Agility"), ("intelligence", "Intelligence"), ("universal", "Universal")]
+TIER_DEFS = [
+    ("above", "Clearly above average", "helps", "The whole 95% range is above 50%."),
+    ("avg", "About average", "unsure", "The range includes 50%, so we can't say they win more or less than a coin flip."),
+    ("below", "Clearly below average", "hurts", "The whole 95% range is below 50%."),
+]
+TIER_AVG = 50.0  # every game has one winning team, so the average hero win rate is 50% by construction
+
+
+WR_NOT_DW = f"These are {gl('win-rate', 'win rates')}, not ΔW."
+EDGE_NOT_DW = f"Edges come from {gl('win-rate', 'win rate')}, not ΔW."
+TIER_PICKS_ALL = 2   # strongest heroes per role in the answer box on the "All" tier page
+TIER_PICKS_SUB = 3   # strongest heroes on a role or attribute page
+
+
+def quick_answer(title: str, items: list[str], note: str = "", empty: str = "") -> str:
+    """The plain-words answer box at the top of the tier, compare and counter pages.
+    items are ready-made HTML lines; empty is shown when there are none."""
+    body = (f'<ol class="qa-list">{"".join(f"<li>{x}</li>" for x in items)}</ol>' if items
+            else f'<p class="qa-empty">{empty}</p>' if empty else "")
+    tail = f'<p class="qa-note">{note}</p>' if note else ""
+    return f'<div class="qa" role="region" aria-labelledby="qa-h"><h2 class="qa-h" id="qa-h">{title}</h2>{body}{tail}</div>'
+
+
+def dw_line(lead: str = "") -> str:
+    """One line on ΔW plus the link to /how-dw-works/. lead: a sentence saying what the page's numbers are, when they are not ΔW."""
+    what = f"{lead} " if lead else ""
+    return (f"{what}{gl('delta-w', 'ΔW')} is the buyer team&#8217;s modelled win chance change in the 5 minutes after a buy "
+            f"(ΔW +2.0% means 2 points more). It&#8217;s a signal, not proof. <a href=\"{METHOD_PATH}\">How ΔW works</a>")
+
+
+def tier_picks(rows: list[dict], k: int) -> list[dict]:
+    """The k heroes with the highest win rate among those clearly above average. Never filled from
+    'about average' or thin heroes: a pick is only named when its whole range is above 50%."""
+    return sorted((r for r in rows if r["tier"] == "above"), key=lambda r: (-r["wr"], r["hero"]["name"]))[:k]
+
+
+def tier_pick_line(r: dict, roles: str = "") -> str:
+    h = r["hero"]
+    tail = f'<span class="qa-roles">{roles}</span>' if roles else ""
+    return (f'<a class="name" href="/heroes/{h["slug"]}/">{e(h["name"])}</a> <b class="num">{r["wr"]:.1f}%</b>'
+            f' <span class="range">range {r["lo"]:.1f}% to {r["hi"]:.1f}%</span> <span class="qa-n num">{r["n"]:,} games</span>'
+            f' <span class="v helps">Clearly above 50%</span>{tail}')
+
+
+def tier_path(attr: str = "") -> str:
+    return f"{TIERS_PATH}{attr}/" if attr else TIERS_PATH
+
+
+def tier_card_facts(rows: list[dict]) -> dict:
+    ranked = sorted((r for r in rows if r["tier"] != "thin"), key=lambda r: -r["wr"])
+
+    def pick(r: dict) -> tuple[str, float]:
+        return r["hero"]["name"], r["wr"]
+    return {"counts": {t: sum(1 for r in rows if r["tier"] == t) for t in ("above", "avg", "below", "thin")},
+            "top": [pick(r) for r in ranked[:3]], "bottom": [pick(r) for r in ranked[-3:]][::-1], "min": MIN}
+
+
+COMPARE_PATH = "/compare/"
+COMPARE_ITEMS = 3
+
+
+def compare_path(a: dict, b: dict) -> str:
+    return f"{COMPARE_PATH}{a['slug']}-vs-{b['slug']}/"
+
+
+def compare_cell(f: dict) -> str:
+    if f["wr"] is None:
+        return f'<span class="faint">Not enough games yet ({f["n"]:,}; we need {MIN}+)</span>'
+    return f'<span class="dw">{f["wr"]:.1f}%</span><br><span class="range">{f["lo"]:.1f}% to {f["hi"]:.1f}%</span>'
+
+
+def compare_items(f: dict) -> str:
+    if not f["items"]:
+        return '<span class="faint">No core item data</span>'
+    return '<ul class="plain-list">' + "".join(
+        f'<li>{e(i["name"])} <span class="faint">({i["n"]:,} buys, ΔW {hb.dwp(i["dw"])})</span></li>' for i in f["items"]) + "</ul>"
+
+
+def compare_verdict(fa: dict, fb: dict) -> str:
+    a, b = fa["hero"]["name"], fb["hero"]["name"]
+    if fa["wr"] is None or fb["wr"] is None:
+        return "At least one hero has too few games for a win rate, so there is no verdict."
+    if fa["lo"] > fb["hi"]:
+        return f"{e(a)}&#8217;s whole range is above {e(b)}&#8217;s: a real difference in overall win rate."
+    if fb["lo"] > fa["hi"]:
+        return f"{e(b)}&#8217;s whole range is above {e(a)}&#8217;s: a real difference in overall win rate."
+    return "The two ranges overlap, so we can&#8217;t say either hero wins more overall."
+
+
+COMPARE_TOP = 3  # popular pairs in the answer box on /compare/
+
+
+def compare_side(f: dict) -> str:
+    h = f["hero"]
+    head = f'<span class="qa-lab">{e(h["name"])}</span>'
+    if f["wr"] is None:
+        return f'{head}<span class="qa-none">Too few games for a win rate ({f["n"]:,}; we need {MIN}+)</span>'
+    return (f'{head}<b class="num">{f["wr"]:.1f}%</b> <span class="range">range {f["lo"]:.1f}% to {f["hi"]:.1f}%</span>'
+            f' <span class="qa-n num">{f["n"]:,} games</span>')
+
+
+def h2h_tag(a: dict, b: dict, h: dict) -> str:
+    """How sure a head to head is: clearly ahead only when the whole range is clear of 50%."""
+    v = "helps" if h["lo"] > TIER_AVG else "hurts" if h["hi"] < TIER_AVG else "unsure"
+    tag = {"helps": f"{e(a['name'])} clearly ahead", "hurts": f"{e(b['name'])} clearly ahead", "unsure": "Not sure yet"}[v]
+    return f'<span class="v {v}">{tag}</span>'
+
+
+def wide_fold(title: str, inner: str) -> str:
+    """A long link list of a compare index: closed on phones, open on wide screens; the links are always in the HTML."""
+    return f'<details class="cfold" data-wide-open><summary><h2>{title}</h2></summary>{inner}</details>{OPEN_WIDE}'
+
+
+def compare_title(a: str, b: str, patch: str) -> str:
+    """A matchup page's <title>: both names whole, then as much of the rest as fits."""
+    return fit_title(f"{a} vs {b} Dota 2", ": win rate and items", f", patch {patch}", f" | {NAME}")
+
+
+COUNTER_TOP = 3  # one-on-one counters in the answer box
+
+
+ICOMPARE_PATH = "/compare-items/"
+ICOMPARE_TOP = 10   # pre-built pair pages: every pair among the 10 most-bought items
+
+
+def icompare_path(a: dict, b: dict) -> str:
+    return f"{ICOMPARE_PATH}{a['key'].replace('_', '-')}-vs-{b['key'].replace('_', '-')}/"
+
+
+def icompare_pairs(facts: dict[str, dict], top: int = ICOMPARE_TOP) -> list[tuple[dict, dict]]:
+    """Every pair among the most-bought items with enough games. Ordered by key so the URL is stable."""
+    keys = sorted((k for k, f in facts.items() if f["v"] != "thin"), key=lambda k: (-facts[k]["row"]["n"], k))[:top]
+    return [(facts[x], facts[y]) for x, y in itertools.combinations(sorted(keys), 2)]
+
+
+def dw_range(lo: float, hi: float) -> str:
+    """A ΔW range; ends that would print the same at one decimal (very large samples) get two, so it never looks zero-width."""
+    a, b = edge(lo), edge(hi)
+    return f"{signed(lo, 2)}% to {signed(hi, 2)}%" if a == b else f"{a}% to {b}%"
+
+
+def icompare_cell(f: dict) -> str:
+    r = f["row"]
+    if f["v"] == "thin":
+        return f'<span class="faint">Not enough games yet ({r["n"]:,}; we need {MIN}+)</span>'
+    return f'<span class="dw">{hb.dwp(r["dw"])}</span><br><span class="range">{dw_range(r["lo"], r["hi"])}</span>'
+
+
+def icompare_best(f: dict) -> str:
+    b = f["best"]
+    if not b:
+        return '<span class="faint">No clear one yet</span>'
+    return f'<a class="name" href="/heroes/{b["slug"]}/">{e(b["name"])}</a> <span class="faint">(ΔW {hb.dwp(b["dw"])})</span>'
+
+
+def icompare_table(fa: dict, fb: dict) -> str:
+    def head(f: dict) -> str:
+        return f'<a class="name" href="{item_url(f["key"])}">{e(f["name"])}</a>'
+    ra, rb = fa["row"], fb["row"]
+    return f"""<div class="table-wrap pair"><table><thead><tr><th scope="col">Measure</th><th scope="col">{head(fa)}</th><th scope="col">{head(fb)}</th></tr></thead><tbody>
+<tr><th scope="row">Win chance added (ΔW, 95% range)</th><td data-l="{e(fa['name'])}">{icompare_cell(fa)}</td><td data-l="{e(fb['name'])}">{icompare_cell(fb)}</td></tr>
+<tr><th scope="row">Verdict</th><td data-l="{e(fa['name'])}">{vtag(fa['v'])}</td><td data-l="{e(fb['name'])}">{vtag(fb['v'])}</td></tr>
+<tr><th scope="row">Win rate</th><td data-l="{e(fa['name'])}">{ra['wr']:.1f}%</td><td data-l="{e(fb['name'])}">{rb['wr']:.1f}%</td></tr>
+<tr><th scope="row">Buys</th><td data-l="{e(fa['name'])}" class="num">{ra['n']:,}</td><td data-l="{e(fb['name'])}" class="num">{rb['n']:,}</td></tr>
+<tr><th scope="row">Best hero</th><td data-l="{e(fa['name'])}">{icompare_best(fa)}</td><td data-l="{e(fb['name'])}">{icompare_best(fb)}</td></tr></tbody></table></div>"""
+
+
+def icompare_verdict(fa: dict, fb: dict) -> str:
+    a, b = fa["name"], fb["name"]
+    if fa["v"] == "thin" or fb["v"] == "thin":
+        return "At least one item has too few buys for a ΔW range, so there is no verdict."
+    ra, rb = fa["row"], fb["row"]
+    if ra["lo"] > rb["hi"]:
+        return f"{e(a)}&#8217;s whole ΔW range is above {e(b)}&#8217;s: a real difference."
+    if rb["lo"] > ra["hi"]:
+        return f"{e(b)}&#8217;s whole ΔW range is above {e(a)}&#8217;s: a real difference."
+    return "The two ΔW ranges overlap, so we can&#8217;t say either item adds more win chance."
+
+
+ICOMPARE_BEST = 3  # items in the answer box on /compare-items/
+
+
+def icompare_top(facts: dict[str, dict], k: int = ICOMPARE_BEST) -> list[dict]:
+    """The k items with the highest ΔW among those that clearly help (whole range above 0, enough buys).
+    Ranked by ΔW, never by buys: most bought is not best."""
+    return sorted((f for f in facts.values() if f["v"] == "helps"), key=lambda f: (-f["row"]["dw"], f["key"]))[:k]
+
+
+def icompare_side(f: dict, link: bool = False) -> str:
+    r = f["row"]
+    name = f'<a class="name" href="{item_url(f["key"])}">{e(f["name"])}</a>' if link else f'<span class="qa-lab">{e(f["name"])}</span>'
+    if f["v"] == "thin":
+        return f'{name} <span class="qa-none">Too few buys for a ΔW range ({r["n"]:,}; we need {MIN}+)</span>'
+    return (f'{name} <b class="num">ΔW {hb.dwp(r["dw"])}</b> <span class="range">range {dw_range(r["lo"], r["hi"])}</span>'
+            f' <span class="qa-n num">{r["n"]:,} buys</span> {vtag(f["v"])}')
+
+
+def icompare_answer(fa: dict, fb: dict) -> str:
+    return quick_answer(f"Which adds more win chance: {e(fa['name'])} or {e(fb['name'])}?",
+                        [icompare_side(fa), icompare_side(fb)], f"<strong>{icompare_verdict(fa, fb)}</strong> {dw_line()}")
+
+
+def icompare_index_answer(facts: dict[str, dict]) -> str:
+    return quick_answer("Items that clearly add the most win chance", [icompare_side(f, True) for f in icompare_top(facts)],
+                        f"Ranked by ΔW, not by how often they are bought, across all heroes: the best item for your hero can differ. {dw_line()}",
+                        "No item clearly adds win chance yet.")
+
+
+EMBED_W, EMBED_H = 320, 180
+EMBED_MAX_BYTES = 15 * 1024
+EMBED_CSS = ("*{box-sizing:border-box}html,body{margin:0;height:100%}"
+             "body{background:#0C1024;color:#E8ECF8;font:14px/1.35 system-ui,-apple-system,'Segoe UI',Arial,sans-serif;padding:10px 12px;"
+             "display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}"
+             "h1{font-size:18px;line-height:1.2;margin:0}.wr{font-size:26px;font-weight:700;color:#E8B54A;line-height:1.2;margin:2px 0 0}"
+             ".wr small{font-size:14px;font-weight:400;color:#B4BBD6;margin-left:6px}p{margin:0;color:#B4BBD6}"
+             "a{display:inline-flex;align-items:center;min-height:44px;color:#E8B54A;font-weight:600;text-decoration:underline}"
+             "a:focus-visible{outline:2px solid #E8B54A;outline-offset:2px}")
+
+
+def embed_path(slug: str) -> str:
+    return f"/embed/hero/{slug}/"
+
+
+def embed_html(f: dict) -> str:
+    """A tiny standalone page for an iframe: no site CSS, JS or fonts, noindex, link back to the hero page."""
+    if f["wr"] is None:
+        rate = '<div class="wr">Too few games</div>'
+    else:
+        rate = f'<div class="wr">{f["wr"]:.1f}%<small>win rate, range {f["lo"]:.1f}% to {f["hi"]:.1f}%</small></div>'
+    item = f'<p>Top core item: {e(f["item"])}</p>' if f["item"] else ""
+    url = f"{BASE}/heroes/{f['slug']}/"
+    return (f'<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            f'<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">'
+            f'<title>{e(f["name"])} win rate card | {e(NAME)}</title><style>{EMBED_CSS}</style></head><body>'
+            f'<main><h1>{e(f["name"])}</h1>{rate}<p>{f["n"]:,} games, patch {e(f["patch"])}</p>{item}</main>'
+            f'<a href="{url}" target="_blank" rel="noopener">via {e(NAME)} · Powered by STRATZ</a></body></html>')
+
+
+def embed_code(f: dict) -> str:
+    """The iframe snippet, as plain text (escape it before putting it in a page)."""
+    return (f'<iframe src="{BASE}{embed_path(f["slug"])}" width="{EMBED_W}" height="{EMBED_H}" style="border:0" '
+            f'loading="lazy" title="{f["name"]} win rate, via {NAME}"></iframe>')
