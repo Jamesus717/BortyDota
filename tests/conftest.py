@@ -16,6 +16,15 @@ for folder in ("src", "pipeline", "site"):
     sys.path.insert(0, str(ROOT / folder))
 os.environ["DOTAWPA_FIXTURE"] = "1"  # lets build_site build the made-up stats (make_fixture_stats.py)
 
+import web_images  # noqa: E402
+
+
+def _no_pictures(*args, **kwargs):
+    raise OSError("tests do not download pictures")
+
+
+web_images.urlopen = _no_pictures  # here, not in a fixture: some site builds happen in module-wide fixtures
+
 
 # The published stats (web/public/stats) are not in the public repo yet (see its README.md).
 # Test files that load them skip cleanly when they are missing; copy them in (or run make_fixture_stats.py, as CI does).

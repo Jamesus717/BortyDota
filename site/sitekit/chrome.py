@@ -131,12 +131,12 @@ NEW_HERO = {"id": "150", "name": "Bex & Bogg", "slug": "bex-and-bogg", "released
 NEW_HERO_PATH = f"/heroes/{NEW_HERO['slug']}/"
 
 
-def new_hero_img(cls: str) -> str:
-    return f'<img class="{cls}" src="{NEW_HERO["img"]}" alt="" width="256" height="144">'
+def new_hero_img(cls: str, attrs: str = "") -> str:
+    return f'<img class="{cls}" src="{NEW_HERO["img"]}" alt="" width="256" height="144"{attrs}>'
 
 
 def new_hero_band() -> str:
-    return (f'<section class="nh-band"><div class="wrap"><a href="{NEW_HERO_PATH}">{new_hero_img("nh-thumb")}'
+    return (f'<section class="nh-band"><div class="wrap"><a href="{NEW_HERO_PATH}">{new_hero_img("nh-thumb", ' loading="lazy"')}'
             f'<span><b>New hero: {e(NEW_HERO["name"])}</b><span>We&#8217;re collecting games now. See what&#8217;s coming &#8594;</span></span></a></div></section>')
 
 

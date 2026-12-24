@@ -6,6 +6,7 @@ __pycache__/
 build/
 dist/
 site/.card-cache/
+site/.img-cache/
 
 # Mock 7.42a stats (regenerate: python site/mock/make_mock.py)
 site/mock/out/

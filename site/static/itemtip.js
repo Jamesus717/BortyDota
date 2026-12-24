@@ -1,8 +1,8 @@
 /* Item tooltips: the in-game item text on hover (mouse), focus (keyboard) or tap (touch).
-   Any <img> whose src ends in /items/<name>.png gets one. Data (/assets/item-tips.json) loads on first use. */
+   Any <img> whose src ends in /items/<name>.png or .webp gets one. Data (/assets/item-tips.json) loads on first use. */
 (() => {
   "use strict";
-  const RX = /\/items\/([a-z0-9_]+)\.png/i;
+  const RX = /\/items\/([a-z0-9_]+)\.(?:png|webp)/i;
   const SKIP = "[data-no-tip]";
   let data = null, loading = null, tip = null, cur = null, showT = 0, hideT = 0, lastTouch = 0;
   const BRIDGE = 150;   // ms to move the mouse from the icon onto the tip before it closes
