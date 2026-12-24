@@ -280,10 +280,10 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   document.querySelectorAll("#roles button").forEach(b => b.addEventListener("click", () => {
     pos = b.dataset.pos; posManual = true; changed();
   }));
-  // On phones Recommend sticks to the bottom, but never on top of the enemy chips.
+  // On phones Recommend sticks to the bottom, but never on top of the enemy picker (chips or, with none, the search box).
   function pin() {
     const row = go.parentNode;
-    row.classList.toggle("unpin", $("#enemies").getBoundingClientRect().bottom > innerHeight - row.offsetHeight);
+    row.classList.toggle("unpin", $("#enemies").parentNode.getBoundingClientRect().bottom > innerHeight - row.offsetHeight);
   }
   addEventListener("scroll", pin, { passive: true });
   addEventListener("resize", pin);
