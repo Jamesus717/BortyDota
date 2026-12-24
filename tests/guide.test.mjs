@@ -32,12 +32,13 @@ test("guideFailMessage: only a 2xx non-JSON/HTML body is saved as a .build", () 
   assert.ok(guideFailMessage(200, "text/html"));
 });
 
-test("guidePreviewText: count and biggest item, the fits line for 0, nothing for junk", () => {
+test("guidePreviewText: count and biggest item, no change for 0, nothing for junk", () => {
   const name = () => "Black King Bar";
   assert.equal(guidePreviewText({ count: 3, item: "black_king_bar", dir: "up" }, 5, name),
-    "Against these heroes, 3 items move in your guide. Biggest: Black King Bar, moves up.");
+    "Against these heroes, the guide flags 3 items. Biggest gain: Black King Bar.");
   assert.equal(guidePreviewText({ count: 1, item: "black_king_bar", dir: "down" }, 1, name),
-    "Against this hero, 1 item moves in your guide. Biggest: Black King Bar, moves down.");
-  assert.equal(guidePreviewText({ count: 0, item: null, dir: null }, 5, name), "The standard guide already fits this lineup.");
+    "Against this hero, the guide flags 1 item. Biggest loss: Black King Bar.");
+  assert.equal(guidePreviewText({ count: 0, item: null, dir: null }, 5, name), "These 5 don't change this build.");
+  assert.equal(guidePreviewText({ count: 0, item: null, dir: null }, 1, name), "This enemy doesn't change this build.");
   for (const junk of [null, {}, { error: "bad vs" }, { count: -1 }, { count: 2 }]) assert.equal(guidePreviewText(junk, 5, name), null);
 });
