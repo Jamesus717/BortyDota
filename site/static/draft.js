@@ -326,7 +326,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
         chips.append(ch);
       });
       const rest = otherEnemies(r);
-      if (rest) chips.append(el("span", `ac ${rest > 0 ? "helps" : "hurts"}`, `other enemies ${signedTenths(rest)}`));
+      if (rest) chips.append(el("span", `ac rest ${rest > 0 ? "helps" : "hurts"}`, `other enemies ${signedTenths(rest)}`));
       li.append(el("span", "rk", String(start + i)), img, name, sc, chips);
       ol.append(li);
     });

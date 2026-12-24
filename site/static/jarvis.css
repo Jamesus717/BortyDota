@@ -435,6 +435,7 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
 .build .got:focus-visible { outline: none; }
 .build .got:focus-visible::after { outline: 2px solid var(--gold-text); outline-offset: 2px; }
 .build .why { font-size: var(--fs-sm); color: var(--haze); }
+.build .ac.rest { padding-left: 8px; }
 @media (max-width: 640px) {
   /* once hero and role are set, Recommend stays in reach without scrolling */
   .draft .go-row:has(#go:not(:disabled)) { position: sticky; bottom: 0; z-index: 4; padding: 8px 0; background: var(--abyss); }
