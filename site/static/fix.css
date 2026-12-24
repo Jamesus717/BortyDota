@@ -10,7 +10,7 @@
 
 /* Phones: nothing smaller than 14px. */
 @media (max-width: 600px) {
-  .founder-tag, .ibest-l, .newbadge, .sub, .six-n, .six-name, .six-i .sub, .hbname, .hbctag, .hbnext-l, .badge, .hbt .pstep .sname,
+  .founder-tag, .newbadge, .sub, .six-n, .six-name, .six-i .sub, .hbname, .hbctag, .hbnext-l, .badge, .hbt .pstep .sname,
   .ctx .cl, .ctx b, .ctx b span,.tl-label span, .tl-n, .tl-item .dwchip, .tl-item .latebadge, .tm-item span, .gchip,
   .hblvl .hbchip, .hblvl .hbchip.stats, .rg-small, .rg-tag, .rg-result, .aicon.hbchip, .aicon.talent { font-size: 0.875rem; }
   /* Premium compare table: the header row is hidden on phones, so name the two columns in each card. */
@@ -28,7 +28,7 @@
   .hbpos a, a.hbchip { display: inline-flex; align-items: center; }
   .tool-chips button { min-width: 46px; }
   .hbi { min-height: 44px; display: inline-flex; align-items: center; }
-  .plain-list li a, .board-more a, .more > a, .ibest a.hcell, .hbitem a.hcell, h3 > a, .bn a, .hbonpage a, footer span > a, a.faint[href] { display: inline-flex; align-items: center; min-height: 44px; }
+  .plain-list li a, .board-more a, .more > a, .hbitem a.hcell, h3 > a, .bn a, .hbonpage a, footer span > a, a.faint[href] { display: inline-flex; align-items: center; min-height: 44px; }
   .plain-list li a { min-width: 44px; }
   .rail a.r-i, .fnd-list li > a { display: inline-flex; align-items: center; min-height: 44px; }
   /* The grade letters stay small to look at; the tap area around them is 44px. */
@@ -52,14 +52,12 @@
   .myth li b { grid-area: 1 / 3 / 3 / 4; }
 }
 
-/* Phones (320-420px): long item names and the "best heroes" chips pushed the item page sideways. */
+/* Phones (320-420px): long item names pushed the item page sideways. */
 @media (max-width: 480px) {
   .hp.item-head { grid-template-columns: 64px minmax(0, 1fr); column-gap: 12px; }
   .hp.item-head > img { width: 64px; height: auto; aspect-ratio: 11 / 8; }
   .hp.item-head > div { min-width: 0; }
   .item-head h1 { overflow-wrap: break-word; font-size: 1.6rem; }
-  .ibest, .ibest ul, .ibest li { min-width: 0; max-width: 100%; }
-  .ibest li, .ibest .hcell { flex-wrap: wrap; }
 }
 
 /* Search icon in the top bar (phones and tablets only; wide screens have the box in the sidebar). */

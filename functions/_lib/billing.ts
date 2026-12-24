@@ -11,6 +11,7 @@ export const FOUNDER_PRICE = "price_1UkuD6J7i6CeYCAT5Jq3drGX";   // the price on
 // Prices no longer sold that founders still pay on: their subscriptions stay founder memberships.
 export const OLD_FOUNDER_PRICES = ["price_1Uhx0DJ7i6CeYCATWWyH0Rs3"];
 export const FOUNDER_LIMIT: number = site.founders.limit;
+export const STRIPE_TIMEOUT_MS = 8000;   // no Stripe call may hang the page or the webhook
 
 export const founderPrice = (env: Env) => env.STRIPE_FOUNDER_PRICE_ID || FOUNDER_PRICE;
 
@@ -20,12 +21,12 @@ export class StripeError extends Error {
   }
 }
 
-export async function stripeApi<T>(env: Env, method: "GET" | "POST", path: string, params: Record<string, string> = {}, timeoutMs?: number): Promise<T> {
+export async function stripeApi<T>(env: Env, method: "GET" | "POST", path: string, params: Record<string, string> = {}, timeoutMs = STRIPE_TIMEOUT_MS): Promise<T> {
   const form = new URLSearchParams(params).toString();
   const headers: Record<string, string> = { authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "stripe-version": STRIPE_VERSION };
   if (method === "POST") headers["content-type"] = "application/x-www-form-urlencoded";
   const r = await fetch(`${API}${path}${method === "GET" && form ? `?${form}` : ""}`,
-    { method, headers, body: method === "POST" ? form : undefined, signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined });
+    { method, headers, body: method === "POST" ? form : undefined, signal: AbortSignal.timeout(timeoutMs) });
   const body = (await r.json().catch(() => null)) as (T & { error?: { type?: string; code?: string; param?: string } }) | null;
   if (!r.ok || !body) {
     throw new StripeError(r.status, body?.error?.type ?? "", body?.error?.code ?? "", body?.error?.param ?? "");
@@ -63,10 +64,10 @@ export type Subscription = {
 };
 
 /** This customer's subscriptions that are still running, whatever the price (ended ones aren't listed). */
-export async function runningSubs(env: Env, customer: string): Promise<Subscription[]> {
+export async function runningSubs(env: Env, customer: string, timeoutMs?: number): Promise<Subscription[]> {
   let list: { data: Subscription[] };
   try {
-    list = await stripeApi<{ data: Subscription[] }>(env, "GET", "/subscriptions", { customer, limit: "20" });
+    list = await stripeApi<{ data: Subscription[] }>(env, "GET", "/subscriptions", { customer, limit: "20" }, timeoutMs);
   } catch (err) {
     if (err instanceof StripeError && err.code === "resource_missing") return [];   // a customer Stripe no longer has
     throw err;
@@ -75,9 +76,9 @@ export async function runningSubs(env: Env, customer: string): Promise<Subscript
 }
 
 /** The running ones that are founder memberships. */
-export async function founderSubs(env: Env, customer: string): Promise<Subscription[]> {
+export async function founderSubs(env: Env, customer: string, timeoutMs?: number): Promise<Subscription[]> {
   const prices = new Set([founderPrice(env), ...OLD_FOUNDER_PRICES]);
-  return (await runningSubs(env, customer)).filter(s => s.items.data.some(i => prices.has(i.price.id)));
+  return (await runningSubs(env, customer, timeoutMs)).filter(s => s.items.data.some(i => prices.has(i.price.id)));
 }
 
 /** Scheduled to end? The portal sets cancel_at (flexible billing), our button sets cancel_at_period_end. */
