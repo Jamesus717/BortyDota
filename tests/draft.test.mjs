@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { scoreDraft, splitRows, signedTenths, parsePicks, defaultRole } = createRequire(import.meta.url)("../site/static/draft.js");
+const { scoreDraft, splitRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink } = createRequire(import.meta.url)("../site/static/draft.js");
 
 // draft.json row: [base, buys, raw dW, win rate, W at buy, minute]
 const D = {
@@ -94,4 +94,26 @@ test("parsePicks reads pos 1-5 only; defaultRole is the most played", () => {
   assert.equal(parsePicks(new URLSearchParams("hero=axe"), bySlug).pos, null);
   assert.equal(defaultRole(R, 1), "1");
   assert.equal(defaultRole(R, 2), null);
+});
+
+test("removing a chip refocuses the search box for keyboard and mouse, not for a tap", () => {
+  assert.equal(refocusAfterRemove(0, false), true);    // keyboard
+  assert.equal(refocusAfterRemove(1, true), true);     // mouse
+  assert.equal(refocusAfterRemove(1, false), false);   // tap
+});
+
+test("copyLink copies the link, or shows it selected when the clipboard is blocked or missing", async () => {
+  const run = async clipboard => {
+    const field = { hidden: true, value: "", focus() {}, select() { this.selected = true; } }, said = [];
+    await copyLink("https://x.test/draft/?hero=axe", clipboard, field, t => said.push(t));
+    return { field, said };
+  };
+  let copied;
+  const ok = await run({ writeText: async t => { copied = t; } });
+  assert.equal(copied, "https://x.test/draft/?hero=axe");
+  assert.deepEqual([ok.said, ok.field.hidden], [["Link copied"], true]);
+  for (const blocked of [{ writeText: async () => { throw new Error("denied"); } }, undefined]) {
+    const { field, said } = await run(blocked);
+    assert.deepEqual([said, field.hidden, field.value, field.selected], [["Copy the link below"], false, "https://x.test/draft/?hero=axe", true]);
+  }
 });
