@@ -102,10 +102,10 @@ def test_me_page_has_the_report_and_one_founder_button_per_state(out, monkeypatc
     page = (out / "me" / "index.html").read_text(encoding="utf-8")
     assert "Your games report" in page and "data-report-locked" in page
     assert 'data-where="report"' in page and "data-founder-link" in page
-    scripts = [page.index(f"/assets/{n}.js") for n in ("draft", "report", "reportcard", "heropool", "me")]
+    scripts = [page.index(f"/assets/{n}.js") for n in ("draft", "report", "reportcard", "heropool", "goals", "me")]
     assert scripts == sorted(scripts)
     assert "/assets/reportcard.css" in page and "/assets/heropool.css" in page
-    assert {"reportcard.js", "reportcard.css", "heropool.js", "heropool.css"} <= set(bs.STATIC_ASSETS)
+    assert {"reportcard.js", "reportcard.css", "heropool.js", "heropool.css", "goals.js", "goals.css"} <= set(bs.STATIC_ASSETS)
     assert "not proof an item caused anything" in page
     assert "actually added" not in page and "you lost" not in page.lower()
 

@@ -3257,6 +3257,7 @@ def build_me() -> None:
                                  '<script src="/assets/usual.js" defer></script><script src="/assets/report.js" defer></script>'
                                  '<script src="/assets/reportcard.js" defer></script>'
                                  '<script src="/assets/heropool.js" defer></script>'
+                                 '<script src="/assets/goals.js" defer></script><link rel="stylesheet" href="/assets/goals.css">'
                                  '<link rel="stylesheet" href="/assets/reportcard.css"><link rel="stylesheet" href="/assets/heropool.css">'
                                  + ('<link rel="stylesheet" href="/assets/gopremium.css">' if GAMES_REPORT_LIVE else "") +
                                  '<script src="/assets/me.js" defer></script>'
