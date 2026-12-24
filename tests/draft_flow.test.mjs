@@ -58,7 +58,7 @@ const DATA = {
   vs: {},
 };
 
-async function open(search, { store = {}, blocked = false, session = {} } = {}) {
+async function open(search, { store = {}, blocked = false, session = {}, split = null } = {}) {
   const body = new Node("body");
   const add = (parent, tag, id, cls = "") => { const n = new Node(tag); n.id = id; n.className = cls; parent.append(n); return n; };
   const lay = add(body, "div", "", "draft-lay loading full");
@@ -95,7 +95,8 @@ async function open(search, { store = {}, blocked = false, session = {} } = {}) 
     matchMedia: q => ({ matches: q.includes("max-width") }), scrollY: 0, innerHeight: 667,
     addEventListener() {}, MutationObserver: class { observe() {} },
     combo: (input, list, o) => { combos[input.id] = o; }, heroRow() {},
-    fetch: async u => ({ ok: u === "/data/draft.json", json: async () => DATA }),
+    fetch: async u => u === "/data/draft-roles.json" && split
+      ? { ok: true, json: async () => split } : { ok: u === "/data/draft.json", json: async () => ({ ...DATA }) },
   };
   ctx.window = ctx;
   ctx.dotawpaGuide = ({ out }) => { const b = new Node("div"); b.className = "dg"; out.append(b); guides.push(b); };
@@ -171,8 +172,6 @@ test("the guide box sits under the first list and three redraws leave one", asyn
   const p = await open("?hero=juggernaut&pos=1&vs=axe");
   assert.equal(p.built(), true);
   const kids = () => p.$(".build").kids.map(k => k.className);
-  assert.equal(p.$(".build").kids[0].textContent, "Core on Juggernaut");
-  assert.equal(kids().indexOf("dg-slot"), 2);
   const inBox = new Node("summary");
   p.$(".dg").append(inBox);
   for (let i = 0; i < 3; i++) {
@@ -218,4 +217,9 @@ test("guide box: how to install starts closed and stays open across a new build"
   first.open = true;
   for (const f of first.on.toggle) f();
   assert.equal((await draw()).querySelector("details").open, true);
+});
+
+test("the guide box sits right under Core items, above the lineup list", async () => {
+  const p = await open("?hero=juggernaut&pos=1&vs=axe", { split: { all: { 8: { g: 100, i: { bkb: 90 } } } } });
+  assert.deepEqual(p.$(".build").kids.slice(0, 4).map(k => (k.tag === "h3" ? k.textContent : k.className)), ["Core on Juggernaut", "recs", "dg-slot", "Best against this lineup"]);
 });
