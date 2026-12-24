@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { openGame, counterLink, playingLink, coreBuys, compareGame, summarize, buildsByHero, paceText, timelineMarks, meta } = createRequire(import.meta.url)("../site/static/report.js");
+const { enemyLines, openGame, counterLink, playingLink, coreBuys, compareGame, summarize, buildsByHero, paceText, timelineMarks, meta } = createRequire(import.meta.url)("../site/static/report.js");
 
 // draft.json shape: item = [name, img, cost]; hero row = [base, buys, raw, wr, w0, typical minute].
 const D = {
@@ -198,4 +198,28 @@ test("playing now link: the most played hero, the newest on a tie, nothing witho
   assert.equal(playingLink(D, games(2, 1)).href, "/draft/?hero=axe");
   assert.equal(playingLink(D, []), null);
   assert.equal(playingLink(D, games(99)), null);
+});
+
+const require2 = createRequire(import.meta.url);
+require2("../site/static/usual.js");   // sets enemiesMet
+const { parsePicks } = require2("../site/static/draft.js");
+const met = (start, enemies, won = false) => ({ start, enemies, won });
+
+test("enemies met: 3+ only, most met first, a tie goes to the newest meeting", () => {
+  const games = [met(5, [2, 3], true), met(4, [1, 3]), met(3, [1, 2, 4], true), met(2, [1, 2, 3, 4]), met(1, [1])];
+  assert.deepEqual(enemiesMet(games), [{ id: 1, n: 4, won: 1 }, { id: 2, n: 3, won: 2 }, { id: 3, n: 3, won: 1 }]);
+  assert.deepEqual(enemiesMet(games.slice(0, 2)), []);
+  assert.deepEqual(enemiesMet([]), []);
+});
+
+test("enemy lines: best recent hero from the pair table, none when the pair is missing, link fills draft", () => {
+  const H = { heroes: [[8, "Juggernaut", "juggernaut"], [26, "Lion", "lion"], [14, "Pudge", "pudge"], [2, "Axe", "axe"]] };
+  const C = { heroes: { 8: ["", "", 0, 50], 26: ["", "", 0, 45] }, h2h: { "8|14": [900, 51], "26|14": [900, 49] } };
+  const [pudge, axe] = enemyLines(H, C, [{ id: 14, n: 4 }, { id: 2, n: 3 }], [{ hero: 8 }, { hero: 26 }]);
+  assert.deepEqual(pudge.best, { id: 26, wr: 49, usual: 45 });
+  assert.equal(axe.best, null);
+  assert.equal(axe.href, "/draft/?vs=axe");
+  const url = new URL(pudge.href, "https://x.test");
+  const picks = parsePicks(url.searchParams, new Map(H.heroes.map((h) => [h[2], h[0]])));
+  assert.deepEqual([picks.mine, picks.enemies, picks.pos], [26, [14], null]);   // no role: /draft/ draws nothing by itself
 });

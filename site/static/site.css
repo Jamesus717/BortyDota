@@ -739,7 +739,9 @@ img[tabindex="0"]:focus-visible { outline: 2px solid var(--gold); outline-offset
 .rg-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .rg-list li { display: flex; gap: 10px; align-items: flex-start; }
 .rg-list img { flex: none; border-radius: 5px; }
-.rg-habit, .rg-week { margin-bottom: 14px; }
+.rg-habit, .rg-week, .rg-enemies { margin-bottom: 14px; }
+.rg-enemies p { margin: 0 0 10px; }
+.rg-enemies li span span, .rg-enemies li a { display: block; }
 .rg-week p { margin: 0 0 6px; max-width: 70ch; }
 .rg-week h4 { margin: 14px 0 2px; }
 .rg-week h5 { margin: 8px 0 6px; font-size: 0.875rem; color: var(--dusk); }

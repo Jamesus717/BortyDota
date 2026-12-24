@@ -53,3 +53,18 @@ globalThis.weekSummary = (games, at, full, patch, count) => {
   return { last: side(last), lastCut: last.cut, before: before.cut ? null : side(before), why: before.cut,
            habit: { last: item(last), before: before.cut ? undefined : item(before) } };
 };
+
+/* "Enemies you keep meeting" (report.js, functions/api/games.ts): enemy hero ids met in 3+ of these games, most met
+   first (a tie goes to the one met more recently), with the player's wins in those games. */
+globalThis.enemiesMet = games => {
+  const met = new Map();
+  for (const g of games) for (const id of new Set(g.enemies || [])) {
+    const m = met.get(id) || { id, n: 0, won: 0, last: 0 };
+    met.set(id, m);
+    m.n += 1;
+    m.won += g.won ? 1 : 0;
+    m.last = Math.max(m.last, g.start);
+  }
+  return [...met.values()].filter(m => m.n >= 3).sort((a, b) => b.n - a.n || b.last - a.last || a.id - b.id)
+    .map(({ id, n, won }) => ({ id, n, won }));
+};
