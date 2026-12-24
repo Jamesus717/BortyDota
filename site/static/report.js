@@ -7,14 +7,13 @@
 "use strict";
 (() => {
   if (typeof require === "function") require("./usual.js");
-  const draft = typeof scoreDraft === "function" ? { scoreDraft, signedTenths, myHeroes } : require("./draft.js");
+  const draft = typeof scoreDraft === "function" ? { scoreDraft, signedTenths, myHeroes, enemyParts } : require("./draft.js");
 
   const PART_SECONDS = 180;   // a part built straight into its bigger item shows as the bigger item (site rule)
   const MIN_GAP = 5;          // tenths: a smaller difference isn't worth pointing out
   const COST_RANGE = [0.6, 1.25];  // a swap has to be a similar price...
   const MINUTE_RANGE = 5;     // ...that players on this hero usually buy around then, for a similar job
   const CITE_BUYS = 100;      // an enemy adjustment is only shown with this many buys behind it
-  const CITE_SIZE = 3;        // tenths
   const LATE_MINUTES = 3;
   const SAME_VISIT = 6 * 60 * 60;
 
@@ -73,10 +72,11 @@
       const minute = Math.max(0, b.t / 60), s = scores.get(b.key);
       if (!s) return { key: b.key, minute, compared: false };
       const usual = usualRow(R.pos_minutes, game.hero, game.position, b.key);
+      const { tags, rest } = draft.enemyParts(s, CITE_BUYS);
       const buy = { key: b.key, minute, compared: true, score: s.score, base: s.base, n: s.n,
                     typical: usual ? usual[0] : s.minute,   // this position's usual minute, else all roles
                     small: s.n < R.small_hero_buys,
-                    adj: s.adj.filter(a => a.n >= CITE_BUYS && Math.abs(a.v) >= CITE_SIZE),
+                    adj: tags, rest,
                     timing: timing(R, game.hero, b.key, minute) };
       buy.swap = swapFor(D, R, scores, buy, owned);
       return buy;
@@ -361,15 +361,15 @@
         line.append(".");
         text.append(line);
       }
-      if (b.adj.length) {
-        const chips = el("span", "rb-adj", el("span", "faint rb-adj-k", "Against single enemies:"));
-        b.adj.forEach(a => {
-          const e = hero(Number(a.id)), chip = el("span", `ac ${a.v > 0 ? "helps" : "hurts"}`, img(e.img, 28, 16, `against ${e.name}`), draft.signedTenths(a.v));
-          chip.title = `Against ${e.name}: ${a.n.toLocaleString("en-GB")} buys`;
-          chips.append(chip);
-        });
-        text.append(chips);
-      }
+      const chips = el("span", "rb-adj", el("span", "faint rb-adj-k",
+        `Usually ${draft.signedTenths(b.base)}.` + (b.adj.length ? " Against single enemies:" : "")));
+      b.adj.forEach(a => {
+        const e = hero(Number(a.id)), chip = el("span", `ac ${a.v > 0 ? "helps" : "hurts"}`, img(e.img, 28, 16, `against ${e.name}`), draft.signedTenths(a.v));
+        chip.title = `Against ${e.name}: ${a.n.toLocaleString("en-GB")} buys`;
+        chips.append(chip);
+      });
+      if (b.rest) chips.append(el("span", `ac rest ${b.rest > 0 ? "helps" : "hurts"}`, `other enemies ${draft.signedTenths(b.rest)}`));
+      text.append(chips);
       if (b.swap) {
         text.append(add(el("span", "rb-swap", `${item(b.swap.key).name} does the same job and was linked to a bigger ΔW against these enemies: `, dwText(b.swap.score)), b.swap.small));
       }

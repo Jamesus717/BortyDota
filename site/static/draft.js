@@ -4,7 +4,7 @@
 
 const MIN_ROW_BUYS = 30;     // hide hero rows thinner than this
 const SOLID_BUYS = 100;      // the main list; under this is an "early sign"
-const SHOWN_ADJUST = 3;      // tenths of a point: smaller enemy effects aren't drawn
+const SHOWN_ADJUST = 3;      // tenths of a point: smaller enemy effects are added up as "other enemies"
 const K_ROLE = 60;           // buys at which a role's own number counts half against the hero's all-role base (export_draft K_HERO)
 const THIN_ROLE_GAMES = 300; // a role with fewer games on this hero gets a "few games" note (site/herobuild/data.py THIN_ROLE)
 // What gets listed, shared with the founder guide (functions/_lib/guide.ts). share = part of the games, 0 to 1.
@@ -152,8 +152,18 @@ function stateWhy(r, state) {
   return line.charAt(0).toUpperCase() + line.slice(1);
 }
 
-/** With a state chosen, the enemy effects too small for their own tag, so the parts add up to the score. Else 0. */
-const otherEnemies = r => (r.shift === undefined ? 0 : r.adj.filter(a => !a.n || Math.abs(a.v) < SHOWN_ADJUST).reduce((s, a) => s + a.v, 0));
+/** The enemy part of a row as shown: tags = effects big enough to name (with minBuys or more), rest = all the others
+    added together. So usual + tags + rest + state shift = score, on the page, the example box and the games report. */
+function enemyParts(r, minBuys = 1) {
+  const tags = r.adj.filter(a => a.n >= minBuys && Math.abs(a.v) >= SHOWN_ADJUST);
+  return { tags, rest: r.adj.reduce((s, a) => s + (tags.includes(a) ? 0 : a.v), 0) };
+}
+
+/** Scored rows that are in none of the three lists, in the order given (best first), so no item vanishes silently. */
+function otherRows(rows, { core, best, rare }) {
+  const listed = new Set([...core, ...best, ...rare]);
+  return rows.filter(r => !listed.has(r));
+}
 
 const hasMinute = r => Number.isFinite(r.minute) && r.minute > 0;
 
@@ -263,7 +273,7 @@ function screenLock(wakeLock, doc, isOpen, store, refused) {
 }
 
 if (typeof module !== "undefined") module.exports = { screenLock, myHeroes, recentPlay, habitLine, vsAverages, scoreDraft, itemTier, groupRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, POS_NAME,
-  applyState, stateWhy, otherEnemies, buyFirst, groupByMinute, stepMinute, loadGame, canRestore, mayAutoBuild };
+  applyState, stateWhy, enemyParts, otherRows, buyFirst, groupByMinute, stepMinute, loadGame, canRestore, mayAutoBuild };
 
 if (typeof document !== "undefined" && document.getElementById("draft")) (async () => {   // /me/ loads this file for scoreDraft only
   const root = document.getElementById("draft");
@@ -490,14 +500,14 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       sc.append(el("b", null, signedTenths(r.score)));
       if (enemies.length || r.shift) sc.append(el("span", null, `usually ${signedTenths(r.base)}`));
       const chips = el("div", "adj");
-      r.adj.filter(a => a.n && Math.abs(a.v) >= SHOWN_ADJUST).forEach(a => {
+      const { tags, rest } = enemyParts(r);
+      tags.forEach(a => {
         const hero = H.get(Number(a.id));
         const ch = el("span", `ac ${a.v > 0 ? "helps" : "hurts"}${a.n < SOLID_BUYS ? " weak" : ""}`);
         ch.title = `${a.n} buys of ${it[0]} against ${hero.name}`;
         ch.append(heroImg(hero, 28), signedTenths(a.v));
         chips.append(ch);
       });
-      const rest = otherEnemies(r);
       if (rest) chips.append(el("span", `ac rest ${rest > 0 ? "helps" : "hurts"}`, `other enemies ${signedTenths(rest)}`));
       li.append(el("span", "rk", String(start + i)), img, name, sc, chips);
       ol.append(li);
@@ -525,7 +535,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   }
 
   const hint = (on, text) => (on
-    ? "The big number is the win chance the item adds against these enemies, in points. The small hero tags show who pushes it up or down."
+    ? "The big number is the win chance the item adds against these enemies, in points. The small hero tags show who pushes it up or down; smaller effects are added together as other enemies."
     : "The big number is the win chance the item adds, in points: +2.0 turns a 50% game into 52%.") + text;
 
   let wakeRefused = null;
@@ -663,6 +673,19 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
         add(enemies.length ? "Best against this lineup" : "Other items that help most", best);
       } else for (const [head, group] of groupByMinute([...core, ...best], game.minute)) add(head, group);
       add("Situational, few players buy it", rare);
+      const others = otherRows(rows, { core, best, rare });
+      if (others.length) {
+        const more = el("details", "xp others"), ul = el("ul");
+        for (const r of others) {
+          const score = el("span", `rs ${r.score > 0 ? "helps" : r.score < 0 ? "hurts" : ""}`);
+          score.append(el("b", null, signedTenths(r.score)));
+          const li = el("li");
+          li.append(el("span", null, D.items[r.key][0]), score);
+          ul.append(li);
+        }
+        more.append(el("summary", null, `Other items looked at (${others.length})`), ul);
+        list.append(more);
+      }
       if (n === 1) list.append(el("p", "muted", rows.length ? "No other item to suggest here." : "You have every item we can rank here."));
       list.append(el("p", "faint", "This list covers items from 1,900 gold up. For invisible enemies, think of Dust and Sentry Wards."));
       list.append(el("p", "muted", hint(enemies.length, " The bars show how many games back it: three for plenty, two for a fair sample, one for an early sign.")));   // the answer first, how to read it after
