@@ -9,6 +9,7 @@ import { json, sameOrigin, type Env, type Handler } from "../_lib/env";
 //
 // GET /api/checkout?session_id=cs_... → { status: "open" | "complete" | "expired" }, for your own session only.
 
+const CHECK_MS = 3000;          // longest the buyer waits on each call of the double-pay check
 const SESSION_MINUTES = 31;   // Stripe's minimum is 30: short, so an old open form can't be paid long after the spots filled
 
 type Session = { id: string; status: string; client_reference_id: string | null; customer: string | null };
@@ -17,18 +18,18 @@ type Session = { id: string; status: string; client_reference_id: string | null;
     close this buyer's still-open forms (another tab), and report a paid one whose subscription is running.
     ponytail: only the newest 100 sessions of the account; page through them if sales ever outrun that. */
 async function paidElsewhere(env: Env, me: Member): Promise<boolean> {
-  let sessions: Session[];
+  // The check must never stop a sale: if listing or closing fails or is slow, log it and carry on.
+  let sessions: Session[] = [];
   try {
-    sessions = (await stripeApi<{ data: Session[] }>(env, "GET", "/checkout/sessions", { limit: "100" })).data;
+    sessions = (await stripeApi<{ data: Session[] }>(env, "GET", "/checkout/sessions", { limit: "100" }, CHECK_MS)).data;
   } catch (err) {
-    if (!(err instanceof StripeError && err.status === 403)) throw err;
-    logStripeError("session list (key not allowed, selling without the double-pay check)", err);
-    return false;
+    logStripeError("session list, selling without the double-pay check", err);
   }
   for (const s of sessions.filter(s => s.client_reference_id === me.steamId)) {
-    // If it was paid a moment ago, expiring fails: the buyer gets a 502 and the retry sees it as complete.
-    if (s.status === "open") await stripeApi(env, "POST", `/checkout/sessions/${s.id}/expire`);
-    else if (s.status === "complete" && s.customer && s.customer !== me.customer && (await founderSubs(env, s.customer)).length) return true;
+    if (s.status === "open") {
+      await stripeApi(env, "POST", `/checkout/sessions/${s.id}/expire`, {}, CHECK_MS)
+        .catch(err => logStripeError("closing another payment form", err));
+    } else if (s.status === "complete" && s.customer && s.customer !== me.customer && (await founderSubs(env, s.customer)).length) return true;
   }
   return false;
 }

@@ -20,12 +20,12 @@ export class StripeError extends Error {
   }
 }
 
-export async function stripeApi<T>(env: Env, method: "GET" | "POST", path: string, params: Record<string, string> = {}): Promise<T> {
+export async function stripeApi<T>(env: Env, method: "GET" | "POST", path: string, params: Record<string, string> = {}, timeoutMs?: number): Promise<T> {
   const form = new URLSearchParams(params).toString();
   const headers: Record<string, string> = { authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "stripe-version": STRIPE_VERSION };
   if (method === "POST") headers["content-type"] = "application/x-www-form-urlencoded";
   const r = await fetch(`${API}${path}${method === "GET" && form ? `?${form}` : ""}`,
-    { method, headers, body: method === "POST" ? form : undefined });
+    { method, headers, body: method === "POST" ? form : undefined, signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined });
   const body = (await r.json().catch(() => null)) as (T & { error?: { type?: string; code?: string; param?: string } }) | null;
   if (!r.ok || !body) {
     throw new StripeError(r.status, body?.error?.type ?? "", body?.error?.code ?? "", body?.error?.param ?? "");

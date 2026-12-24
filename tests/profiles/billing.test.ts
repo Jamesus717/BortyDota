@@ -309,10 +309,38 @@ describe("paying only once", () => {
     stripe([session("cs_paid", "complete", { customer: "cus_old" })]);
     expect((await buy(env(free))).status).toBe(200);
   });
-  it("still sells if the key may not list sessions", async () => {
+  it.each([500, 403])("still sells if listing sessions fails with %s", async status => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    fakeStripe(c => (c.method === "GET" ? [403, {}] : [200, { client_secret: "cs_secret" }]));
-    expect((await buy(env(free))).status).toBe(200);
+    fakeStripe(c => (c.method === "GET" ? [status, {}] : [200, { client_secret: "cs_secret" }]));
+    const r = await buy(env(free));
+    expect([r.status, await r.json()]).toEqual([200, { client_secret: "cs_secret" }]);
+  });
+  it("still sells if listing sessions takes too long", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    const limit = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => real(5));
+    vi.stubGlobal("fetch", (_url: string, init: RequestInit) => init.method === "GET"
+      ? new Promise((_, reject) => init.signal?.addEventListener("abort", () => reject(init.signal!.reason)))
+      : Promise.resolve(new Response(JSON.stringify({ client_secret: "cs_secret" }))));
+    const r = await buy(env(free));
+    expect([r.status, await r.json()]).toEqual([200, { client_secret: "cs_secret" }]);
+    expect(limit).toHaveBeenCalledWith(3000);
+  });
+  it("still sells if closing another form fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fakeStripe(c => {
+      if (c.method === "GET") return [200, { data: [session("cs_mine", "open")] }];
+      return c.url.pathname.endsWith("/expire") ? [500, {}] : [200, { client_secret: "cs_secret" }];
+    });
+    const r = await buy(env(free));
+    expect([r.status, await r.json()]).toEqual([200, { client_secret: "cs_secret" }]);
+  });
+  it("paid while Stripe still says incomplete: the later subscription update gives Premium", async () => {
+    stripe([], { cus_new: [sub({ status: "incomplete" })] });
+    expect((await hook(free)).writes).toEqual([[ID, "cus_new", "free"]]);
+    stripe([], { cus_new: [sub()] });
+    const later = await hook({ plan: "free", stripe_customer_id: "cus_new" }, "customer.subscription.updated", { status: "active" });
+    expect(later.writes).toEqual([["cus_new", "premium"]]);
   });
   it("a second subscription that gets through is logged with both customers and no Steam ID", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
