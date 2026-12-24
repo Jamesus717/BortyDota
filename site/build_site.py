@@ -4090,7 +4090,7 @@ def build_privacy() -> None:
 <p>You can read every page without an account. We don't use advertising or tracking cookies.</p>
 <p>Your browser keeps a few settings on your own device (localStorage): light or dark theme, which table view you picked,
 how many free counter builds you've used today and the heroes in your last one. They never leave your browser. Clear your site data to remove them.</p>
-<p>It also keeps, for each Steam account, when you last saw your games report. That time is sent to us to count your new games, and we don't store it.</p>
+<p>It also keeps, for each Steam account, when you last saw your games report and when the newest game in it started. That game time is sent to us to count your new games, and we don't store it.</p>
 <h2>Analytics</h2>
 <p>{analytics}</p>
 <h2>Signing in with Steam</h2>

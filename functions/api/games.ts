@@ -9,7 +9,7 @@ import { fetchHistory, GAMES, StratzError, type Game, type History, type Source 
 
 // GET /api/games → the signed-in player's recent ranked games, for the "your games" report on /me/.
 //   { plan, total, games, locked?, private, fetched_at, stale, habit?, since? }
-// ?since=<unix seconds> (the last visit, kept by the browser) adds since: { games, won, habit?: { late, of } },
+// ?since=<unix seconds> (the start of the newest game the browser last showed) adds since: { games, won, habit?: { late, of } },
 // counts of the games started after it. The same for both plans; it has no part in the cache.
 // habit (_lib/habit.ts) is worked out from all cached games. Free gets its summary numbers only, never game ids.
 // Premium gets every game. Free gets one in full (the newest with item buys) and, in `locked`, only hero, won,

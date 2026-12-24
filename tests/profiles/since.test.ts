@@ -49,16 +49,33 @@ describe("/api/games?since=", () => {
 
 describe("last visit", () => {
   const now = 1_800_000_000, hour = 3600;
-  const saved = (at: unknown, since: unknown = null) => JSON.stringify({ at, since });
-  it("starts fresh on a first visit or junk", () => {
-    for (const raw of [null, "nonsense", "null", "7", saved("x"), saved(now + hour), saved(-5)]) {
-      expect(report.visit(raw, now)).toEqual({ at: now, since: null });
+  const pair = (at: number, newest: number) => ({ at, newest });
+  const report_ = (...starts: number[]) => ({ games: starts.map((start) => ({ start })) });
+  it("treats junk and the old format as a first visit", () => {
+    for (const raw of [null, "nonsense", "null", "7", JSON.stringify({ at: now - 90 * hour, since: null }),
+                       JSON.stringify(pair(now + hour, 5)), JSON.stringify(pair(now - hour, -5))]) {
+      expect(report.visit(raw, now)).toEqual({ at: now, newest: null, prev: null });
     }
   });
-  it("keeps the older time on a reload within 6 hours, then moves on", () => {
-    const raw = saved(now - 5 * hour, now - 90 * hour);
-    expect(report.visit(raw, now)).toEqual({ at: now - 5 * hour, since: now - 90 * hour });
-    expect(report.visit(raw, now + 2 * hour)).toEqual({ at: now + 2 * hour, since: now - 5 * hour });
+  it("saves nothing for a report with no games, and counts free's locked games as shown", () => {
+    const first = report.visit(null, now);
+    expect(report.seenAfter(first, report_())).toBeNull();
+    expect(report.seenAfter(first, { ...report_(10), locked: [{ start: 30 }] }).newest).toBe(30);
+  });
+  it("keeps both values of the visit before on a reload within 6 hours", () => {
+    const raw = JSON.stringify({ ...pair(now - 5 * hour, 500), prev: pair(now - 90 * hour, 100) });
+    expect(report.visit(raw, now).prev).toEqual(pair(now - 90 * hour, 100));
+    expect(report.visit(raw, now + 2 * hour).prev).toEqual(pair(now - 5 * hour, 500));
+  });
+  it("counts a game that reached the report late exactly once", () => {
+    // Visit 1 shows the game from 30h ago. The one from 2h before that visit isn't in the cached report yet.
+    const shown = now - 30 * hour, late = now - 2 * hour;
+    const one = report.seenAfter(report.visit(null, now), report_(shown));
+    const two = report.visit(JSON.stringify(one), now + 24 * hour);
+    expect(late > two.prev.newest).toBe(true);   // new, though it started before visit 1
+    const kept = report.seenAfter(two, report_(late, shown));
+    const three = report.visit(JSON.stringify(kept), now + 48 * hour);
+    expect(late > three.prev.newest).toBe(false);
   });
 });
 

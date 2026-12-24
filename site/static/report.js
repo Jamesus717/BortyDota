@@ -217,7 +217,7 @@
     card.scrollIntoView();
   }
 
-  if (typeof module !== "undefined") module.exports = { openGame, counterLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, sinceText };
+  if (typeof module !== "undefined") module.exports = { openGame, counterLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText };
   if (typeof window === "undefined") return;
   window.dotawpaDate = date;   // reportcard.js, loaded after this file
   window.addEventListener("hashchange", () => openGame(document, location.hash));
@@ -588,15 +588,24 @@
     return () => { status.classList.remove("me-empty"); button.remove(); box?.remove(); };
   }
 
-  /* "Since your last visit". The browser keeps { at, since } per Steam id: `at` is this visit, `since` the one
-     before. Within 6 hours it is still the same visit, so a reload keeps the line. */
+  /* "Since your last visit". The browser keeps { at, newest, prev } per Steam id: this visit's time and the start
+     of the newest game it showed, and the same pair from the visit before. `prev.newest` decides what is new (so a
+     game that reaches the report late still counts, once); `prev.at` only names the day. Within 6 hours it is still
+     the same visit, so a reload keeps the line. */
   function visit(raw, now) {
     let saved;
     try { saved = JSON.parse(raw); } catch { /* junk: start again */ }
-    const time = t => (Number.isInteger(t) && t > 0 && t <= now ? t : null);
-    const at = time(saved?.at);
-    if (at && now - at < SAME_VISIT) return { at, since: time(saved.since) };
-    return { at: now, since: at };
+    const time = t => Number.isInteger(t) && t > 0 && t <= now;
+    const pair = p => (time(p?.at) && time(p?.newest) ? { at: p.at, newest: p.newest } : null);
+    const last = pair(saved);
+    if (last && now - last.at < SAME_VISIT) return { ...last, prev: pair(saved.prev) };
+    return { at: now, newest: last?.newest ?? null, prev: last };
+  }
+
+  /* What to keep after showing a report; null (keep nothing) when it has no games. Free: the locked list too. */
+  function seenAfter(seen, data) {
+    const starts = [...data.games, ...(data.locked ?? [])].map(g => g.start);
+    return starts.length ? { ...seen, newest: Math.max(seen.newest ?? 0, ...starts) } : null;
   }
 
   function sinceText(block, total, itemName, since, now) {
@@ -613,15 +622,15 @@
   }
 
   // Founders' cards of the newer games are marked "new"; free has only the line.
-  function showSince(root, D, data, since, now) {
-    const text = !data.stale && since && sinceText(data.since, data.total, D.items[data.habit?.key]?.[0], since, now);
+  function showSince(root, D, data, prev, now) {
+    const text = !data.stale && prev && sinceText(data.since, data.total, D.items[data.habit?.key]?.[0], prev.at, now);
     if (!text) return;
     const line = el("p", null, text);
     line.setAttribute("data-report-since", "");
     root.querySelector("[data-report-status]").before(line);
     if (data.plan !== "premium") return;
     for (const g of data.games) {
-      if (g.start > since) root.querySelector(`#game-${g.id} .rg-who .faint`)?.append(" · ", el("b", null, "new"));
+      if (g.start > prev.newest) root.querySelector(`#game-${g.id} .rg-who .faint`)?.append(" · ", el("b", null, "new"));
     }
   }
 
@@ -643,7 +652,7 @@
     status.textContent = "Loading your games… your report appears here.";
     try {
       const [d, r, g] = await Promise.all([
-        fetch("/data/draft.json"), fetch("/data/report.json"), fetch(seen?.since ? `/api/games?since=${seen.since}` : "/api/games", { credentials: "same-origin", signal: AbortSignal.timeout(60000) }),
+        fetch("/data/draft.json"), fetch("/data/report.json"), fetch(seen?.prev ? `/api/games?since=${seen.prev.newest}` : "/api/games", { credentials: "same-origin", signal: AbortSignal.timeout(60000) }),
       ]);
       const data = await g.json();
       if (!g.ok) {
@@ -661,10 +670,11 @@
       if (!d.ok || !r.ok) throw new Error("data");
       const D = await d.json();
       draw(D, await r.json(), root, data);
-      if (seen) showSince(root, D, data, seen.since, now);
+      if (seen) showSince(root, D, data, seen.prev, now);
       // Only a fresh report with games counts as seen, so a saved or empty one doesn't use up the new games.
-      if (seen && !data.stale && data.games.length) {
-        try { localStorage.setItem(seenKey, JSON.stringify(seen)); } catch { /* full or blocked */ }
+      const keep = seen && !data.stale && seenAfter(seen, data);
+      if (keep) {
+        try { localStorage.setItem(seenKey, JSON.stringify(keep)); } catch { /* full or blocked */ }
       }
       locked.hidden = data.plan === "premium";
       canRetry = false;
