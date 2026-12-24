@@ -150,6 +150,16 @@ def assert_recovers(box: Sandbox, already_done: set) -> None:
     assert not half
 
 
+@pytest.mark.parametrize("mode", [["--full"], ["--slice", "5"]], ids=["full", "slice"])
+def test_scope_outlives_an_oom_killed_step(tmp_path, mode):
+    box = Sandbox(tmp_path)
+    executable(tmp_path / "bin/systemd-run", '#!/bin/bash\necho "$@"\n')
+    done = subprocess.run(["bash", str(box.repo / "scripts/full_run.sh"), *mode], env=box.env,
+                          capture_output=True, text=True, timeout=20)
+    assert done.returncode == 0, done.stderr
+    assert "-p OOMPolicy=continue bash " in done.stdout
+
+
 @pytest.mark.parametrize("readings, reason", [
     ({"disk": 10}, "STOP: need 34 GB"),
     ({"ram": 4}, "STOP: need 5 GB available RAM, have 4 GB"),
