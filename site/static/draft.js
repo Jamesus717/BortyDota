@@ -681,6 +681,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
 
       const rows = applyState(scored.filter(r => !game.bought.includes(r.key)), ing, game.state, pos);
       const { core, best, rare } = groupRows(rows);
+      const held = guide.contains(document.activeElement) ? document.activeElement : null;   // moving the box drops focus
       list.replaceChildren();
       let n = 1;
       const add = (head, group) => {
@@ -725,6 +726,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
         update();
         focusItem();
       }));
+      held?.focus({ preventScroll: true });
     }
 
     function focusItem(key) {
