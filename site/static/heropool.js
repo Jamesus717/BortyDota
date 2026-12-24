@@ -265,11 +265,11 @@
   }
 
   let run = 0;
-  window.dotawpaPool = async ({ results, D, R, data, root, compareGame }) => {
+  window.dotawpaPool = async ({ results, D, R, data, root, compareGame, kept: reply }) => {
     const box = panel(root), mine = ++run;
     if (data.plan !== "premium") { free(D, box, data.target); return; }
     show(D, R, box, results, `From your latest ${plural(results.length, "analysed game", "analysed games")}.`);
-    const kept = await keptGames(() => fetch("/api/history", { credentials: "same-origin" }), results.length);
+    const kept = await keptGames(async () => (await reply).clone(), results.length);   // report.js asked
     if (!kept || mine !== run) return;   // the latest games above stay
     show(D, R, box, kept.map(g => compareGame(D, R, g)),
       `From ${plural(kept.length, "analysed game", "analysed games")} we've kept for you this patch (up to 200). The rest of this page covers only your latest ${results.length}.`);

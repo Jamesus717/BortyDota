@@ -226,7 +226,55 @@
     card.scrollIntoView();
   }
 
-  if (typeof module !== "undefined") module.exports = { openGame, counterLink, playingLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText };
+  const gamesWord = n => `${n} ${n === 1 ? "game" : "games"}`;
+
+  /* The "Your week" sentences from a weekSummary, or null: nothing to show. Counts only, never a verdict. */
+  function weekLines(s, itemName) {
+    const { last, before } = s;
+    if (!last.games && (before ? !before.games : s.why !== "games")) return null;
+    const first = s.lastCut === "games" ? `From your latest ${gamesWord(last.games)}, all in the last 7 days: ${last.won} won.`
+      : !last.games ? "No games in the last 7 days."
+      : `${s.lastCut ? "Since the patch" : "Last 7 days"}: ${gamesWord(last.games)}, ${last.won} won.`;
+    const second = before ? (before.games ? `7 days before: ${gamesWord(before.games)}, ${before.won} won.` : "7 days before: no games.")
+      : s.lastCut === "games" ? "The week before isn't shown."
+      : s.why === "games" ? "From your latest 20 games, so the week before isn't shown."
+      : "The week before goes back past this patch, so it isn't shown.";
+    const { last: now, before: then } = s.habit || {};
+    const habit = now && itemName ? `${itemName} late ${now.late} of ${now.of}${then ? ` (before: ${then.late} of ${then.of})` : ""}` : "";
+    return { text: `${first} ${second}`, habit };
+  }
+
+  /* One item's {late, of} over these games: late = LATE_MINUTES+ whole minutes after the usual one. */
+  function itemCounts(D, R, games) {
+    const out = new Map();
+    for (const g of games) {
+      const seen = new Set();
+      for (const b of coreBuys(D, R, g)) {
+        const usual = usualRow(R.pos_minutes, g.hero, g.position, b.key);
+        if (!usual || seen.has(b.key)) continue;
+        seen.add(b.key);
+        const id = `${g.hero} ${b.key}`, c = out.get(id) || { hero: g.hero, key: b.key, late: 0, of: 0 };
+        out.set(id, c);
+        c.of += 1;
+        if (Math.round(Math.max(0, b.t / 60)) - Math.round(usual[0]) >= LATE_MINUTES) c.late += 1;
+      }
+    }
+    return [...out.values()];
+  }
+
+  /* Founders: one item's count across heroes, for the card's habit line. */
+  const oneItem = (D, R, key) => games => itemCounts(D, R, games).filter(c => c.key === key)
+    .reduce((s, c) => ({ late: s.late + c.late, of: s.of + c.of }), { late: 0, of: 0 });
+
+  /* Founders: every whole week with games, and in it each hero's core items bought in 3+ games. */
+  function weekRows(D, R, games, week) {
+    return weekList(games, week.at, week.full, week.patch).map((w, i) => ({
+      i, from: w.from, to: w.to, cut: w.cut, games: w.games.length, won: w.games.filter(g => g.won).length,
+      items: itemCounts(D, R, w.games).filter(c => c.of >= 3).sort((a, b) => a.hero - b.hero || b.of - a.of),
+    })).filter(w => !w.cut && w.games);
+  }
+
+  if (typeof module !== "undefined") module.exports = { weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText };
   if (typeof window === "undefined") return;
   window.dotawpaDate = date;   // reportcard.js, loaded after this file
   window.addEventListener("hashchange", () => openGame(document, location.hash));
@@ -430,6 +478,37 @@
       return box;
     }
 
+    /* "Your week". Free: counted on the server (data.week). Founders: counted here, first from the latest games,
+       then from the kept ones when /api/history answers. */
+    function weekBox(games) {
+      const week = data.week, key = data.habit && D.items[data.habit.key] ? data.habit.key : null;
+      const founder = data.plan === "premium";
+      const s = founder ? weekSummary(games, week.at, week.full, week.patch, key && oneItem(D, R, key)) : week;
+      const lines = weekLines(s, key && item(key).name);
+      if (!lines) return null;
+      const allNew = data.since?.games && data.since.games === s.last.games;   // then the since line is not shown
+      const box = el("div", "rg-list rg-week", el("h3", null, "Your week"),
+        el("p", null, lines.text + (allNew ? " All new since your last visit." : "")));
+      if (allNew) box.setAttribute("data-all-new", "");
+      // The repeat habit box below already says it when the counts are the same.
+      if (lines.habit && !(s.habit.last.late === data.habit.late && s.habit.last.of === data.habit.of)) {
+        box.append(el("p", null, lines.habit));
+      }
+      const rows = founder ? weekRows(D, R, games, week) : [];
+      if (rows.length) {
+        const day = t => new Date(t * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+        box.append(el("details", "rg-more", el("summary", null, "Week by week, every core item"),
+          el("p", "faint", "Items bought in 3 or more games on one hero. Older weeks come from games saved on your visits, so some may be missing."),
+          ...rows.flatMap(w => [
+            el("h4", null, w.i === 0 ? "Last 7 days" : w.i === 1 ? "7 days before" : `${day(w.from)} to ${day(w.to)}`),
+            el("p", "faint", `${gamesWord(w.games)}, ${w.won} won`),
+            w.items.length ? el("ul", null, ...w.items.map(c => el("li", null, itemImg(c.key),
+              el("span", null, `${hero(c.hero).name}: ${item(c.key).name} late ${c.late} of ${c.of}`)))) : null,
+          ].filter(Boolean))));
+      }
+      return box;
+    }
+
     /* Free only: the games that aren't in the preview ("locked" from /api/games: hero, result, date and K/D/A,
        nothing else). The founder button is the locked box's, right under this list. */
     function otherGames(others) {
@@ -535,6 +614,19 @@
       a.href = play.href;
       games.before(el("p", "more rg-play", a));
     }
+    // One /api/history request, shared with the hero pool coach. 403, 500 or a hang: the latest games stay.
+    const kept = data.plan === "premium" ? fetch("/api/history", { credentials: "same-origin", signal: AbortSignal.timeout(20000) }) : null;
+    kept?.catch(() => {});
+    root.querySelector(".rg-week")?.remove();
+    const week = data.week && weekBox(data.games);
+    if (week) {
+      games.before(week);
+      kept?.then(r => (r.ok ? r.clone().json() : null)).then(h => {
+        if (!(h?.games?.length > data.games.length)) return;
+        const next = weekBox(h.games);
+        if (next) week.replaceWith(next);
+      }).catch(() => {});
+    }
     root.querySelector(".rg-habit")?.remove();
     if (data.habit && D.items[data.habit.key]) games.before(habitBox(data.habit));
     if (premium && results.length) { sum.append(summary()); sum.hidden = false; }
@@ -547,7 +639,7 @@
     }
     // Match report card (reportcard.js). An add-on: if it ever throws, the report above still counts as loaded.
     try { window.dotawpaCard?.(results, D, R, data); } catch (e) { console.error("[report card]", e); }
-    window.dotawpaPool?.({ results, D, R, data, root, compareGame });   // hero pool coach (heropool.js)
+    window.dotawpaPool?.({ results, D, R, data, root, compareGame, kept });   // hero pool coach (heropool.js)
     // Only the newest game is open; older ones fold under their result and grade note, so 20 games stay scannable.
     [...games.children].slice(1).forEach((card, i) => {
       const head = card.querySelector(".rg-head"), note = card.querySelector(".rc-sub");
@@ -559,7 +651,7 @@
     });
     // Phones: the latest game comes first. Moved in the DOM, not by CSS, so keyboard and screen reader order match.
     if (games.firstElementChild && window.matchMedia("(max-width: 600px)").matches) {
-      games.firstElementChild.after(...root.querySelectorAll(".rg-habit, [data-rc-season]"));
+      games.firstElementChild.after(...root.querySelectorAll(".rg-week, .rg-habit, [data-rc-season]"));
     }
   }
 
@@ -642,9 +734,11 @@
   function showSince(root, D, data, prev, now) {
     const text = !data.stale && prev && sinceText(data.since, data.total, D.items[data.habit?.key]?.[0], prev.at, now);
     if (!text) return;
-    const line = el("p", null, text);
-    line.setAttribute("data-report-since", "");
-    root.querySelector("[data-report-status]").before(line);
+    if (!root.querySelector(".rg-week[data-all-new]")) {
+      const line = el("p", null, text);
+      line.setAttribute("data-report-since", "");
+      root.querySelector("[data-report-status]").before(line);
+    }
     if (data.plan !== "premium") return;
     for (const g of data.games) {
       if (g.start > prev.newest) root.querySelector(`#game-${g.id} .rg-who .faint`)?.append(" · ", el("b", null, "new"));

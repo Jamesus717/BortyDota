@@ -30,3 +30,26 @@ globalThis.timingTargets = (posMinutes, hero, position, games, lateAt) => {
     return { key, usual, you, games: list.length, late: you - Math.round(usual) >= lateAt, ...trend };
   }).sort((a, b) => a.usual - b.usual);
 };
+
+/* "Your week" on /me/ (report.js, functions/api/games.ts): 7-day weeks back from `at` (unix seconds), by a game's
+   start. A game exactly 7 days old is in the older week only. full: the list is cut to the newest N games, so weeks
+   older than its oldest game are unknown; games from before `patch` are never fetched. cut says which, if either. */
+globalThis.weekList = (games, at, full, patch) => {
+  const WEEK = 7 * 86400, oldest = Math.min(...games.map(g => g.start)), out = [];
+  for (let i = 0; i < 2 || at - i * WEEK > oldest; i++) {
+    const from = at - (i + 1) * WEEK;
+    out.push({ from, to: from + WEEK, games: games.filter(g => g.start > from && (!i || g.start <= from + WEEK)),
+               cut: full && oldest > from ? "games" : from < patch ? "patch" : null });
+  }
+  return out;
+};
+
+/* The last two weeks as numbers only. A cut week before is null. count: one item's {late, of} in a list of games,
+   kept only when it was bought in 3+ of them. */
+globalThis.weekSummary = (games, at, full, patch, count) => {
+  const [last, before] = weekList(games, at, full, patch);
+  const side = w => ({ games: w.games.length, won: w.games.filter(g => g.won).length });
+  const item = w => { const c = count?.(w.games); return c && c.of >= 3 ? c : undefined; };
+  return { last: side(last), lastCut: last.cut, before: before.cut ? null : side(before), why: before.cut,
+           habit: { last: item(last), before: before.cut ? undefined : item(before) } };
+};
