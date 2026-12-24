@@ -29,7 +29,6 @@ DOTAWPA_SHARE_IMAGES=0 skips them).
 from __future__ import annotations
 
 import functools
-import itertools
 import json
 import math
 import os
@@ -74,6 +73,20 @@ from sitekit.hero import (  # noqa: F401 - re-exported
     matchup_table, playing_link, pool_rows, role_nav, role_slug, split_top_bottom, state_switch, svg_curve, svg_line,
     unsure_tag, wilson_pct,
 )
+from sitekit.compare import (  # noqa: F401 - re-exported
+    ATTR_PAGES, COMPARE_ITEMS, COMPARE_PATH, COMPARE_TOP, COUNTER_TOP, EDGE_NOT_DW, EMBED_CSS, EMBED_H, EMBED_MAX_BYTES,
+    EMBED_W, ICOMPARE_BEST, ICOMPARE_PATH, ICOMPARE_TOP, TIERS_PATH, TIER_AVG, TIER_DEFS, TIER_PICKS_ALL, TIER_PICKS_SUB,
+    WR_NOT_DW, compare_cell, compare_items, compare_path, compare_side, compare_title, compare_verdict, dw_line, dw_range,
+    embed_code, embed_html, embed_path, h2h_tag, icompare_answer, icompare_best, icompare_cell, icompare_index_answer,
+    icompare_pairs, icompare_path, icompare_side, icompare_table, icompare_top, icompare_verdict, quick_answer,
+    tier_card_facts, tier_path, tier_pick_line, tier_picks, wide_fold,
+)
+from sitekit.members import (  # noqa: F401 - re-exported
+    CSS_COMMENT, FOUNDERS_PATH, GUIDES, ITEM_CDN, ITEM_ROLES, ITEM_TIERS, ITEM_TIER_A, ITEM_TIER_S, LOCAL_ICONS, ME_PATH,
+    PATCH_WINDOW, PAY_SCRIPT, STATIC_ASSETS, STEAM_SVG, TIER_MAKER_PATH, _founders_foot, _manage_link, cancel_how,
+    founder_box, founder_cta, founder_label, founders_cfg, item_tier, membership_block, minify_css, pay_panel,
+    payments_privacy, premium, price_line, publishable_key,
+)
 
 HB = hb.load()  # 7.42a stats (real export, else mock) for the new hero pages; None keeps the old hero page
 # DOTAWPA_SITE_OUT / _STATS / _DRAFT / _MATCHUPS point the build at another workspace (dry runs).
@@ -96,20 +109,6 @@ SHARE_IMAGES = os.environ.get("DOTAWPA_SHARE_IMAGES", "1") != "0"  # 0 skips the
 # Cloudflare Web Analytics: cookieless, no personal data. Only emitted once a token is set in site_config.json.
 ANALYTICS = (f'<script defer src="https://static.cloudflareinsights.com/beacon.min.js" '
              f'data-cf-beacon="{e(json.dumps({"token": CF_TOKEN}))}"></script>\n') if CF_TOKEN else ""
-
-
-def premium() -> str:
-    p = cfg["premium"]
-    if not p["enabled"]:
-        return ""
-    if founders_cfg()["enabled"]:
-        head, cta = f"{FOUNDER_BADGE} Get more", f'<a class="btn" href="{FOUNDERS_PATH}">{e(founder_label())}</a>'
-    else:
-        head, cta = "Premium is coming", '<a class="btn" href="/premium/">See what\'s in it</a>'
-    return f"""<section><div class="wrap"><div class="premium">
-<div><h2>{head}</h2><p>{e(p['pitch'])} {e(price_line())}. <a href="/premium/">Free vs Founder</a></p></div>
-{cta}
-</div></div></section>"""
 
 
 def name_attrs(name: str) -> str:
@@ -2317,16 +2316,6 @@ adjusted for each enemy.</p></div>
          body, active="draft")
 
 
-TIERS_PATH = "/tiers/"
-ATTR_PAGES = [("strength", "Strength"), ("agility", "Agility"), ("intelligence", "Intelligence"), ("universal", "Universal")]
-TIER_DEFS = [
-    ("above", "Clearly above average", "helps", "The whole 95% range is above 50%."),
-    ("avg", "About average", "unsure", "The range includes 50%, so we can't say they win more or less than a coin flip."),
-    ("below", "Clearly below average", "hurts", "The whole 95% range is below 50%."),
-]
-TIER_AVG = 50.0  # every game has one winning team, so the average hero win rate is 50% by construction
-
-
 def tier_rows() -> list[dict]:
     """One row per hero: games, win rate, 95% range and tier. Tier is from the range against 50%, never the rank:
     'above' only if the whole range is above, 'below' only if all below, 'thin' under MIN games or no data."""
@@ -2359,45 +2348,9 @@ def tier_table(rows: list[dict], start: int, v: str) -> str:
             + "".join(body) + "</tbody></table></div>")
 
 
-WR_NOT_DW = f"These are {gl('win-rate', 'win rates')}, not ΔW."
-EDGE_NOT_DW = f"Edges come from {gl('win-rate', 'win rate')}, not ΔW."
-TIER_PICKS_ALL = 2   # strongest heroes per role in the answer box on the "All" tier page
-TIER_PICKS_SUB = 3   # strongest heroes on a role or attribute page
-
-
-def quick_answer(title: str, items: list[str], note: str = "", empty: str = "") -> str:
-    """The plain-words answer box at the top of the tier, compare and counter pages.
-    items are ready-made HTML lines; empty is shown when there are none."""
-    body = (f'<ol class="qa-list">{"".join(f"<li>{x}</li>" for x in items)}</ol>' if items
-            else f'<p class="qa-empty">{empty}</p>' if empty else "")
-    tail = f'<p class="qa-note">{note}</p>' if note else ""
-    return f'<div class="qa" role="region" aria-labelledby="qa-h"><h2 class="qa-h" id="qa-h">{title}</h2>{body}{tail}</div>'
-
-
-def dw_line(lead: str = "") -> str:
-    """One line on ΔW plus the link to /how-dw-works/. lead: a sentence saying what the page's numbers are, when they are not ΔW."""
-    what = f"{lead} " if lead else ""
-    return (f"{what}{gl('delta-w', 'ΔW')} is the buyer team&#8217;s modelled win chance change in the 5 minutes after a buy "
-            f"(ΔW +2.0% means 2 points more). It&#8217;s a signal, not proof. <a href=\"{METHOD_PATH}\">How ΔW works</a>")
-
-
-def tier_picks(rows: list[dict], k: int) -> list[dict]:
-    """The k heroes with the highest win rate among those clearly above average. Never filled from
-    'about average' or thin heroes: a pick is only named when its whole range is above 50%."""
-    return sorted((r for r in rows if r["tier"] == "above"), key=lambda r: (-r["wr"], r["hero"]["name"]))[:k]
-
-
 def tier_role_picks(rows: list[dict], roles: list[str], k: int = TIER_PICKS_ALL) -> list[tuple[str, list[dict]]]:
     """(role, picks) for each role, in the given role order. A role with no clearly-above hero gets []."""
     return [(role, tier_picks([r for r in rows if role in hero_roles(r["hero"]["id"])], k)) for role in roles]
-
-
-def tier_pick_line(r: dict, roles: str = "") -> str:
-    h = r["hero"]
-    tail = f'<span class="qa-roles">{roles}</span>' if roles else ""
-    return (f'<a class="name" href="/heroes/{h["slug"]}/">{e(h["name"])}</a> <b class="num">{r["wr"]:.1f}%</b>'
-            f' <span class="range">range {r["lo"]:.1f}% to {r["hi"]:.1f}%</span> <span class="qa-n num">{r["n"]:,} games</span>'
-            f' <span class="v helps">Clearly above 50%</span>{tail}')
 
 
 def tier_role_lines(rows: list[dict], roles: list[str]) -> tuple[list[str], list[str]]:
@@ -2430,19 +2383,6 @@ def tier_answer(rows: list[dict], kind: str, label: str, roles: list[str]) -> st
     title = f"Strongest {e(label)} picks right now" if kind == "role" else f"Strongest {e(label)} heroes right now"
     return quick_answer(title, [tier_pick_line(r) for r in tier_picks(rows, TIER_PICKS_SUB)], note,
                         "No hero here is clearly above average yet: every range still includes 50%.")
-
-
-def tier_path(attr: str = "") -> str:
-    return f"{TIERS_PATH}{attr}/" if attr else TIERS_PATH
-
-
-def tier_card_facts(rows: list[dict]) -> dict:
-    ranked = sorted((r for r in rows if r["tier"] != "thin"), key=lambda r: -r["wr"])
-
-    def pick(r: dict) -> tuple[str, float]:
-        return r["hero"]["name"], r["wr"]
-    return {"counts": {t: sum(1 for r in rows if r["tier"] == t) for t in ("above", "avg", "below", "thin")},
-            "top": [pick(r) for r in ranked[:3]], "bottom": [pick(r) for r in ranked[-3:]][::-1], "min": MIN}
 
 
 def tiers_share_image(facts: dict) -> str:
@@ -2510,12 +2450,8 @@ A hero only moves out of "about average" when the whole range is above or below 
              f"Dota 2 {label.lower() + ' ' if kind else ''}heroes ranked by win rate with 95% ranges and games played. Tiers only where the ranges separate. Patch {S['scope']['patch']}, {S['scope']['rank']}.",
              body, active="tiers", image=image,
              image_alt=f"Hero tier list: {c['above']} clearly above average, {c['avg']} about average, {c['below']} clearly below, patch {S['scope']['patch']}")
-
-
-COMPARE_PATH = "/compare/"
 COMPARE_LINKS: dict[str, list[tuple[str, str]]] = {}  # hero id -> (other hero, pair page); filled by build_compare
 COMPARE_PAIRS = 40   # pre-built pair pages: the pairs with the most head-to-head games
-COMPARE_ITEMS = 3
 
 
 def compare_facts(h: dict) -> dict | None:
@@ -2559,23 +2495,6 @@ def compare_pairs(heroes: list[dict]) -> list[tuple[dict, dict, int]]:
     return out
 
 
-def compare_path(a: dict, b: dict) -> str:
-    return f"{COMPARE_PATH}{a['slug']}-vs-{b['slug']}/"
-
-
-def compare_cell(f: dict) -> str:
-    if f["wr"] is None:
-        return f'<span class="faint">Not enough games yet ({f["n"]:,}; we need {MIN}+)</span>'
-    return f'<span class="dw">{f["wr"]:.1f}%</span><br><span class="range">{f["lo"]:.1f}% to {f["hi"]:.1f}%</span>'
-
-
-def compare_items(f: dict) -> str:
-    if not f["items"]:
-        return '<span class="faint">No core item data</span>'
-    return '<ul class="plain-list">' + "".join(
-        f'<li>{e(i["name"])} <span class="faint">({i["n"]:,} buys, ΔW {hb.dwp(i["dw"])})</span></li>' for i in f["items"]) + "</ul>"
-
-
 def compare_head(a: dict, b: dict) -> str:
     h = compare_h2h(a, b)
     if not h:
@@ -2595,36 +2514,6 @@ def compare_table(fa: dict, fb: dict) -> str:
 <tr><th scope="row">Head to head</th><td colspan="2">{compare_head(a, b)}</td></tr></tbody></table></div>"""
 
 
-def compare_verdict(fa: dict, fb: dict) -> str:
-    a, b = fa["hero"]["name"], fb["hero"]["name"]
-    if fa["wr"] is None or fb["wr"] is None:
-        return "At least one hero has too few games for a win rate, so there is no verdict."
-    if fa["lo"] > fb["hi"]:
-        return f"{e(a)}&#8217;s whole range is above {e(b)}&#8217;s: a real difference in overall win rate."
-    if fb["lo"] > fa["hi"]:
-        return f"{e(b)}&#8217;s whole range is above {e(a)}&#8217;s: a real difference in overall win rate."
-    return "The two ranges overlap, so we can&#8217;t say either hero wins more overall."
-
-
-COMPARE_TOP = 3  # popular pairs in the answer box on /compare/
-
-
-def compare_side(f: dict) -> str:
-    h = f["hero"]
-    head = f'<span class="qa-lab">{e(h["name"])}</span>'
-    if f["wr"] is None:
-        return f'{head}<span class="qa-none">Too few games for a win rate ({f["n"]:,}; we need {MIN}+)</span>'
-    return (f'{head}<b class="num">{f["wr"]:.1f}%</b> <span class="range">range {f["lo"]:.1f}% to {f["hi"]:.1f}%</span>'
-            f' <span class="qa-n num">{f["n"]:,} games</span>')
-
-
-def h2h_tag(a: dict, b: dict, h: dict) -> str:
-    """How sure a head to head is: clearly ahead only when the whole range is clear of 50%."""
-    v = "helps" if h["lo"] > TIER_AVG else "hurts" if h["hi"] < TIER_AVG else "unsure"
-    tag = {"helps": f"{e(a['name'])} clearly ahead", "hurts": f"{e(b['name'])} clearly ahead", "unsure": "Not sure yet"}[v]
-    return f'<span class="v {v}">{tag}</span>'
-
-
 def compare_answer(fa: dict, fb: dict) -> str:
     """Answer box for a pair page: head to head, both win rates with range and games, verdict, then counter build."""
     a, b = fa["hero"], fb["hero"]
@@ -2634,11 +2523,6 @@ def compare_answer(fa: dict, fb: dict) -> str:
                         [versus, compare_side(fa), compare_side(fb)],
                         f'<strong>{compare_verdict(fa, fb)}</strong></p><p class="qa-go">'
                         f'<a class="btn primary" href="/draft/?hero={a["slug"]}&amp;vs={b["slug"]}">Counter build against {e(b["name"])}</a>')
-
-
-def wide_fold(title: str, inner: str) -> str:
-    """A long link list of a compare index: closed on phones, open on wide screens; the links are always in the HTML."""
-    return f'<details class="cfold" data-wide-open><summary><h2>{title}</h2></summary>{inner}</details>{OPEN_WIDE}'
 
 
 def compare_index_answer(pairs: list[tuple[dict, dict, int]]) -> str:
@@ -2657,11 +2541,6 @@ def compare_index_answer(pairs: list[tuple[dict, dict, int]]) -> str:
     return quick_answer("Most-played matchups right now", lines,
                         f"Clearly ahead only when the whole 95% range is clear of 50%. {dw_line(WR_NOT_DW)}",
                         f"No pair has {MIN}+ games head to head yet.")
-
-
-def compare_title(a: str, b: str, patch: str) -> str:
-    """A matchup page's <title>: both names whole, then as much of the rest as fits."""
-    return fit_title(f"{a} vs {b} Dota 2", ": win rate and items", f", patch {patch}", f" | {NAME}")
 
 
 def build_compare(heroes: list[dict]) -> list[str]:
@@ -2745,9 +2624,6 @@ def counter_scores(enemy_ids: list[str], matchups: dict | None = None, minimum: 
     return sorted(out, key=lambda r: (-r["edge"], r["id"]))
 
 
-COUNTER_TOP = 3  # one-on-one counters in the answer box
-
-
 def top_counters(matchups: dict | None = None, minimum: int | None = None, k: int = COUNTER_TOP) -> list[dict]:
     """The k clearest one-on-one counters: (hero, enemy) pairs whose whole edge range is above 0, by the
     counter_scores rule with one enemy. Ranked by the low end of the range, so a big edge on few games
@@ -2809,10 +2685,6 @@ Otherwise it says {gl("not-sure-yet", "Not sure yet")}.</p>
     return [COUNTER_PATH]
 
 
-ICOMPARE_PATH = "/compare-items/"
-ICOMPARE_TOP = 10   # pre-built pair pages: every pair among the 10 most-bought items
-
-
 def icompare_facts(heroes: list[dict]) -> dict[str, dict]:
     """Per item: first core item stats (5-minute window when build data exists, else the old first-item rule),
     its verdict, and the best hero. The best hero follows the site rules: a hero under min games is never named."""
@@ -2838,89 +2710,6 @@ def icompare_facts(heroes: list[dict]) -> dict[str, dict]:
         out[key] = {"key": key, "name": S["items"][key]["name"], "row": row, "v": verdict(row),
                     "best": {"name": best[0]["name"], "slug": best[0]["slug"], "dw": round(best[1]["dw"], 1)} if best else None}
     return out
-
-
-def icompare_path(a: dict, b: dict) -> str:
-    return f"{ICOMPARE_PATH}{a['key'].replace('_', '-')}-vs-{b['key'].replace('_', '-')}/"
-
-
-def icompare_pairs(facts: dict[str, dict], top: int = ICOMPARE_TOP) -> list[tuple[dict, dict]]:
-    """Every pair among the most-bought items with enough games. Ordered by key so the URL is stable."""
-    keys = sorted((k for k, f in facts.items() if f["v"] != "thin"), key=lambda k: (-facts[k]["row"]["n"], k))[:top]
-    return [(facts[x], facts[y]) for x, y in itertools.combinations(sorted(keys), 2)]
-
-
-def dw_range(lo: float, hi: float) -> str:
-    """A ΔW range; ends that would print the same at one decimal (very large samples) get two, so it never looks zero-width."""
-    a, b = edge(lo), edge(hi)
-    return f"{signed(lo, 2)}% to {signed(hi, 2)}%" if a == b else f"{a}% to {b}%"
-
-
-def icompare_cell(f: dict) -> str:
-    r = f["row"]
-    if f["v"] == "thin":
-        return f'<span class="faint">Not enough games yet ({r["n"]:,}; we need {MIN}+)</span>'
-    return f'<span class="dw">{hb.dwp(r["dw"])}</span><br><span class="range">{dw_range(r["lo"], r["hi"])}</span>'
-
-
-def icompare_best(f: dict) -> str:
-    b = f["best"]
-    if not b:
-        return '<span class="faint">No clear one yet</span>'
-    return f'<a class="name" href="/heroes/{b["slug"]}/">{e(b["name"])}</a> <span class="faint">(ΔW {hb.dwp(b["dw"])})</span>'
-
-
-def icompare_table(fa: dict, fb: dict) -> str:
-    def head(f: dict) -> str:
-        return f'<a class="name" href="{item_url(f["key"])}">{e(f["name"])}</a>'
-    ra, rb = fa["row"], fb["row"]
-    return f"""<div class="table-wrap pair"><table><thead><tr><th scope="col">Measure</th><th scope="col">{head(fa)}</th><th scope="col">{head(fb)}</th></tr></thead><tbody>
-<tr><th scope="row">Win chance added (ΔW, 95% range)</th><td data-l="{e(fa['name'])}">{icompare_cell(fa)}</td><td data-l="{e(fb['name'])}">{icompare_cell(fb)}</td></tr>
-<tr><th scope="row">Verdict</th><td data-l="{e(fa['name'])}">{vtag(fa['v'])}</td><td data-l="{e(fb['name'])}">{vtag(fb['v'])}</td></tr>
-<tr><th scope="row">Win rate</th><td data-l="{e(fa['name'])}">{ra['wr']:.1f}%</td><td data-l="{e(fb['name'])}">{rb['wr']:.1f}%</td></tr>
-<tr><th scope="row">Buys</th><td data-l="{e(fa['name'])}" class="num">{ra['n']:,}</td><td data-l="{e(fb['name'])}" class="num">{rb['n']:,}</td></tr>
-<tr><th scope="row">Best hero</th><td data-l="{e(fa['name'])}">{icompare_best(fa)}</td><td data-l="{e(fb['name'])}">{icompare_best(fb)}</td></tr></tbody></table></div>"""
-
-
-def icompare_verdict(fa: dict, fb: dict) -> str:
-    a, b = fa["name"], fb["name"]
-    if fa["v"] == "thin" or fb["v"] == "thin":
-        return "At least one item has too few buys for a ΔW range, so there is no verdict."
-    ra, rb = fa["row"], fb["row"]
-    if ra["lo"] > rb["hi"]:
-        return f"{e(a)}&#8217;s whole ΔW range is above {e(b)}&#8217;s: a real difference."
-    if rb["lo"] > ra["hi"]:
-        return f"{e(b)}&#8217;s whole ΔW range is above {e(a)}&#8217;s: a real difference."
-    return "The two ΔW ranges overlap, so we can&#8217;t say either item adds more win chance."
-
-
-ICOMPARE_BEST = 3  # items in the answer box on /compare-items/
-
-
-def icompare_top(facts: dict[str, dict], k: int = ICOMPARE_BEST) -> list[dict]:
-    """The k items with the highest ΔW among those that clearly help (whole range above 0, enough buys).
-    Ranked by ΔW, never by buys: most bought is not best."""
-    return sorted((f for f in facts.values() if f["v"] == "helps"), key=lambda f: (-f["row"]["dw"], f["key"]))[:k]
-
-
-def icompare_side(f: dict, link: bool = False) -> str:
-    r = f["row"]
-    name = f'<a class="name" href="{item_url(f["key"])}">{e(f["name"])}</a>' if link else f'<span class="qa-lab">{e(f["name"])}</span>'
-    if f["v"] == "thin":
-        return f'{name} <span class="qa-none">Too few buys for a ΔW range ({r["n"]:,}; we need {MIN}+)</span>'
-    return (f'{name} <b class="num">ΔW {hb.dwp(r["dw"])}</b> <span class="range">range {dw_range(r["lo"], r["hi"])}</span>'
-            f' <span class="qa-n num">{r["n"]:,} buys</span> {vtag(f["v"])}')
-
-
-def icompare_answer(fa: dict, fb: dict) -> str:
-    return quick_answer(f"Which adds more win chance: {e(fa['name'])} or {e(fb['name'])}?",
-                        [icompare_side(fa), icompare_side(fb)], f"<strong>{icompare_verdict(fa, fb)}</strong> {dw_line()}")
-
-
-def icompare_index_answer(facts: dict[str, dict]) -> str:
-    return quick_answer("Items that clearly add the most win chance", [icompare_side(f, True) for f in icompare_top(facts)],
-                        f"Ranked by ΔW, not by how often they are bought, across all heroes: the best item for your hero can differ. {dw_line()}",
-                        "No item clearly adds win chance yet.")
 
 
 def build_item_compare(heroes: list[dict]) -> list[str]:
@@ -2968,17 +2757,6 @@ def build_item_compare(heroes: list[dict]) -> list[str]:
     return [ICOMPARE_PATH] + [icompare_path(a, b) for a, b in pairs]
 
 
-EMBED_W, EMBED_H = 320, 180
-EMBED_MAX_BYTES = 15 * 1024
-EMBED_CSS = ("*{box-sizing:border-box}html,body{margin:0;height:100%}"
-             "body{background:#0C1024;color:#E8ECF8;font:14px/1.35 system-ui,-apple-system,'Segoe UI',Arial,sans-serif;padding:10px 12px;"
-             "display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}"
-             "h1{font-size:18px;line-height:1.2;margin:0}.wr{font-size:26px;font-weight:700;color:#E8B54A;line-height:1.2;margin:2px 0 0}"
-             ".wr small{font-size:14px;font-weight:400;color:#B4BBD6;margin-left:6px}p{margin:0;color:#B4BBD6}"
-             "a{display:inline-flex;align-items:center;min-height:44px;color:#E8B54A;font-weight:600;text-decoration:underline}"
-             "a:focus-visible{outline:2px solid #E8B54A;outline-offset:2px}")
-
-
 def embed_facts(h: dict) -> dict | None:
     """Only numbers already on the hero page: win rate, Wilson range, games, top first core item, patch. None without a matchup row."""
     f = compare_facts(h)
@@ -2986,31 +2764,6 @@ def embed_facts(h: dict) -> dict | None:
         return None
     return {"name": h["name"], "slug": h["slug"], "wr": f["wr"], "lo": f["lo"], "hi": f["hi"], "n": f["n"],
             "item": f["items"][0]["name"] if f["items"] else None, "patch": S["scope"]["patch"]}
-
-
-def embed_path(slug: str) -> str:
-    return f"/embed/hero/{slug}/"
-
-
-def embed_html(f: dict) -> str:
-    """A tiny standalone page for an iframe: no site CSS, JS or fonts, noindex, link back to the hero page."""
-    if f["wr"] is None:
-        rate = '<div class="wr">Too few games</div>'
-    else:
-        rate = f'<div class="wr">{f["wr"]:.1f}%<small>win rate, range {f["lo"]:.1f}% to {f["hi"]:.1f}%</small></div>'
-    item = f'<p>Top core item: {e(f["item"])}</p>' if f["item"] else ""
-    url = f"{BASE}/heroes/{f['slug']}/"
-    return (f'<!doctype html><html lang="en"><head><meta charset="utf-8">'
-            f'<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">'
-            f'<title>{e(f["name"])} win rate card | {e(NAME)}</title><style>{EMBED_CSS}</style></head><body>'
-            f'<main><h1>{e(f["name"])}</h1>{rate}<p>{f["n"]:,} games, patch {e(f["patch"])}</p>{item}</main>'
-            f'<a href="{url}" target="_blank" rel="noopener">via {e(NAME)} · Powered by STRATZ</a></body></html>')
-
-
-def embed_code(f: dict) -> str:
-    """The iframe snippet, as plain text (escape it before putting it in a page)."""
-    return (f'<iframe src="{BASE}{embed_path(f["slug"])}" width="{EMBED_W}" height="{EMBED_H}" style="border:0" '
-            f'loading="lazy" title="{f["name"]} win rate, via {NAME}"></iframe>')
 
 
 def embed_block(h: dict) -> str:
@@ -3037,12 +2790,6 @@ def build_embeds(heroes: list[dict]) -> int:
         target.write_text(doc, encoding="utf-8")
         count += 1
     return count
-
-
-def cancel_how() -> str:
-    """What the /me/ button really does: functions/api/subscription.ts sets cancel_at_period_end."""
-    return (f'To cancel, press Cancel membership on <a href="{ME_PATH}">your profile</a>: no more payments are taken, '
-            "and you keep founder features until the end of the month you've paid for.")
 
 
 def build_premium() -> None:
@@ -3083,63 +2830,6 @@ def build_premium() -> None:
     page("/premium/", f"{'Free vs Founder' if on else 'Premium'}: what you get | {NAME}",
          f"What's free on {NAME} and what founders get: unlimited counter builds and your full games report. {price_line()}.", body, active="premium",
          body_class="pg-wide")
-
-
-FOUNDERS_PATH = "/founders/"
-
-
-def founders_cfg() -> dict:
-    f = cfg.get("founders") or {}
-    return {"enabled": bool(f.get("enabled")), "price": f.get("price", "£2/mo"), "limit": int(f.get("limit", 50)),
-            "url": (f.get("payment_url") or "").strip(), "manage": (f.get("manage_url") or "").strip(),
-            "pk": publishable_key(f)}
-
-
-def publishable_key(f: dict) -> str:
-    """Stripe's publishable key (pk_...) for the on-site payment form; empty = the payment link only.
-    DOTAWPA_STRIPE_PK overrides it (test mode locally). Anything else is refused: it would be printed on the page."""
-    key = (os.environ.get("DOTAWPA_STRIPE_PK") or f.get("publishable_key") or "").strip()
-    if key and not key.startswith("pk_"):
-        raise ValueError("founders.publishable_key must be a Stripe publishable key (pk_...), never a secret key")
-    return key
-
-
-PAY_SCRIPT = '<script src="/assets/founders.js" defer></script>'
-
-
-def pay_panel() -> str:
-    """The checkout panel static/founders.js opens from a founder button. Nothing without a publishable key."""
-    f = founders_cfg()
-    if not (f["enabled"] and f["url"] and f["pk"]):
-        return ""
-    return f"""<div class="pay" data-pay data-pk="{e(f['pk'])}" hidden>
-<div class="pay-shade" data-pay-shade></div>
-<div class="pay-sheet" role="dialog" aria-modal="true" aria-labelledby="pay-title">
-<div class="pay-head"><div><h2 id="pay-title">{e(NAME)} Founder</h2><p>{e(f['price'])}, monthly. Cancel any time on your profile.</p></div>
-<button class="btn line" type="button" data-pay-close>Close</button></div>
-<p class="pay-status" role="status" data-pay-status></p>
-<div data-pay-form></div>
-<p><a class="btn line" data-pay-fallback href="{e(f['url'])}" rel="noopener" hidden>Pay on Stripe's page instead</a></p>
-<p><a class="btn primary" data-pay-done href="{ME_PATH}" hidden>See your profile</a></p>
-<p class="faint">Card details go straight to Stripe. We never see them.</p>
-</div>
-</div>"""
-
-
-def founder_label() -> str:
-    f = founders_cfg()
-    return f"Founder: {f['price']}, first {f['limit']}"
-
-
-def founder_cta(where: str) -> str:
-    """The pay button. With no payment_url yet it's a disabled 'opens soon' button, never a dead link.
-    data-founder-link lets site.js / me.js add the signed-in Steam ID (client_reference_id) so payments match accounts.
-    Until then href is the sign-in step, so a middle click or a page without JS never pays without an account."""
-    f = founders_cfg()
-    if f["url"]:
-        return (f'<a class="btn primary" href="{ME_PATH}?founder=signin" data-founder-url="{e(f["url"])}" rel="noopener" data-founder-link data-where="{where}">'
-                f'Become a founder: {e(f["price"])}</a>')
-    return '<button class="btn primary" type="button" disabled>Payment opens in a few days</button>'
 
 
 def build_founders() -> None:
@@ -3195,59 +2885,6 @@ def build_go_premium() -> None:
          body + panel, active="premium", extra_head=go_premium.CSS + (PAY_SCRIPT if panel else ""), body_class="pg-wide")
 
 
-def _founders_foot() -> str:
-    return f' · <a href="{FOUNDERS_PATH}">Founders</a>' if founders_cfg()["enabled"] else ""
-
-
-ME_PATH = "/me/"
-STEAM_SVG = ('<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-9.96 '
-             '9.04l5.35 2.21a2.8 2.8 0 0 1 1.6-.5l2.39-3.46v-.05a3.78 3.78 0 1 1 3.78 3.78h-.09l-3.4 2.43a2.83 2.83 0 0 1-5.62.48L2.3 '
-             '14.4A10 10 0 1 0 12 2Zm-4.23 15.18-1.23-.5a2.12 2.12 0 1 0 1.16-2.9l1.27.52a1.56 1.56 0 1 1-1.2 2.88Zm9.5-7.4a2.52 2.52 0 '
-             '1 0-2.52 2.52 2.52 2.52 0 0 0 2.52-2.52Zm-4.4 0a1.89 1.89 0 1 1 1.88 1.89 1.89 1.89 0 0 1-1.88-1.89Z"/></svg>')
-
-
-def founder_box() -> str:
-    if not founders_cfg()["enabled"]:
-        return ""
-    return (f'<div class="premium gap"><div><h2>{e(founder_label())}</h2><p>Your full games report, unlimited counter builds, no ads, and the price '
-            f'locked. {e(price_line())}. <a href="{FOUNDERS_PATH}">What founders get</a></p></div>{founder_cta("me")}</div>')
-
-
-def _manage_link() -> str:
-    """Founders' 'Manage or cancel' link on /me/ (Stripe customer portal). me.js unhides it for premium users."""
-    m = founders_cfg()["manage"]
-    return f' <a class="faint" data-me-manage href="{e(m)}" rel="noopener" hidden>Manage or cancel your plan</a>' if m else ""
-
-
-def membership_block() -> str:
-    """Founders' next payment date, cancel and undo on /me/. me.js fills it from /api/subscription and leaves it
-    hidden when there's nothing to show (no Stripe key yet: the portal link above still cancels)."""
-    if not founders_cfg()["enabled"]:
-        return ""
-    return """<div class="me-sub" data-me-sub hidden>
-<p data-me-sub-text role="status"></p>
-<button class="btn line" type="button" data-me-cancel hidden>Cancel membership</button>
-<button class="btn primary" type="button" data-me-resume hidden>Keep my membership</button>
-<div class="me-confirm" data-me-confirm role="group" aria-labelledby="me-confirm-title" hidden>
-<h3 id="me-confirm-title">Cancel your membership?</h3>
-<p data-me-confirm-text></p>
-<div><button class="btn primary" type="button" data-me-confirm-no>Keep it</button>
-<button class="btn line" type="button" data-me-confirm-yes>Yes, cancel</button></div>
-</div>
-</div>"""
-
-
-def price_line() -> str:
-    """The one price wording used everywhere: 'Founders £2/mo now (first 50), Premium later £3–5'."""
-    later = f"Premium later {cfg['premium']['price']}"
-    f = founders_cfg()
-    return f"Founders {f['price']} now (first {f['limit']}), {later}" if f["enabled"] else later
-
-
-PATCH_WINDOW = ROOT / "config" / "patch_window.json"
-ITEM_ROLES = ROOT / "config" / "item_roles.json"
-
-
 def build_report_data() -> bool:
     """/data/report.json for the "your games" report (site/report_data.py). Needs draft.json and the 7.42a constants."""
     if not (DRAFT.exists() and HB):
@@ -3262,9 +2899,6 @@ def build_report_data() -> bool:
     (OUT / "data").mkdir(parents=True, exist_ok=True)
     (OUT / "data" / "report.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
     return True
-
-
-GUIDES: dict[str, set[str]] = {}  # hero id -> positions with a /data/builds/ file (build_guides): the hero page button
 
 
 def build_guides() -> int:
@@ -3373,19 +3007,6 @@ def build_me() -> None:
                                  + (PAY_SCRIPT if pay_panel() else ""))
 
 
-def payments_privacy() -> str:
-    f = founders_cfg()
-    if not f["enabled"]:
-        return ""
-    onsite = (" The payment form on our pages is Stripe's: when you open it we load Stripe's script, and Stripe may set "
-              "cookies to take the payment and prevent fraud." if f["pk"] else "")
-    return f"""<h2>Founder payments</h2>
-<p>Payments are handled by Stripe and Link, who are the seller and send your receipts. Your card details go straight to them; we never
-see or store them. We pass Stripe your Steam ID so the payment is linked to your account, and keep the payment customer reference
-so your plan can be matched, shown and cancelled.{onsite}</p>
-"""
-
-
 def build_privacy() -> None:
     """/privacy/: plain UK GDPR basics. Keep it in step with functions/ (what sign-in stores) and the analytics setup."""
     mail = (cfg.get("contact_email") or "").strip()
@@ -3466,28 +3087,6 @@ def build_extras(paths: list[str]) -> None:
          '<section><div class="wrap"><div class="head"><h1 class="page-title">That page doesn\'t exist</h1>'
          '<p class="muted">Search for the hero or item you wanted, or try the <a href="/heroes/">hero list</a> or the <a href="/">home page</a>.</p></div>'
          f'{home_search("nf", "Search heroes and items")}</div></section>')
-TIER_MAKER_PATH = "/tier-list/make/"
-ITEM_TIER_S = 2.0   # S: clearly helps and adds 2+ points of win chance
-ITEM_TIER_A = 1.2   # A: clearly helps and adds 1.2+
-ITEM_TIERS = (
-    ("S", "Clearly helps, adds 2%+ win chance"),
-    ("A", f"Clearly helps, adds {ITEM_TIER_A:g}% to 2%"),
-    ("B", f"Clearly helps, under {ITEM_TIER_A:g}%"),
-    ("C", "Not sure yet: could help or hurt"),
-    ("D", "Clearly hurts"),
-)
-
-
-def item_tier(r: dict) -> str:
-    """S/A/B/C/D from the 7.42a 5-minute ΔW and its likely range; "?" under the sample floor."""
-    v = hb.verdict(dict(r, n=r.get("buys") or r.get("n") or 0))
-    if v == "thin" or r.get("dw5") is None:
-        return "?"
-    if v == "hurts":
-        return "D"
-    if v == "unsure":
-        return "C"
-    return "S" if r["dw5"] >= ITEM_TIER_S else "A" if r["dw5"] >= ITEM_TIER_A else "B"
 
 
 def item_tier_rows() -> dict[str, list[dict]]:
@@ -3609,18 +3208,6 @@ def build_tier_maker() -> list[str]:
     return [TIER_MAKER_PATH]
 
 
-# site/static files copied into /assets/. A script a page asks for must be listed, or it 404s.
-STATIC_ASSETS = ["site.css", "site.js", "draft.js", "usual.js", "report.js", "reportcard.js", "reportcard.css", "heropool.js", "heropool.css",
-                 "me.js", "founders.js", "tiermaker.js", "itemtip.js", "intro.js", "intro.css",
-                 "item-tips.json", "secretleague.png", "bortydota-wordmark.svg", "bortydota-wordmark-light.svg", "fix.css", "jarvis.css", "sort.js", "sort.css", "guide.js", "guide.css", "gopremium.css",
-                 "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"]
-
-
-# Steam serves a few item icons at 2 MB each. Small copies in site/static/dota_react/items/ replace them everywhere.
-ITEM_CDN = "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/items/"
-LOCAL_ICONS = "dota_react/items"
-
-
 def use_local_icons() -> None:
     """Point every built page and data file at our copy of each icon in site/static/dota_react/items/."""
     icons = sorted((SITE / "static" / LOCAL_ICONS).glob("*.png"))
@@ -3632,16 +3219,6 @@ def use_local_icons() -> None:
                 text = text.replace(ITEM_CDN + icon.name, f"/assets/{LOCAL_ICONS}/{icon.name}")
             if text != old:
                 f.write_text(text, encoding="utf-8")
-
-
-# A comment or a quoted string. Strings are matched so a "/*" inside one is left alone.
-CSS_COMMENT = re.compile(r"""("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|/\*.*?\*/""", re.S)
-
-
-def minify_css(css: str) -> str:
-    """Comments, indents and blank lines out; nothing inside a line is touched."""
-    css = CSS_COMMENT.sub(lambda m: m.group(1) or " ", css)
-    return "".join(f"{line.strip()}\n" for line in css.splitlines() if line.strip())
 
 
 def main() -> None:
