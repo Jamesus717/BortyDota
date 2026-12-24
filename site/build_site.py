@@ -1868,7 +1868,65 @@ def new_items_section() -> str:
     note = new_sample().get("note", "")
     return (f'<section class="newitems" aria-labelledby="new-h"><h2 id="new-h">{NEW_BADGE} New items</h2>'
             f'<details class="myth-fold" data-wide-open><summary>{len(rows)} new items, small sample</summary>'
-            f'<p class="faint">{e(note)}</p><ul class="newlist">{li}</ul></details>{OPEN_WIDE}</section>')
+            f'<p class="faint">{e(note)}</p><p><a href="{NEW_ITEMS_PATH}">All new items on one page</a></p><ul class="newlist">{li}</ul></details>{OPEN_WIDE}</section>')
+
+
+NEW_ITEMS_PATH = "/items/new/"
+
+
+def new_items_link(key: str) -> str:
+    """The way from a new item's page to the page with all of them."""
+    if key not in {r["key"] for r in new_items()}:
+        return ""
+    return f'<p><a href="{NEW_ITEMS_PATH}">All new 7.42 items on one page</a></p>'
+
+
+def new_item_block(r: dict, ip) -> str:
+    """One item on /items/new/, from the item's own file and the item page's rules. Few buys: no number, no heroes."""
+    key, name = r["key"], HB.item_name(r["key"])
+    f = HB.item_file(key)
+    buys, med = f.get("buys") or 0, f.get("median_min")
+    row = dict(f, n=buys)
+    v = hb.verdict(row)
+    facts = f'{buys:,} buys' + ("" if med is None else f", usually bought at {hb.minute(med)}")
+    if v == "thin" or f.get("dw5") is None:
+        answer = '<p><strong>Not sure yet.</strong> Too few buys to say what it does.</p>'
+    else:
+        heroes = ip.hero_list(HB, f, key) or "<p>No hero clearly stands out yet.</p>"
+        answer = (f'<p>Win chance added: {hb.dw_chip(row)} <span class="faint num">likely {hb.dw_range(f["lo"], f["hi"])}</span> '
+                  f'{vtag(v)}</p><h3>Heroes it clearly helps</h3>{heroes}')
+    return (f'<section id="{e(key)}"><div class="wrap"><div class="hp item-head">'
+            f'<img src="{e(HB.item(key).get("img", ""))}" alt="" width="88" height="64" loading="lazy">'
+            f'<div><h2><a href="{item_url(key)}">{e(name)}</a></h2><p class="faint num">{facts}</p></div></div>{answer}</div></section>')
+
+
+def build_new_items() -> list[str]:
+    """/items/new/: every new item of the patch on one page, most bought first (never ranked by result)."""
+    rows, ip = new_items(), hb_mod("itempage")
+    if not rows or not ip:
+        return []
+    patch, rank = HB.meta["patch"], HB.meta["rank_floor"]
+    until = str(HB.meta.get("window", {}).get("to", ""))[:10]
+    blocks = "".join(new_item_block(r, ip) for r in rows)
+    body = f"""<section><div class="wrap"><div class="head"><p class="crumbs"><a href="/items/">Items</a> / New in 7.42</p>
+<h1 class="page-title">Dota 2 new items in 7.42</h1>
+<p>Patch {e(patch)}, games up to {e(until)}, {e(rank)}. Win chance added (ΔW) is the change in the buyer's chance to win
+in the 5 minutes after the buy. It is not win rate. Listed most bought first.</p>
+<p class="faint">{e(new_sample().get("note", ""))} Treat these numbers as early: the sample is small.
+Heroes are listed only where the item clearly helps. {hb.NO_RATE}</p></div></div></section>
+{blocks}
+<section><div class="wrap">{explainer()}</div></section>"""
+    image = ""
+    if SHARE_IMAGES and share_card.available(FONTS):
+        image = NEW_ITEMS_PATH + "share-card.png"
+        share_card.cached("story", {"tag": "New items", "question": "Dota 2 new items in 7.42", "big": f"{len(rows)} new items",
+                                    "caption": "Win chance added, when they are bought and who they help"},
+                          f"Patch {patch} · {rank} · games up to {until}", NAME, FONTS, OUT / image.lstrip("/"), CARD_CACHE)
+    page(NEW_ITEMS_PATH, fit_title("Dota 2 new items in 7.42", ": win chance added", f" | {NAME}"),
+         f"The {len(rows)} new Dota 2 items in 7.42: win chance added, buys, usual buy minute and heroes they help. Patch {patch}.",
+         body, active="items", extra_head=hb_css(ip.head_assets()) + crumbs_ld(("Items", "/items/"), ("New items", NEW_ITEMS_PATH)),
+         image=image, image_alt=f"Dota 2 new items in 7.42: {len(rows)} new items, patch {patch}", scope=hb_scope())
+    return [NEW_ITEMS_PATH]
 
 
 def build_new_item(r: dict) -> str:
@@ -1887,7 +1945,7 @@ def build_new_item(r: dict) -> str:
 <div><p class="ifrom" data-from hidden></p><p class="crumbs"><a href="/items/">Items</a> / {e(name)}</p>
 <h1>{e(name)} {NEW_BADGE}</h1>
 <p class="answer num">Bought in {games:,} of the {pool:,} games where we can see its buys{rate}, {(f.get('buys') or 0):,} buys in all.</p>
-<p class="faint">{e(smp.get('note', ''))} Treat these numbers as early: the sample is small.</p></div></div>
+<p class="faint">{e(smp.get('note', ''))} Treat these numbers as early: the sample is small.</p>{new_items_link(key)}</div></div>
 {top}</div></section>
 <div class="wrap">{when}</div>
 {'' if top else f'<section><div class="wrap">{explainer()}</div></section>'}"""
@@ -1996,7 +2054,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
 <div><p class="ifrom" data-from hidden></p><p class="crumbs"><a href="/items/">Items</a> / {name}</p>
 <h1>{name}: which heroes it helps</h1>
 {'' if top else f'<p class="answer num">{lead}</p>'}
-</div></div>
+{new_items_link(key)}</div></div>
 {top}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so it is not counted as a core item. The by hero table below uses the old first-item rule (1,900+ gold, or Drum, Vanguard, Veil, Distiller, Mekansm), counted until it is sold or the game ends.</p>' if not_core and not now_rows and key not in EXPORT_ONLY else ''}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so builds don&#8217;t count it as a core item.</p>' if not_core and now_rows else ''}{f'<p class="faint small iblurb">What it does: {e(blurb)}</p>' if blurb else ''}{jump_links([("when", "Timing")] * bool(when) + [("against", "Against heroes")] * bool(against) + [("by-hero", "All heroes")] + [("report-card", "Report card")] * bool(facts))}</div></section>
 {ad('item-top')}
 {against}
@@ -3473,7 +3531,7 @@ def main() -> None:
     if MATCHUPS:
         paths += [tier_path(a) for a in [""] + [a for a, _ in ATTR_PAGES]]
         paths += [f"{TIERS_PATH}role/{role_slug(r)}/" for r in site_roles(heroes)]
-    paths += build_pos_tiers()
+    paths += build_pos_tiers() + build_new_items()
     paths += compare_paths + tier_list_paths + [new_hero_path] + build_insights()
     build_extras(paths)
     web_images.use_webp(OUT, SITE / "static", IMG_CACHE)
