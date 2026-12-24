@@ -248,6 +248,16 @@ def test_no_share_image_without_pillow(out, monkeypatch):
     assert "og:image" not in page and 'content="summary"' in page and 'id="report-card"' in page
 
 
+def test_timing_share_card_renders_a_1200x630_png(tmp_path):
+    import share_card
+    if not share_card.available(bs.FONTS):
+        pytest.skip("needs Pillow and web/node_modules fonts")
+    facts = {"name": "Keeper of the Light", "item": "Aghanim's Scepter", "when": "around 24 min", "dw": "+2.1%",
+             "n": 1234, "all_roles": True}
+    png = share_card.render_timing(facts, "Patch 7.42a", "BortyDota", bs.FONTS, tmp_path / "c.png").read_bytes()
+    assert int.from_bytes(png[16:20], "big") == 1200 and int.from_bytes(png[20:24], "big") == 630
+
+
 def test_share_card_signs_use_a_real_minus_and_keep_hyphens():
     import share_card
     assert share_card.signed(-1.26) == "−1.3" and share_card.signed(-0.04) == "0.0" and share_card.signed(2) == "+2.0"
@@ -375,6 +385,7 @@ def fake_cards(out, monkeypatch, tmp_path):
     monkeypatch.setattr(bs.share_card, "available", lambda fonts: True)
     monkeypatch.setattr(bs.share_card, "render_hero", _fake_render(calls))
     monkeypatch.setattr(bs.share_card, "render", _fake_render(calls))
+    monkeypatch.setattr(bs.share_card, "render_timing", _fake_render(calls))
     return calls
 
 
@@ -399,6 +410,37 @@ def test_hero_card_facts_are_only_the_page_headline(fake_cards, monkeypatch):
     monkeypatch.setattr(bs.share_card, "cached", lambda kind, facts, *a: seen.append(facts) or None)
     _build_hero(hero_with_everything())
     assert set(seen[0]) == {"name", "item", "dw", "label", "n", "best"}
+
+
+@pytest.mark.skipif(not bs.HB, reason="no 7.42a stats")
+def test_timing_pages_name_a_card_that_exists_and_titles_are_unique(fake_cards, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(bs, "page", lambda path, title, desc, body, **kw: seen.update({path: (title, desc, kw.get("image", ""))}))
+    mods = bs.hb_modules()
+    for h in [h for h in bs.S["heroes"] if bs.HB.hero(h["id"])][:8]:
+        bs.build_hero_v2(h, [h], mods)
+    timings = {p: v for p, v in seen.items() if p.endswith("/timing/")}
+    titles = [t for t, _d, _i in timings.values()]
+    assert len(set(titles)) == len(titles)
+    assert all(len(t) <= 60 and "Dota 2 item timings" in t for t in titles)
+    carded = {p: v for p, v in timings.items() if v[2]}
+    assert carded
+    for path, (_title, desc, image) in carded.items():
+        assert image == path + "share-card.png" and (bs.OUT / image.lstrip("/")).exists()
+        assert "win chance added" in desc
+
+
+@pytest.mark.skipif(not bs.HB, reason="no 7.42a stats")
+def test_timing_page_without_a_clear_minute_keeps_the_usual_card(fake_cards, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(bs, "page", lambda path, title, desc, body, **kw: seen.update({path: (desc, kw.get("image", ""))}))
+    mods = bs.hb_modules()
+    monkeypatch.setattr(mods["timing"], "strongest", lambda *a: None)
+    h = next(h for h in bs.S["heroes"] if bs.HB.hero(h["id"]))
+    bs.build_hero_v2(h, [h], mods)
+    desc, image = seen[f"/heroes/{h['slug']}/timing/"]
+    assert not image and "bought" in desc and "win chance added:" not in desc.lower()
+    assert not (bs.OUT / "heroes" / h["slug"] / "timing" / "share-card.png").exists()
 
 
 def test_unchanged_cards_are_not_redrawn(fake_cards):
