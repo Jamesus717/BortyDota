@@ -90,7 +90,7 @@ describe("steam api failures", () => {
     vi.stubGlobal("fetch", async () => new Response("", { status: 403 }));
     const user = { steam_id: ID, display_name: null, avatar_url: null, plan: "free" };
     const r = await call(me, new Request("https://x.test/api/me", { headers: { cookie: await cookie() } }), envWith(fakeDb([user]).db));
-    expect(await r.json()).toEqual({ signedIn: true, user, steam_error: 403 });
+    expect(await r.json()).toEqual({ signedIn: true, member: false, user, steam_error: 403 });
   });
   it("/api/me fills in a missing name/avatar once Steam answers", async () => {
     vi.stubGlobal("fetch", async () => Response.json({ response: { players: [{ steamid: ID, personaname: "Borty", avatarfull: "https://a/x.jpg" }] } }));
