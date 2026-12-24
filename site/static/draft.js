@@ -113,10 +113,21 @@ function stateWhy(r, state) {
 /** With a state chosen, the enemy effects too small for their own tag, so the parts add up to the score. Else 0. */
 const otherEnemies = r => (r.shift === undefined ? 0 : r.adj.filter(a => Math.abs(a.v) < SHOWN_ADJUST).reduce((s, a) => s + a.v, 0));
 
+const hasMinute = r => Number.isFinite(r.minute) && r.minute > 0;
+
+/** The shown item players usually buy first, or null when a line would add nothing:
+    fewer than 2 rows have a usual minute, or #1 in the list is already (one of) the earliest. */
+function buyFirst(rows) {
+  const timed = rows.filter(hasMinute), at = r => Math.round(r.minute);
+  if (timed.length < 2) return null;
+  const first = timed.reduce((a, b) => (b.minute < a.minute ? b : a));
+  return hasMinute(rows[0]) && at(rows[0]) <= at(first) ? null : first;
+}
+
 /** Rows under headings by their usual buy minute. No minute chosen: one unnamed group. Scores don't change. */
 function groupByMinute(rows, minute) {
   if (minute == null) return [["", rows]];
-  const known = r => Number.isFinite(r.minute) && r.minute > 0, at = r => Math.round(r.minute);
+  const known = hasMinute, at = r => Math.round(r.minute);
   return [["Around now", rows.filter(r => known(r) && at(r) >= minute - 5 && at(r) <= minute + 10)],
           ["Later", rows.filter(r => known(r) && at(r) > minute + 10)],
           ["Usually bought earlier", rows.filter(r => known(r) && at(r) < minute - 5)],
@@ -210,7 +221,7 @@ function screenLock(wakeLock, doc, isOpen, store, refused) {
 }
 
 if (typeof module !== "undefined") module.exports = { screenLock, myHeroes, recentPlay, habitLine, scoreDraft, splitRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, POS_NAME,
-  applyState, stateWhy, otherEnemies, groupByMinute, stepMinute, loadGame, canRestore, mayAutoBuild };
+  applyState, stateWhy, otherEnemies, buyFirst, groupByMinute, stepMinute, loadGame, canRestore, mayAutoBuild };
 
 if (typeof document !== "undefined" && document.getElementById("draft")) (async () => {   // /me/ loads this file for scoreDraft only
   const root = document.getElementById("draft");
@@ -592,6 +603,9 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       const { main, early } = splitRows(rows);
       list.replaceChildren();
       let n = 1;
+      const first = game.minute == null && buyFirst(main);   // with a minute chosen, the headings say when
+      if (first) list.append(el("p", "muted", `Usually bought first: ${D.items[first.key][0]}, around ${Math.round(first.minute)} min. `
+        + "The list below is ordered by how much each item helps."));
       for (const [head, group] of groupByMinute(main, game.minute)) {
         if (!group.length) continue;
         if (head) list.append(el("h3", null, head));

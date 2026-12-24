@@ -173,6 +173,7 @@ if (typeof window !== "undefined") window.dotawpaGuide = async ({ hero, enemies,
       const show = (d) => {
         const text = guidePreviewText(d, n, itemName);
         line.textContent = text || "";
+        line.hidden = !!d && !text;   // d null: still asking, so hold the room
         const fits = !!text && d.count === 0;   // nothing to sell: hide the founder button but keep its room
         if (fits === (lock.style.visibility === "hidden")) return;   // leave the note (and any download message) alone
         note.style.minHeight = `${note.offsetHeight}px`;   // the shorter note mustn't shrink the box
@@ -186,14 +187,15 @@ if (typeof window !== "undefined") window.dotawpaGuide = async ({ hero, enemies,
         wanted = url;
         if (previewCache.has(url)) { show(previewCache.get(url)); return; }
         show(null);
+        const none = () => { if (wanted === url) line.hidden = true; };   // no preview: no blank gap
         timer = setTimeout(async () => {
           try {
             const r = await fetch(url);
-            if (!r.ok) return;
+            if (!r.ok) return none();
             const d = await r.json();
             previewCache.set(url, d);
             if (wanted === url) show(d);   // a later role pick wins
-          } catch { /* no preview: the box is as before */ }
+          } catch { none(); }
         }, 250);
       };
       select.addEventListener("change", preview);
