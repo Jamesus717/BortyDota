@@ -75,3 +75,32 @@ def test_boots_all_hurt_takes_least_bad_and_thin_items_do_not_fill(monkeypatch):
     keys = [r["key"] for r in sixslot.pick(FakeStats(), b)]
     assert "arcane_boots" in keys and "power_treads" not in keys
     assert "rapier" not in keys and len(keys) == 4
+
+
+def test_rare_items_and_boots_get_no_slot(monkeypatch):
+    monkeypatch.setattr(sixslot, "parts_map", lambda stats=None: {})
+    b = build()
+    b["items"] = [row("bfury", 1.0), row("skadi", 2.0), row("butterfly", 9.0, rate=9.9)]
+    b["boots"] = [row("power_treads", -1.0, rate=70), row("travel_boots", 9.0, rate=4)]
+    assert [r["key"] for r in sixslot.pick(FakeStats(), b) if r["buy_rate"] < 10] == []
+    b["boots"] = [row("power_treads", -1.0, n=900, rate=9), row("travel_boots", 9.0, n=200, rate=4)]
+    assert "power_treads" in [r["key"] for r in sixslot.pick(FakeStats(), b)]   # none passes: the most bought boots
+
+
+def test_items_most_players_buy_get_a_slot_first(monkeypatch):
+    monkeypatch.setattr(sixslot, "parts_map", lambda stats=None: {})
+    b = build()
+    b["items"] = [row(k, 5.0) for k in ("bfury", "skadi", "butterfly", "abyssal_blade", "satanic")]
+    b["items"] += [row("manta", -3.0, rate=53, lo=-4, hi=-2), row("dagon", -1.0, n=60, rate=60)]  # one hurts, one thin
+    keys = [r["key"] for r in sixslot.pick(FakeStats(), b)]
+    assert len(keys) == 6 and "manta" in keys and "dagon" in keys
+
+
+def test_thin_hero_renders_without_filler(monkeypatch):
+    monkeypatch.setattr(sixslot, "parts_map", lambda stats=None: {})
+    monkeypatch.setattr(sixslot.data, "item_icon", lambda *a, **k: "")
+    b = {"games": 80, "boots": [row("phase_boots", 0.5, n=50, rate=62)],
+         "items": [row("bfury", 1.0, n=45, rate=56), row("skadi", 1.0, n=35, rate=44), row("rapier", 9.0, n=4, rate=5)]}
+    html, what = sixslot.render(FakeStats(), b, "Treant", None)
+    assert html.count('class="six-i"') == 3 and what.startswith("3 of the 6 slots")
+    assert "bought in 56% of games" in html and "rapier" not in html
