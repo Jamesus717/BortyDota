@@ -106,13 +106,8 @@ html.intro-on .pg-home [data-hp-box] { animation: in-pg-r 540ms 1.92s var(--ease
 html:has(.tour-offer) { scroll-padding-bottom: 200px; }
 @media (max-width: 639px) {
   .tour-offer { left: 0; right: 0; bottom: 0; width: auto; border-width: 1px 0 0; border-radius: 16px 16px 0 0;
-    display: flex; align-items: center; gap: 10px; padding: 8px 12px max(8px, env(safe-area-inset-bottom)); }
-  .to-h { flex: 1; margin: 0; font-size: 1rem; }
-  .to-s, .to-t { display: none; }
-  .to-b { flex-wrap: nowrap; }
-  .to-b .btn { white-space: nowrap; }
-  .to-b .btn.primary { padding: 8px 12px; }
-  html:has(.tour-offer) { scroll-padding-bottom: 80px; }
+    padding: 16px 16px max(14px, env(safe-area-inset-bottom)); }
+  .to-b .btn { flex: 1 1 auto; justify-content: center; }
 }
 @media (prefers-reduced-motion: no-preference) { .tour-offer:not(.calm) { animation: to-in 240ms var(--ease) both; } }
 @keyframes to-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }

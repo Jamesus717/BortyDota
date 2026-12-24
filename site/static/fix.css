@@ -273,3 +273,6 @@ span.dwchip > b.num { color: inherit; }
 @media (min-width: 769px) {
   [data-search-page] .plain-list a, .cfold .plain-list a { display: inline-flex; align-items: center; min-height: 32px; }
 }
+
+/* Tables, not phone rows: the hero name column takes the width it needs; the range bar gives it up. */
+@media (min-width: 641px) { .tiers-list .col-item .name { white-space: nowrap; } }
