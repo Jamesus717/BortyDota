@@ -864,7 +864,7 @@ def _qpath(stats: Stats, build: dict, p: dict, back: str, pages: set | None,
         top = (_kicker(f"Core {i + 1}", None) + _qname(stats, build, key, back, pages) if slim else
                _kicker(f"Core {i + 1}", _at(p.get("avg_min"), i)) + _qicon(stats, build, key, 52, back, pages) + _verdict_line(row))
         steps.append(f'<li class="hbq-step">{top}'                     # under the rail, the first step's window is already in the "why" sentence
-                     f'{_range(row, "games" if own else "buys")}{"" if slim and i == 0 and _window_text(item) else _window(item)}{alt}</li>')
+                     f'{_range(row, "games in this order" if own else "buys, any order")}{"" if slim and i == 0 and _window_text(item) else _window(item)}{alt}</li>')
     # one plain sentence, with the reason the win rate runs high (games that go well get to finish the build)
     n = p.get("n", 0)
     note = (f'<b>{n:,}</b> games ({e(data.pct(data.path_share(build, p)))} of games) used this exact order and won '
