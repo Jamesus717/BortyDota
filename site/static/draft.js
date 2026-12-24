@@ -7,15 +7,19 @@ const SOLID_BUYS = 100;      // the main list; under this is an "early sign"
 const SHOWN_ADJUST = 3;      // tenths of a point: smaller enemy effects aren't drawn
 const K_ROLE = 60;           // buys at which a role's own number counts half against the hero's all-role base (export_draft K_HERO)
 const THIN_ROLE_GAMES = 300; // a role with fewer games on this hero gets a "few games" note (site/herobuild/data.py THIN_ROLE)
+// What gets listed, shared with the founder guide (functions/_lib/guide.ts). share = part of the games, 0 to 1.
+const CORE_SHARE = 0.5, RARE_SHARE = 0.1, RARE_BONUS = 5, CORE_MAX = 5, BEST_MAX = 10, RARE_MAX = 3;   // bonus in tenths
 const POS_NAME = { 1: "Pos 1 Carry", 2: "Pos 2 Mid", 3: "Pos 3 Offlane", 4: "Pos 4 Support", 5: "Pos 5 Hard support" };
 
 /* Items for one hero against the chosen enemies, best first. Values are tenths of
    a point. draft.json row: [base, buys, raw dW, win rate, W at buy, minute].
    pos ("1".."5", optional) uses D.roles[heroId][pos] (/data/draft-roles.json: {g: games, i: {item: [dW, buys]}}).
    An item with 30+ buys in that role gets base = its role dW shrunk toward the hero's all-role base (K_ROLE),
-   else it keeps the all-role base and is marked fallback. Without pos or role data it is the all-role number. */
+   else it keeps the all-role base and is marked fallback. Without pos or role data it is the all-role number.
+   share comes from the same games as the number: the role's, or all roles (D.all, {g, i: {item: buys}}). */
 function scoreDraft(D, heroId, enemyIds, pos) {
   const role = pos && D.roles && D.roles[heroId] && D.roles[heroId][pos];
+  const all = D.all && D.all[heroId];
   return Object.entries(D.hero[heroId] || {})
     .filter(([key, row]) => row[1] >= MIN_ROW_BUYS && D.items[key])
     .map(([key, row]) => {
@@ -27,14 +31,32 @@ function scoreDraft(D, heroId, enemyIds, pos) {
         const a = (D.vs[key] || {})[id];
         return { id, v: a ? a[0] : 0, n: a ? a[1] : 0 };
       });
-      return { key, base, n: buys, minute: row[5], adj, fallback: !!role && !own, score: base + adj.reduce((s, a) => s + a.v, 0) };
+      const share = own ? rr[1] / role.g : all && all.i[key] ? all.i[key] / all.g : null;
+      const bonus = adj.reduce((s, a) => s + a.v, 0);
+      // in a role with plenty of games, an item too rare there to have its own number is never that role's core
+      const tier = itemTier(key, share, bonus, own || !role || role.g < THIN_ROLE_GAMES);
+      return { key, base, n: buys, share, tier, minute: row[5], adj, fallback: !!role && !own, score: base + bonus };
     })
     .sort((a, b) => b.score - a.score);
 }
 
-function splitRows(scored) {
-  return { main: scored.filter(r => r.n >= SOLID_BUYS).slice(0, 10),
-           early: scored.filter(r => r.n < SOLID_BUYS).slice(0, 5) };
+/** "core", "best", "rare" (situational) or null (not listed). An unknown share counts as ordinary. */
+function itemTier(key, share, bonus, mayCore = true) {
+  if (key.startsWith("travel_boots") && !(share >= CORE_SHARE)) return null;   // a late-game upgrade, not a counter
+  if (share >= CORE_SHARE && mayCore) return "core";
+  if (share != null && share < RARE_SHARE) return bonus >= RARE_BONUS ? "rare" : null;
+  return "best";
+}
+
+/** The lists in page order. core: the most bought, in buying order. best: the rest by score, 100+ buys ahead of
+    early signs. rare: few players buy it, but these enemies raise it. rows come best first. */
+function groupRows(rows) {
+  const at = r => (hasMinute(r) ? r.minute : Infinity);
+  const core = rows.filter(r => r.tier === "core").sort((a, b) => b.share - a.share).slice(0, CORE_MAX).sort((a, b) => at(a) - at(b));
+  const rest = rows.filter(r => r.tier === "best" || (r.tier === "core" && !core.includes(r)));
+  return { core,
+           best: [...rest.filter(r => r.n >= SOLID_BUYS), ...rest.filter(r => r.n < SOLID_BUYS)].slice(0, BEST_MAX),
+           rare: rows.filter(r => r.tier === "rare").slice(0, RARE_MAX) };
 }
 
 function signedTenths(v) {
@@ -85,7 +107,9 @@ async function copyLink(url, clipboard, field, say) {
 const STATES = { behind: "3k+ behind", even: "within 3k", ahead: "3k+ ahead" };
 function applyState(rows, ing, state, pos) {
   if (!state || !ing) return rows;
-  const places = list => new Map([true, false].flatMap(solid => list.filter(r => (r.n >= SOLID_BUYS) === solid).map((r, i) => [r.key, i])));
+  // places only count in the lists ordered by score; core is in buying order
+  const places = list => new Map(["best", "rare"].flatMap(tier => [true, false].flatMap(solid =>
+    list.filter(r => r.tier === tier && (r.n >= SOLID_BUYS) === solid).map((r, i) => [r.key, i]))));
   const before = places(rows);
   const moved = rows.map(r => {
     const own = ing[pos]?.[r.key], role = own?.[1][state]?.[0] >= SOLID_BUYS;
@@ -94,7 +118,7 @@ function applyState(rows, ing, state, pos) {
     return { ...r, score: r.score + shift, shift, thin, stateN: s ? s[0] : 0, ...(pos && { role: role ? pos : null }) };
   }).sort((a, b) => b.score - a.score);
   const after = places(moved);
-  return moved.map(r => ({ ...r, up: Math.max(0, before.get(r.key) - after.get(r.key)) }));
+  return moved.map(r => ({ ...r, up: Math.max(0, before.get(r.key) - after.get(r.key) || 0) }));
 }
 
 /** One plain line on what the state did to a row, or "". */
@@ -220,7 +244,7 @@ function screenLock(wakeLock, doc, isOpen, store, refused) {
   };
 }
 
-if (typeof module !== "undefined") module.exports = { screenLock, myHeroes, recentPlay, habitLine, scoreDraft, splitRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, POS_NAME,
+if (typeof module !== "undefined") module.exports = { screenLock, myHeroes, recentPlay, habitLine, scoreDraft, itemTier, groupRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, POS_NAME,
   applyState, stateWhy, otherEnemies, buyFirst, groupByMinute, stepMinute, loadGame, canRestore, mayAutoBuild };
 
 if (typeof document !== "undefined" && document.getElementById("draft")) (async () => {   // /me/ loads this file for scoreDraft only
@@ -276,7 +300,9 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     if (!response.ok) throw new Error(String(response.status));
     D = await response.json();
     // Per-role item numbers (built with the site). Missing is fine: every role then shows the all-role numbers.
-    D.roles = await fetch("/data/draft-roles.json").then(r => (r.ok ? r.json() : null)).then(j => (j && j.roles) || {}).catch(() => ({}));
+    const split = await fetch("/data/draft-roles.json").then(r => (r.ok ? r.json() : null)).catch(() => null);
+    D.roles = split?.roles || {};
+    D.all = split?.all || {};
   } catch {
     quota.textContent = "";
     unreserve();
@@ -437,6 +463,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       if (recent?.habit?.key === r.key) top.append(el("span", "habit-tag", "Your habit"));
       // when players buy it, so a ranked list still answers "buy it when?"
       if (Number.isFinite(r.minute) && r.minute > 0) top.append(el("span", "when", `bought ~${Math.round(r.minute)} min`));
+      if (r.tier === "core") top.append(el("span", "when", `in ${Math.round(Math.min(r.share, 1) * 100)}% of games`));
       name.append(top, el("span", `conf ${level}`,
         `${label} · ${r.n.toLocaleString("en-GB")} buys${r.fallback ? " · all roles" : ""}`));
       const why = stateWhy(r, game.state);
@@ -600,27 +627,30 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       }));
 
       const rows = applyState(scored.filter(r => !game.bought.includes(r.key)), ing, game.state, pos);
-      const { main, early } = splitRows(rows);
+      const { core, best, rare } = groupRows(rows);
       list.replaceChildren();
       let n = 1;
-      const first = game.minute == null && buyFirst(main);   // with a minute chosen, the headings say when
-      if (first) list.append(el("p", "muted", `Usually bought first: ${D.items[first.key][0]}, around ${Math.round(first.minute)} min. `
-        + "The list below is ordered by how much each item helps."));
-      for (const [head, group] of groupByMinute(main, game.minute)) {
-        if (!group.length) continue;
+      const add = (head, group) => {
+        if (!group.length) return;
         if (head) list.append(el("h3", null, head));
         list.append(recs(group, n, game));
         n += group.length;
-      }
-      if (!rows.length) list.append(el("p", "muted", "You have every item we can rank here."));
+      };
+      // core is already in buying order; with a minute chosen, the headings say when
+      const first = game.minute == null && !core.length && buyFirst(best);
+      if (first) list.append(el("p", "muted", `Usually bought first: ${D.items[first.key][0]}, around ${Math.round(first.minute)} min. `
+        + "The list below is ordered by how much each item helps."));
+      if (game.minute == null) {
+        add(`Core on ${mine.name}`, core);
+        add(enemies.length ? "Best against this lineup" : "Other items that help most", best);
+      } else for (const [head, group] of groupByMinute([...core, ...best], game.minute)) add(head, group);
+      add("Situational, few players buy it", rare);
+      if (n === 1) list.append(el("p", "muted", rows.length ? "No other item to suggest here." : "You have every item we can rank here."));
+      list.append(el("p", "faint", "This list covers items from 1,900 gold up. For invisible enemies, think of Dust and Sentry Wards."));
       list.append(el("p", "muted", hint(enemies.length, " The bars show how many games back it: three for plenty, two for a fair sample, one for an early sign.")));   // the answer first, how to read it after
       list.append(el("p", "faint", "Behind, even and ahead compare how an item did when bought at that team net worth lead with how it did overall, "
         + `on this hero as ${POS_NAME[pos]}. Where that role has under 100 buys, the row uses all roles together and says so. `
         + "Only 100+ games move a score. The minute only groups by usual buy time. Not cause and effect."));
-      if (early.length) {
-        list.append(el("h3", null, `Early signs: under ${SOLID_BUYS} buys on ${mine.name}`));
-        list.append(recs(early, n, game));
-      }
       list.querySelector(".rec")?.classList.add("next");
       list.querySelectorAll(".got").forEach(b => b.addEventListener("click", () => {
         game.bought.push(b.dataset.key);

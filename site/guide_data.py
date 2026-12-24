@@ -8,8 +8,8 @@ Per position ('all', '1'..'5') it keeps one pick per guide category:
          (core_from = "items"), so thin roles still get a usable guide;
   boots: the solid boots with the best ΔW;
   situational: the export's situational list.
-It also keeps the hero's draft.json rows and the enemy rows (`vs`) for those items, so the premium
-"vs this lineup" variant can use the counter build tool's maths (site/static/draft.js scoreDraft).
+It also keeps the hero's draft.json rows, role numbers and the enemy rows (`vs`) for those items, so the premium
+"vs this lineup" variant can use the counter build tool's rule (site/static/draft.js scoreDraft, groupRows).
 
 Item keys are dotaconstants keys, which are the game's item names without "item_".
 Hero names are the game's internal names without npc_dota_hero_ (guide.ts adds it), NOT the site slug.
@@ -20,11 +20,12 @@ from __future__ import annotations
 from html import escape
 
 import brand
+import draft_roles
 
 START_MIN_GAMES = 100
 CORE_MIN_GAMES = 300
 SOLID = 100            # hb data.SOLID: buys before an item gets a verdict
-VS_MIN_BUYS = 100      # draft.js SOLID_BUYS: the "vs" category only uses items with this many buys on the hero
+VS_MIN_BUYS = 30       # draft.js MIN_ROW_BUYS: the lineup guide lists what the counter build page lists
 EARLY_MAX = 6
 CORE_ITEMS_MAX = 4
 ITEM_MIN_RATE = 5.0    # hb data.ITEM_MIN_RATE: a fallback core item must be bought in 5%+ of games
@@ -106,8 +107,10 @@ def guide_data(hero_id: str, hero_file: dict, constants: dict, draft: dict, meta
     positions = {p: g for p, g in positions.items() if g["start"] or g["core"] or g["early"]}
     if not positions or not hero.get("slug"):
         return None
-    rows = {k: [r[0], r[1]] for k, r in (draft.get("hero") or {}).get(str(hero_id), {}).items()
-            if r[1] >= VS_MIN_BUYS and k in items}
+    hero_rows = (draft.get("hero") or {}).get(str(hero_id), {})
+    rows = {k: r for k, r in hero_rows.items() if r[1] >= VS_MIN_BUYS and k in items}
+    # the role and buy-share numbers the counter build page reads (/data/draft-roles.json), for this hero
+    split = draft_roles.draft_roles({"hero": {str(hero_id): rows}}, lambda _: hero_file)
     vs = {k: {e: v for e, v in (draft.get("vs") or {}).get(k, {}).items()} for k in rows}
     return {
         "id": int(hero_id),
@@ -117,6 +120,8 @@ def guide_data(hero_id: str, hero_file: dict, constants: dict, draft: dict, meta
         "rank": meta.get("rank_floor") or "",
         "positions": positions,
         "draft": rows,
+        "roles": split["roles"].get(str(hero_id), {}),
+        "all": split["all"].get(str(hero_id)),
         "vs": {k: v for k, v in vs.items() if v},
         "heroes": {str(i): h.get("name") or "" for i, h in (constants.get("heroes") or {}).items()},
     }
@@ -158,5 +163,6 @@ def how_section() -> str:
             f'the core order with the best average ΔW (300+ games), the best boots and the hero\'s situational items. '
             f'Hover an item in game to see its ΔW, usual minute and number of buys.</p>'
             f'<p>Founders can also download a build tuned to five enemies from the <a href="/draft/">Counter build</a>. '
-            f'It adds a "Vs …" list and reorders the situational items. The enemy effects are each item\'s ΔW against those heroes '
+            f'Its items from the core order on are the Counter build page\'s own lists for your hero, role and those enemies: core, '
+            f'best against this lineup and situational. The enemy effects are each item\'s ΔW against those heroes '
             f'across all heroes in our data, not just yours: per-hero enemy data isn\'t ready yet.</p></div></section>')

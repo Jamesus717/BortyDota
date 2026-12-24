@@ -51,14 +51,14 @@ def test_without_a_300_game_path_core_falls_back_to_the_best_items():
     assert (g["core"], g["core_from"]) == (["skadi", "basher"], "items")
 
 
-def test_guide_data_uses_the_internal_hero_name_and_keeps_only_solid_draft_rows():
-    draft = {"hero": {"68": {"bfury": [10, 500, 0, 0, 0, 14], "skadi": [5, 99, 0, 0, 0, 20]}},
+def test_guide_data_uses_the_internal_hero_name_and_drops_thin_draft_rows():
+    draft = {"hero": {"68": {"bfury": [10, 500, 0, 0, 0, 14], "skadi": [5, 29, 0, 0, 0, 20]}},
              "vs": {"bfury": {"1": [3, 900]}, "skadi": {"1": [1, 50]}}}
     d = gd.guide_data("68", {"positions": {"all": block(), "5": block(games=200)}}, CONST, draft,
                       {"patch": "7.42a", "rank_floor": "Ancient 2+"})
     assert d["hero"] == "ancient_apparition"          # not the site slug ancient-apparition
     assert set(d["positions"]) == {"all", "5"}
-    assert d["draft"] == {"bfury": [10, 500]}
+    assert d["draft"] == {"bfury": [10, 500, 0, 0, 0, 14]}
     assert d["vs"] == {"bfury": {"1": [3, 900]}}
     assert d["heroes"]["8"] == "Juggernaut"
     assert gd.guide_data("8", {"positions": {}}, CONST, draft, {}) is None
@@ -90,3 +90,14 @@ def test_every_item_in_every_real_guide_is_a_game_item():
                 assert k in raw["items"], (hid, k)
         assert all(k in raw["items"] for k in d["draft"])
     assert made > 100
+
+
+def test_guide_data_carries_the_rows_the_counter_build_page_reads():
+    draft = {"hero": {"68": {"bfury": [10, 30, 0, 0, 0, 14], "skadi": [5, 29, 0, 0, 0, 20]}}, "vs": {}}
+    hero = {"positions": {"all": block(), "1": block(games=400)}}
+    for b in hero["positions"].values():
+        b["items"].append({"key": "bfury", "dw5": 1.2, "n": 200})
+    d = gd.guide_data("68", hero, CONST, draft, {})
+    assert d["draft"] == {"bfury": [10, 30, 0, 0, 0, 14]}                  # 30+ buys, the whole row
+    assert d["roles"] == {"1": {"g": 400, "i": {"bfury": [12, 200]}}}
+    assert d["all"] == {"g": 1000, "i": {"bfury": 200}}
