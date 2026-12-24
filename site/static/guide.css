@@ -10,7 +10,7 @@
 .hbg-how p { margin: 6px 0 0; }
 .dg { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--slate); }
 .dg h3 { margin: 0 0 6px; }
-.dg summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.dg summary { padding: 10px 0; cursor: pointer; }   /* list-item keeps the fold arrow */
 .dg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0; }
 .dg select { font: inherit; color: inherit; background: var(--abyss); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; max-width: 100%; }
 .dg-lock { border-style: dashed; }
