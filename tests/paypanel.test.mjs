@@ -50,11 +50,12 @@ test("pay panel: focus wraps at both ends, Esc closes and returns to the opener"
 });
 
 /* me.js as a signed-in founder. `sub` answers each /api/subscription call in turn. */
-async function founder(...sub) {
+async function founder(...sub) { return premium(true, ...sub); }
+async function premium(member, ...sub) {
   const d = dom();
   d.get("[data-me-sub]").hidden = true;
   d.get("[data-me-sub]").querySelectorAll = () => [d.get("[data-me-cancel]"), d.get("[data-me-resume]")];
-  const me = { ok: true, json: async () => ({ signedIn: true, user: { plan: "premium", steam_id: "1" } }) };
+  const me = { ok: true, json: async () => ({ signedIn: true, user: { plan: "premium", steam_id: "1" }, member }) };
   const fetch = async url => (url === "/api/me" ? me : url === "/api/subscription" ? sub.shift()() : new Promise(() => {}));
   vm.runInNewContext(src("me.js"), { document: d.document, window: {}, location: { search: "" }, history: {},
     sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} }, fetch, URL, URLSearchParams, Date, AbortSignal, setTimeout });
@@ -71,6 +72,11 @@ test("membership box says it is loading while /api/subscription hangs", async ()
   finish(answer({ member: true })());
   await tick();
   assert.equal(get("[data-me-sub-text]").textContent, "Membership active.");
+});
+
+test("a hand-made founder (no membership) gets no box held while it loads", async () => {
+  const { get } = await premium(false, () => new Promise(() => {}));
+  assert.equal(get("[data-me-sub]").hidden, true);
 });
 
 test("no subscription hides the box again; a 500 shows the error text", async () => {

@@ -150,9 +150,9 @@ test("timeline marks: position in the game, pace against the usual minute, lanes
     [["a", "ok", 0, 0], ["b", "late", 4, 1], ["c", "na", null, 0], ["d", "late", 3, 0]]);
   assert.equal(marks[3].x, 100);
   assert.ok(Math.abs(marks[0].x - (10 / 44) * 100) < 1e-9);
-  // more buys than lanes at one minute: reuse the lane that ended furthest left, never a 4th lane
+  // many buys at one minute: each gets its own lane, so no two labels share a spot
   const crowd = timelineMarks(game, ["a", "b", "c", "d"].map(key => ({ key, minute: 20, compared: false })));
-  assert.ok(crowd.every(m => m.lane < 3));
+  assert.deepEqual(crowd.map(m => m.lane), [0, 1, 2, 3]);
 });
 
 test("counter build link: ids become the draft page's slugs, with the role when known", () => {
