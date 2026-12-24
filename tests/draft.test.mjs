@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 
 const { scoreDraft, splitRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink } = createRequire(import.meta.url)("../site/static/draft.js");
 
@@ -181,4 +182,40 @@ test("a picked role uses its own cell against its own item number, else all role
   assert.equal(stateWhy(blink, "behind"), "Does worse than usual when behind (−0.6%, 100 buys, all roles)");
   assert.equal(stateWhy(gone, "behind"), "Not enough games when behind");
   assert.equal(stateWhy({ role: null, shift: 0, thin: false, up: 0, stateN: 300 }, "even"), "Same as usual when even (300 buys, all roles)");
+});
+
+// "Your heroes against this lineup" and the habit line
+const { myHeroes, recentPlay, habitLine } = createRequire(import.meta.url)("../site/static/draft.js");
+
+test("own heroes rank by mean matchup win rate minus usual; thin and missing pairs are skipped", () => {
+  const C = { heroes: { 1: ["A", "a", 0, 50], 2: ["B", "b", 0, 52], 3: ["C", "c", 0, 50], 7: ["E", "e", 0, 50] },
+    h2h: { "1|7": [200, 56], "1|8": [300, 52], "2|7": [500, 55], "2|8": [99, 90], "3|7": [50, 90], "7|8": [900, 90] } };
+  const games = [1, 2, 2, 3, 7, 9].map(hero => ({ hero }));
+  assert.deepEqual(myHeroes(C, games, [7, 8]), [{ id: 1, played: 1, known: 2, score: 4 }, { id: 2, played: 2, known: 1, score: 3 }]);
+  const many = { heroes: {}, h2h: {} };
+  for (let i = 1; i <= 8; i++) { many.heroes[i] = ["H", "h", 0, 50]; many.h2h[`${i}|20`] = [100, 50 + i]; }
+  assert.deepEqual(myHeroes(many, [1, 2, 3, 4, 5, 6, 7, 8].map(hero => ({ hero })), [20]).map(r => r.id), [8, 7, 6, 5, 4]);
+});
+
+test("signed out never calls /api/games; failed, private and empty answers give nothing", async () => {
+  let calls = 0;
+  const answer = (body, ok = true) => async () => { calls++; return { ok, json: async () => body }; };
+  assert.equal(await recentPlay(false, answer({ games: [{ hero: 1 }] })), null);
+  assert.equal(calls, 0);
+  for (const get of [answer({ error: "busy" }, false), answer({ private: true, games: [] }), answer({ games: [], locked: [] }),
+                     async () => { throw new Error("timeout"); }]) assert.equal(await recentPlay(true, get), null);
+  const free = await recentPlay(true, answer({ games: [{ hero: 1 }], locked: [{ hero: 2 }], habit: { key: "bkb" } }));
+  assert.deepEqual([free.games.map(g => g.hero), free.habit.key], [[1, 2], "bkb"]);
+});
+
+test("only the Recommend button spends a free use", () => {
+  const src = readFileSync(new URL("../site/static/draft.js", import.meta.url), "utf8");
+  assert.equal(src.match(/\bspend\(/g).length, 2);   // its definition and the one call
+  assert.match(src, /go\.addEventListener\("click"[\s\S]{0,600}\bspend\(picks\)/);
+});
+
+test("the habit line leaves out the usual minute when the data has none", () => {
+  const h = { key: "bkb", late: 4, of: 7 };
+  assert.equal(habitLine(h, "Black King Bar", [19.5, 3193]), "Black King Bar late in 4 of your last 7. Usual here: 19.5 min.");
+  assert.equal(habitLine(h, "Black King Bar", undefined), "Black King Bar late in 4 of your last 7.");
 });
