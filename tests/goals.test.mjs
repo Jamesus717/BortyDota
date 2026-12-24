@@ -19,7 +19,7 @@ globalThis.window = {};
 globalThis.document = { createElement: tag => new El(tag), activeElement: null };
 
 const require = createRequire(import.meta.url);
-const { loadGoals, saveGoals, tally, goalWeeks, streak, heroItems, freeGoal } = require("../site/static/goals.js");
+const { loadGoals, saveGoals, tally, goalWeeks, streak, heroItems, freeGoal, judge } = require("../site/static/goals.js");
 
 const DAY = 86400, AT = 1_800_000_000;
 const goal = { hero: 8, key: "bfury", minute: 16 };
@@ -52,8 +52,21 @@ test("streak: hit weeks in a row, passing over weeks without a verdict", () => {
 test("items and typical minutes come from the most played position first", () => {
   const R = { pos_minutes: { "8:1:bfury": [15.7, 900], "8:2:bfury": [19, 200], "8:2:manta": [21.2, 200], "14:4:hook": [9, 100] } };
   assert.deepEqual(heroItems(R, [game(1, 1)], 8), { bfury: 16, manta: 21 });
-  assert.deepEqual(freeGoal({ hero: 8, key: "bfury", usual: 15.7 }), goal);
-  assert.equal(freeGoal(undefined), null);
+});
+
+test("free: one game judged late, made or not bought", () => {
+  const R = { pos_minutes: { "8:1:bfury": [15.7, 900], "8:1:manta": [21, 900] } };
+  const played = buys => ({ hero: 8, position: 1, buys: buys.map(([key, minute]) => ({ key, minute })) });
+  const line = (target, ...buys) => judge("X", freeGoal(R, target, played(buys)));
+  const target = { hero: 8, pos: 1, key: "bfury", usual: 15.7, late: true };
+  assert.equal(line(target, ["bfury", 18 + 20 / 60]), "X at 18:20. Goal 16:00: 2:20 late.");
+  assert.equal(line(target, ["manta", 20]), "X: not bought in this game. Goal 16:00.");
+  // no target: all on time, so the one closest to late
+  assert.equal(freeGoal(R, undefined, played([["bfury", 10], ["manta", 20 + 20 / 60]])).key, "manta");
+  assert.equal(line(undefined, ["bfury", 10], ["manta", 20 + 20 / 60]), "X at 20:20. Goal 21:00: made it with 0:40 to spare.");
+  // a target on another hero is ignored; nothing with a typical time: no goal
+  assert.equal(freeGoal(R, { ...target, hero: 14 }, played([["bfury", 15]])).key, "bfury");
+  assert.equal(freeGoal(R, undefined, played([["hook", 5]])), null);
 });
 
 const memory = text => { let v = text; return { getItem: () => v, setItem: (_, x) => { v = x; } }; };
@@ -79,10 +92,11 @@ async function draw(plan, storage) {
   return box;
 }
 
-test("free: one suggested goal for this week, one locked line, no form", async () => {
+test("free: the one game judged, one locked line, no weekly verdict, no form", async () => {
   const box = await draw("free", memory(JSON.stringify([{ ...goal, minute: 5 }])));
   assert.match(box.text, /Battle Fury on Juggernaut by 16 min/);
-  assert.match(box.text, /This week: Hit 1 of 1 gameUnder 3 games: no verdict/);
+  assert.match(box.text, /Battle Fury at 15:00\. Goal 16:00: made it with 1:00 to spare\./);
+  assert.doesNotMatch(box.text, /This week|verdict|Under 3/);
   assert.match(box.text, /Founders pick up to 3 goals/);
   assert.doesNotMatch(box.text, /£|by 5 min/);
   assert.equal(box.all.find(x => x.tag === "a").href, "/premium/");

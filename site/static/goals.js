@@ -2,7 +2,7 @@
    functions so node can test it (tests/goals.test.mjs); the rest draws the panel.
 
    report.js calls window.dotawpaGoals({ results, D, R, data, root, compareGame, kept }) after it draws.
-   Free: one suggested goal (data.target, picked by /api/games), this week only, from the games already shown.
+   Free: one suggested goal, judged on the one full game the free report shows (no weeks).
    Founders: up to 3 goals of their own, every week of the games /api/history kept. Goals stay in localStorage. */
 "use strict";
 (() => {
@@ -84,9 +84,37 @@
     return out;
   }
 
-  const freeGoal = target => (target ? { hero: target.hero, key: target.key, minute: Math.round(target.usual) } : null);
+  const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-  if (typeof module !== "undefined") module.exports = { loadGoals, saveGoals, tally, goalWeeks, streak, heroItems, freeGoal };
+  /* The free card: one goal judged on one game. data.target's item when it is late there on this hero and position
+     (it may be missing from this game); else this game's core item furthest past its typical minute, which is the
+     one closest to late when all were on time. null: nothing in the game has a typical minute. */
+  function freeGoal(R, target, game) {
+    const items = heroItems(R, [game], game.hero);
+    const at = key => {
+      const buy = game.buys.find(b => b.key === key);
+      return buy ? Math.round(buy.minute * 60) : null;
+    };
+    let key, minute;
+    if (target?.late && target.hero === game.hero && target.pos === game.position) {
+      [key, minute] = [target.key, Math.round(target.usual)];
+    } else {
+      const past = k => at(k) - items[k] * 60;
+      key = game.buys.map(b => b.key).filter(k => k in items).sort((a, b) => past(b) - past(a))[0];
+      if (!key) return null;
+      minute = items[key];
+    }
+    return { hero: game.hero, key, minute, bought: at(key) };
+  }
+
+  function judge(name, g) {
+    const goal = clock(g.minute * 60);
+    if (g.bought == null) return `${name}: not bought in this game. Goal ${goal}.`;
+    const spare = g.minute * 60 - g.bought;
+    return `${name} at ${clock(g.bought)}. Goal ${goal}: ${spare < 0 ? `${clock(-spare)} late` : `made it with ${clock(spare)} to spare`}.`;
+  }
+
+  if (typeof module !== "undefined") module.exports = { loadGoals, saveGoals, tally, goalWeeks, streak, heroItems, freeGoal, judge };
   if (typeof window === "undefined") return;
 
   /* ---- drawing ---- */
@@ -101,8 +129,7 @@
   const weekName = w => (w.i === 0 ? "This week" : w.i === 1 ? "Week before" : `${day(w.from)} to ${day(w.to)}`);
   const VERDICT = { hit: "Hit", missed: "Missed" };
 
-  const ABOUT = "This checks item timing, not how well you played, and making a time doesn't mean you'll win more. " +
-    "Weeks are 7 days counted back from today.";
+  const ABOUT = "This checks item timing, not how well you played, and making a time doesn't mean you'll win more.";
 
   function counts(t) {
     if (!t.games) return "No games on this hero.";
@@ -119,19 +146,16 @@
   }
   const goalTitle = (n, g) => el("b", "goal-title", `${n.item(g.key)} on ${n.hero(g.hero)} by ${g.minute} min`);
 
-  function free(n, box, data, games, at) {
-    const goal = freeGoal(data.target);
+  function free(n, R, box, data, game) {
+    const goal = game && freeGoal(R, data.target, game);
     const link = el("a", null, "See what founders get");
     link.href = "/premium/";
     const locked = el("p", "faint goal-locked", "Founders pick up to 3 goals of their own, kept week by week with a streak. ", link);
     const parts = [el("h3", "hpc-title", "Timing goal")];
     if (goal) {
-      const week = goalWeeks(goal, games, at)[0];
-      parts.push(el("p", "faint hpc-lead", data.target.late
-          ? "A suggested goal: the typical time for an item you tend to get late on your most played hero."
-          : "A suggested goal on your most played hero: keep this item at its typical time."),
-        goalTitle(n, goal), el("ul", "goal-weeks", weekLine(week)),
-        el("p", "faint hpc-note", `Counted from the games shown in your free report only. ${ABOUT}`));
+      parts.push(el("p", "faint hpc-lead", `A suggested goal, checked against the full game in your free report (${n.hero(goal.hero)}).`),
+        goalTitle(n, goal), el("p", "goal-result", judge(n.item(goal.key), goal)),
+        el("p", "faint hpc-note", `The goal is the typical time others buy it. ${ABOUT}`));
     }
     box.replaceChildren(...parts, locked);
   }
@@ -230,11 +254,11 @@
     }
 
     box.replaceChildren(el("h3", "hpc-title", "Timing goals"),
-      el("p", "faint hpc-lead", `Pick up to ${MAX} item times to work on. A week is Hit when you made the time in more than half of your games on that hero.`),
+      el("p", "faint hpc-lead", `Pick up to ${MAX} item times to work on. A week is Hit when you made the time in more than half of your games on that hero. A week with under 3 games gets no verdict.`),
       cards.length ? el("ul", "goal-list", ...cards) : null,
       form(),
       el("p", "faint hpc-note", state.saved ? "Your goals are saved on this device." : "Your goals couldn't be saved on this device, so they last until you leave the page."),
-      el("p", "faint hpc-note", `${ABOUT} Older weeks come from games saved on your visits, so some may be missing.`));
+      el("p", "faint hpc-note", `${ABOUT} Weeks are 7 days counted back from today. Older weeks come from games saved on your visits, so some may be missing.`));
   }
 
   function panel(root) {
@@ -253,7 +277,7 @@
     const slim = r => ({ start: r.game.start, hero: r.game.hero, position: r.game.position, buys: r.buys });
     box.hidden = !results.length;
     if (!results.length) return;
-    if (data.plan !== "premium") { free(n, box, data, results.map(slim), at); return; }
+    if (data.plan !== "premium") { free(n, R, box, data, results[0] && slim(results[0])); return; }
     let storage = null, saved = false;
     try { storage = window.localStorage; storage.getItem(KEY); saved = true; } catch { /* blocked */ }
     const state = { storage, goals: loadGoals(storage), saved, games: results.map(slim), at, edit: null };

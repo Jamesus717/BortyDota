@@ -15,5 +15,6 @@
 .goal-field { display: grid; gap: 4px; flex: 1 1 180px; min-width: 0; font-size: 0.9rem; }
 .goal-field select, .goal-field input { width: 100%; box-sizing: border-box; font: inherit; color: var(--bone); background: var(--abyss); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; }
 .goal-typical { flex-basis: 100%; margin: 0; font-size: 0.85rem; }
+.goal-result { margin: 6px 0 0; font-variant-numeric: tabular-nums; }
 .goal-locked { margin: 12px 0 0; }
 .goal-locked a { display: inline-block; padding: 12px 0; }
