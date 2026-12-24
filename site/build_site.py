@@ -1774,13 +1774,11 @@ def fit_title(head: str, *tails: str) -> str:
     return head
 
 
-# The item page's next step, under its hero list.
-ITEM_DRAFT_LINK = '<p><a class="btn line" href="/draft/">Playing against someone? Get a build for your enemies</a></p>'
-
-
 def item_title(name: str, patch: str, when: bool, against: bool) -> str:
     """The item page's <title>: what the page answers, as far as it fits."""
     asks = ", ".join(x for x in ("when to buy" * when, "against whom" * against) if x)
+    if len(f"{name} Dota 2: {asks}") > 60:
+        asks = asks.replace("when to buy", "when")
     return fit_title(f"{name} Dota 2", f": {asks}" if asks else " item stats", ", by hero", f", {patch}", f" | {NAME}")
 
 
@@ -2460,7 +2458,7 @@ def build_new_item(r: dict) -> str:
     games, pool = f.get("matches") or r.get("matches") or 0, smp.get("matches") or 0
     rate = f" ({games / pool:.0%})" if pool else ""
     ip = hb_mod("itempage")
-    top = ip.top_block(HB, key, heroes_anchor="#when", after_heroes=ITEM_DRAFT_LINK) if ip else ""
+    top = ip.top_block(HB, key, heroes_anchor="#when") if ip else ""
     when = ip.render(HB, key, split=not top) if ip else ""
     body = f"""<section><div class="wrap">
 <div class="hp item-head"><img src="{e(HB.item(key).get('img', ''))}" alt="{e(name)}" width="88" height="64">
@@ -2468,7 +2466,7 @@ def build_new_item(r: dict) -> str:
 <h1>{e(name)} {NEW_BADGE}</h1>
 <p class="answer num">Bought in {games:,} of the {pool:,} games where we can see its buys{rate}, {(f.get('buys') or 0):,} buys in all.</p>
 <p class="faint">{e(smp.get('note', ''))} Treat these numbers as early: the sample is small.</p></div></div>
-{top or ITEM_DRAFT_LINK}</div></section>
+{top}</div></section>
 <div class="wrap">{when}</div>
 {'' if top else f'<section><div class="wrap">{explainer()}</div></section>'}"""
     path = item_url(key)
@@ -2535,7 +2533,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
         overall = first5
     v = verdict(overall)
     ip = hb_mod("itempage")
-    top = ip.top_block(HB, key, after_heroes=ITEM_DRAFT_LINK) if ip else ""  # the answer first
+    top = ip.top_block(HB, key) if ip else ""  # the answer first
     when = ip.render(HB, key, split=not top) if ip else ""  # the 7.42a section: timing, heroes, core slot
     now_rows = hero_pairs_now(key) if when else []
     rows = now_rows or rows
@@ -2572,7 +2570,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
 <h1>{name}: which heroes it helps</h1>
 {'' if top else f'<p class="answer num">{lead}</p>'}
 </div></div>
-{top or ITEM_DRAFT_LINK}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so it is not counted as a core item. The by hero table below uses the old first-item rule (1,900+ gold, or Drum, Vanguard, Veil, Distiller, Mekansm), counted until it is sold or the game ends.</p>' if not_core and not now_rows and key not in EXPORT_ONLY else ''}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so builds don&#8217;t count it as a core item.</p>' if not_core and now_rows else ''}{f'<p class="faint small iblurb">What it does: {e(blurb)}</p>' if blurb else ''}{jump_links([("when", "Timing")] * bool(when) + [("against", "Against heroes")] * bool(against) + [("by-hero", "All heroes")] + [("report-card", "Report card")] * bool(facts))}</div></section>
+{top}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so it is not counted as a core item. The by hero table below uses the old first-item rule (1,900+ gold, or Drum, Vanguard, Veil, Distiller, Mekansm), counted until it is sold or the game ends.</p>' if not_core and not now_rows and key not in EXPORT_ONLY else ''}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so builds don&#8217;t count it as a core item.</p>' if not_core and now_rows else ''}{f'<p class="faint small iblurb">What it does: {e(blurb)}</p>' if blurb else ''}{jump_links([("when", "Timing")] * bool(when) + [("against", "Against heroes")] * bool(against) + [("by-hero", "All heroes")] + [("report-card", "Report card")] * bool(facts))}</div></section>
 {ad('item-top')}
 {against}
 {fold(f"Report card: grade {facts['grade']}", report_card(key, image)) if facts else ''}
