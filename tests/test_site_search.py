@@ -20,7 +20,8 @@ def test_index_is_names_and_urls_only(built):
     out, heroes = built
     raw = (out / "assets" / "search-index.json").read_text(encoding="utf-8")
     idx = json.loads(raw)
-    assert len(idx) == len(heroes) + len(bs.home_pages()) + 6  # + the new hero, the tier list, the two compare pages, counter picks and the glossary
+    lists = len(bs.POS_TIERS) if bs.hb_has_positions() else 0
+    assert len(idx) == len(heroes) + len(bs.home_pages()) + 6 + lists  # + new hero, tier list, two compare pages, counter picks, glossary
     for row in idx:
         assert len(row) in (3, 4) and all(isinstance(x, str) for x in row[:3])
         assert all(isinstance(a, str) for extra in row[3:] for a in extra)
