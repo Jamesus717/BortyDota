@@ -408,6 +408,8 @@ def search_index(heroes: list[dict]) -> list[list]:
     rows.append([NEW_HERO["name"], NEW_HERO_PATH, "Hero"])
     rows += [[name, item_url(k), "Item"] for k, name in sorted(items.items(), key=lambda kv: kv[1].lower())]
     rows.append(["Hero tier list", TIERS_PATH, "Page"])
+    if hb_has_positions():
+        rows += [[f"{label} tier list", pos_tier_path(pos), "Page"] for pos, _, label in POS_TIERS]
     rows.append(["Compare heroes", COMPARE_PATH, "Page"])
     rows.append(["Compare items", ICOMPARE_PATH, "Page"])
     rows.append(["Counter picks", COUNTER_PATH, "Page"])

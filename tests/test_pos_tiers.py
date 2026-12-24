@@ -71,6 +71,14 @@ def test_pages_say_what_they_show_and_link_up(out, ids):
     assert "/tiers/mid/" not in bs.role_tag_note("Carry")
 
 
+def test_position_lists_are_in_the_site_search(ids, monkeypatch):
+    monkeypatch.setattr(bs, "home_pages", lambda: set())
+    found = {r[1]: r[0] for r in bs.search_index([])}
+    assert found["/tiers/support/"] == "Soft support tier list" and found["/tiers/carry/"] == "Carry tier list"
+    monkeypatch.setattr(bs, "HB", None)
+    assert "/tiers/carry/" not in {r[1] for r in bs.search_index([])}
+
+
 def test_no_position_stats_no_pages(out, monkeypatch):
     monkeypatch.setattr(bs, "HB", None)
     assert bs.build_pos_tiers() == [] and bs.pos_tier_nav() == ""
