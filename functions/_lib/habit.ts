@@ -19,7 +19,8 @@ export interface HabitData {
 /** late of `of` games, `minutes` behind on average in the late ones; looked = games read. ids: those games. */
 export interface Habit { key: string; late: number; of: number; minutes: number; looked: number; ids: number[] }
 
-export function habit(data: HabitData, games: Game[]): Habit | null {
+/** Per item: games it was bought (and could be compared) in, and the delays and ids of the late ones. */
+function tally(data: HabitData, games: Game[]) {
   const items = new Map<string, { of: number; delays: number[]; ids: number[] }>();
   for (const g of games) {
     if (!g.position) continue;
@@ -43,6 +44,17 @@ export function habit(data: HabitData, games: Game[]): Habit | null {
       }
     }
   }
+  return items;
+}
+
+/** One item in the games since the last visit: no minimum sample, the page shows the counts as they are. */
+export function habitCount(data: HabitData, games: Game[], key: string): { late: number; of: number } | undefined {
+  const item = tally(data, games).get(key);
+  return item && { late: item.delays.length, of: item.of };
+}
+
+export function habit(data: HabitData, games: Game[]): Habit | null {
+  const items = tally(data, games);
   const mean = (list: number[]) => list.reduce((s, v) => s + v, 0) / list.length;
   const worst = [...items]
     .filter(([, i]) => i.of >= MIN_GAMES && i.delays.length >= MIN_LATE && i.delays.length * 2 >= i.of)

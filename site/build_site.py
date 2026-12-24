@@ -4106,7 +4106,10 @@ def build_privacy() -> None:
 <h2>Using the site without signing in</h2>
 <p>You can read every page without an account. We don't use advertising or tracking cookies.</p>
 <p>Your browser keeps a few settings on your own device (localStorage): light or dark theme, which table view you picked,
-how many free counter builds you've used today and the heroes in your last one. They never leave your browser. Clear your site data to remove them.</p>
+how many free counter builds you've used today and the heroes in your last one. For each Steam account it also keeps when you saw your games report
+and when the newest game it showed started, for this visit and the one before.</p>
+<p>Only one of these values is sent to us: the start time of the newest game you were shown on your visit before, to count your new games. The rest stays in your browser.
+We don't save what is sent in our database. It is part of the web address, so our host's request logs may hold it. Clear your site data to remove what your browser keeps.</p>
 <h2>Analytics</h2>
 <p>{analytics}</p>
 <h2>Signing in with Steam</h2>
