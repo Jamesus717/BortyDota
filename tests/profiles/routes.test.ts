@@ -58,7 +58,16 @@ describe("routes", () => {
     const user = { steam_id: ID, display_name: "Borty", avatar_url: "https://a/b.jpg", plan: "free" };
     const cookie = `wpa_session=${await makeSession(SECRET, ID)}`;
     const r = await call(me, new Request("https://x.test/api/me", { headers: { cookie } }), envWith(fakeDb([user]).db));
-    expect(await r.json()).toEqual({ signedIn: true, user });
+    expect(await r.json()).toEqual({ signedIn: true, user, member: false });
+  });
+  it("/api/me says only whether there is a paid membership, never the customer ID", async () => {
+    const user = { steam_id: ID, display_name: "Borty", avatar_url: "https://a/b.jpg" };
+    const cookie = `wpa_session=${await makeSession(SECRET, ID)}`;
+    for (const [plan, stripe_customer_id, member] of [["premium", "cus_1", true], ["premium", null, false], ["free", "cus_1", false]] as const) {
+      const db = fakeDb([{ ...user, plan, stripe_customer_id }]).db;
+      const r = await call(me, new Request("https://x.test/api/me", { headers: { cookie } }), envWith(db));
+      expect(await r.json()).toEqual({ signedIn: true, user: { ...user, plan }, member });
+    }
   });
   it("/api/friends needs a session", async () => {
     const r = await call(friends, new Request("https://x.test/api/friends"), envWith());
