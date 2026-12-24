@@ -714,6 +714,7 @@
     }
   }
 
+  window.dotawpaCompare = compareGame;   // /grade/ (grade.js) scores a typed-in game with it
   function statusText(data) {
     if (data.private) {
       return "STRATZ can't see your matches. In Dota 2, open Settings → Options → Advanced Options and turn on Expose Public Match Data, " +
