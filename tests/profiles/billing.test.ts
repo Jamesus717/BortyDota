@@ -342,13 +342,14 @@ describe("paying only once", () => {
     const later = await hook({ plan: "free", stripe_customer_id: "cus_new" }, "customer.subscription.updated", { status: "active" });
     expect(later.writes).toEqual([["cus_new", "premium"]]);
   });
-  it("a second subscription that gets through is logged with both customers and no Steam ID", async () => {
+  it("a second subscription that gets through is logged with the event and no customer or Steam ID", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const calls = stripe([], { cus_new: [sub()], cus_old: [sub({ id: "sub_old" })] });
     expect((await hook({ plan: "premium", stripe_customer_id: "cus_old" })).writes).toEqual([[ID, "cus_new", "premium"]]);
     const said = JSON.stringify(log.mock.calls);
-    expect(said).toContain("cus_old");
-    expect(said).toContain("cus_new");
+    expect(said).toContain("two running subscriptions");
+    expect(said).toContain("checkout.session.completed evt\"");
+    expect(said).not.toContain("cus_");
     expect(said).not.toContain(ID);
     expect(calls.every(c => c.method === "GET")).toBe(true);
   });

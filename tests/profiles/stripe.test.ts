@@ -109,7 +109,8 @@ describe("/api/stripe-webhook", () => {
     const r = await post(sub("customer.subscription.deleted", "canceled"), { DB: db, STRIPE_WEBHOOK_SECRET: WHSEC });
     expect(r.status).toBe(200);
     expect(await r.json()).toMatchObject({ matched: false });
-    expect(warn).toHaveBeenCalled();
+    expect(warn.mock.calls).toContainEqual(["stripe-webhook: no user for customer", "customer.subscription.deleted", "evt_2"]);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("cus_");
   });
   it("ignores other event types", async () => {
     const { db, calls } = fakeDb();
