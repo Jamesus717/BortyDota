@@ -20,6 +20,7 @@ from __future__ import annotations
 from html import escape
 
 import brand
+import draft_roles
 
 START_MIN_GAMES = 100
 CORE_MIN_GAMES = 300
@@ -106,7 +107,10 @@ def guide_data(hero_id: str, hero_file: dict, constants: dict, draft: dict, meta
     positions = {p: g for p, g in positions.items() if g["start"] or g["core"] or g["early"]}
     if not positions or not hero.get("slug"):
         return None
-    rows = {k: [r[0], r[1]] for k, r in (draft.get("hero") or {}).get(str(hero_id), {}).items()
+    hero_rows = (draft.get("hero") or {}).get(str(hero_id), {})
+    every = draft_roles.all_buys(hero_file, set(hero_rows)) or {"g": 0, "i": {}}
+    # [ΔW tenths, buys, buy share]; the share only when the hero file has the item
+    rows = {k: [r[0], r[1]] + ([round(every["i"][k] / every["g"], 3)] if k in every["i"] else []) for k, r in hero_rows.items()
             if r[1] >= VS_MIN_BUYS and k in items}
     vs = {k: {e: v for e, v in (draft.get("vs") or {}).get(k, {}).items()} for k in rows}
     return {

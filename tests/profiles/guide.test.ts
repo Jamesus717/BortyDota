@@ -52,6 +52,12 @@ describe("the guide file", () => {
     const items = [...t.matchAll(/"item"\t\t"(item_\w+)"/g)].map((m) => m[1]);
     expect(new Set(items).size).toBe(items.length);
   });
+  it("lists what the counter build page lists: no rare item without an enemy bonus, no rare Travel", () => {
+    const file = { ...FILE, draft: { pipe_x: [50, 500, 0.02], travel_boots: [90, 500, 0.3], core_x: [1, 500, 0.9] }, vs: { pipe_x: { 1: [5, 100] } } } as unknown as HeroBuildFile;
+    expect(scoreVs(file, []).map((r) => r.key)).toEqual(["core_x"]);
+    expect(scoreVs(file, [1]).map((r) => r.key)).toEqual(["pipe_x", "core_x"]);
+  });
+
   it("vs scoring is the draft tool's: base + each enemy's adjustment, 100+ buys only", () => {
     const rows = scoreVs(FILE, [1, 14, 26]);
     expect(rows.map((r) => r.key)).not.toContain("blink");                    // 26 buys

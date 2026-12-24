@@ -6,6 +6,8 @@
 // "item_<key>": our item keys are dotaconstants keys, which are the game's names without "item_".
 // The input is /data/builds/<hero id>.json, written at build time by site/guide_data.py.
 
+// @ts-ignore: the counter build page's plain script; its listing rule is shared, not copied
+import draft from "../../site/static/draft.js";
 import { BRAND, DOMAIN } from "./brand";
 
 /** One role's guide: item keys per category, plus [ΔW 5 min in points, minute, buys] tooltips. */
@@ -29,7 +31,7 @@ export interface HeroBuildFile {
   patch: string;
   rank: string;
   positions: Record<string, PositionGuide>;
-  draft: Record<string, [number, number]>;            // item -> [ΔW tenths on this hero, buys]
+  draft: Record<string, [number, number, number?]>;   // item -> [ΔW tenths on this hero, buys, buy share]
   vs: Record<string, Record<string, [number, number]>>; // item -> enemy id -> [ΔW tenths adjustment, buys]
   heroes: Record<string, string>;                      // hero id -> display name
 }
@@ -73,14 +75,17 @@ export function parseVs(raw: string | null, hero: number): Parsed<number[]> | nu
 export interface VsRow { key: string; base: number; n: number; score: number }
 
 /** The counter build tool's maths (site/static/draft.js scoreDraft): ΔW on this hero plus each item's ΔW against
- *  each enemy, in tenths. Only items with VS_MIN_BUYS+ buys on the hero. Best first; ties by key, so it's stable. */
+ *  each enemy, in tenths. Only items with VS_MIN_BUYS+ buys on the hero that the page
+ *  would list (draft.js itemTier). Best first; ties by key, so it's stable. */
 export function scoreVs(file: HeroBuildFile, enemies: number[]): VsRow[] {
   return Object.entries(file.draft)
     .filter(([, row]) => row[1] >= VS_MIN_BUYS)
     .map(([key, row]) => {
       const adj = enemies.reduce((s, id) => s + ((file.vs[key] || {})[String(id)]?.[0] ?? 0), 0);
-      return { key, base: row[0], n: row[1], score: row[0] + adj };
+      return { key, base: row[0], n: row[1], score: row[0] + adj, listed: draft.itemTier(key, row[2] ?? null, adj) !== null };
     })
+    .filter((r) => r.listed)
+    .map(({ listed: _, ...r }) => r)
     .sort((a, b) => b.score - a.score || (a.key < b.key ? -1 : 1));
 }
 

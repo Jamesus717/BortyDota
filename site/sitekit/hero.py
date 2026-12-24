@@ -361,8 +361,9 @@ DRAFT_EXAMPLE = ("Juggernaut", "1", ("Axe", "Lion"))   # hero, role, enemies
 # Runs draft.js's own scoring and formatting, so the box can't differ from what the link gives.
 DRAFT_TOP_JS = """
 const d = require(process.argv[1]), q = JSON.parse(require("fs").readFileSync(0, "utf8"));
-const {main, early} = d.splitRows(d.scoreDraft(q.D, q.hero, q.enemies, q.pos));
-console.log(JSON.stringify([...main, ...early].slice(0, 3).map(r => ({
+const {core, best} = d.groupRows(d.scoreDraft(q.D, q.hero, q.enemies, q.pos));
+console.log(JSON.stringify((core.length ? core : best).slice(0, 3).map(r => ({
+  share: r.tier === "core" ? Math.round(Math.min(r.share, 1) * 100) : 0,
   key: r.key, n: r.n, fallback: r.fallback, minute: r.minute > 0 ? Math.round(r.minute) : 0,
   buys: r.n.toLocaleString("en-GB"), up: Math.sign(r.score), score: d.signedTenths(r.score), usual: d.signedTenths(r.base),
   adj: r.adj.filter(a => Math.abs(a.v) >= 3).map(a => ({id: a.id, n: a.n, up: a.v > 0, v: d.signedTenths(a.v)}))}))));

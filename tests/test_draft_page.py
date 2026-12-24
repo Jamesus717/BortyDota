@@ -17,7 +17,7 @@ D = {
 
 
 def test_example_is_the_top_three_the_page_would_answer():
-    html = bs.draft_example(D, {"8": {"1": {"g": 500, "i": {"second": [60, 240]}}}})
+    html = bs.draft_example(D, {"8": {"1": {"g": 500, "i": {"second": [60, 240]}}}}, {})
     assert "made-up" not in html and "Example from real games" in html
     assert "Juggernaut, Pos 1 Carry, against Axe and Lion" in html
     assert re.findall(r"<b>([A-Z]+)</b>", html) == ["SECOND", "TOP", "THIRD"]   # role number lifts SECOND; early and thin wait
@@ -29,8 +29,8 @@ def test_example_is_the_top_three_the_page_would_answer():
 
 
 def test_example_drops_out_when_the_data_cannot_answer_it():
-    assert bs.draft_example({**D, "hero": {}}, {}) == ""
-    assert bs.draft_example({**D, "heroes": D["heroes"][:1]}, {}) == ""
+    assert bs.draft_example({**D, "hero": {}}, {}, {}) == ""
+    assert bs.draft_example({**D, "heroes": D["heroes"][:1]}, {}, {}) == ""
 
 
 def test_try_link_is_the_example_lineup_as_a_share_link():
