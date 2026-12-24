@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 
-const { scoreDraft, splitRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, mayAutoBuild } = createRequire(import.meta.url)("../site/static/draft.js");
+const { scoreDraft, splitRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, mayAutoBuild, buyFirst } = createRequire(import.meta.url)("../site/static/draft.js");
 
 // draft.json row: [base, buys, raw dW, win rate, W at buy, minute]
 const D = {
@@ -251,4 +251,22 @@ test("a shared link with no free uses left, or no JavaScript, says why there is 
   assert.match(src, /left\(\) > 0 \? [^:]+: "No free counter builds left today"/);
   const py = readFileSync(new URL("../site/build_site.py", import.meta.url), "utf8");
   assert.match(py, /<noscript><p>Counter build needs JavaScript\./);
+});
+
+test("usually bought first: the earliest shown item by usual minute, only when it isn't #1", () => {
+  const rows = (...m) => m.map((minute, i) => ({ key: `i${i}`, minute }));
+  assert.equal(buyFirst(rows(33, 15, 20)).key, "i1");
+  assert.equal(buyFirst(rows(33, undefined, 0, null, 15)).key, "i4");   // no usual minute: skipped
+  assert.equal(buyFirst(rows(33, null, 0)), null);                      // under 2 with a minute
+  assert.equal(buyFirst([]), null);
+  assert.equal(buyFirst(rows(15, 33)), null);                           // #1 is already the earliest
+  assert.equal(buyFirst(rows(15.4, 14.6)), null);                       // both show as 15 min
+  assert.equal(buyFirst(rows(null, 33, 15)).key, "i2");                 // #1 has no minute
+});
+
+test("usually bought first: from the main list without owned items, hidden once a game minute is set, as text", () => {
+  const src = readFileSync(new URL("../site/static/draft.js", import.meta.url), "utf8");
+  assert.match(src, /applyState\(scored\.filter\(r => !game\.bought\.includes\(r\.key\)\)[^;]*;\s*const \{ main, early \} = splitRows\(rows\)/);
+  assert.match(src, /game\.minute == null && buyFirst\(main\)/);
+  assert.match(src, /el\("p", "muted", `Usually bought first: /);
 });
