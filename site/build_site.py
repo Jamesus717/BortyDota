@@ -51,12 +51,19 @@ from herobuild import data as hb
 from sitekit.config import (  # noqa: F401 - re-exported
     ATTR, BASE, BLURBS, BLURBS_PATH, CARD_H, CARD_W, CF_TOKEN, COUNTER_MAX, COUNTER_PATH, COUNTER_ROWS, CURRENT, DATA_DIR,
     DEFAULT_STALE_DAYS, DRAFT, DW5, FONTS, FONT_FILES, FRESHNESS_CONFIG, GLOSSARY_PATH, HERO_CONSTANTS, HERO_ROLES,
-    HOME_MIN_BUYS, HOME_SKIP, ITEM_BLURBS, ITEM_BLURBS_PATH, LABEL, MATCHUPS_PATH, MATCHUP_LABEL, MATCHUP_ROWS, MIN,
-    MYTH_BUYS, MYTH_GAP, NAME, ORDINAL, PHASES, PRIVACY_PATH, ROLES_PATH, ROOT, S, SITE, STATES, STATS, TODAY, cfg, e,
+    HOME_MIN_BUYS, HOME_SKIP, ITEM_BLURBS, ITEM_BLURBS_PATH, ITEM_TIER_LIST_PATH, LABEL, MATCHUPS_PATH, MATCHUP_LABEL,
+    MATCHUP_ROWS, MIN, MYTH_BUYS, MYTH_GAP, NAME, ORDINAL, PHASES, PRIVACY_PATH, ROLES_PATH, ROOT, S, SITE, STATES, STATS,
+    TODAY, cfg, e,
 )
 from sitekit.markup import (  # noqa: F401 - re-exported
     FOUNDER_BADGE, ad, age_notice, bar, data_window, date_range, edge, explainer, gl, item_blurb, item_url, row_aliases,
     signed, sort_rows, span, stale_days, stat_cells, table, table_tools, verdict, vtag,
+)
+from sitekit.chrome import (  # noqa: F401 - re-exported
+    ASSET_REF, BRAND_SPACED, HOME_PICKS, INTRO_BOOT_FILE, INTRO_CFG, LOGO_SVG, NAV_MAIN, NAV_MORE, NEW_HERO,
+    NEW_HERO_PATH, OPEN_WIDE, PREMIUM_NAV, SEARCH_BOOT, SPONSOR, THEME_BOOT, TOUR_PATH, WORDMARK, _ASSET_V, asset_version,
+    brand_lockup, crumbs_ld, fit, home_item_link, home_paths, home_search, intro_boot, intro_head, new_hero_band,
+    new_hero_img, path_words, sponsor_badge, web_manifest, website_ld, wordmark,
 )
 
 HB = hb.load()  # 7.42a stats (real export, else mock) for the new hero pages; None keeps the old hero page
@@ -221,118 +228,6 @@ def proof_link(before: str, text: str, after: str = "") -> str:
     return f'{before}<a href="{proof_page.PATH}">{text}</a>{after}' if proof_body(PROOF_JSON) else ""
 
 
-NAV_MAIN = (("home", "/", "Home"), ("heroes", "/heroes/", "Heroes"), ("items", "/items/", "Items"),
-            ("tierlist", "/tier-list/", "Tier List"), ("tiers", "/tiers/", "Hero tiers"),
-            ("draft", "/draft/", "Counter build"))
-NAV_MORE = (("compare", "/compare/", "Compare heroes"), ("counter", "/counter/", "Counter picks"),
-            ("method", "/how-dw-works/", "How ΔW works"), ("proof", proof_page.PATH, "Can you trust it?"))
-SPONSOR = {"enabled": True, "name": "SecretLeague", "url": "https://secretshopdota.co.uk/", "logo": "/assets/secretleague.png",
-           **(cfg.get("sponsor") or {})}  # the sidebar badge; the brand itself no longer leans on SecretLeague
-# The sidebar's Site tour button (every page): the home replays the intro and then the tour (site/static/intro.js).
-# Called "Site tour", not "Guide": a guide on this site is the in-game Dota 2 build guide download.
-TOUR_PATH = "/?guide=1"
-# Black tile, yellow delta, a rising line through it: the win chance going up after a buy.
-LOGO_SVG = ('<svg class="logo" viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">'
-            '<rect width="40" height="40" rx="9" fill="var(--logo-tile)"/>'
-            '<path d="M20 7 L34 32 H6 Z" fill="var(--gold)"/>'
-            '<path d="M4 30 L15 22 L21 25 L36 10" fill="none" stroke="var(--logo-tile)" stroke-width="3.2" '
-            'stroke-linecap="round" stroke-linejoin="round"/></svg>')
-
-
-def wordmark(name: str) -> str:
-    """The header wordmark: 'Borty' light, 'Dota' heavy in yellow, no space (brand.split)."""
-    head, tail = brand.split(name)
-    return (f'<span class="wm" translate="no"><span class="wm-a">{e(head)}</span>'
-            + (f'<span class="wm-b">{e(tail)}</span>' if tail else "") + "</span>")
-
-
-# Runs before paint: a saved choice wins, else the system setting, else dark.
-THEME_BOOT = ("document.documentElement.classList.add('js');try{var t=localStorage.getItem('dotawpa-theme');"
-              "if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}")
-
-
-OPEN_WIDE = hb.OPEN_WIDE
-# /search/?q=: the filter and the note line are in place before the list is drawn (site.js then counts the matches).
-SEARCH_BOOT = ("<script>var q=(new URLSearchParams(location.search).get('q')||'').trim();if(q){var s=document.createElement('style');s.id='search-pre';"
-               "s.textContent='[data-search-page] li:not([data-name*=\"'+CSS.escape(q.toLowerCase())+'\"]){display:none}';"
-               "document.head.append(s);document.getElementById('search-note').textContent='Matches for \"'+q+'\"'}</script>")
-
-
-# /assets/ is served "immutable" for a year, so script and style links carry ?v=<hash of site/static>.
-# Without it, returning visitors keep running old JS after a deploy (2026-12-02: /me/ showed a stale plan badge).
-ASSET_REF = re.compile(r'(?<=")/assets/[\w.-]+\.(?:js|css)(?=")')
-
-
-def asset_version() -> str:
-    global _ASSET_V
-    if _ASSET_V is None:
-        import hashlib
-        h = hashlib.sha256()
-        for f in sorted((ROOT / "site" / "static").rglob("*")):
-            if f.is_file():
-                h.update(f.name.encode() + f.read_bytes())
-        _ASSET_V = h.hexdigest()[:10]
-    return _ASSET_V
-
-
-_ASSET_V: str | None = None
-# Nav items with a founder perk: shown in yellow with a star.
-PREMIUM_NAV = {"draft"}
-WORDMARK = wordmark(NAME)
-
-
-def sponsor_badge() -> str:
-    """The sidebar sponsor badge, from site_config.json "sponsor" (enabled=false: none)."""
-    if not SPONSOR.get("enabled"):
-        return ""
-    return (f'<a class="sponsor" href="{e(SPONSOR["url"])}" rel="noopener sponsored"><img src="{e(SPONSOR["logo"])}" alt="" '
-            f'width="40" height="40" loading="lazy"><span>Sponsored by <b translate="no">{e(SPONSOR["name"])}</b></span></a>')
-
-
-def website_ld() -> str:
-    """The home page's WebSite JSON-LD: the name search engines show for the site. alternateName keeps the spaced
-    form and the old name, so searches for SecretStats still find us after the rename."""
-    alt = [n for n in (brand.BRAND_SPACED, cfg.get("former_name")) if n and n != NAME]
-    ld = {"@context": "https://schema.org", "@type": "WebSite", "name": NAME, "url": f"{BASE}/", **({"alternateName": alt} if alt else {})}
-    data = json.dumps(ld, ensure_ascii=False).replace("<", "\\u003c")  # outside the f-string: Python < 3.12
-    return f'<script type="application/ld+json">{data}</script>'
-
-
-def web_manifest() -> str:
-    """/site.webmanifest: the name, icons and shortcut a phone uses when the site is added to the home screen."""
-    def icon(file: str, size: int, **more: str) -> dict:
-        return {"src": f"/assets/{file}", "sizes": f"{size}x{size}", "type": "image/png", **more}
-    return json.dumps({"name": f"{brand.BRAND_SPACED}: {cfg['tagline']}", "short_name": brand.SHORT_NAME,
-                       "description": cfg["tagline"], "start_url": "/", "scope": "/", "display": "standalone",
-                       "background_color": "#121417", "theme_color": "#121417",
-                       "icons": [{"src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml"},
-                                 icon("icon-192.png", 192), icon("icon-512.png", 512),
-                                 icon("icon-maskable-512.png", 512, purpose="maskable")],
-                       "shortcuts": [{"name": "Counter build", "url": "/draft/", "icons": [icon("icon-192.png", 192)]}]},
-                      ensure_ascii=False)
-
-
-def crumbs_ld(*trail: tuple[str, str]) -> str:
-    """BreadcrumbList structured data from (name, path) pairs."""
-    items = [{"@type": "ListItem", "position": i, "name": n, "item": f"{BASE}{p}"} for i, (n, p) in enumerate(trail, 1)]
-    data = json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": items})
-    return f'<script type="application/ld+json">{data}</script>'
-
-
-def fit(first: str, *more: str) -> str:
-    """A meta description: add each further sentence only while the whole stays within 160 characters."""
-    for part in more:
-        if part and len(first) + len(part) < 160:
-            first += " " + part
-    return first
-
-
-def path_words(names: list[str]) -> str:
-    """A build path in words; an item bought several times in a row (Alchemist's gift Scepters) is named once."""
-    runs = [(n, len(list(g))) for n, g in itertools.groupby(names)]
-    return ", ".join(n if c == 1 else f"{n} ×{c}" for n, c in runs)
-
-
 def page(path: str, title: str, desc: str, body: str, active: str = "", extra_head: str = "",
          image: str = "", image_alt: str = "", scope: str | None = None, body_class: str = "", overlay: str = "") -> None:
     """image: a site path to a 1200x630 PNG for link previews (og:image); without one, a plain text preview.
@@ -422,13 +317,6 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
     target = OUT / path.lstrip("/") / "index.html" if path.endswith("/") else OUT / path.lstrip("/")
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(doc, encoding="utf-8")
-
-
-# A hero too new to have any numbers yet: a holding page, a home band and a search entry. The games count comes from
-# web/public/stats/new_hero.json ({"hero_id": 150, "games": n}) when the collector has written it.
-NEW_HERO = {"id": "150", "name": "Bex & Bogg", "slug": "bex-and-bogg", "released": "9 December 2026",
-            "img": "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/bex.png"}
-NEW_HERO_PATH = f"/heroes/{NEW_HERO['slug']}/"
 NEW_HERO_COUNT = STATS.parent / "new_hero.json"
 NEW_HERO_ITEMS = STATS.parent / "new_hero_items.json"  # early item builds (pipeline/export_new_hero.py)
 
@@ -440,15 +328,6 @@ def new_hero_games() -> int:
         return max(0, int(d["games"])) if str(d.get("hero_id")) == NEW_HERO["id"] else 0
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return 0
-
-
-def new_hero_img(cls: str) -> str:
-    return f'<img class="{cls}" src="{NEW_HERO["img"]}" alt="" width="256" height="144">'
-
-
-def new_hero_band() -> str:
-    return (f'<section class="nh-band"><div class="wrap"><a href="{NEW_HERO_PATH}">{new_hero_img("nh-thumb")}'
-            f'<span><b>New hero: {e(NEW_HERO["name"])}</b><span>We&#8217;re collecting games now. See what&#8217;s coming &#8594;</span></span></a></div></section>')
 
 
 def new_hero_early(d: dict | None) -> str:
@@ -579,10 +458,6 @@ def home_pages() -> set[str]:
     return {s["key"] for s in S["overall"]} | set(EXPORT_ONLY) | {r["key"] for r in new_items()}
 
 
-def home_item_link(key: str, name: str, pages: set[str]) -> str:
-    return f'<a href="{item_url(key)}">{e(name)}</a>' if key in pages else f"<span>{e(name)}</span>"
-
-
 def home_board(pages: set[str], limit: int = 6) -> str:
     """The first thing on the site: items adding the most win chance right now (v1.2 export, 5-minute ΔW).
     Only items with SOLID+ buys whose likely range stays above zero, so the list never shows a thin number."""
@@ -677,21 +552,6 @@ def home_hook_card(caption: bool = True) -> str:
     return f'<figure class="hook"><ol class="hk-list">{"".join(hook_row(s, scale) for s in rows)}</ol>{cap}</figure>'
 
 
-def home_search(prefix: str = "home", label: str = "Find a hero or item", button: str = "btn primary") -> str:
-    """Heroes and items, the same index as the header box. Without JS it submits to /search/.
-    Also on /search/ and the 404 page (prefix keeps the ids unique next to the header box). The home passes an outline
-    button: yellow there is for the hero build."""
-    return f"""<form class="search home-search" role="search" aria-label="{label}" action="/search/" method="get" data-site-search>
-<label for="{prefix}-q">{label}</label>
-<div class="hs-row"><input id="{prefix}-q" name="q" type="search" placeholder="Try Bex &amp; Bogg or Rapier…" autocomplete="off">
-<button class="{button}" type="submit">Search</button></div>
-<ul id="{prefix}-qres" aria-label="Search results"></ul>
-</form>"""
-
-
-HOME_PICKS = 12  # hero tiles on the home picker, most played first (phones show the first 6)
-
-
 def home_preview(h: dict, pages: set[str]) -> tuple[str, str]:
     """(role, html) of what to build next on one hero: the hero page's answer bar rail and evidence, for the hero's
     default role. ("", "") without 7.42a data for the hero or when the data is too thin to name an order."""
@@ -741,19 +601,6 @@ def home_pick(heroes: list[dict], total: int, pages: set[str]) -> tuple[str, str
             f'<p class="pick-note">Most played first, with the games in our data. More games, sharper answers.</p></div>', preview)
 
 
-def home_paths() -> str:
-    # drawn, like the sidebar's star: the display font has no ★ glyph (it showed as a box)
-    STAR = '<span class="prem-star vm vm-star" aria-hidden="true">★</span><span class="sr-only"> (premium feature)</span>'  # noqa: N806
-    paths = (("/heroes/", "Heroes", "What to buy on your hero, by role and timing"),
-             ("/items/", "Items", "Every item ranked by the win chance it adds"),
-             (ITEM_TIER_LIST_PATH, "Tier list", "S to D, or make your own"),
-             ("/draft/", "Counter build", "Your hero against their five: the items for that game"))
-    links = "".join(
-        f'<li><a href="{href}"><b>{title}{STAR if href == "/draft/" else ""}</b><span>{text}</span></a></li>'
-        for href, title, text in paths)
-    return f'<nav class="paths" aria-label="Start here"><ul>{links}</ul></nav>'
-
-
 def home_trust(games: int, buys: int, acc: float) -> str:
     steps = (
         ("Real games", f'<b class="num" data-count="{games}">{games:,}</b> ranked {e(S["scope"]["rank"])} games on patch '
@@ -795,28 +642,7 @@ def home_why(hook: str) -> str:
             f'<p>When you buy an item, and whether you&#8217;re ahead or behind, change what it does. A win rate mixes all of '
             f'that into one number. ΔW only counts what changes in the 5 minutes after each buy.</p>'
             f'<p class="more"><a href="/how-dw-works/">How ΔW works</a></p>{act}</div>{hook}</div></section>')
-
-
-# ---- First-visit intro and site tour (D2, 2026-12-15; docs/design/intro-concepts.md, concept A "HUD drop") ----
-# The intro is a see-through layer over the finished home page: it plays once, at most 2.5 s, Skip from the first
-# frame, any click/key/scroll ends it. The boot (site/static/intro-boot.js) is inlined in <head> so it starts with the
-# first paint; intro.css and intro.js are linked on the home only. Words come from site_config.json.
-BRAND_SPACED = brand.BRAND_SPACED
 SLOGAN = brand.SLOGAN
-INTRO_CFG = {"enabled": True, "signature": "", **(cfg.get("intro") or {})}
-INTRO_BOOT_FILE = SITE / "static" / "intro-boot.js"
-
-
-def intro_boot() -> str:
-    """intro-boot.js for a <script> in <head>: comments and indents dropped (it is a few hundred bytes)."""
-    src = re.sub(r"/\*.*?\*/", "", INTRO_BOOT_FILE.read_text(encoding="utf-8"), flags=re.S)
-    return "".join(line.strip() for line in src.splitlines())
-
-
-def brand_lockup(name: str) -> str:
-    """'Borty Dota' in the wordmark's two weights: the last word heavy and yellow, the rest light."""
-    head, _sp, tail = name.rpartition(" ")
-    return (f'<span class="wm-a">{e(head)}</span> ' if head else "") + f'<span class="wm-b">{e(tail)}</span>'
 
 
 def intro_layer() -> str:
@@ -894,12 +720,6 @@ def tour_data() -> str:
                       "calm_h": f"Welcome to {BRAND_SPACED}", "calm_t": SLOGAN}}
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     return f'<script type="application/json" id="tour-data">{blob}</script>'
-
-
-def intro_head() -> str:
-    """The home's <head> additions: intro.css, the inline boot (only when the intro is on) and intro.js."""
-    boot = f"<script>{intro_boot()}</script>" if INTRO_CFG["enabled"] else ""
-    return f'<link rel="stylesheet" href="/assets/intro.css">{boot}<script src="/assets/intro.js" defer></script>'
 
 
 def intro_overlay() -> str:
@@ -4018,9 +3838,6 @@ def build_extras(paths: list[str]) -> None:
          '<section><div class="wrap"><div class="head"><h1 class="page-title">That page doesn\'t exist</h1>'
          '<p class="muted">Search for the hero or item you wanted, or try the <a href="/heroes/">hero list</a> or the <a href="/">home page</a>.</p></div>'
          f'{home_search("nf", "Search heroes and items")}</div></section>')
-
-
-ITEM_TIER_LIST_PATH = "/tier-list/"
 TIER_MAKER_PATH = "/tier-list/make/"
 ITEM_TIER_S = 2.0   # S: clearly helps and adds 2+ points of win chance
 ITEM_TIER_A = 1.2   # A: clearly helps and adds 1.2+

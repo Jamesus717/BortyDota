@@ -64,3 +64,6 @@ CF_TOKEN = (cfg.get("cf_analytics_token") or "").strip()
 COUNTER_PATH = "/counter/"
 COUNTER_MAX = 5    # enemy heroes you can pick
 COUNTER_ROWS = 10  # heroes shown in the answer
+
+
+ITEM_TIER_LIST_PATH = "/tier-list/"
