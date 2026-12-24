@@ -392,6 +392,7 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
 .draft .pick { gap: 8px; }
 .draft .pick h3 { margin: 0; }
 .draft input[type="search"] { min-height: 52px; border-color: var(--gold-text); border-radius: 6px; }
+.draft input[type="search"]:focus { box-shadow: none; outline: 3px solid var(--gold-text); outline-offset: 2px; }
 .draft .chip { flex: 1 0 150px; max-width: 240px; border-radius: 6px; line-height: 1.2; }
 .draft .chip .x { margin-left: auto; min-width: 40px; min-height: 40px; flex: none; }
 .draft #roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; margin: 0; }

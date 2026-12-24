@@ -2910,6 +2910,8 @@ def build_draft() -> None:
     for key, item in d["items"].items():
         item[0] = hb.level_name(key, item[0])
     (OUT / "data" / "draft.json").write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
+    # slug -> name, so functions/_middleware.ts can name a shared lineup without reading all of draft.json
+    (OUT / "data" / "draft-heroes.json").write_text(json.dumps({h[2]: h[1] for h in d["heroes"]}), encoding="utf-8")
     roles = {}
     if HB and not HB.mock:   # per-role item numbers for the role picker; without them the page falls back to all-role numbers
         data = draft_roles.draft_roles(d, HB.hero)
