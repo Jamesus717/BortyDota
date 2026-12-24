@@ -878,3 +878,18 @@ document.querySelectorAll('.tiers-head .jump[aria-label^="Filter"]').forEach(row
   addEventListener("hashchange", reveal);
   reveal();
 })();
+
+/* "Search all N heroes": open the table's fold, go there and put the cursor in its filter box. */
+document.querySelectorAll("a[data-find]").forEach(a => {
+  a.addEventListener("click", ev => {
+    const box = document.querySelector(`[data-tools="${a.dataset.find}"] input`);
+    const t = document.getElementById(a.hash.slice(1));
+    if (!box || !t || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    ev.preventDefault();  // a normal fragment jump would take the focus away again
+    const fold = t.closest("details");
+    if (fold) fold.open = true;
+    history.pushState(null, "", a.hash);
+    t.scrollIntoView();
+    box.focus({ preventScroll: true });
+  });
+});

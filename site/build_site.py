@@ -1917,7 +1917,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
         overall = first5
     v = verdict(overall)
     ip = hb_mod("itempage")
-    top = ip.top_block(HB, key) if ip else ""  # the answer first
+    top = ip.top_block(HB, key, total=len(hero_pairs_now(key) or rows)) if ip else ""  # the answer first
     when = ip.render(HB, key, split=not top) if ip else ""  # the 7.42a section: timing, heroes, core slot
     now_rows = hero_pairs_now(key) if when else []
     rows = now_rows or rows
