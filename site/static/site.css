@@ -328,6 +328,7 @@ footer a { color: var(--haze); }
   .table-wrap tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "item dw" "bar bar" "wr n"; gap: 6px 12px; padding: 12px; margin-bottom: 8px; background: var(--slate); border: 1px solid var(--line); border-radius: 10px; }
   .table-wrap tbody tr[hidden] { display: none; }
   .table-wrap td { display: block; padding: 0; border: 0; background: none !important; }
+  .table-wrap tbody th.col-item { padding: 0; border: 0; }
   .table-wrap .col-item { grid-area: item; } .table-wrap .col-dw { grid-area: dw; }
   .table-wrap .col-bar { grid-area: bar; } .table-wrap .col-wr { grid-area: wr; text-align: left; color: var(--haze); font-size: 0.875rem; }
   .table-wrap .col-n { grid-area: n; color: var(--dusk); font-size: 0.875rem; }

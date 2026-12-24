@@ -93,7 +93,13 @@ export function kv(s: string): string {
 
 export const SMALL_SAMPLE = 500;   // report_data.SMALL_HERO_BUYS: fewer buys on the hero = "smaller sample"
 const buys = (n: number) => `${n.toLocaleString("en-GB")} buys${n < SMALL_SAMPLE ? " (smaller sample)" : ""}`;
-const signed = (v: number) => `${v >= 0 ? "+" : "-"}${Math.abs(v).toFixed(1)}`;   // ASCII minus: safest in the game font
+// ASCII minus: safest in the game font. Zero has no sign.
+const signed = (v: number) => {
+  const s = Math.abs(v).toFixed(1);
+  return s === "0.0" ? s : `${v > 0 ? "+" : "-"}${s}`;
+};
+
+const enemyWords = (v: number) => (signed(v) === "0.0" ? "no change from these enemies" : `${signed(v)} enemy effects`);
 
 export function guideTitle(file: HeroBuildFile, pos: string, vs: boolean): string {
   return `${BRAND} ${file.name} ${POS_LABEL[pos]}${vs ? " vs lineup" : ""}`;
@@ -179,7 +185,7 @@ export function guideText(file: HeroBuildFile, pos: string, now: number, enemies
       const t = g.tips[k], v = vsByKey.get(k);
       const parts: string[] = [];
       if (t) parts.push(`${POS_LABEL[pos]}: ΔW ${signed(t[0])} · ~${t[1]} min · ${buys(t[2])}`);
-      if (v) parts.push(`vs this lineup ${signed(v.score / 10)} = ${signed(v.base / 10)} on ${file.name} (${v.fallback || !file.roles?.[pos] ? "all roles" : POS_LABEL[pos]}) ${signed((v.score - v.base) / 10)} enemy effects · ${buys(v.n)}`);
+      if (v) parts.push(`vs this lineup ${signed(v.score / 10)} = ${signed(v.base / 10)} on ${file.name} (${v.fallback || !file.roles?.[pos] ? "all roles" : POS_LABEL[pos]}) ${enemyWords((v.score - v.base) / 10)} · ${buys(v.n)}`);
       if (parts.length) tips.push(`\t\t\t${kv(`item_${k}`)}\t\t${kv(parts.join(" · "))}`);
     }
   }
