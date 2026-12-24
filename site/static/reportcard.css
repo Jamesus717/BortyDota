@@ -39,13 +39,7 @@
 .tl { margin-top: 14px; }
 .tl-h { margin: 0 0 8px; font-size: 0.875rem; color: var(--haze); }
 .tl-h b { color: var(--bone); font-weight: 600; }
-.tl-scroll { overflow-x: auto; }
-/* under the timeline's 600px, the cut-off end fades out so the line reads as one that scrolls */
-@media (max-width: 680px) {
-  .tl-scroll { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
-                       mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
-}
-.tl-in { position: relative; min-width: 600px; padding: 4px 24px 0; }
+.tl-in { position: relative; padding: 4px 24px 0; }
 .tl-track { --row: 50px; list-style: none; margin: 0; padding: 0; position: relative; height: calc(var(--lanes, 1) * var(--row));
   border-bottom: 1px solid var(--line); }
 .tl-buy { --tlc: var(--arcane); position: absolute; left: calc(var(--x) * 1%); top: calc(var(--lane) * var(--row)); transform: translateX(-50%);
@@ -60,10 +54,9 @@
 .tl-m { position: relative; padding: 0 2px; border-radius: 3px; background: var(--slate); font-size: 0.75rem; line-height: 1.2; color: var(--haze); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tl-m b { color: var(--hurts-text); font-weight: 700; }
 .tl-axis { position: relative; height: 20px; }
-/* phones: the buys wrap in the order bought, each with its minute, so nothing scrolls sideways */
-@media (max-width: 600px) {
-  .tl-scroll { -webkit-mask-image: none; mask-image: none; }
-  .tl-in { min-width: 0; padding: 4px 2px 0; }
+/* under 700px the line is too narrow for its marks: the buys wrap in the order bought, so nothing scrolls sideways */
+@media (max-width: 699px) {
+  .tl-in { padding: 4px 2px 0; }
   .tl-track { display: flex; flex-wrap: wrap; gap: 10px 12px; height: auto; }
   .tl .tl-track .tl-buy { position: static; transform: none; animation: none; }
   .tl-track .tl-buy::after, .tl-axis { display: none; }
