@@ -212,10 +212,20 @@
     // refresh of it, so the tab remembers that they came back from paying.
     const stillPaying = () => { try { return !!sessionStorage.getItem("dotawpa-paying"); } catch { return false; } };
     if (founderParam === "1") try { sessionStorage.setItem("dotawpa-paying", "1"); } catch { /* storage off */ }
+    // A new tab has no such memory, so the browser also keeps who came back from paying and when, good for an hour.
+    if (founderParam === "1") try { localStorage.setItem("dotawpa-paid", JSON.stringify({ t: Date.now(), id: data.user.steam_id })); } catch { /* storage off */ }
+    const paidLately = () => {
+      try {
+        const paid = JSON.parse(localStorage.getItem("dotawpa-paid")), age = Date.now() - paid.t;
+        return paid.id === data.user.steam_id && age >= 0 && age < 60 * 60 * 1000;
+      } catch { return false; }   // storage off, nothing stored, or not what we wrote
+    };
+    const waiting = "Payment received, but founder status hasn't shown up yet. Refresh in a minute; if it's still missing, message us.";
     let failed = false;
     if (founderParam === "1" && data.user.plan !== "premium" && await paymentFailed()) {
       failed = true;
       try { sessionStorage.removeItem("dotawpa-paying"); } catch { /* storage off */ }
+      try { localStorage.removeItem("dotawpa-paid"); } catch { /* storage off */ }
       founderRetries = 0;
       note("That payment didn't go through. You can try again below.");
       history.replaceState(null, "", location.pathname);
@@ -228,9 +238,9 @@
       return;
     }
     if (founderParam === "1" && !failed) {
-      note(data.user.plan === "premium" ? "You're a founder. Thank you!" : "Payment received, but founder status hasn't shown up yet. Refresh in a minute; if it's still missing, message us.");
+      note(data.user.plan === "premium" ? "You're a founder. Thank you!" : waiting);
       history.replaceState(null, "", location.pathname);
-    }
+    } else if (!failed && data.user.plan !== "premium" && paidLately()) note(waiting);
     const u = data.user;
     try { sessionStorage.setItem("dotawpa-me", JSON.stringify({ t: Date.now(), user: u })); } catch { /* storage off */ }
     $("[data-me-name]").textContent = u.display_name || "Steam player";
@@ -239,7 +249,8 @@
     }
     const isPremium = u.plan === "premium";
     if (isPremium) try { sessionStorage.removeItem("dotawpa-paying"); } catch { /* storage off */ }
-    const ended = $("[data-me-ended]"); if (ended) ended.hidden = !data.ended || isPremium || founderParam === "1" && !failed || stillPaying();
+    if (isPremium) try { localStorage.removeItem("dotawpa-paid"); } catch { /* storage off */ }
+    const ended = $("[data-me-ended]"); if (ended) ended.hidden = !data.ended || isPremium || founderParam === "1" && !failed || stillPaying() || paidLately();
     const planEl = $("[data-me-plan]");
     planEl.textContent = isPremium ? "Founder ✓" : "Free plan";
     planEl.classList.toggle("is-founder", isPremium);

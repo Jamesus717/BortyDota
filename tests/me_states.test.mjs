@@ -8,7 +8,7 @@ const source = readFileSync(new URL("../site/static/me.js", import.meta.url), "u
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r)); };
 
 /* Just enough DOM: one stand-in element per selector, and a record of where focus went. */
-function page({ api, search = "", store = {} }) {
+function page({ api, search = "", store = {}, local = {}, blocked = false }) {
   const els = new Map(), state = { active: null, calls: [], limits: [] };
   const make = name => ({
     name, hidden: false, textContent: "", dataset: {}, attrs: {}, listeners: {}, kids: [], added: [], parent: null,
@@ -23,10 +23,14 @@ function page({ api, search = "", store = {} }) {
   const get = s => els.get(s) || els.set(s, make(s)).get(s);
   for (const s of ["[data-me-error]", "[data-me-ended]", "[data-me-sub]", "[data-me-friends-empty]"]) get(s).hidden = true;
   const panels = ["loading", "out", "in"].map(n => { const p = get(n); p.dataset.meState = n; return p; });
+  const storage = data => {
+    const check = () => { if (blocked) throw new Error("storage off"); };
+    return { getItem: k => (check(), data[k] ?? null), setItem: (k, v) => { check(); data[k] = String(v); }, removeItem: k => { check(); delete data[k]; } };
+  };
   vm.runInNewContext(source, {
     document: { get activeElement() { return state.active; }, querySelector: get, querySelectorAll: s => (s === "[data-me-state]" ? panels : []), createElement: () => make("new") },
     location: { search, pathname: "/me/" }, history: { replaceState() {} }, window: {},
-    sessionStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
+    sessionStorage: storage(store), localStorage: storage(local),
     URL, URLSearchParams, Date, Number, JSON, encodeURIComponent, setTimeout: () => 0,
     AbortSignal: { timeout: ms => { state.limits.push(ms); return {}; } },
     fetch: (url) => {
@@ -39,7 +43,7 @@ function page({ api, search = "", store = {} }) {
     },
   });
   const retry = s => get(s).added.find(k => k.textContent === "Try again");
-  return { get, state, store, retry };
+  return { get, state, store, local, retry };
 }
 
 const user = { steam_id: "1", display_name: "A", avatar_url: "https://x/a.png", plan: "free" };
@@ -133,4 +137,52 @@ test("just paid and waiting for confirmation, also after a refresh: nothing abou
     await settle();
     assert.equal(p.get("[data-me-ended]").hidden, true);
   }
+});
+
+const paid = (minutesAgo, id = "1") => ({ "dotawpa-paid": JSON.stringify({ t: Date.now() - minutesAgo * 60000, id }) });
+const visit = async (opts = {}) => {
+  const p = page({ api: apiOf(me({ ended: true })), ...opts });
+  await settle();
+  return { ...p, ended: !p.get("[data-me-ended]").hidden, note: p.get("[data-me-error]").textContent };
+};
+
+test("a new tab within the hour of paying: the waiting text, not the ended line", async () => {
+  const local = {};
+  await visit({ search: "?founder=1&session_id=cs_x", local });
+  const tab = await visit({ local });
+  assert.equal(tab.ended, false);
+  assert.match(tab.note, /Payment received, but founder status/);
+  assert.equal((await visit({ local: paid(59) })).ended, false);
+});
+
+test("after the hour, or with a bad or future stamp: the ended line as usual", async () => {
+  const bad = ["junk", "null", "123", "{}", JSON.stringify({ t: "soon", id: "1" })].map(v => ({ "dotawpa-paid": v }));
+  for (const local of [paid(61), paid(-5), ...bad]) {
+    const tab = await visit({ local });
+    assert.equal(tab.ended, true, local["dotawpa-paid"]);
+    assert.equal(tab.note, "");
+  }
+});
+
+test("storage blocked: the page still works", async () => {
+  for (const search of ["", "?founder=1&session_id=cs_x"]) {
+    const tab = await visit({ search, blocked: true });
+    assert.equal(tab.get("in").hidden, false);
+    assert.equal(tab.ended, search === "");
+  }
+});
+
+test("another account on the same browser is not told a payment was received", async () => {
+  const tab = await visit({ local: paid(5, "2") });
+  assert.equal(tab.ended, true);
+  assert.equal(tab.note, "");
+});
+
+test("premium clears the stamp, and so does a failed payment", async () => {
+  const local = paid(5);
+  await visit({ api: apiOf(me({}, "premium")), local });
+  assert.deepEqual(local, {});
+  const failed = paid(5);
+  await visit({ api: u => (u === "/api/me" ? me({ ended: true }) : u === "/api/checkout" ? [200, { status: "open" }] : friends), search: "?founder=1&session_id=cs_x", local: failed });
+  assert.deepEqual(failed, {});
 });
