@@ -395,6 +395,7 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
 .draft .chip { flex: 1 0 150px; max-width: 240px; border-radius: 6px; line-height: 1.2; }
 .draft .chip .x { margin-left: auto; min-width: 40px; min-height: 40px; flex: none; }
 .draft .chip img { max-width: none; }   /* a max-width % counts the picture as 0 wide, so a long name pushed x off a phone screen */
+@media (min-width: 1200px) { .draft .chip { max-width: 171px; gap: 6px; font-size: var(--fs-sm); } .draft .chip img { flex: 0 1 44px; min-width: 24px; } }   /* three to a row, every hero name */
 .draft #roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; margin: 0; }
 .draft #roles button { min-height: 44px; padding: 6px 8px; border-radius: 6px; }
 .draft #role-note:empty { display: none; }
