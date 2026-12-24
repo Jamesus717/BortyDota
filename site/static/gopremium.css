@@ -77,6 +77,13 @@
 .gp-cat.vs { margin-left: -10px; margin-right: -10px; padding: 10px; border-radius: 10px; border: 1px solid var(--gold-dim); background: var(--tint); }
 .gp-cat.vs > p { color: var(--bone); }
 
+.gp-weeks { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 0.85rem; }
+.gp-weeks th, .gp-weeks td { padding: 8px 8px 8px 0; border: 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+.gp-weeks thead th { border-top: 0; color: var(--dusk); font-weight: 600; }
+.gp-weeks tbody th { color: var(--bone); font-weight: 600; }
+.gp-change { white-space: nowrap; color: var(--haze); }
+.gp-change.better { color: var(--helps-text); } .gp-change.worse { color: var(--hurts-text); }
+
 /* also for founders + the closing button */
 .gp-also-list { margin: 0; padding-left: 1.2em; color: var(--haze); max-width: 64ch; display: grid; gap: 6px; }
 .gp-also-list strong { color: var(--bone); }
