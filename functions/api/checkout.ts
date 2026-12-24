@@ -1,4 +1,4 @@
-import { FOUNDER_LIMIT, founderPrice, founderSubs, grantCheckout, logStripeError, requireMember, stripeApi, StripeError, STRIPE_TIMEOUT_MS, type Member } from "../_lib/billing";
+import { FOUNDER_LIMIT, founderPrice, founderSubs, grantCheckout, logStripeError, PROJECT, requireMember, stripeApi, StripeError, STRIPE_TIMEOUT_MS, type Member } from "../_lib/billing";
 import { json, sameOrigin, type Env, type Handler } from "../_lib/env";
 
 // POST /api/checkout → { client_secret } for Stripe's embedded checkout form on our own page (static/founders.js).
@@ -69,10 +69,10 @@ export const onRequestPost: Handler = async ({ request, env }) => {
       "line_items[0][quantity]": "1",
       "managed_payments[enabled]": "true",
       client_reference_id: me.steamId,
-      "metadata[project]": "dotawpa",
+      "metadata[project]": PROJECT,
       "metadata[tier]": "founder",
       "metadata[steam_id]": me.steamId,
-      "subscription_data[metadata][project]": "dotawpa",
+      "subscription_data[metadata][project]": PROJECT,
       "subscription_data[metadata][steam_id]": me.steamId,
       return_url: `${origin}/me/?founder=1&session_id={CHECKOUT_SESSION_ID}`,
       integration_identifier: "dotawpa_founders",

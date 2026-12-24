@@ -257,9 +257,9 @@ describe("the webhook with the embedded form's events", () => {
     // An old "updated: active" delivered after the cancel must not bring premium back.
     fakeStripe(() => [200, { data: [] }]);
     expect((await send("customer.subscription.updated", sub({ customer: "cus_1" }), key)).writes).toEqual([["cus_1", "free"]]);
-    // A price we don't list still counts, as it does without the key.
+    // Another product still running is not a membership.
     fakeStripe(() => [200, { data: [sub({}, "price_other")] }]);
-    expect((await send("customer.subscription.updated", sub({ customer: "cus_1" }), key)).writes).toEqual([["cus_1", "premium"]]);
+    expect((await send("customer.subscription.deleted", ended, key)).writes).toEqual([["cus_1", "free"]]);
   });
   it("changes nothing and asks Stripe to retry when Stripe can't be asked", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
