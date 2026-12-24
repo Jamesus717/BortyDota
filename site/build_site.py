@@ -29,7 +29,6 @@ DOTAWPA_SHARE_IMAGES=0 skips them).
 from __future__ import annotations
 
 import functools
-import html
 import itertools
 import json
 import math
@@ -49,36 +48,20 @@ import proof_page
 import report_data
 import share_card
 from herobuild import data as hb
+from sitekit.config import (  # noqa: F401 - re-exported
+    ATTR, BASE, BLURBS, BLURBS_PATH, CARD_H, CARD_W, CF_TOKEN, COUNTER_MAX, COUNTER_PATH, COUNTER_ROWS, CURRENT, DATA_DIR,
+    DEFAULT_STALE_DAYS, DRAFT, DW5, FONTS, FONT_FILES, FRESHNESS_CONFIG, GLOSSARY_PATH, HERO_CONSTANTS, HERO_ROLES,
+    HOME_MIN_BUYS, HOME_SKIP, ITEM_BLURBS, ITEM_BLURBS_PATH, LABEL, MATCHUPS_PATH, MATCHUP_LABEL, MATCHUP_ROWS, MIN,
+    MYTH_BUYS, MYTH_GAP, NAME, ORDINAL, PHASES, PRIVACY_PATH, ROLES_PATH, ROOT, S, SITE, STATES, STATS, TODAY, cfg, e,
+)
+from sitekit.markup import (  # noqa: F401 - re-exported
+    FOUNDER_BADGE, ad, age_notice, bar, data_window, date_range, edge, explainer, gl, item_blurb, item_url, row_aliases,
+    signed, sort_rows, span, stale_days, stat_cells, table, table_tools, verdict, vtag,
+)
 
 HB = hb.load()  # 7.42a stats (real export, else mock) for the new hero pages; None keeps the old hero page
-
-ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = Path(os.environ.get("DATA_DIR") or ROOT.parent / "BortyDota-private" / "data")  # derived data lives in the private companion repo
-SITE = ROOT / "site"
 # DOTAWPA_SITE_OUT / _STATS / _DRAFT / _MATCHUPS point the build at another workspace (dry runs).
 OUT = Path(os.environ.get("DOTAWPA_SITE_OUT") or SITE / "dist")  # "" counts as unset: Path("") is the cwd
-STATS = Path(os.environ.get("DOTAWPA_SITE_STATS", ROOT / "web" / "public" / "stats" / "site.json"))
-HERO_CONSTANTS = DATA_DIR / "constants" / "heroes.json"
-DRAFT = Path(os.environ.get("DOTAWPA_DRAFT", ROOT / "web" / "public" / "stats" / "draft.json"))
-MATCHUPS_PATH = Path(os.environ.get("DOTAWPA_MATCHUPS", ROOT / "web" / "public" / "stats" / "matchups.json"))
-BLURBS_PATH = SITE / "blurbs.json"
-ROLES_PATH = ROOT / "config" / "hero_roles.json"  # committed OpenDota role tags, so CI and fresh clones need no data/
-FONTS = ROOT / "web" / "node_modules"
-FONT_FILES = [
-    "@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2",
-    "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2",
-    "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2",
-    "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2",
-]
-ATTR = {"str": "strength", "agi": "agility", "int": "intelligence", "all": "universal"}
-PHASES = [("0-10m", "0 to 10 min"), ("10-20m", "10 to 20 min"), ("20-30m", "20 to 30 min"), ("30m+", "30 min +")]
-STATES = [("losing", "When behind"), ("even", "When even"), ("favored", "When ahead")]
-LABEL = {"helps": "Clearly helps", "hurts": "Clearly hurts", "unsure": "Not sure yet", "thin": "Too few games"}
-
-e = html.escape
-cfg = json.loads((SITE / "site_config.json").read_text(encoding="utf-8"))
-S = json.loads(STATS.read_text(encoding="utf-8"))
-MIN = S["totals"]["min_support"]
 # Made-up test stats (tests/make_fixture_stats.py) must never be built into a real site.
 if (S.get("fixture") or (HB and HB.meta.get("fixture"))) and not os.environ.get("DOTAWPA_FIXTURE"):
     raise SystemExit("these are made-up test stats, not real results: refusing to build (web/public/stats, site/mock/out)")
@@ -89,84 +72,14 @@ EXPORT_ONLY = [r["key"] for r in ((HB.index.get("items") or []) if HB else [])
 S["items"].update({k: {f: HB.item(k).get(f) for f in ("name", "img", "cost")} for k in EXPORT_ONLY})
 for _k, _it in S["items"].items():
     _it["name"] = hb.level_name(_k, _it["name"])
-BASE = (os.environ.get("DOTAWPA_BASE_URL") or cfg["base_url"]).rstrip("/")  # the one place the site address lives
-NAME = brand.NAME  # BortyDota (site/brand.py reads site_config.json: name, short_name, brand_spaced, domains)
-TODAY = date.today().isoformat()
-FRESHNESS_CONFIG = ROOT / "config" / "freshness.json"
-DEFAULT_STALE_DAYS = 14
-BLURBS = json.loads(BLURBS_PATH.read_text(encoding="utf-8")) if BLURBS_PATH.exists() else {}
-HERO_ROLES = json.loads(ROLES_PATH.read_text(encoding="utf-8")) if ROLES_PATH.exists() else {"roles": [], "heroes": {}}
-ITEM_BLURBS_PATH = SITE / "item_blurbs.json"
-ITEM_BLURBS = json.loads(ITEM_BLURBS_PATH.read_text(encoding="utf-8")) if ITEM_BLURBS_PATH.exists() else {}
-CURRENT = ' aria-current="page"'  # kept out of f-strings for Python < 3.12
-MYTH_GAP = 1.0    # win rate points from average before an item counts as over/underrated
-HOME_SKIP = frozenset({"soul_booster", "bfury"})  # Borty: too familiar for the home page; /items/ keeps them
-MYTH_BUYS = 300   # solid samples only (wpa_breakdown.SOLID_BUYS): a wide range isn't "no gain", just noise
-HOME_MIN_BUYS = hb.HEADLINE_BUYS  # home page lists (top board, at a glance, win rate lies): only well-sampled items can rank there
 BUILD = S.get("build")  # 5-minute window: 1st/2nd/3rd core item tables + timing curves (src/export_build.py)
 MATCHUPS = json.loads(MATCHUPS_PATH.read_text(encoding="utf-8")) if MATCHUPS_PATH.exists() else {}  # src/export_matchups.py
 DRAFT_VS = json.loads(DRAFT.read_text(encoding="utf-8")) if DRAFT.exists() else {}  # src/export_draft.py, for matchups pages
-MATCHUP_ROWS = 5  # best and worst this many each
-MATCHUP_LABEL = {"helps": "Clearly good", "hurts": "Clearly bad", "unsure": "Not sure yet"}
-ORDINAL = {"1": "1st", "2": "2nd", "3": "3rd"}
-DW5 = "ΔW 5 min"
-CARD_W, CARD_H = share_card.W, share_card.H
 CARD_CACHE = Path(os.environ.get("DOTAWPA_CARD_CACHE", SITE / ".card-cache"))  # unchanged cards are copied, not redrawn
 SHARE_IMAGES = os.environ.get("DOTAWPA_SHARE_IMAGES", "1") != "0"  # 0 skips the share card PNGs (faster builds)
-
-
-def signed(v: float, d: int = 1) -> str:
-    v = round(v, d)
-    return f"{'+' if v > 0 else '−' if v < 0 else ''}{abs(v):.{d}f}"
-
-
-def verdict(s: dict) -> str:
-    if s["n"] < MIN or s["lo"] is None or s["hi"] is None:
-        return "thin"
-    return "helps" if s["lo"] > 0 else "hurts" if s["hi"] < 0 else "unsure"
-
-
-GLOSSARY_PATH = "/glossary/"
-PRIVACY_PATH = "/privacy/"
-CF_TOKEN = (cfg.get("cf_analytics_token") or "").strip()
 # Cloudflare Web Analytics: cookieless, no personal data. Only emitted once a token is set in site_config.json.
 ANALYTICS = (f'<script defer src="https://static.cloudflareinsights.com/beacon.min.js" '
              f'data-cf-beacon="{e(json.dumps({"token": CF_TOKEN}))}"></script>\n') if CF_TOKEN else ""
-COUNTER_PATH = "/counter/"
-COUNTER_MAX = 5    # enemy heroes you can pick
-COUNTER_ROWS = 10  # heroes shown in the answer
-
-
-def gl(slug: str, text: str) -> str:
-    """Plain link to a glossary entry. Works with JS off. Use inside running text only (not table headers)."""
-    return f'<a class="gl" href="{GLOSSARY_PATH}#{slug}">{text}</a>'
-
-
-def vtag(v: str) -> str:
-    return f'<span class="v {v}">{LABEL[v]}</span>'
-
-
-def bar(s: dict, scale: float, v: str) -> str:
-    def x(val: float) -> float:
-        return 50 + max(-scale, min(scale, val)) / scale * 50
-    left, right = x(min(s["dw"], 0)), x(max(s["dw"], 0))
-    ci = ""
-    if s["lo"] is not None:
-        ci = f'<span class="ci" style="left:{x(s["lo"]):.1f}%;width:{x(s["hi"]) - x(s["lo"]):.1f}%"></span>'
-    return (f'<div class="bar" aria-hidden="true"><span class="z"></span>'
-            f'<span class="f {v}" style="left:{left:.1f}%;width:{right - left:.1f}%"></span>{ci}</div>')
-
-
-def ad(slot: str) -> str:
-    if cfg["ads_enabled"]:
-        return f'<div class="ad-slot" data-ad-slot="{slot}"></div>'
-    if cfg["show_ad_placeholders"]:
-        return f'<div class="ad-slot preview" data-ad-slot="{slot}">Ad slot: {slot}</div>'
-    return f"<!-- ad slot: {slot} -->"
-
-
-# The one label for anything only founders get (draft limit, games report, ads, locked price).
-FOUNDER_BADGE = '<span class="founder-tag"><span class="vm vm-star" aria-hidden="true">★</span> Founder</span>'
 
 
 def premium() -> str:
@@ -183,32 +96,6 @@ def premium() -> str:
 </div></div></section>"""
 
 
-def explainer(five: bool = True) -> str:
-    """five: the page's numbers are the 5-minute window (the build data). False only on old-data fallback pages,
-    which measure until the item is upgraded, sold or the game ends."""
-    later = "5 minutes later" if five else "again when they upgrade it, sell it, or the game ends"
-    window = "in the 5 minutes after the buy" if five else "while the item was held"
-    return f"""<p class="explain"><strong>Why not win rate?</strong> Good items get bought by teams that are already winning,
-so their win rate flatters them. We measure the buyer's chance to win when they buy the item, and {later}.
-The difference is <strong>ΔW</strong>: win chance gained {window}, vs where the buyer already was.
-It's a strong signal, not proof the item caused the win.</p>"""
-
-
-def item_blurb(key: str, it: dict) -> str:
-    text = ITEM_BLURBS.get(key) or (f"{it['cost']:,} gold." if it.get("cost") else "")
-    return f'<span class="ib">{e(text)}</span>' if text else ""
-
-
-def item_url(key: str) -> str:
-    return f"/items/{key.replace('_', '-')}/"
-
-
-@functools.lru_cache
-def row_aliases(site: Path) -> dict[str, list[str]]:
-    """The nickname list, read once for the table rows. search_aliases() is what checks it."""
-    return json.loads((site / "search_aliases.json").read_text(encoding="utf-8"))
-
-
 def name_attrs(name: str) -> str:
     """What the name filters in site.js match a row on: the name and its nicknames."""
     aliases = row_aliases(SITE).get(name)
@@ -219,48 +106,6 @@ def name_attrs(name: str) -> str:
 def row_attrs(name: str, s: dict, v: str) -> str:
     return (f'class="{v}" data-v="{v}" data-dw="{s["dw"]}" '
             f'data-wr="{s["wr"]}" data-n="{s["n"]}" {name_attrs(name)}')
-
-
-def edge(v: float) -> str:
-    """A range end: one that would print as 0.0 gets a second decimal, so it can't look like it touches zero."""
-    return signed(v, 2 if v and round(v, 1) == 0 else 1)
-
-
-def span(lo: float, hi: float) -> str:
-    """A ΔW range, "lo% to hi%". A narrow range whose ends would print the same gets a second decimal."""
-    if signed(lo) == signed(hi) and lo != hi:
-        return f"{signed(lo, 2)}% to {signed(hi, 2)}%"
-    return f"{edge(lo)}% to {edge(hi)}%"
-
-
-def stat_cells(s: dict, scale: float, v: str) -> str:
-    rng = span(s["lo"], s["hi"]) if s["lo"] is not None else "–"
-    return f"""<td class="col-bar">{bar(s, scale, v)}</td>
-<td class="r col-dw"><span class="dw">{hb.dwp(s['dw'])}</span><br><span class="range">{rng}</span></td>
-<td class="r col-wr">{s['wr']:.1f}%<br><span class="range">bought at {s['w0']:.0f}%</span></td>
-<td class="r col-n">{s['n']:,}</td></tr>"""
-
-
-def table(first: str, rows: str, table_id: str = "", dw_label: str = "ΔW") -> str:
-    id_attr = f' id="{table_id}"' if table_id else ""
-    return f"""<div class="table-wrap"{id_attr}><table>
-<thead><tr><th scope="col">{first}</th><th scope="col" class="col-bar">Win chance added (line = likely range)</th>
-<th scope="col" class="r">{dw_label}</th><th scope="col" class="r col-wr">Win rate</th><th scope="col" class="r">Buys</th></tr></thead>
-<tbody>{rows}</tbody></table></div>"""
-
-
-def table_tools(table_id: str, noun: str, search: bool = False) -> str:
-    """Filter and sort bar. Hidden until site.js wakes it, so no-JS pages stay clean."""
-    chips = "".join(f'<button type="button" data-v="{k}" aria-pressed="{"true" if k == "all" else "false"}">{label}</button>'
-                    for k, label in (("all", "All"), ("helps", "Helps"), ("hurts", "Hurts"), ("unsure", "Not sure"), ("thin", "Too few")))
-    box = (f'<label class="tool-search"><span class="sr">Filter {noun}</span>'
-           f'<input type="search" placeholder="Filter {noun}" autocomplete="off"></label>') if search else ""
-    return f"""<div class="tools" data-tools="{table_id}" hidden>{box}
-<div class="tool-chips" role="group" aria-label="Show">{chips}</div>
-<label class="tool-sort"><span class="faint">Sort</span><select>
-<option value="dw:1">Most win chance added</option><option value="dw:-1">Least win chance added</option>
-<option value="wr:1">Highest win rate</option><option value="n:1">Most buys</option></select></label>
-<span class="faint num" data-count aria-live="polite"></span></div>"""
 
 
 def item_rows(rows: list[dict], scale: float, blurbs: bool = False, table_id: str = "", dw_label: str = "ΔW", chips: bool = False) -> str:
@@ -346,46 +191,9 @@ def myth_lists(min_buys: int = MYTH_BUYS, skip: frozenset[str] = frozenset(), fo
 {lists}"""
 
 
-def sort_rows(rows: list[dict]) -> list[dict]:
-    return sorted(rows, key=lambda s: (verdict(s) == "thin", -s["dw"]))
-
-
-def stale_days(path: Path = FRESHNESS_CONFIG) -> int:
-    """Days after the newest match when the notice appears (config/freshness.json, default 14)."""
-    try:
-        return int(json.loads(path.read_text(encoding="utf-8"))["stale_after_days"])
-    except (OSError, ValueError, KeyError, TypeError):
-        return DEFAULT_STALE_DAYS
-
-
-def data_window(stats: dict) -> dict:
-    """Patches, date range and match count the stats come from, read from site.json.
-    Older site.json files without a "data" block fall back to the scope patch and the generated date."""
-    d = stats.get("data") or {}
-    patches = d.get("patches") or [stats["scope"]["patch"]]
-    last = d.get("last_match") or stats["generated"][:10]
-    return {"patches": patches, "first": d.get("first_match"), "last": last, "matches": stats["totals"]["matches"]}
-
-
 def site_matches() -> int:
     """The one ranked-games total the pages quote: the 7.42a export's when it is loaded (hero pages show it), else the build's."""
     return HB.meta["matches"] if HB and not HB.mock else S["totals"]["matches"]
-
-
-def date_range(w: dict) -> str:
-    def fmt(iso: str) -> str:
-        return date.fromisoformat(iso).strftime("%d %b %Y").lstrip("0")
-    if not w["first"] or w["first"] == w["last"]:
-        return fmt(w["last"])
-    return f"{fmt(w['first'])} to {fmt(w['last'])}"
-
-
-def age_notice(w: dict, today: date | None = None, threshold: int | None = None) -> str:
-    """'Data is X days old' once the newest match is more than the threshold days old, else ''."""
-    age = ((today or date.today()) - date.fromisoformat(w["last"])).days
-    if age <= (stale_days() if threshold is None else threshold):
-        return ""
-    return f'<div class="stale-note" role="status"><div class="wrap">The data is {age} days old. Newer games are not counted yet.</div></div>'
 
 
 def scope_bar(stats: dict, today: date | None = None, threshold: int | None = None) -> str:
