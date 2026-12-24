@@ -1,4 +1,4 @@
-import { FOUNDER_LIMIT, founderPrice, founderSubs, logStripeError, requireMember, stripeApi, StripeError, STRIPE_TIMEOUT_MS, type Member } from "../_lib/billing";
+import { FOUNDER_LIMIT, founderPrice, founderSubs, grantCheckout, logStripeError, requireMember, stripeApi, StripeError, STRIPE_TIMEOUT_MS, type Member } from "../_lib/billing";
 import { json, sameOrigin, type Env, type Handler } from "../_lib/env";
 
 // POST /api/checkout → { client_secret } for Stripe's embedded checkout form on our own page (static/founders.js).
@@ -8,16 +8,19 @@ import { json, sameOrigin, type Env, type Handler } from "../_lib/env";
 // tax_id_collection and friends on a Checkout Session, so they are not sent.
 //
 // GET /api/checkout?session_id=cs_... → { status: "open" | "complete" | "expired" }, for your own session only.
+//   A paid one whose subscription is running also turns Premium on, in case the webhook never arrives.
 
 const CHECK_MS = 3000;          // longest the buyer waits on each call of the double-pay check
 const SESSION_MINUTES = 31;   // Stripe's minimum is 30: short, so an old open form can't be paid long after the spots filled
+const BUCKET_SECONDS = 60;    // the same request within one bucket gets the same session back from Stripe
 
 type Session = { id: string; status: string; client_reference_id: string | null; customer: string | null };
 
 /** A first-time buyer has no stored customer until the webhook lands, so look at Stripe's latest checkout sessions:
-    close this buyer's still-open forms (another tab), and report a paid one whose subscription is running.
+    close this buyer's still-open forms (another tab). Returns null if a paid one has a running subscription, else the
+    IDs of this buyer's earlier sessions.
     ponytail: only the newest 100 sessions of the account; page through them if sales ever outrun that. */
-async function paidElsewhere(env: Env, me: Member): Promise<boolean> {
+async function paidElsewhere(env: Env, me: Member): Promise<string[] | null> {
   // The check must never stop a sale: if listing or closing fails or is slow, log it and carry on.
   let sessions: Session[] = [];
   try {
@@ -27,13 +30,22 @@ async function paidElsewhere(env: Env, me: Member): Promise<boolean> {
   }
   const until = Date.now() + STRIPE_TIMEOUT_MS;   // one limit for the whole loop, not one per session
   const left = (max: number) => Math.max(1, Math.min(max, until - Date.now()));
-  for (const s of sessions.filter(s => s.client_reference_id === me.steamId)) {
+  const mine = sessions.filter(s => s.client_reference_id === me.steamId);
+  for (const s of mine) {
     if (s.status === "open") {
       await stripeApi(env, "POST", `/checkout/sessions/${s.id}/expire`, {}, left(CHECK_MS))
         .catch(err => logStripeError("closing another payment form", err));
-    } else if (s.status === "complete" && s.customer && s.customer !== me.customer && (await founderSubs(env, s.customer, left(STRIPE_TIMEOUT_MS))).length) return true;
+    } else if (s.status === "complete" && s.customer && s.customer !== me.customer && (await founderSubs(env, s.customer, left(STRIPE_TIMEOUT_MS))).length) return null;
   }
-  return false;
+  return mine.map(s => s.id).sort();
+}
+
+/** Stripe's Idempotency-Key. It covers every parameter (Stripe errors on the same key with other ones) and the buyer's
+    earlier sessions, so once one has been closed or has expired the next try gets a new form, not the old one.
+    ponytail: two requests either side of a bucket edge get two keys; the webhook logs it if both forms get paid. */
+async function idempotencyKey(params: Record<string, string>, seen: string[]): Promise<string> {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([params, seen])));
+  return "checkout-" + Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join("");
 }
 
 export const onRequestPost: Handler = async ({ request, env }) => {
@@ -47,7 +59,8 @@ export const onRequestPost: Handler = async ({ request, env }) => {
   try {
     // Paid but the webhook hasn't landed yet: don't sell a second subscription.
     if (me.customer && (await founderSubs(env, me.customer)).length) return json({ error: "already" }, 409);
-    if (await paidElsewhere(env, me)) return json({ error: "already" }, 409);
+    const seen = await paidElsewhere(env, me);
+    if (!seen) return json({ error: "already" }, 409);
     const origin = new URL(request.url).origin;
     const params: Record<string, string> = {
       mode: "subscription",
@@ -63,10 +76,22 @@ export const onRequestPost: Handler = async ({ request, env }) => {
       "subscription_data[metadata][steam_id]": me.steamId,
       return_url: `${origin}/me/?founder=1&session_id={CHECKOUT_SESSION_ID}`,
       integration_identifier: "dotawpa_founders",
-      expires_at: String(Math.floor(Date.now() / 1000) + SESSION_MINUTES * 60),
+      // From the bucket, not the clock, so two same-moment requests send identical parameters.
+      expires_at: String((Math.floor(Date.now() / 1000 / BUCKET_SECONDS) + 1) * BUCKET_SECONDS + SESSION_MINUTES * 60),
     };
-    const create = (extra: Record<string, string>) =>
-      stripeApi<{ client_secret?: string }>(env, "POST", "/checkout/sessions", { ...params, ...extra });
+    const create = async (extra: Record<string, string>) => {
+      const all = { ...params, ...extra };
+      const key = await idempotencyKey(all, seen);
+      for (let tries = 1; ; tries++) {
+        try {
+          return await stripeApi<{ client_secret?: string }>(env, "POST", "/checkout/sessions", all, STRIPE_TIMEOUT_MS, key);
+        } catch (err) {
+          // 409: the twin request is still being made. Wait for it, then the same key returns its session.
+          if (!(err instanceof StripeError && err.status === 409) || tries >= 4) throw err;
+          await new Promise(res => setTimeout(res, 500));
+        }
+      }
+    };
     let session: { client_secret?: string };
     try {
       session = await create(me.customer ? { customer: me.customer } : {});
@@ -88,8 +113,17 @@ export const onRequestGet: Handler = async ({ request, env }) => {
   const id = new URL(request.url).searchParams.get("session_id") ?? "";
   if (!/^cs_[A-Za-z0-9_]{1,250}$/.test(id)) return json({ error: "bad session" }, 400);
   try {
-    const s = await stripeApi<{ status: string; client_reference_id: string | null }>(env, "GET", `/checkout/sessions/${id}`);
+    const s = await stripeApi<Session & { payment_status?: string; subscription?: string | null }>(env, "GET", `/checkout/sessions/${id}`);
     if (s.client_reference_id !== me.steamId) return json({ error: "not found" }, 404);
+    const paid = s.payment_status === "paid" || s.payment_status === "no_payment_required";
+    if (me.plan !== "premium" && s.status === "complete" && paid && s.customer && s.subscription) {
+      // The webhook may be lost. Only this session's own subscription counts, running and at a founder price.
+      try {
+        if ((await founderSubs(env, s.customer)).some(x => x.id === s.subscription)) await grantCheckout(env, me.steamId, s.customer, id);
+      } catch (err) {
+        logStripeError("turning on a paid membership", err);
+      }
+    }
     return json({ status: s.status });
   } catch (err) {
     logStripeError("session lookup", err);

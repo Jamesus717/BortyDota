@@ -21,10 +21,11 @@ export class StripeError extends Error {
   }
 }
 
-export async function stripeApi<T>(env: Env, method: "GET" | "POST", path: string, params: Record<string, string> = {}, timeoutMs = STRIPE_TIMEOUT_MS): Promise<T> {
+export async function stripeApi<T>(env: Env, method: "GET" | "POST", path: string, params: Record<string, string> = {}, timeoutMs = STRIPE_TIMEOUT_MS, idempotencyKey?: string): Promise<T> {
   const form = new URLSearchParams(params).toString();
   const headers: Record<string, string> = { authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "stripe-version": STRIPE_VERSION };
   if (method === "POST") headers["content-type"] = "application/x-www-form-urlencoded";
+  if (idempotencyKey) headers["idempotency-key"] = idempotencyKey;
   const r = await fetch(`${API}${path}${method === "GET" && form ? `?${form}` : ""}`,
     { method, headers, body: method === "POST" ? form : undefined, signal: AbortSignal.timeout(timeoutMs) });
   const body = (await r.json().catch(() => null)) as (T & { error?: { type?: string; code?: string; param?: string } }) | null;
@@ -75,10 +76,44 @@ export async function runningSubs(env: Env, customer: string, timeoutMs?: number
   return list.data.filter(s => PAID_STATUSES.has(s.status));
 }
 
+const founderOnly = (env: Env, subs: Subscription[]) => {
+  const prices = new Set([founderPrice(env), ...OLD_FOUNDER_PRICES]);
+  return subs.filter(s => s.items.data.some(i => prices.has(i.price.id)));
+};
+
 /** The running ones that are founder memberships. */
 export async function founderSubs(env: Env, customer: string, timeoutMs?: number): Promise<Subscription[]> {
-  const prices = new Set([founderPrice(env), ...OLD_FOUNDER_PRICES]);
-  return (await runningSubs(env, customer, timeoutMs)).filter(s => s.items.data.some(i => prices.has(i.price.id)));
+  return founderOnly(env, await runningSubs(env, customer, timeoutMs));
+}
+
+/** Store what a paid checkout session means for this Steam ID. The webhook and GET /api/checkout both use it, so running
+    it twice changes nothing. With STRIPE_SECRET_KEY the plan follows what is running now. Returns null and writes nothing
+    when the customer is only paying for something else on this Stripe account. Throws if Stripe can't be asked. */
+export async function grantCheckout(env: Env, steamId: string, customer: string | null, ref?: string): Promise<"premium" | "free" | null> {
+  let cust = customer;
+  let plan: "premium" | "free" = "premium";
+  if (cust && env.STRIPE_SECRET_KEY) {
+    const stored = (await env.DB.prepare("SELECT stripe_customer_id FROM users WHERE steam_id = ?1")
+      .bind(steamId).first<{ stripe_customer_id: string | null }>())?.stripe_customer_id;
+    const running = await runningSubs(env, cust);
+    const here = founderOnly(env, running).length > 0;
+    if (!here && running.length) {
+      console.error("stripe: paid checkout for another price, nothing changed", cust, ref);
+      return null;
+    }
+    const there = !!stored && stored !== cust && (await runningSubs(env, stored)).length > 0;
+    // Paying twice: we can only store one customer, so say which two. Cancelling or refunding is done by hand.
+    if (here && there) console.error("stripe: two running subscriptions for one buyer, check by hand", stored, cust, ref);
+    if (!here) {
+      if (there) cust = stored!;   // an old event: keep the customer who is paying now
+      else plan = "free";
+    }
+  }
+  await env.DB.prepare(
+    `INSERT INTO users (steam_id, plan, stripe_customer_id) VALUES (?1, ?3, ?2)
+     ON CONFLICT(steam_id) DO UPDATE SET plan = ?3, stripe_customer_id = COALESCE(?2, stripe_customer_id)`,
+  ).bind(steamId, cust, plan).run();
+  return plan;
 }
 
 /** Scheduled to end? The portal sets cancel_at (flexible billing), our button sets cancel_at_period_end. */
