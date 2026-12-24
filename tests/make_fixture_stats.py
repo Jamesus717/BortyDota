@@ -62,9 +62,9 @@ def constants() -> tuple[dict, dict, dict, dict]:
     heroes, hero_abilities, abilities = {}, {}, {}
     for hid, h in read("config/hero_roles.json")["heroes"].items():
         short = h["name"].lower().replace(" ", "_").replace("-", "").replace("'", "")
-        short = {"shadow_fiend": "nevermore"}.get(short, short)  # the game's internal name, which page URLs use
+        short = {"shadow_fiend": "nevermore", "outworld_destroyer": "obsidian_destroyer"}.get(short, short)  # the game's internal name, which page URLs use
         npc = f"npc_dota_hero_{short}"
-        heroes[hid] = {"id": int(hid), "name": npc, "localized_name": h["name"], "roles": h["roles"],
+        heroes[hid] = {"id": int(hid), "name": npc, "localized_name": h["name"].replace("Destroyer", "Devourer"), "roles": h["roles"],
                        "attack_type": rnd.choice(["Melee", "Ranged"]),
                        "img": f"/apps/dota2/images/dota_react/heroes/{short}.png"}
         own = [f"{short}_skill{i}" for i in range(1, 5)]
