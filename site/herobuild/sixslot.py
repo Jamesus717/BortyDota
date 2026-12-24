@@ -3,12 +3,12 @@
 Rules (all on the hero's own per-item rows, 5-minute ΔW):
 - an item needs SOLID (100+) buys and a buy share of MIN_RATE% of this hero's games, so rare picks can't win;
 - only full items (constants is_core): no consumables, no small components;
-- a part is dropped when the hero commonly buys the item it builds into (Yasha when Manta is bought);
+- never both a part and an item built from it (boots included): the part is left out only when that item is listed;
 - one per family (Dagon 1-5, Necronomicon 1-3, Diffusal 1-2 count as one);
 - Aghanim's Blessing is skipped (it doesn't take a slot);
 - items bought in CORE_RATE% or more of games take slots first (30+ buys is enough), most bought first;
 - boots: among those with MIN_RATE% share, the best by ΔW with 100+ buys that don't clearly hurt, else the
-  least bad with 100+ buys; if no boots reach the share, the most bought boots;
+  least bad with 100+ buys; if no boots reach the share, no boots slot;
 - items under 100 buys only fill in when fewer than 3 solid items exist (and are marked);
 - the other slots are ranked: "clearly helps" first, then "not sure yet", then "clearly hurts"; ties by ΔW.
 """
@@ -69,7 +69,7 @@ def _boots(build: dict) -> dict | None:
     every = [_row(build, r) for r in build.get("boots") or []]
     rows = [r for r in every if r.get("n", 0) >= data.SHOWN and _rate(build, r) >= MIN_RATE]
     if not rows:
-        return max(every, key=lambda r: r.get("n", 0), default=None)
+        return None
     ok = [r for r in rows if r.get("n", 0) >= data.SOLID and r.get("dw5") is not None and data.verdict(r) != "hurts"]
     if ok:
         return max(ok, key=lambda r: r["dw5"])
@@ -87,16 +87,15 @@ def pick(stats: Stats, build: dict) -> list[dict]:
         return (stats.item(k).get("is_core") and k not in boot_keys and not k.startswith("travel_boots")
                 and k not in SKIP and r.get("dw5") is not None and r.get("n", 0) >= floor and _rate(build, r) >= MIN_RATE)
 
+    boots = _boots(build)
+    in_boots = parts.get(boots["key"], set()) if boots else set()      # Guardian Greaves already holds a Mekansm
     chosen: list[dict] = []
     # passes: the common buys first, then solid picks by gain, then thin ones
     for floor, core in ((data.SHOWN, True), (data.SOLID, False), (data.SHOWN, False)):
         if floor < data.SOLID and not core and len(chosen) >= 3:
             break          # thin items only fill in when the hero has under 3 picks
         pool = [r for r in build.get("items") or [] if ok(r, floor) and r not in chosen
-                and (not core or _rate(build, r) >= CORE_RATE)]
-        # a part is never a slot when this hero commonly buys the item it builds into (Yasha -> Manta)
-        bigs = {r["key"] for r in build.get("items") or [] if ok(r, data.SHOWN)}
-        pool = [r for r in pool if not any(r["key"] in parts.get(b, ()) for b in bigs)]
+                and r["key"] not in in_boots and (not core or _rate(build, r) >= CORE_RATE)]
         pool.sort(key=(lambda r: -_rate(build, r)) if core else (lambda r: (_RANK[data.verdict(r)], -r["dw5"])))
         for r in pool:
             if len(chosen) >= SLOTS:
@@ -110,7 +109,8 @@ def pick(stats: Stats, build: dict) -> list[dict]:
             chosen.append(r)
         if len(chosen) >= SLOTS:
             break
-    boots = _boots(build)
+    if boots and any(boots["key"] in parts.get(c["key"], ()) for c in chosen):
+        boots = None          # an item already holds these boots (Guardian Greaves over Arcane Boots)
     six = chosen[:SLOTS] + ([boots] if boots else [])
     return sorted(six, key=lambda r: r.get("avg_min") if r.get("avg_min") is not None else 99)
 
@@ -131,17 +131,24 @@ def render(stats: Stats, build: dict, name: str, items_href: str | None) -> tupl
     link = f' <a href="{items_href}">See every item</a>.' if items_href else ""
     has_boots = any(_is_boots(build, r) for r in six)
     thin = any(r.get("n", 0) < data.SOLID for r in six)
+    parts = parts_map(stats)
+    upgraded = any(b["key"] in parts.get(r["key"], ()) for b in build.get("boots") or [] for r in six)
+    if has_boots:
+        boot_note = f"Boots are picked by ΔW from pairs bought in {MIN_RATE:g}% or more of games."
+    elif upgraded and _boots(build):
+        boot_note = "No separate boots are listed: an item here is built from them."
+    else:
+        boot_note = f"No boots are listed: none reach {MIN_RATE:g}% of games with {data.SHOWN}+ buys."
     buys = (f"{data.SOLID}+ buys where we have them; fewer are marked" if thin else f"{data.SOLID}+ buys each")
     why = (f'<p class="six-why">Why these: full items bought in at least {MIN_RATE:g}% of {e(name)} games ({buys}). '
-           f'Items bought in {CORE_RATE:g}% or more get a slot first, whatever their ΔW; the other slots go to the '
-           f'most win chance added (ΔW)'
-           f'{f", plus boots (best ΔW at {MIN_RATE:g}% or more, else the most bought)" if has_boots else ""}. '
-           f'A part is left out when the item it builds into is a common buy. Shown in the order they are usually '
+           f'Items bought in {CORE_RATE:g}% or more get a slot first, whatever their ΔW (the most bought win if they '
+           f'don\'t all fit); the other slots go to items that clearly help, then ones not sure yet, each by win '
+           f'chance added (ΔW). {boot_note} A part is left out when an item built from it is listed. Shown in the order they are usually '
            f'bought. Each number counts every buy of that item, so it can differ from the core build below, which '
            f'counts one exact order.{link}</p>')
     html = f'<ol class="six">{"".join(tiles)}</ol>{why}'
     size = "A full 6-slot inventory" if len(six) == SLOTS + 1 else f"{len(six)} of the 6 slots"
-    what = f"{size} for {e(name)}, early to late: the common buys first, then the items that add the most win chance."
+    what = f"{size} for {e(name)}, early to late: the common buys first, then other picks ranked by win chance added."
     return html, what
 
 

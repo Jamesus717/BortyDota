@@ -2,6 +2,8 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "site"))
 
 from herobuild import sixslot  # noqa: E402
@@ -45,7 +47,7 @@ def test_pick_rules(monkeypatch):
     keys = [r["key"] for r in six]
     assert len(keys) == 6
     assert "phase_boots" in keys and "power_treads" not in keys          # best boots that don't clearly hurt
-    assert "yasha" not in keys and "basher" not in keys                  # parts dropped for the big item
+    assert "basher" not in keys and "yasha" in keys and "manta" not in keys  # never both a part and its upgrade
     assert sum(k.startswith("dagon") for k in keys) == 1
     assert "ultimate_scepter_2" not in keys and "rapier" not in keys and "magic_wand" not in keys
     assert "satanic" not in keys                                         # clearly hurts ranks last
@@ -84,7 +86,7 @@ def test_rare_items_and_boots_get_no_slot(monkeypatch):
     b["boots"] = [row("power_treads", -1.0, rate=70), row("travel_boots", 9.0, rate=4)]
     assert [r["key"] for r in sixslot.pick(FakeStats(), b) if r["buy_rate"] < 10] == []
     b["boots"] = [row("power_treads", -1.0, n=900, rate=9), row("travel_boots", 9.0, n=200, rate=4)]
-    assert "power_treads" in [r["key"] for r in sixslot.pick(FakeStats(), b)]   # none passes: the most bought boots
+    assert [r["key"] for r in sixslot.pick(FakeStats(), b) if "boots" in r["key"] or "treads" in r["key"]] == []
 
 
 def test_items_most_players_buy_get_a_slot_first(monkeypatch):
@@ -104,3 +106,39 @@ def test_thin_hero_renders_without_filler(monkeypatch):
     html, what = sixslot.render(FakeStats(), b, "Treant", None)
     assert html.count('class="six-i"') == 3 and what.startswith("3 of the 6 slots")
     assert "bought in 56% of games" in html and "rapier" not in html
+
+
+def test_part_stays_when_its_upgrade_is_not_listed(monkeypatch):
+    monkeypatch.setattr(sixslot, "parts_map", lambda stats=None: {"manta": {"yasha"}})
+    b = build()
+    b["items"] = [row("yasha", 0.1, rate=98)] + [row(k, 5.0, rate=60) for k in
+                  ("bfury", "skadi", "butterfly", "abyssal_blade")] + [row("manta", -3.0, rate=20, lo=-4, hi=-2),
+                  row("satanic", 4.0)]
+    keys = [r["key"] for r in sixslot.pick(FakeStats(), b)]
+    assert "yasha" in keys and "manta" not in keys
+
+
+def test_every_hero_lists_each_common_item_or_its_upgrade():
+    """Over every hero and role of the loaded stats (the real export, or the made-up one in CI)."""
+    stats = sixslot.data.load()
+    if stats is None:
+        pytest.skip("no stats")
+    parts = sixslot.parts_map(stats)
+    for path in sorted((stats.folder / "heroes").glob("*.json")):
+        for pos, b in (stats.hero(path.stem).get("positions") or {}).items():
+            six = sixslot.pick(stats, b)
+            keys = {r["key"] for r in six}
+            boots = {r["key"] for r in b.get("boots") or []}
+            assert not any(keys & parts.get(k, set()) for k in keys), (path.stem, pos, keys)
+            assert all(sixslot._rate(b, r) >= sixslot.MIN_RATE for r in six), (path.stem, pos)
+            common = [r for r in b.get("items") or [] if stats.item(r["key"]).get("is_core")
+                      and r["key"] not in boots | sixslot.SKIP and not r["key"].startswith("travel_boots")
+                      and r.get("dw5") is not None and r.get("n", 0) >= sixslot.data.SHOWN
+                      and sixslot._rate(b, r) >= sixslot.CORE_RATE]
+            full = [r for r in six if r["key"] not in boots]
+            if len(full) == sixslot.SLOTS and all(sixslot._rate(b, r) >= sixslot.CORE_RATE for r in full):
+                continue      # not all fit: the most bought win
+            for r in common:
+                k = r["key"]
+                assert any(c == k or k in parts.get(c, ()) or sixslot.family(c) == sixslot.family(k)
+                           for c in keys), (path.stem, pos, k)
