@@ -116,6 +116,7 @@
       games: results.length, wins: results.filter(r => r.game.won).length, graded: graded.length, buys: buys.length,
       average: buys.length ? mean(buys) : null,
       grade: avg == null ? null : LETTERS[4 - Math.round(avg)],
+      points: avg,
       late: cards.reduce((s, c) => s + c.late, 0),
       spread: Object.fromEntries(LETTERS.map(l => [l, graded.filter(c => c.grade === l).length])),
     };
@@ -353,6 +354,8 @@
       s.graded ? shareButton("Share season card", model, `${FILE_SLUG}-season.png`) : null);
     return box;
   }
+
+  window.dotawpaGrade = { gradeCard, season };   // progress.js grades its weeks the same way
 
   window.dotawpaCard = (results, D, R, data) => {
     const root = document.querySelector("[data-report]");

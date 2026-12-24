@@ -151,7 +151,7 @@
     const goal = game && freeGoal(R, data.target, game);
     const link = el("a", null, "See what founders get");
     link.href = "/premium/";
-    const locked = el("p", "faint goal-locked", "Founders pick up to 3 goals of their own, kept week by week with a streak. ", link);
+    const locked = el("p", "faint goal-locked", "Founders pick up to 3 goals of their own, kept week by week with a streak, and see whether their item grades are improving. ", link);
     const parts = [el("h3", "hpc-title", "Timing goal")];
     if (goal) {
       parts.push(el("p", "faint hpc-lead", `A suggested goal, checked against the full game in your free report (${n.hero(goal.hero)}).`),

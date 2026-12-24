@@ -151,7 +151,7 @@ test("no lines when nothing stands out", () => {
 test("season: the average grade over the graded games", () => {
   const results = [result([buy("manta", 22, 20)]), result([buy("manta", 22, 5)], { game: { won: false } }), result([])];
   const cards = [{ grade: "A", late: 1 }, { grade: "C", late: 0 }, { grade: null, late: 0 }];
-  assert.deepEqual(season(results, cards), { games: 3, wins: 2, graded: 2, buys: 2, average: 12.5, grade: "B", late: 1,
+  assert.deepEqual(season(results, cards), { games: 3, wins: 2, graded: 2, buys: 2, average: 12.5, grade: "B", points: 3, late: 1,
                                              spread: { A: 1, B: 0, C: 1, D: 0, F: 0 } });
   assert.equal(season([], []).grade, null);
 });
