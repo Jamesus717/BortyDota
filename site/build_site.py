@@ -3992,8 +3992,9 @@ def build_me() -> None:
 <div class="me-panel" data-me-state="out" hidden>
 <div class="me-signin">
 <a class="btn primary me-steam" href="/auth/steam/login">{STEAM_SVG}<span>Sign in with Steam</span></a>
+<button class="btn line" type="button" disabled>Discord: coming soon</button>
 </div>
-<p class="faint">Steam only tells us your Steam ID, name and avatar. We never see your password or email. Discord: coming soon.</p>
+<p class="faint">Steam only tells us your Steam ID, name and avatar. We never see your password or email.</p>
 {me_example()}
 {founder_box()}
 </div>

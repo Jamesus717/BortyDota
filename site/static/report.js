@@ -207,9 +207,19 @@
   };
   const meta = (start, ...rest) => [date(start), ...rest].filter(Boolean).join(" · ");
 
-  if (typeof module !== "undefined") module.exports = { counterLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES };
+  // A link or address that points at a game opens its fold and brings it into view. Any other hash does nothing.
+  function openGame(doc, hash) {
+    const card = /^#game-\d+$/.test(hash) && doc.querySelector(hash);
+    if (!card) return;
+    const fold = card.querySelector(":scope > .rg-fold");
+    if (fold) fold.open = true;
+    card.scrollIntoView();
+  }
+
+  if (typeof module !== "undefined") module.exports = { openGame, counterLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES };
   if (typeof window === "undefined") return;
   window.dotawpaDate = date;   // reportcard.js, loaded after this file
+  window.addEventListener("hashchange", () => openGame(document, location.hash));
 
   /* ---- drawing ---- */
   function el(tag, cls, ...kids) {
@@ -396,7 +406,7 @@
         box.append(el("ul", "rg-habit-games", ...results.filter(r => h.ids.includes(r.game.id)).map(r => {
           const a = el("a", "rg-counter", [hero(r.game.hero).name, date(r.game.start)].filter(Boolean).join(", "));
           a.href = `#game-${r.game.id}`;
-          a.addEventListener("click", () => { const f = document.querySelector(`#game-${r.game.id} > .rg-fold`); if (f) f.open = true; });
+          a.addEventListener("click", () => openGame(document, a.hash));   // also when the hash is already this one
           return el("li", null, a);
         })));
       } else {
@@ -612,6 +622,7 @@
     } finally {
       if (!root.querySelector("[data-report-games] > *")) root.rgClear = noGames(root, status, canRetry && (() => window.dotawpaReport(user)), signedOut, premium);
       root.classList.remove("rg-loading");
+      openGame(document, location.hash);   // the games weren't there when the browser looked for the anchor
       if (locked.hidden && !premium && !root.querySelector("[data-report-games] > *")) locked.hidden = false;
     }
   };

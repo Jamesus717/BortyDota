@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { counterLink, coreBuys, compareGame, summarize, buildsByHero, paceText, timelineMarks, meta } = createRequire(import.meta.url)("../site/static/report.js");
+const { openGame, counterLink, coreBuys, compareGame, summarize, buildsByHero, paceText, timelineMarks, meta } = createRequire(import.meta.url)("../site/static/report.js");
 
 // draft.json shape: item = [name, img, cost]; hero row = [base, buys, raw, wr, w0, typical minute].
 const D = {
@@ -179,4 +179,14 @@ test("a card uses the same position's usual minute as the habit, else all roles"
 test("a missing or junk start time leaves the date out, with no stray separator", () => {
   for (const start of [undefined, null, 0, "junk", NaN, 1e20]) assert.equal(meta(start, "0/0/0"), "0/0/0");
   assert.equal(meta(Date.UTC(2026, 2, 5, 12) / 1000, "1/2/3"), "5 Mar · 1/2/3");
+});
+
+test("a game hash opens its fold and scrolls to it; anything else does nothing", () => {
+  const fold = { open: false };
+  let scrolled = 0;
+  const card = { querySelector: () => fold, scrollIntoView: () => scrolled++ };
+  const doc = { querySelector: s => (s === "#game-7" ? card : null) };
+  for (const hash of ["", "#main", "#game-8", "#game-7x", "#game-[", "#game-7"]) openGame(doc, hash);
+  assert.equal(fold.open, true);
+  assert.equal(scrolled, 1);
 });

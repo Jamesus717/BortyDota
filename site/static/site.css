@@ -672,6 +672,7 @@ main section > .wrap > .head:has(> h2) > p:first-of-type { color: var(--haze); f
 .me-eg-how { max-width: 70ch; margin: 14px 0 0; color: var(--haze); }
 .report > .head { margin-top: 28px; margin-bottom: 14px; }
 .report > .head p { font-size: 0.875rem; }
+@media (max-width: 1023px) { .rg[id] { scroll-margin-top: 64px; } }   /* a linked game clears the sticky bar */
 
 /* Founder checkout panel (founders.js): a side panel on wide screens, a bottom sheet on phones */
 .pay { position: fixed; inset: 0; z-index: 1100; display: flex; justify-content: flex-end; }
