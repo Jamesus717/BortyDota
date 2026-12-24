@@ -7,7 +7,7 @@
 "use strict";
 (() => {
   if (typeof require === "function") require("./usual.js");
-  const draft = typeof scoreDraft === "function" ? { scoreDraft, signedTenths } : require("./draft.js");
+  const draft = typeof scoreDraft === "function" ? { scoreDraft, signedTenths, myHeroes } : require("./draft.js");
 
   const PART_SECONDS = 180;   // a part built straight into its bigger item shows as the bigger item (site rule)
   const MIN_GAP = 5;          // tenths: a smaller difference isn't worth pointing out
@@ -210,6 +210,19 @@
     return hero ? { href: `/draft/?hero=${hero[2]}`, text: `Playing ${hero[1]} now? See what to buy next` } : null;
   }
 
+  /* "Enemies you keep meeting": for each row {id, n}, the recent hero with the best public matchup into it (draft.js
+     myHeroes over C = compare-data.json; null: no pair with enough games) and a /draft/ link. The link has no role,
+     so /draft/ only fills the picks: no build is drawn, no free one spent. */
+  function enemyLines(D, C, rows, games) {
+    return rows.map(row => {
+      const top = C && draft.myHeroes(C, games, [row.id])[0];
+      const slug = D.heroes.find(h => h[0] === row.id)?.[2];
+      const best = top ? { id: top.id, wr: C.h2h[`${top.id}|${row.id}`][1], usual: C.heroes[top.id][3] } : null;
+      const href = !slug ? null : (best && counterLink(D, { hero: best.id, enemies: [row.id] })) || `/draft/?vs=${slug}`;
+      return { ...row, best, href };
+    });
+  }
+
   // A missing or junk start time gives "" and drops out of the line, separator and all.
   const date = t => {
     const d = new Date(t * 1000);
@@ -276,7 +289,7 @@
     })).filter(w => !w.cut && w.games);
   }
 
-  if (typeof module !== "undefined") module.exports = { weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText };
+  if (typeof module !== "undefined") module.exports = { enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText };
   if (typeof window === "undefined") return;
   window.dotawpaDate = date;   // reportcard.js, loaded after this file
   window.addEventListener("hashchange", () => openGame(document, location.hash));
@@ -295,6 +308,7 @@
   }
   const dwText = v => el("b", v > 0 ? "dw helps" : v < 0 ? "dw hurts" : "dw", draft.signedTenths(v));
 
+  let pairs = null;   // compare-data.json, asked for once, only when the enemies block shows
   function draw(D, R, root, data) {
     const H = new Map(D.heroes.map(h => [h[0], { name: h[1], img: h[3] }]));
     const hero = id => H.get(id) || { name: "Unknown hero", img: "data:," };
@@ -515,6 +529,34 @@
       return box;
     }
 
+    /* Free: the one enemy the server counted (data.enemies). Founders: top 5 counted here, with their own W-L,
+       first from the latest games, then from the kept ones. Hidden when nobody was met 3+ times. */
+    function enemyBox(games) {
+      const founder = data.plan === "premium";
+      const rows = founder ? enemiesMet(games).slice(0, 5) : data.enemies?.top || [];
+      if (!rows.length) return null;
+      const list = el("ul");
+      const fill = C => list.replaceChildren(...enemyLines(D, C, rows, [...games, ...(data.locked || [])]).map(r => {
+        const h = hero(r.id), b = r.best;
+        const text = el("span", null, el("b", null, h.name), `: met ${r.n} times`,
+          founder ? `, you won ${r.won} and lost ${r.n - r.won}` : "",
+          C && el("span", "faint", b
+            ? `Best of your recent heroes into them: ${hero(b.id).name}, ${b.wr.toFixed(1)}% in public games (usual ${b.usual.toFixed(1)}%).`
+            : "Your recent heroes into them: too few games."));
+        if (r.href) {
+          const a = el("a", "rg-counter", `Counter build vs ${h.name}`);
+          a.href = r.href;
+          text.append(a);
+        }
+        return el("li", null, img(h.img, 48, 27), text);
+      }));
+      fill(null);
+      pairs ||= fetch("/assets/compare-data.json").then(r => (r.ok ? r.json() : null)).catch(() => null);
+      pairs.then(C => C && fill(C));
+      return el("div", "rg-list rg-enemies", el("h3", null, "Enemies you keep meeting"),
+        el("p", "faint", `In your last ${founder ? games.length : data.enemies.of} games.`), list);
+    }
+
     /* Free only: the games that aren't in the preview ("locked" from /api/games: hero, result, date and K/D/A,
        nothing else). The founder button is the locked box's, right under this list. */
     function otherGames(others) {
@@ -633,6 +675,18 @@
         if (next) week.replaceWith(next);
       }).catch(() => {});
     }
+    root.querySelector(".rg-enemies")?.remove();
+    let enemies = enemyBox(data.games);
+    if (enemies) games.before(enemies);
+    if (data.plan === "premium") {
+      kept?.then(r => (r.ok ? r.clone().json() : null)).then(h => {
+        if (!(h?.games?.length > data.games.length)) return;
+        const next = enemyBox(h.games);
+        if (!next) return;
+        if (enemies) enemies.replaceWith(next); else games.before(next);
+        enemies = next;
+      }).catch(() => {});
+    }
     root.querySelector(".rg-habit")?.remove();
     if (data.habit && D.items[data.habit.key]) games.before(habitBox(data.habit));
     if (premium && results.length) { sum.append(summary()); sum.hidden = false; }
@@ -657,7 +711,7 @@
     });
     // Phones: the latest game comes first. Moved in the DOM, not by CSS, so keyboard and screen reader order match.
     if (games.firstElementChild && window.matchMedia("(max-width: 600px)").matches) {
-      games.firstElementChild.after(...root.querySelectorAll(".rg-week, .rg-habit, [data-rc-season]"));
+      games.firstElementChild.after(...root.querySelectorAll(".rg-week, .rg-enemies, .rg-habit, [data-rc-season]"));
     }
   }
 

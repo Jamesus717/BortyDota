@@ -137,9 +137,25 @@ describe("/api/games", () => {
   it("leaks nothing but hero, won, start and K/D/A of a free account's locked games", async () => {
     stratz(match(3, 300, []), match(2, 200), match(1, 100));
     const { body } = await call(env(fakeDb("free").db));
-    expect(Object.keys(body).sort()).toEqual(["fetched_at", "games", "locked", "plan", "private", "stale", "total", "week"]);
+    expect(Object.keys(body).sort()).toEqual(["enemies", "fetched_at", "games", "locked", "plan", "private", "stale", "total", "week"]);
     expect(body.locked.map((g: { start: number }) => g.start)).toEqual([300, 100]);
     for (const row of body.locked) expect(Object.keys(row).sort()).toEqual(["hero", "kda", "start", "won"]);
+  });
+
+  it("counts a free account's most met enemy on the server: id and count only", async () => {
+    stratz(match(3, 300, []), match(2, 200), match(1, 100));
+    const { body } = await call(env(fakeDb("free").db));
+    expect(body.enemies).toEqual({ of: 3, top: [{ id: 14, n: 3 }] });
+    for (const row of body.locked) expect(row).not.toHaveProperty("enemies");
+  });
+
+  it("sends no enemies when none was met 3 times, the profile is private, or the plan is premium", async () => {
+    stratz(match(2, 200), match(1, 100));
+    expect((await call(env(fakeDb("free").db))).body).not.toHaveProperty("enemies");
+    vi.stubGlobal("fetch", vi.fn(async () => reply([], true)));
+    expect((await call(env(fakeDb("free").db))).body).not.toHaveProperty("enemies");
+    stratz(match(3, 300), match(2, 200), match(1, 100));
+    expect((await call(env(fakeDb("premium").db))).body).not.toHaveProperty("enemies");
   });
 
   it("sends a founder no locked list", async () => {

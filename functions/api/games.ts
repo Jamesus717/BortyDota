@@ -11,6 +11,8 @@ import { fetchHistory, GAMES, StratzError, type Game, type History, type Source 
 //   { plan, total, games, locked?, private, fetched_at, stale, habit?, target?, since?, week? }
 // week (not when stale): free gets the last two weeks as counts (usual.js weekSummary); premium gets only the clock
 // and coverage, and the page counts from its games.
+// enemies (free only, when one was met 3+ times): { of: games counted, top: [{ id, n }] }, the one most met enemy.
+// Counted here because locked rows carry no enemies. Founders count from their games on the page.
 // target (free only) is one timing target, picked here (_lib/habit.ts freeTarget): no buys or match ids.
 // ?since=<unix seconds> (the start of the newest game the browser last showed) adds since: { games, won, habit?: { late, of } },
 // counts of the games started after it. The same for both plans; it has no part in the cache.
@@ -40,6 +42,7 @@ const since: number = patch.min_start_time;
 let prunedAt = 0;   // when this isolate last pruned game_history
 declare const weekSummary: (games: Game[], at: number, full: boolean, patch: number,
   count?: (list: Game[]) => { late: number; of: number } | undefined) => object;
+declare const enemiesMet: (games: Game[]) => { id: number; n: number; won: number }[];
 
 function parse(row: Row | null): Cached | null {
   if (!row?.data) return null;
@@ -116,6 +119,12 @@ async function habitFor(env: Env, request: Request, games: Game[], premium: bool
   }
 }
 
+/** The free plan's one most met enemy: id and count only, nothing about which games. */
+function freeEnemy(games: Game[]) {
+  const [top] = enemiesMet(games);
+  return top ? { of: games.length, top: [{ id: top.id, n: top.n }] } : undefined;
+}
+
 /** The habit and the week, plus the since block when the request asked for it. */
 async function extras(env: Env, request: Request, history: History, premium: boolean, stale = false) {
   const { games } = history, at = Math.floor(Date.now() / 1000), full = history.full || games.length >= GAMES;
@@ -124,7 +133,7 @@ async function extras(env: Env, request: Request, history: History, premium: boo
   const { habit, again, target, count } = await habitFor(env, request, games, premium, newer);
   const week = stale ? undefined : premium ? { at, full, patch: patch.min_start_time }
     : weekSummary(games, at, full, patch.min_start_time, count);
-  return { habit, target, week, since: since === null ? undefined : { games: newer.length, won: newer.filter((g) => g.won).length, habit: again } };
+  return { habit, target, week, enemies: premium ? undefined : freeEnemy(games), since: since === null ? undefined : { games: newer.length, won: newer.filter((g) => g.won).length, habit: again } };
 }
 
 export const onRequestGet: Handler = async ({ request, env }) => {
