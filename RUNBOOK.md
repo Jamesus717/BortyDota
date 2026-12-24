@@ -1,7 +1,7 @@
 # RUNBOOK: full 228k retrain (planned for 26 Dec 2026)
 
 Stages 1-4 run on the server (8 GB, the data is there); the stage 5 export runs on Kirbyon. All paths are server paths; set once, stay in the repo root. Run one stage at a time; each is resumable by re-running it.
-Every stage reads the matches straight from the chunks (no unpacking). Stages 1, 3, 4 and 5 stop with an error and leave no output if `list.txt` is missing from the chunk folder, a listed game is in no chunk, or a chunk cannot be read. Disk for `$DATA_DIR`: about 50 GB (extrapolated). Check `df -h /srv/immich` first.
+Every stage reads the matches straight from the chunks (no unpacking). Stages 1, 3, 4 and 5 stop with an error and leave no output if `list.txt` is missing from the chunk folder, a listed game is in no chunk, or a chunk cannot be read. Disk for `$DATA_DIR`: about 50 GB if every file is kept (extrapolated); the server has ~35 GB, so use the script below.
 Server: wrap each command in `~/overnight/bin/heavy systemd-run --user --scope -p MemoryMax=5G -p CPUQuota=300% <cmd>` and check `free -m` first (need >= 5 GB available; stop Immich-heavy jobs).
 
 ```bash
@@ -13,6 +13,29 @@ cd ~/projects-src/BortyDota && git checkout main && git pull --ff-only
 cargo build --release -j 2 --manifest-path rust/Cargo.toml
 mkdir -p $DATA_DIR/{wpa,model,constants} && cp $DATA/slice3k/constants/* $DATA_DIR/constants/   # use a fresh Pi constants copy if patch changed
 ```
+
+## One command (borty-server)
+`scripts/full_run.sh` runs the stages below, wraps itself in `heavy` and the memory cap, and resumes after a stop or kill. Log: `$DATA/run*/run.log`, step times and peak RSS: `timing.txt`.
+```bash
+scripts/full_run.sh --slice 3000         # rehearsal: every stage on 3k games, ~5 min
+scripts/full_run.sh --full               # all games: stages 1-3 and state rows, then stops
+scripts/full_run.sh --full --hq-retrain  # HQ only, after judging the win model: cross-fit, export, output check
+```
+`--full` first checks disk, available RAM (3 GB; 5 GB with `--hq-retrain`, plus 3 GB free swap), inputs and game count. It deletes `snapshots.csv` after the matrix and `state_rows` after the cross-fit (not enough disk otherwise); rerun stage 1 before check 6.1. A run directory is tied to the code it started with: after a change in `rust/`, `src/`, `config/` or the script, move it away and start again.
+
+| Full-run step | Time | Peak RAM | Disk written |
+|---|---|---|---|
+| snapshots | 8-9 min | ~100 MB | 15 GiB (deleted after matrix) |
+| matrix | 6-7 min | under 10 MB | 18 GiB |
+| item actions | 4 min | under 1 GB (guess) | 0.4 GiB |
+| state requests | 8 min | ~1.5 GB (guess) | under 0.1 GiB |
+| state rows | 7 min | ~100 MB (guess) | 11 GiB (deleted after cross-fit) |
+| cross-fit (HQ) | 3-6 h (guess) | ~3.7 GB fit; scoring unknown | 1 GiB |
+| aggregate (HQ) | 15-20 min (guess) | 1-4 GB (guess) | 0.6 GiB |
+| flatten + pack (HQ) | 5 min | under 1 GB (guess) | 0.7 + 1.9 GiB |
+| export (HQ) | about 100 min (slice x 76), more if swapping; an older estimate said 30-40 min | **6-6.5 GB: does not fit in 6 GB** | under 1 GiB |
+
+Basis: times and disk are the 3k slice of 24 Dec (snapshots 6.6 s, matrix 5 s, actions 3 s, requests 6 s, rows 5 s, cross-fit 160 s, aggregate 13 s, flatten 3 s, export 77 s) times 76; nothing was measured at full size. Cross-fit and export RAM come from `docs/rust-port.md`. Preparation is about 35 min, the HQ part about 4-7 h. If the export fails on the server, take `kirbyon-export-inputs.tar` from the run folder to Kirbyon (stage 5).
 
 ## Rehearsal, 22 Dec: 3,000 real games from real chunks, 300 trees, capped at 3 GB / 200% CPU
 | Stage | Wall | Peak RAM |
@@ -71,7 +94,7 @@ mkdir ../retrain
 tar -xf ../kirbyon-export-inputs.tar -C ../retrain
 python src/export_v2.py --out ../retrain/export --data ../retrain --tables ../retrain/tables
 ```
-If Kirbyon is off, the server can try it with the standard `MemoryMax=5G` wrap, which pushes the excess into swap (check `free -m` for at least 3 GB free swap). That is untested at full size and could be far slower than the estimated ~30-40 min:
+If Kirbyon is off, the server can try it with the standard `MemoryMax=5G` wrap, which pushes the excess into swap (check `free -m` for at least 3 GB free swap). That is untested at full size and could be far slower than the estimate in the "One command" table:
 ```bash
 $PY src/export_v2.py --out $DATA_DIR/export --data $DATA_DIR --tables $DATA_DIR/tables
 ```
