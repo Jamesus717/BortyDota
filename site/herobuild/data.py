@@ -151,6 +151,23 @@ def common_rows(rows: list[dict]) -> tuple[list[dict], bool]:
 
 
 # --- verdicts and formatting -------------------------------------------------
+def split_clear(rows: list[dict], k: int, clear) -> tuple[list[dict], list[dict], list[dict]]:
+    """rows: best first. Returns the best k and worst k (worst first) of the clear rows, never a row twice,
+    then the rows that are among the best or worst k of all rows but are not clear."""
+    def ends(part: list[dict]) -> tuple[list[dict], list[dict]]:
+        return part[:k], part[k:][::-1][:k]
+    top, bottom = ends([r for r in rows if clear(r)])
+    old_top, old_bottom = ends(rows)
+    return top, bottom, [r for r in old_top + old_bottom if not clear(r)]
+
+
+def close_group(count: int, why: str, table: str) -> str:
+    """The closed "Too close to call (N)" group under best / worst tables. Empty when there is nothing in it."""
+    if not count:
+        return ""
+    return f'<details class="xp"><summary>Too close to call ({count})</summary><p class="faint">{why}</p>{table}</details>'
+
+
 def verdict(row: dict, val: str = "dw5", lo: str = "lo", hi: str = "hi") -> str:
     """helps / hurts / unsure / thin, from the likely range. Under SOLID buys there is no verdict."""
     n = row.get("n", 0) or 0
