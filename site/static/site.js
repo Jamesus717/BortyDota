@@ -709,7 +709,7 @@ function tagFounderLinks(user) {
   } catch { /* storage off */ }
   if (!user) {
     try {
-      const r = await fetch("/api/me", { credentials: "same-origin" });
+      const r = await fetch("/api/me", { credentials: "same-origin", signal: AbortSignal.timeout(10000) });
       const d = await r.json();
       if (!d.signedIn) return;
       user = d.user;

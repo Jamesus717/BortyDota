@@ -564,7 +564,7 @@
         return el("li", null, img(h.img, 48, 27), text);
       }));
       fill(null);
-      pairs ||= fetch("/assets/compare-data.json").then(r => (r.ok ? r.json() : null)).catch(() => null);
+      pairs ||= fetch("/assets/compare-data.json", { signal: AbortSignal.timeout(10000) }).then(r => (r.ok ? r.json() : null)).catch(() => null);
       pairs.then(C => C && fill(C));
       const note = el("p", "faint", `In your last ${founder ? games.length : data.enemies.of} games.`);
       return founder
@@ -678,7 +678,7 @@
       games.before(el("p", "more rg-play", a));
     }
     // One /api/history request, shared with the hero pool coach. 403, 500 or a hang: the latest games stay.
-    const kept = data.plan === "premium" ? fetch("/api/history", { credentials: "same-origin", signal: AbortSignal.timeout(20000) }) : null;
+    const kept = data.plan === "premium" ? fetch("/api/history", { credentials: "same-origin", signal: AbortSignal.timeout(10000) }) : null;
     kept?.catch(() => {});
     root.querySelector(".rg-week")?.remove();
     const week = data.week && weekBox(data.games);
@@ -878,9 +878,10 @@
     try { if (user?.steam_id) seen = visit(localStorage.getItem(seenKey), now); } catch { /* blocked */ }
     let canRetry = true, signedOut = false;
     status.textContent = "Loading your games… your report appears here.";
+    const limit = () => ({ signal: AbortSignal.timeout(10000) });
     try {
       const [d, r, g] = await Promise.all([
-        fetch("/data/draft.json"), fetch("/data/report.json"), fetch(seen?.prev ? `/api/games?since=${seen.prev.newest}` : "/api/games", { credentials: "same-origin", signal: AbortSignal.timeout(60000) }),
+        fetch("/data/draft.json", limit()), fetch("/data/report.json", limit()), fetch(seen?.prev ? `/api/games?since=${seen.prev.newest}` : "/api/games", { credentials: "same-origin", signal: AbortSignal.timeout(18000) }),   // the server waits up to 15 s for STRATZ
       ]);
       const data = await g.json();
       if (!g.ok) {
@@ -899,7 +900,7 @@
       }
       if (!d.ok || !r.ok) throw new Error("data");
       const D = await d.json();
-      D.all = await fetch("/data/draft-roles.json").then(x => x.json()).then(j => j.all).catch(() => null);   // buy shares
+      D.all = await fetch("/data/draft-roles.json", limit()).then(x => x.json()).then(j => j.all).catch(() => null);   // buy shares
       draw(D, await r.json(), root, data);
       if (seen) showSince(root, D, data, seen.prev, now);
       // Only a fresh report with games counts as seen, so a saved or empty one doesn't use up the new games.

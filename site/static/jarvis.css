@@ -296,6 +296,11 @@ h2 > .st { position: relative; top: -0.15em; }
   .fnav-here .fnav-h, .fnav-here .fnav-foot { display: none; }
   .gp-feat { scroll-margin-top: calc(76px - clamp(36px, 6vw, 72px)); }
 }
+@media (max-width: 1179px) {
+  /* /premium/: all five features stacked, none hidden off to the side */
+  .pl-nav > .fnav ol { flex-direction: column; overflow: visible; margin: 0; padding: 0; -webkit-mask-image: none; mask-image: none; }
+  .pl-nav > .fnav li > a { border-radius: 12px; white-space: normal; }
+}
 @media (max-width: 1023px) {
   .fnav-here { top: 61px; } /* under the sticky phone header */
   .gp-feat { scroll-margin-top: calc(136px - clamp(36px, 6vw, 72px)); }
