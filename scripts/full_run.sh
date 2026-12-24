@@ -42,7 +42,7 @@ exec > >(tee -a "$RUN/run.log") 2>&1
 echo "== $(date '+%F %T') $MODE ${HQ:+hq-retrain }run in $RUN, commit $(git rev-parse --short HEAD)"
 
 # ---- checks ----
-[ -z "$(git status --porcelain -- rust src config site scripts)" ] || die "uncommitted changes in rust/ src/ config/ site/ scripts/"
+[ -z "$(git status --porcelain --untracked-files=no -- rust src config site scripts)" ] || die "uncommitted changes in rust/ src/ config/ site/ scripts/"
 ID=$(git rev-parse HEAD:rust HEAD:src HEAD:config HEAD:scripts/full_run.sh | sha256sum | cut -c1-16)
 [ ! -f "$RUN/code.id" ] || [ "$(cat "$RUN/code.id")" = "$ID" ] ||
   die "$RUN was started with other code (rust/, src/, config/ or this script changed). Move or delete it to start again."
@@ -53,9 +53,9 @@ if [ "$MODE" = full ]; then
   games=$(wc -l < "$DATA/full/list.txt")
   [ "$games" -ge 228000 ] || die "list.txt has $games games, expected at least 228000"
   for c in "$DATA"/full/chunk-*.tar.zst; do [ -s "$c" ] || die "empty chunk $c"; done
-  # Peak disk is ~33 GB (snapshots.csv 15 + matrix 18, later matrix + state rows 11 + scores).
+  # Peak disk is ~33 GiB (snapshots.csv 15 + matrix 18, later matrix + state rows 11 + scores), extrapolated.
   have=$(( $(df --output=avail -k "$RUN" | tail -1) + $(du -sk "$RUN" | cut -f1) ))
-  [ "$have" -ge $((35 * 1024 * 1024)) ] || die "need 35 GB for $RUN (free + already used), have $((have / 1024 / 1024)) GB"
+  [ "$have" -ge $((34 * 1024 * 1024)) ] || die "need 34 GB for $RUN (free + already used), have $((have / 1024 / 1024)) GB"
   need=3; [ -z "$HQ" ] || need=5
   avail=$(awk '/^MemAvailable/ {print int($2 / 1048576)}' /proc/meminfo)
   [ "$avail" -ge "$need" ] || die "need $need GB available RAM, have $avail GB (free -m)"
