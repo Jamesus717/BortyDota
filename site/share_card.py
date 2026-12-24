@@ -295,6 +295,40 @@ def render_site(facts: dict, scope: str, site: str, fonts: Path, target: Path) -
     return target
 
 
+def wrap(draw, text: str, font, width: int, lines: int) -> list[str]:
+    """text broken at spaces into at most `lines` lines; the last one is cut with … if it still does not fit."""
+    out = [""]
+    for word in text.split():
+        joined = f"{out[-1]} {word}".strip()
+        if draw.textlength(joined, font=font) <= width or not out[-1] or len(out) == lines:
+            out[-1] = joined
+        else:
+            out.append(word)
+    while draw.textlength(out[-1], font=font) > width:
+        out[-1] = out[-1][:-2].rstrip(" ,") + "…"
+    return out
+
+
+def render_story(facts: dict, scope: str, site: str, fonts: Path, target: Path) -> Path:
+    """Draw one /insights/ page's card. facts: question, big (the headline number), caption."""
+    f, img, d = _frame(fonts, site, "Insights")
+    x, right = 72, W - 72
+    qf = f.display(48, "Bold")
+    for i, text in enumerate(wrap(d, facts["question"], qf, right - x, 2)):
+        d.text((x, 140 + i * 66), text, font=qf, fill=BONE, anchor="lt")
+    bf, bt = fit(d, facts["big"], lambda s: f.display(s, "ExtraBold"), 104, right - x, 48)
+    d.text((x, 338), bt, font=bf, fill=GOLD, anchor="lm")
+    cf = f.body(30, 600)
+    for i, text in enumerate(wrap(d, facts["caption"], cf, right - x, 2)):
+        d.text((x, 420 + i * 42), text, font=cf, fill=HAZE, anchor="lt")
+    d.line((x, 520, right, 520), fill=LINE, width=2)
+    sf, st = fit(d, scope, lambda s: f.body(s), 24, right - x, 14)
+    d.text((x, 556), st, font=sf, fill=DUSK, anchor="lm")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    img.quantize(colors=64).save(target, "PNG", optimize=True)
+    return target
+
+
 def card_hash(kind: str, facts: dict, scope: str, site: str) -> str:
     """Fingerprint of everything a card shows, plus this file's own code, so a redesign refreshes all cards."""
     code = Path(__file__).read_bytes()
@@ -303,13 +337,13 @@ def card_hash(kind: str, facts: dict, scope: str, site: str) -> str:
 
 
 def cached(kind: str, facts: dict, scope: str, site: str, fonts: Path, target: Path, cache: Path) -> Path:
-    """Render kind ('item', 'hero', 'matchups', 'timing', 'tiers' or 'site') to target, reusing cache/<hash>.png when nothing on the card changed."""
+    """Render kind ('item', 'hero', 'matchups', 'timing', 'tiers', 'story' or 'site') to target, reusing cache/<hash>.png when nothing on the card changed."""
     hit = cache / f"{card_hash(kind, facts, scope, site)}.png"
     target.parent.mkdir(parents=True, exist_ok=True)
     if hit.exists():
         shutil.copyfile(hit, target)
         return target
-    {"hero": render_hero, "matchups": render_matchups, "timing": render_timing, "tiers": render_tiers, "site": render_site}.get(kind, render)(facts, scope, site, fonts, target)
+    {"hero": render_hero, "matchups": render_matchups, "timing": render_timing, "tiers": render_tiers, "story": render_story, "site": render_site}.get(kind, render)(facts, scope, site, fonts, target)
     cache.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(target, hit)
     return target
