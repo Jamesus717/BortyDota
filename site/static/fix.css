@@ -183,9 +183,9 @@ span.dwchip > b.num { color: inherit; }
   .js .tiers-list tbody tr { position: relative; grid-template-areas: "item dw" "n dw"; align-items: center; gap: 0 10px; min-height: 44px; padding: 3px 10px; margin-bottom: 1px; line-height: 1.25; }
   .js .tiers-list .col-bar { display: none; }
   .js .tiers-list .col-n { padding-left: 54px; text-align: left; } /* lines up with the name, past the portrait */
-  .js .tiers-list .item { align-items: center; }
-  .js .tiers-list .item img { margin-top: 0; }
-  .js .tiers-list .item .name { min-height: 0; padding: 0; }
+  /* The portrait sits beside both lines instead of making the first one taller. */
+  .js .tiers-list .item img { position: absolute; left: 10px; top: calc(50% - 12.5px); margin: 0; }
+  .js .tiers-list .item .name { min-height: 0; padding: 0 0 0 54px; }
   .js .tiers-list .item .name::after { content: ""; position: absolute; inset: 0; }
 }
 /* The rest of a tier page on phones, tightened: filters on one swipeable row each, sort chips on one row, less padding. */

@@ -209,11 +209,16 @@ def row_aliases(site: Path) -> dict[str, list[str]]:
     return json.loads((site / "search_aliases.json").read_text(encoding="utf-8"))
 
 
-def row_attrs(name: str, s: dict, v: str) -> str:
+def name_attrs(name: str) -> str:
+    """What the name filters in site.js match a row on: the name and its nicknames."""
     aliases = row_aliases(SITE).get(name)
     nick = f' data-alias="{e(" ".join(aliases))}"' if aliases else ""
-    return (f'class="{v}" data-v="{v}" data-name="{e(name.lower())}" data-dw="{s["dw"]}" '
-            f'data-wr="{s["wr"]}" data-n="{s["n"]}"{nick}')
+    return f'data-name="{e(name.lower())}"{nick}'
+
+
+def row_attrs(name: str, s: dict, v: str) -> str:
+    return (f'class="{v}" data-v="{v}" data-dw="{s["dw"]}" '
+            f'data-wr="{s["wr"]}" data-n="{s["n"]}" {name_attrs(name)}')
 
 
 def edge(v: float) -> str:
@@ -3008,7 +3013,7 @@ def tier_table(rows: list[dict], start: int, v: str) -> str:
     for i, r in enumerate(rows, start):
         h = r["hero"]
         s = {"dw": r["wr"] - TIER_AVG, "lo": r["lo"] - TIER_AVG, "hi": r["hi"] - TIER_AVG}
-        body.append(f"""<tr class="{v}"><td class="col-item"><div class="item"><img src="{e(h['img'])}" alt="" width="44" height="25" loading="lazy"><span><a class="name" href="/heroes/{h['slug']}/"><span class="faint">{i}.</span> {e(h['name'])}</a></span></div></td>
+        body.append(f"""<tr class="{v}" {name_attrs(h['name'])}><td class="col-item"><div class="item"><img src="{e(h['img'])}" alt="" width="44" height="25" loading="lazy"><span><a class="name" href="/heroes/{h['slug']}/"><span class="faint">{i}.</span> {e(h['name'])}</a></span></div></td>
 <td class="col-bar">{bar(s, 10.0, v)}</td>
 <td class="r col-dw"><span class="dw">{r['wr']:.1f}%</span><br><span class="range">{r['lo']:.1f}% to {r['hi']:.1f}%</span></td>
 <td class="r col-n">{r['n']:,}</td></tr>""")
@@ -3148,7 +3153,7 @@ def build_tiers() -> None:
             start += len(part)
         thin = sorted((r for r in rows if r["tier"] == "thin"), key=lambda r: r["hero"]["name"])
         if thin:
-            links = "".join(f'<li><a href="/heroes/{r["hero"]["slug"]}/">{e(r["hero"]["name"])}</a>' + (f' <span class="faint">({r["n"]:,} games)</span>' if r["n"] else "") + "</li>" for r in thin)
+            links = "".join(f'<li {name_attrs(r["hero"]["name"])}><a href="/heroes/{r["hero"]["slug"]}/">{e(r["hero"]["name"])}</a>' + (f' <span class="faint">({r["n"]:,} games)</span>' if r["n"] else "") + "</li>" for r in thin)
             sections.append(f'<section><div class="wrap"><div class="head" id="thin"><h2>Not enough games <span class="faint">({len(thin)})</span></h2>'
                             f'<p>Under {MIN} games, or too few to count yet. We show no win rate or verdict for these.</p></div><ul class="plain-list">{links}</ul></div></section>')
         jumps = jump_links([(k, f"{t} ({fc[k]})") for k, t, *_ in TIER_DEFS] + ([("thin", f"Not enough games ({len(thin)})")] if thin else []))
@@ -3159,7 +3164,9 @@ A hero only moves out of "about average" when the whole range is above or below 
 {who}: {fc['above']} clearly above, {fc['below']} clearly below, {fc['avg']} about average and {fc['thin']} without {MIN}+ games yet.</p>
 <p class="faint">Player skill and the draft are mixed into win rate. Order inside a tier is just by win rate, so close neighbours are not really different.</p>
 {attr_nav}{role_filt}
-{jumps}</div></div></section>
+{jumps}
+<div class="tools" data-tier-search hidden><label class="tool-search"><span class="sr">Filter heroes</span><input type="search" placeholder="Filter heroes" autocomplete="off"></label>
+<span class="faint num" data-count aria-live="polite"></span></div></div></div></section>
 {''.join(sections)}"""
         title = f"{pre}Dota 2 hero tier list, patch {S['scope']['patch']} | {NAME}"
         page(f"{TIERS_PATH}role/{role_slug(role)}/" if role else tier_path(attr), title,

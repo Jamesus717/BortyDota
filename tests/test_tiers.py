@@ -123,3 +123,12 @@ def test_tier_rows_keep_range_and_games_and_jump_links_count(out, monkeypatch):
     assert page.count('class="range"') >= 3 and page.count('class="r col-n">5,000<') == 3   # hidden on phones by CSS only
     for anchor, title in (("above", "Clearly above average"), ("avg", "About average"), ("below", "Clearly below average")):
         assert f'<a href="#{anchor}">{title} (1)</a>' in page
+
+
+def test_name_filter_is_hidden_without_js_and_rows_carry_nicknames(out, monkeypatch):
+    fake(monkeypatch, {h: [60, 40] for h in hero_ids(3)})
+    bs.build_tiers()
+    html = (out / "tiers" / "index.html").read_text(encoding="utf-8")
+    assert '<div class="tools" data-tier-search hidden>' in html
+    for h in bs.S["heroes"][:3]:
+        assert bs.name_attrs(h["name"]) in html

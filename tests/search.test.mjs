@@ -42,3 +42,37 @@ test("no match: one line with the typed text as text, and a button that clears t
   button.click();
   assert.deepEqual([input.value, input.sent], ["", "input"]);
 });
+
+const site = read("../site/static/site.js");
+const between = name => `/*${site.split(`/* ${name}:`)[1].split(`/* end ${name} */`)[0]}`;
+
+test("items list address: choices are kept, defaults leave it clean", () => {
+  const listAddress = new Function(`${between("list address")}; return listAddress;`)();
+  const kept = listAddress("https://x.test/items/?state=ahead", { show: "helps", q: "blink", sort: "wr:1" });
+  const p = new URL(kept).searchParams;
+  assert.deepEqual(["state", "show", "q", "sort"].map(k => p.get(k)), ["ahead", "helps", "blink", "wr:1"]);
+  assert.equal(listAddress(kept, { show: "", q: "", sort: "" }), "https://x.test/items/?state=ahead");
+});
+
+test("tier search: nickname match, count, empty sections and empty state", () => {
+  const row = (name, alias) => ({ dataset: { name, alias } });
+  const rows = [row("anti-mage", "am"), row("axe")];
+  const groups = rows.map(r => ({ contains: x => x === r }));
+  const input = { value: "", addEventListener(type, fn) { this[type] = fn; } }, count = {};
+  let none;
+  const document = {
+    querySelectorAll: s => s.startsWith("main") ? rows : groups.map(g => ({ closest: () => g })),
+    createElement: () => (none = { setAttribute() {} }),
+  };
+  const box = { querySelector: s => s === "input" ? input : count, after() {} };
+  let empty = "";
+  new Function("document", "nothingFound", `${between("search ranking")}${between("tier search")}; return tierSearch;`)(
+    document, (p, text) => { empty = text; })(box);
+  assert.equal(count.textContent, "2 of 2");
+  input.value = "AM";
+  input.input();
+  assert.deepEqual([rows.map(r => r.hidden), groups.map(g => g.hidden), count.textContent], [[false, true], [false, true], "1 of 2"]);
+  input.value = "zzz";
+  input.input();
+  assert.deepEqual([count.textContent, empty], ["0 of 2", "zzz"]);
+});
