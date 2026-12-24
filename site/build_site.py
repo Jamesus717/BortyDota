@@ -2593,7 +2593,7 @@ A hero only moves out of "about average" when the whole range is above or below 
              body, active="tiers", image=image,
              image_alt=f"Hero tier list: {c['above']} clearly above average, {c['avg']} about average, {c['below']} clearly below, patch {S['scope']['patch']}")
 # (position, address, name, what the page title calls them)
-POS_TIERS = [("1", "carry", "Carry"), ("2", "mid", "Mid"), ("3", "offlane", "Offlane"), ("4", "support", "Support"),
+POS_TIERS = [("1", "carry", "Carry"), ("2", "mid", "Mid"), ("3", "offlane", "Offlane"), ("4", "support", "Soft support"),
              ("5", "hard-support", "Hard support")]
 POS_SHARE = 10   # a hero is listed for a position only with this % of its games there
 POS_GROUPS = [("above", "Clearly above average", "helps", "The whole likely range is above 50%."),
