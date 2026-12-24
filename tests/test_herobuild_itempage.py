@@ -212,3 +212,10 @@ def test_item_file_fallback_keeps_rows_and_says_so(tmp_path):
     f = st.item_file("blink")
     assert len(f["heroes"]["best"]) == 2 and f["heroes_rare"] is True
     assert "include heroes who rarely buy it" in itempage.render(st, "blink")
+
+
+def test_item_without_share_data_says_its_lists_are_not_filtered(tmp_path):
+    st = stats_folder(tmp_path, {"1": None, "2": None})
+    page = itempage.render(st, "blink")
+    assert data.NO_RATE in page and "include heroes who rarely buy it" not in page
+    assert "Only heroes who buy it" not in page

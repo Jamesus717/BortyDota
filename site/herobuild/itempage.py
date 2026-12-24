@@ -123,6 +123,8 @@ def render(stats: Stats, key: str, split: bool = True) -> str:
     if item.get("heroes_rare"):
         note = (f"No hero with {data.SOLID}+ buys gets this in {data.LIST_MIN_RATE:.0f}% of games or more, "
                 "so these lists include heroes who rarely buy it.")
+    elif all(r.get("buy_rate") is None for r in stats.item_heroes(key)):
+        note = data.NO_RATE
     elif any(r.get("buy_rate") is not None for r in best):
         note = f"Only heroes who buy it in {data.LIST_MIN_RATE:.0f}% of games or more."
         empty = "No other hero buys it that often."
@@ -154,7 +156,7 @@ def _best_on(stats: Stats, item: dict, key: str, anchor: str, total: int) -> str
         f'<span class="sub num">{_likely(r)}, {(r.get("n") or 0):,} buys</span></li>' for r in clear_heroes(stats, item, key))
     rates = [r for r in stats.item_heroes(key) if r.get("buy_rate") is not None]
     often = (f" Only heroes who buy it in {data.LIST_MIN_RATE:.0f}% of games or more."
-             if rates and not data.common_rows(rates)[1] else "")
+             if rates and not data.common_rows(rates)[1] else "" if rates else f" {data.NO_RATE}")
     body = (f'<ul class="iclear">{rows}</ul>' if rows else
             '<p>No hero clearly stands out yet.</p>')
     if anchor == "#by-hero" and total > 8:  # over 8 rows the table has a filter box (build_site.py)

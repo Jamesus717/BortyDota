@@ -22,6 +22,7 @@ VERDICT_MARK = {"helps": "✓", "hurts": "✗", "unsure": "~", "thin": "·"}  # 
 SOLID = 100   # verdicts need this many buys
 HEADLINE_BUYS = 500  # a "best" pick needs this many: the top of a list of small samples is mostly luck
 LIST_MIN_RATE = 10.0  # "helps most / least" hero lists: only heroes who buy the item in this % of games
+NO_RATE = "No reliable buy rate for this item yet, so heroes who rarely buy it are not filtered out."
 SHOWN = 30    # rows under this are hidden; a choice still listed with fewer games shows no win rate
 FEW = '<span class="sub toofew">few games</span>'
 NEW_SMALL = "New, small sample"  # not a buy rate: a new item's export rate divides by games that never report it

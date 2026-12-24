@@ -1028,7 +1028,7 @@ def card_facts_new(key: str) -> dict | None:
     g = grade(s)
     rated = [r for r in HB.item_heroes(key) if r.get("buy_rate") is not None]
     lists = (f" Helps most and hurts most: only heroes who buy it in {hb.LIST_MIN_RATE:.0f}% of games or more."
-             if rated and not hb.common_rows(rated)[1] else "")
+             if rated and not hb.common_rows(rated)[1] else "" if rated else f" {hb.NO_RATE}")
     return {"key": key, "name": S["items"][key]["name"], "grade": g, "label": GRADES[g], "row": s, "cells": cells,
             "lists": lists, "best": picks(hb_mod("itempage").clear_heroes(HB, f, key, k=None)),
             "worst": picks(sorted(hurt, key=lambda r: r["dw5"]))}
