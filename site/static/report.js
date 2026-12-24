@@ -236,6 +236,8 @@
     if (!card) return;
     const fold = card.querySelector(":scope > .rg-fold");
     if (fold) fold.open = true;
+    const earlier = card.closest?.(".rg-earlier");
+    if (earlier) earlier.open = true;
     card.scrollIntoView();
   }
 
@@ -301,6 +303,8 @@
     x.append(...kids.filter(k => k != null && k !== false));
     return x;
   }
+  /* Long detail, closed: the summary says the main number. */
+  const folded = (cls, summary, ...kids) => el("details", `rg-more ${cls}`, el("summary", null, summary), ...kids);
   function img(src, w, h, alt = "") {
     const i = el("img");
     i.src = src; i.alt = alt; i.width = w; i.height = h; i.loading = "lazy";
@@ -502,7 +506,10 @@
       const lines = weekLines(s, key && item(key).name);
       if (!lines) return null;
       const allNew = data.since?.games && data.since.games === s.last.games;   // then the since line is not shown
-      const box = el("div", "rg-list rg-week", el("h3", null, "Your week"),
+      const box = founder
+        ? folded("rg-list rg-week", `Your week: ${gamesWord(s.last.games)}, ${s.last.won} won`)
+        : el("div", "rg-list rg-week", el("h3", null, "Your week"));
+      box.append(
         el("div", "rg-weeks", ...lines.weeks.map(w => el("p", null,
           el("span", "faint", w.label), el("b", null, w.games), el("span", null, w.won)))));
       const note = [lines.note, allNew && "All new since your last visit."].filter(Boolean).join(" ");
@@ -552,8 +559,10 @@
       fill(null);
       pairs ||= fetch("/assets/compare-data.json").then(r => (r.ok ? r.json() : null)).catch(() => null);
       pairs.then(C => C && fill(C));
-      return el("div", "rg-list rg-enemies", el("h3", null, "Enemies you keep meeting"),
-        el("p", "faint", `In your last ${founder ? games.length : data.enemies.of} games.`), list);
+      const note = el("p", "faint", `In your last ${founder ? games.length : data.enemies.of} games.`);
+      return founder
+        ? folded("rg-list rg-enemies", `Enemies you keep meeting: ${hero(rows[0].id).name}, ${rows[0].n} times`, note, list)
+        : el("div", "rg-list rg-enemies", el("h3", null, "Enemies you keep meeting"), note, list);
     }
 
     /* Free only: the games that aren't in the preview ("locked" from /api/games: hero, result, date and K/D/A,
@@ -671,7 +680,7 @@
       kept?.then(r => (r.ok ? r.clone().json() : null)).then(h => {
         if (!(h?.games?.length > data.games.length)) return;
         const next = weekBox(h.games);
-        if (next) week.replaceWith(next);
+        if (next) { next.open = week.open; week.replaceWith(next); }
       }).catch(() => {});
     }
     root.querySelector(".rg-enemies")?.remove();
@@ -682,13 +691,19 @@
         if (!(h?.games?.length > data.games.length)) return;
         const next = enemyBox(h.games);
         if (!next) return;
-        if (enemies) enemies.replaceWith(next); else games.before(next);
+        if (enemies) { next.open = enemies.open; enemies.replaceWith(next); }
+        else (games.querySelector(".rg-habit") || games.lastElementChild).before(next);
         enemies = next;
       }).catch(() => {});
     }
     root.querySelector(".rg-habit")?.remove();
     if (data.habit && D.items[data.habit.key]) games.before(habitBox(data.habit));
-    if (premium && results.length) { sum.append(summary()); sum.hidden = false; }
+    if (premium && results.length) {
+      const s = summarize(results);
+      sum.append(folded("rg-patterns", `Patterns in your buys` +
+        (s.buys ? `: average ${draft.signedTenths(s.average)} ΔW` : ""), summary()));
+      sum.hidden = false;
+    }
     root.querySelector("[data-report-note]").hidden = !results.length;
     const key = root.querySelector("[data-report-key]");
     if (key) key.hidden = !results.length;
@@ -710,10 +725,43 @@
       fold.append(...[...card.children].filter(c => c !== head && c !== note));
       card.append(fold);
     });
-    // Phones: the latest game comes first. Moved in the DOM, not by CSS, so keyboard and screen reader order match.
-    if (games.firstElementChild && window.matchMedia("(max-width: 600px)").matches) {
-      games.firstElementChild.after(...root.querySelectorAll(".rg-week, .rg-enemies, .rg-habit, [data-rc-season]"));
+    arrange(root, games, results, premium);
+  }
+
+  /* Latest game, then what to work on, then improving and hero pool, then history. Moved in the DOM, not by CSS,
+     so keyboard and screen reader order match what is seen. */
+  function arrange(root, games, results, premium) {
+    root.querySelector(".rg-jump")?.remove();
+    const latest = games.firstElementChild;
+    if (!latest) return;
+    const find = sel => root.querySelector(sel);
+    const older = [...games.children].filter(c => c !== latest && c.matches(".rg"));
+    let earlier = null, season = find("[data-rc-season]");
+    if (older.length) {
+      const won = results.slice(1).filter(r => r.game.won).length;
+      earlier = folded("rg-earlier", `${older.length} earlier ${older.length === 1 ? "game" : "games"}, ${won} won`, ...older);
     }
+    if (season) {
+      const grade = season.querySelector(".rc-season-head > span")?.textContent;
+      season = folded("rg-season", `Season card: average grade ${grade}`, season);
+    }
+    const goals = find("[data-goals]"), progress = find("[data-progress]"), pool = find("[data-pool]");
+    const week = find(".rg-week"), others = find(".rg-others");
+    latest.after(...[goals, progress, pool, earlier, season, week, find(".rg-enemies"), find(".rg-habit")].filter(Boolean));
+    const links = [["goals", premium ? "Goals" : "Goal", goals], ["improving", "Am I improving?", progress],
+      ["pool", premium ? "Hero pool" : "Timing target", pool], ["week", "Your week", week],
+      ["earlier", "Earlier games", earlier], ["others", "Other games", others]]
+      .filter(([, , box]) => box && !box.hidden)
+      .map(([id, text, box]) => {
+        box.id = `me-${id}`;
+        const a = el("a", null, text);
+        a.href = `#me-${id}`;
+        return a;
+      });
+    if (links.length < 2) return;
+    const nav = el("nav", "jump rg-jump", ...links);
+    nav.setAttribute("aria-label", "On this page");
+    games.before(nav);
   }
 
   window.dotawpaCompare = compareGame;   // /grade/ (grade.js) scores a typed-in game with it

@@ -19,7 +19,7 @@ globalThis.window = {};
 globalThis.document = { createElement: tag => new El(tag), activeElement: null };
 
 const require = createRequire(import.meta.url);
-const { loadGoals, saveGoals, tally, goalWeeks, streak, heroItems, freeGoal, judge } = require("../site/static/goals.js");
+const { loadGoals, saveGoals, tally, goalWeeks, streak, heroItems, freeGoal, judge, targetFact } = require("../site/static/goals.js");
 
 const DAY = 86400, AT = 1_800_000_000;
 const goal = { hero: 8, key: "bfury", minute: 16 };
@@ -125,4 +125,14 @@ test("founder: saved goals with a streak and a labelled form; blocked storage st
   assert.match(off.text, /couldn't be saved on this device/);
   off.all.find(x => x.tag === "form").on.submit({ preventDefault() {} });
   assert.match(off.text, /Battle Fury on Juggernaut by 16 min/);
+});
+
+test("free: the timing target about the goal's item is said by the goal, so it shows once; another item's isn't", () => {
+  const target = { hero: 8, pos: 1, key: "bfury", usual: 15, you: 19, games: 7, late: true };
+  assert.equal(targetFact(target, { hero: 8, key: "bfury" }),
+    "Over your 7 games at pos 1: others usually buy it at 15 min, your middle minute is 19 (late).");
+  assert.equal(targetFact(target, { hero: 8, key: "manta" }), null);
+  assert.equal(targetFact(target, { hero: 14, key: "bfury" }), null);
+  assert.equal(targetFact(undefined, { hero: 8, key: "bfury" }), null);
+  assert.equal(targetFact(target, null), null);
 });

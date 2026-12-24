@@ -45,7 +45,7 @@ test("under 3 graded games: counts, no average, no arrow; the arrow skips to the
   assert.equal(list[0].than, list[2]);
   assert.equal(list[0].change, "better");
   assert.equal(list[2].change, null);
-  assert.equal(headline(list), "Your item grades this week were better than in " +
+  assert.equal(headline(list), "Your item grades went up this week, compared with " +
     `the week of ${new Date((AT - 21 * DAY) * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} to ` +
     `${new Date((AT - 14 * DAY) * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}.`);
 });
@@ -56,8 +56,14 @@ test("threshold: under half a grade is the same, half a grade or more is a chang
   assert.equal(move("BCC", "CCC"), "same");     // a third of a grade
   assert.equal(move("BBCC", "CCCC"), "better"); // exactly half
   assert.equal(move("CCCC", "BBCC"), "worse");
-  assert.match(headline(weeks([...week(1, "BCC"), ...week(8, "CCC")])), /about the same as in the week before this one/);
-  assert.match(headline(weeks([...week(1, "DDD"), ...week(8, "BBB")])), /this week were worse than in/);
+  assert.match(headline(weeks([...week(1, "BCC"), ...week(8, "CCC")])), /^Your item grades held steady this week, compared with last week\.$/);
+  assert.match(headline(weeks([...week(1, "DDD"), ...week(8, "BBB")])), /^Your item grades went down this week, compared with last week\.$/);
+});
+
+test("headline for an older week says which weeks", () => {
+  const week = (from, letters) => letters.split("").map((l, i) => game(from + i / 10, l));
+  assert.match(headline(weeks([...week(8, "AAA"), ...week(15, "CCC")])), /^Your item grades went up last week, compared with the week of /);
+  assert.match(headline(weeks([...week(15, "AAA"), ...week(22, "CCC")])), /^Your item grades went up in the week of .+, compared with the week of /);
 });
 
 test("hero filter: the top 3, and one hero's games only", () => {
@@ -70,6 +76,6 @@ test("hero filter: the top 3, and one hero's games only", () => {
 test("no history: no rows, and the sentence says so", () => {
   assert.deepEqual(weeks([]), []);
   assert.deepEqual(weeks([game(1, "A")], 99), []);
-  assert.match(headline([]), /^Not enough games yet/);
-  assert.match(headline(weeks(three(1, "A"))), /^Not enough games yet/);
+  assert.match(headline([]), /^Not enough games to compare yet\./);
+  assert.match(headline(weeks(three(1, "A"))), /^Not enough games to compare yet\./);
 });

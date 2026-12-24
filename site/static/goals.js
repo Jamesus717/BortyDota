@@ -115,7 +115,16 @@
     return `${name} at ${Math.round(g.bought)} min. Goal ${g.minute} min: ${verdict}.`;
   }
 
-  if (typeof module !== "undefined") module.exports = { loadGoals, saveGoals, tally, goalWeeks, streak, heroItems, freeGoal, judge };
+  /* The hero pool's free timing target (data.target) when it is about the goal's item, as one sentence; else null.
+     The goal card then says it, so the item isn't named in two panels. */
+  function targetFact(target, goal) {
+    if (!goal || !target || target.hero !== goal.hero || target.key !== goal.key) return null;
+    const trend = target.recent != null ? ` Last 5 games ${target.recent}, earlier ${target.earlier}.` : "";
+    return `Over your ${target.games} games at pos ${target.pos}: others usually buy it at ${target.usual} min, ` +
+      `your middle minute is ${target.you} (${target.late ? "late" : "on time"}).${trend}`;
+  }
+
+  if (typeof module !== "undefined") module.exports = { loadGoals, saveGoals, tally, goalWeeks, streak, heroItems, freeGoal, judge, targetFact };
   if (typeof window === "undefined") return;
 
   /* ---- drawing ---- */
@@ -147,7 +156,7 @@
   }
   const goalTitle = (n, g) => el("b", "goal-title", `${n.item(g.key)} on ${n.hero(g.hero)} by ${g.minute} min`);
 
-  function free(n, R, box, data, game) {
+  function free(n, R, box, data, game, pool) {
     const goal = game && freeGoal(R, data.target, game);
     const link = el("a", null, "See what founders get");
     link.href = "/premium/";
@@ -157,6 +166,11 @@
       parts.push(el("p", "faint hpc-lead", `A suggested goal, checked against the full game in your free report (${n.hero(goal.hero)}).`),
         goalTitle(n, goal), el("p", "goal-result", judge(n.item(goal.key), goal)),
         el("p", "faint hpc-note", `The goal is the typical time others buy it. ${ABOUT}`));
+      const fact = targetFact(data.target, goal);
+      if (fact) {
+        parts.splice(-1, 0, el("p", "goal-result", fact));
+        if (pool) pool.hidden = true;
+      }
     }
     box.replaceChildren(...parts, locked);
   }
@@ -254,12 +268,12 @@
       return f;
     }
 
-    box.replaceChildren(el("h3", "hpc-title", "Timing goals"),
+    box.replaceChildren(...[el("h3", "hpc-title", "Timing goals"),
       el("p", "faint hpc-lead", `Pick up to ${MAX} item times to work on. A week is Hit when you made the time in more than half of your games on that hero. A week with under 3 games gets no verdict.`),
       cards.length ? el("ul", "goal-list", ...cards) : null,
       form(),
       el("p", "faint hpc-note", state.saved ? "Your goals are saved on this device." : "Your goals couldn't be saved on this device, so they last until you leave the page."),
-      el("p", "faint hpc-note", `${ABOUT} Weeks are 7 days counted back from today. Older weeks come from games saved on your visits, so some may be missing.`));
+      el("p", "faint hpc-note", `${ABOUT} Weeks are 7 days counted back from today. Older weeks come from games saved on your visits, so some may be missing.`)].filter(Boolean));
   }
 
   function panel(root) {
@@ -278,7 +292,7 @@
     const slim = r => ({ start: r.game.start, hero: r.game.hero, position: r.game.position, buys: r.buys });
     box.hidden = !results.length;
     if (!results.length) return;
-    if (data.plan !== "premium") { free(n, R, box, data, results[0] && slim(results[0])); return; }
+    if (data.plan !== "premium") { free(n, R, box, data, results[0] && slim(results[0]), root.querySelector("[data-pool]")); return; }
     let storage = null, saved = false;
     try { storage = window.localStorage; storage.getItem(KEY); saved = true; } catch { /* blocked */ }
     const state = { storage, goals: loadGoals(storage), saved, games: results.map(slim), at, edit: null };
