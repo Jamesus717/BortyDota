@@ -101,6 +101,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     return i;
   }
 
+  const ready = () => root.parentNode.classList.remove("loading");   // a linked lineup stays unseen until drawn, so nothing jumps
   quota.textContent = "Loading draft data…";
   let D;
   try {
@@ -111,6 +112,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     D.roles = await fetch("/data/draft-roles.json").then(r => (r.ok ? r.json() : null)).then(j => (j && j.roles) || {}).catch(() => ({}));
   } catch {
     quota.textContent = "";
+    ready();
     out.append(el("p", "muted", "The draft data didn't load. Refresh the page to try again."));
     return;
   }
@@ -132,7 +134,9 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     const c = el("span", "chip");
     c.append(heroImg(h, 44), h.name);
     const x = el("button", "x", "×");
-    x.type = "button"; x.setAttribute("aria-label", `Remove ${h.name}`); x.onclick = onRemove;
+    x.type = "button"; x.setAttribute("aria-label", `Remove ${h.name}`);
+    // by keyboard (no click count) focus goes to the box that refills the gap; a tap must not open the phone keyboard
+    x.onclick = ev => { const box = c.parentNode.id === "mine" ? "#q-mine" : "#q-enemy"; onRemove(); if (!ev.detail) $(box).focus(); };
     c.append(x);
     return c;
   }
@@ -152,6 +156,13 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   document.querySelectorAll("#roles button").forEach(b => b.addEventListener("click", () => {
     pos = b.dataset.pos; posManual = true; changed();
   }));
+  // On phones Recommend sticks to the bottom, but never on top of the enemy chips.
+  function pin() {
+    const row = go.parentNode;
+    row.classList.toggle("unpin", $("#enemies").getBoundingClientRect().bottom > innerHeight - row.offsetHeight);
+  }
+  addEventListener("scroll", pin, { passive: true });
+  addEventListener("resize", pin);
   function drawPicks() {
     const m = $("#mine");
     m.innerHTML = "";
@@ -163,10 +174,13 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     $("#enemy-box").hidden = enemies.length >= 5;
     $("#ecount").textContent = `${enemies.length} of 5`;
     $("#clear").hidden = !mine && !enemies.length;
+    const example = $("#try");
+    if (example) example.hidden = !!(mine || enemies.length);
     go.disabled = !mine || !pos;
     drawRoles();
     sync();
     drawQuota();
+    pin();
   }
   function picker(inputId, listId, choose, taken) {
     const input = $(inputId);
@@ -178,7 +192,8 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
         choose(h);
         changed();
         const next = $("#q-enemy");
-        if (!next.closest("[hidden]")) next.focus();
+        if (!next.closest("[hidden]")) { next.focus(); next.scrollIntoView({ block: "nearest" }); }   // clear of the sticky Recommend bar on phones
+        else if (!go.disabled) go.focus();
       },
       empty: "No hero by that name, or already picked",
     });
@@ -234,12 +249,13 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     drawQuota();
     const as = `${mine.name}, ${POS_NAME[pos]}`;
     out.append(el("h2", null, enemies.length ? `${as}, against ${enemies.map(h => h.name).join(", ")}` : `${as}: best items (add enemies to adjust)`));
-    out.append(el("p", "muted", (enemies.length
-      ? "The big number is the win chance the item adds against these enemies, in points. The small hero tags show who pushes it up or down."
-      : "The big number is the win chance the item adds, in points: +2.0 turns a 50% game into 52%.")
-      + " The bars show how many games back it: three for plenty, two for a fair sample, one for an early sign."));
     const { main, early } = splitRows(scored);
     if (main.length) out.append(recs(main, 1));
+    const how = el("p", "muted", (enemies.length
+      ? "The big number is the win chance the item adds against these enemies, in points. The small hero tags show who pushes it up or down."
+      : "The big number is the win chance the item adds, in points: +2.0 turns a 50% game into 52%.")
+      + " The bars show how many games back it: three for plenty, two for a fair sample, one for an early sign.");
+    out.append(how);   // the answer first, how to read it after
     if (early.length) {
       out.append(el("h3", null, `Early signs: under ${SOLID_BUYS} buys on ${mine.name}`));
       out.append(recs(early, main.length + 1));
@@ -251,5 +267,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   });
 
   drawPicks();
+  ready();
+  if (!mine && matchMedia("(pointer: fine)").matches) $("#q-mine").focus({ preventScroll: true });   // not on touch: the keyboard would cover the page
   planCheck.then(() => { if (premium) { limit.hidden = true; drawQuota(); } });
 })();
