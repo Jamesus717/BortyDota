@@ -42,6 +42,7 @@ import brand
 import draft_roles
 import go_premium
 import guide_data
+import insights
 import out_dir
 import proof_page
 import report_data
@@ -236,6 +237,15 @@ def proof_link(before: str, text: str, after: str = "") -> str:
     return f'{before}<a href="{proof_page.PATH}">{text}</a>{after}' if proof_body(PROOF_JSON) else ""
 
 
+@functools.lru_cache(maxsize=None)
+def stories() -> list[dict]:
+    """The /insights/ stories that have enough rows (site/insights.py); every link to them asks this first."""
+    if not HB:
+        return []
+    heroes = {hid: {**c, "positions": (HB.hero(hid) or {}).get("positions") or {}} for hid, c in HB.const["heroes"].items()}
+    return insights.stories(heroes, HB.const["items"], HB.item_name)
+
+
 def page(path: str, title: str, desc: str, body: str, active: str = "", extra_head: str = "",
          image: str = "", image_alt: str = "", scope: str | None = None, body_class: str = "", overlay: str = "") -> None:
     """image: a site path to a 1200x630 PNG for link previews (og:image); without one, a plain text preview.
@@ -316,7 +326,7 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
 <main id="main">{body}</main>
 <footer><div class="wrap">
 <span><span translate="no">{e(NAME)}</span> ranks Dota 2 items by the win chance they add. Ranked All Pick, {e(S['scope']['rank'])}, patch {e(S['scope']['patch'])}.</span>
-<span><a href="/how-it-works/">How it works</a> · <a href="/how-dw-works/">How ΔW works</a> · <a href="/tiers/">Hero tiers</a> · <a href="/compare/">Compare heroes</a> · <a href="/compare-items/">Compare items</a> · <a href="/counter/">Counter picks</a> · <a href="/glossary/">Glossary</a> · <a href="/draft/">Counter build</a> · <a href="/premium/">{"Free vs Founder" if founders_cfg()["enabled"] else "Premium"}</a>{_founders_foot()} · <a href="/privacy/">Privacy</a></span>
+<span><a href="/how-it-works/">How it works</a> · <a href="/how-dw-works/">How ΔW works</a> · <a href="/tiers/">Hero tiers</a> · <a href="/compare/">Compare heroes</a> · <a href="/compare-items/">Compare items</a> · <a href="/counter/">Counter picks</a> · <a href="/glossary/">Glossary</a>{f' · <a href="{insights.PATH}">Insights</a>' if stories() else ""} · <a href="/draft/">Counter build</a> · <a href="/premium/">{"Free vs Founder" if founders_cfg()["enabled"] else "Premium"}</a>{_founders_foot()} · <a href="/privacy/">Privacy</a></span>
 <span class="credit">Powered by <a href="https://stratz.com/" rel="noopener">STRATZ</a> and <a href="https://www.opendota.com/" rel="noopener">OpenDota</a>. Dota 2 and its art belong to Valve. Not affiliated with Valve.</span>
 </div></footer>
 </div>
@@ -755,6 +765,7 @@ def build_home(heroes: list[dict]) -> None:
 {new_hero_band()}
 {home_why(home_hook_card(caption=False))}
 {ad('home-top')}
+{insights.home_row(stories())}
 <section><div class="wrap duo">{home_board(pages)}<div class="duo-myths">{myth_lists(HOME_MIN_BUYS, HOME_SKIP, fold=True)}</div></div></section>
 <section class="tight"><div class="wrap">{home_paths()}</div></section>
 <section class="trust"><div class="wrap proof-duo">{home_trust(games, buys, acc)}{home_founders()}</div></section>
@@ -1368,7 +1379,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             get = guide_data.button_html(h["id"], name, pos) if pos in GUIDES.get(str(h["id"]), ()) else ""
             # the ΔW key only where the page shows ΔW chips (skills and matchups are shares and win rates)
             key = f'<div class="wrap">{HB_KEY}</div>' if 'class="dwchip' in main else ""
-            play = f'<div class="wrap"><p class="more">{playing_link(h, "" if pos == default else pos)}</p></div>'
+            play = f'<div class="wrap"><p class="more">{playing_link(h, "" if pos == default else pos)}</p>{insights.hero_line(stories(), h["id"])}</div>'
             top = (cp.get("quick", "") + play + get + cp.get("situational", "")) if sub == "" else key
             # the quick guide explains ΔW itself, with an example: no long method copy under it as well
             why = "" if sub == "" else explainer()
@@ -2181,6 +2192,27 @@ the question is which one adds most. The cut-offs live in one settings file, so 
     page(METHOD_PATH, f"How ΔW works: sample sizes, core items and grades | {NAME}",
          f"What ΔW means on {NAME}, how sample sizes and likely ranges work, what counts as a core item, and how A to F grades are set.",
          body, active="method")
+
+
+def build_insights() -> list[str]:
+    """/insights/ and one page per story, each with its own share card. Returns the paths written."""
+    found = stories()
+    if not found:
+        return []
+    when = (f"Patch {S['scope']['patch']}, {S['scope']['rank']}, {site_matches():,} ranked matches played "
+            f"{date_range(data_window(S))}. Updated {S['generated'][:10]}.")
+    for s in found:
+        image = ""
+        if SHARE_IMAGES and share_card.available(FONTS):
+            image = s["path"] + "share-card.png"
+            share_card.cached("story", {k: s[k] for k in ("question", "big", "caption")}, when.split(". Updated")[0],
+                              NAME, FONTS, OUT / image.lstrip("/"), CARD_CACHE)
+        page(s["path"], f"{s['question']} | {NAME}", s["answer"], insights.body(s, when), extra_head=insights.CSS,
+             image=image, image_alt=f"{s['big']}. {s['caption']}" if image else "")
+    page(insights.PATH, f"Dota 2 questions answered with match data | {NAME}",
+         "Positions and items in Dota 2, checked against ranked matches, with sample sizes and limits.",
+         insights.index_body(found), extra_head=insights.CSS)
+    return [insights.PATH] + [s["path"] for s in found]
 
 
 def build_proof() -> None:
@@ -3304,7 +3336,7 @@ def main() -> None:
     if MATCHUPS:
         paths += [tier_path(a) for a in [""] + [a for a, _ in ATTR_PAGES]]
         paths += [f"{TIERS_PATH}role/{role_slug(r)}/" for r in site_roles(heroes)]
-    paths += compare_paths + tier_list_paths + [new_hero_path]
+    paths += compare_paths + tier_list_paths + [new_hero_path] + build_insights()
     build_extras(paths)
     use_local_icons()
     size = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())
