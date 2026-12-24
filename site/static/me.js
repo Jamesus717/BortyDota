@@ -6,6 +6,26 @@
   const safeImg = url => (typeof url === "string" && url.startsWith("https://") ? url : "");
   const err = $("[data-me-error]");
   function note(text) { err.textContent = text; err.hidden = false; }
+  const limit = () => AbortSignal.timeout(10000);   // no call may leave the page waiting for good
+  const focusOn = el => { el.tabIndex = -1; el.focus(); };
+
+  /* "Try again" runs one check again without a reload. It stays put (and keeps focus) until that check works. */
+  function retryButton(run) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn primary me-retry";
+    b.textContent = "Try again";
+    let busy = false;
+    b.addEventListener("click", async () => {
+      if (busy) return;   // a second press must not start a second check
+      busy = true;
+      b.setAttribute("aria-disabled", "true");
+      await run();
+      busy = false;
+      b.removeAttribute("aria-disabled");
+    });
+    return b;
+  }
 
   if (new URLSearchParams(location.search).get("error") === "steam") {
     note("Steam sign-in didn't go through. Try again.");
@@ -29,6 +49,7 @@
     return li;
   }
 
+  let friendsAgain = null;
   async function loadFriends() {
     const list = $("[data-me-friends]"), empty = $("[data-me-friends-empty]");
     list.replaceChildren();
@@ -36,7 +57,7 @@
     empty.hidden = false;
     let data = null, status = null;
     try {
-      const r = await fetch("/api/friends", { credentials: "same-origin", signal: AbortSignal.timeout(20000) });
+      const r = await fetch("/api/friends", { credentials: "same-origin", signal: limit() });
       data = await r.json();
       if (!r.ok) { status = data && data.status; data = null; }
     } catch { /* data stays null */ }
@@ -44,7 +65,13 @@
       empty.textContent = "Couldn't load your Steam friends right now. Try again in a minute." +
         (status ? ` (Steam error ${status})` : "");
       empty.hidden = false;
+      if (!friendsAgain) empty.after(friendsAgain = retryButton(loadFriends));
       return;
+    }
+    if (friendsAgain) {
+      if (document.activeElement === friendsAgain) focusOn($("[data-me-friends-title]"));
+      friendsAgain.remove();
+      friendsAgain = null;
     }
     const friends = data.friends || [];
     if (friends.length) { empty.hidden = true; list.append(...friends.map(friendRow)); return; }
@@ -73,6 +100,14 @@
     if (portal) portal.textContent = "Update card (Stripe)";
   }
 
+  let subAgain = null;
+  function dropSubAgain(focusTarget) {
+    if (!subAgain) return;
+    if (document.activeElement === subAgain) focusOn(focusTarget);
+    subAgain.remove();
+    subAgain = null;
+  }
+
   async function loadMembership(member) {
     if (!subBox) return;
     const first = subBox.hidden;   // the reload after a failed change keeps what's on screen
@@ -81,16 +116,18 @@
       $("[data-me-sub-text]").textContent = "Loading your membership…";
     }
     try {
-      const r = await fetch("/api/subscription", { credentials: "same-origin", signal: AbortSignal.timeout(20000) });
+      const r = await fetch("/api/subscription", { credentials: "same-origin", signal: limit() });
       const m = await r.json();
       if (!r.ok) throw new Error();
       if (m.member) drawMembership(m);
-      else if (first) subBox.hidden = true;
+      else if (first || subAgain) subBox.hidden = true;
+      dropSubAgain($(m.member ? "[data-me-sub-text]" : "[data-me-name]"));
     } catch {
       // Say so: without this a founder sees no way to cancel. Buttons stay hidden; the portal link stays.
-      $("[data-me-sub-text]").textContent = "Couldn't load your membership just now. Refresh the page in a minute to see it or cancel.";
+      $("[data-me-sub-text]").textContent = "Couldn't load your membership just now. Try again to see it or cancel.";
       $("[data-me-cancel]").hidden = $("[data-me-resume]").hidden = true;
       subBox.hidden = false;
+      if (!subAgain) subBox.append(subAgain = retryButton(() => loadMembership()));
     }
   }
 
@@ -135,28 +172,32 @@
     const id = new URLSearchParams(location.search).get("session_id");
     if (!id) return false;
     try {
-      const r = await fetch(`/api/checkout?session_id=${encodeURIComponent(id)}`, { credentials: "same-origin" });
+      const r = await fetch(`/api/checkout?session_id=${encodeURIComponent(id)}`, { credentials: "same-origin", signal: limit() });
       return r.ok && (await r.json()).status !== "complete";
     } catch { return false; }
   }
 
+  let meAgain = null;
   async function load() {
     let data;
     try {
-      const r = await fetch("/api/me", { credentials: "same-origin", signal: AbortSignal.timeout(20000) });
+      const r = await fetch("/api/me", { credentials: "same-origin", signal: limit() });
       data = await r.json();
       if (!r.ok) throw new Error(data && data.error);
     } catch {
       show("out");
       note("Sign-in isn't working right now. Try again later.");
       $(".me-signin").hidden = true;   // signing in would fail too: retrying is the one thing to do
-      const again = document.createElement("button");
-      again.type = "button";
-      again.className = "btn primary me-retry";
-      again.textContent = "Try again";
-      again.addEventListener("click", () => location.reload());
-      err.after(again);
+      if (!meAgain) err.after(meAgain = retryButton(() => { note("Checking if you're signed in…"); return load(); }));
       return;
+    }
+    let refocus = false;   // the retry button is about to go: don't drop keyboard focus with it
+    if (meAgain) {
+      refocus = document.activeElement === meAgain;
+      meAgain.remove();
+      meAgain = null;
+      err.hidden = true;
+      $(".me-signin").hidden = false;
     }
     try { sessionStorage.removeItem("dotawpa-me"); } catch { /* storage off */ }
     if (!data.signedIn) {
@@ -164,11 +205,27 @@
       if (founderParam) note("Sign in with Steam first, so your payment is linked to your account. The payment form opens straight after.");
       // A middle click or "open in new tab" never ran site.js's click handler: remember it here.
       if (founderParam === "signin") try { sessionStorage.setItem("dotawpa-founder-intent", String(Date.now())); } catch { /* storage off */ }
+      if (refocus) $(".me-steam").focus();
       return;
     }
+    // Someone who has just paid must not read "ended" while the payment is still being confirmed, in this visit or a
+    // refresh of it, so the tab remembers that they came back from paying.
+    const stillPaying = () => { try { return !!sessionStorage.getItem("dotawpa-paying"); } catch { return false; } };
+    if (founderParam === "1") try { sessionStorage.setItem("dotawpa-paying", "1"); } catch { /* storage off */ }
+    // A new tab has no such memory, so the browser also keeps who came back from paying and when, good for an hour.
+    if (founderParam === "1") try { localStorage.setItem("dotawpa-paid", JSON.stringify({ t: Date.now(), id: data.user.steam_id })); } catch { /* storage off */ }
+    const paidLately = () => {
+      try {
+        const paid = JSON.parse(localStorage.getItem("dotawpa-paid")), age = Date.now() - paid.t;
+        return paid.id === data.user.steam_id && age >= 0 && age < 60 * 60 * 1000;
+      } catch { return false; }   // storage off, nothing stored, or not what we wrote
+    };
+    const waiting = "Payment received, but founder status hasn't shown up yet. Refresh in a minute; if it's still missing, message us.";
     let failed = false;
     if (founderParam === "1" && data.user.plan !== "premium" && await paymentFailed()) {
       failed = true;
+      try { sessionStorage.removeItem("dotawpa-paying"); } catch { /* storage off */ }
+      try { localStorage.removeItem("dotawpa-paid"); } catch { /* storage off */ }
       founderRetries = 0;
       note("That payment didn't go through. You can try again below.");
       history.replaceState(null, "", location.pathname);
@@ -176,13 +233,14 @@
       // Stripe's webhook can land a few seconds after the redirect: check again before giving up.
       founderRetries--;
       note("Payment received. Turning on your founder status…");
+      if (refocus) focusOn(err);
       setTimeout(load, 3000);
       return;
     }
     if (founderParam === "1" && !failed) {
-      note(data.user.plan === "premium" ? "You're a founder. Thank you!" : "Payment received, but founder status hasn't shown up yet. Refresh in a minute; if it's still missing, message us.");
+      note(data.user.plan === "premium" ? "You're a founder. Thank you!" : waiting);
       history.replaceState(null, "", location.pathname);
-    }
+    } else if (!failed && data.user.plan !== "premium" && paidLately()) note(waiting);
     const u = data.user;
     try { sessionStorage.setItem("dotawpa-me", JSON.stringify({ t: Date.now(), user: u })); } catch { /* storage off */ }
     $("[data-me-name]").textContent = u.display_name || "Steam player";
@@ -190,6 +248,9 @@
       note("Signed in, but Steam didn't send your name and avatar" + (data.steam_error ? ` (Steam error ${data.steam_error})` : "") + ". We'll try again next visit.");
     }
     const isPremium = u.plan === "premium";
+    if (isPremium) try { sessionStorage.removeItem("dotawpa-paying"); } catch { /* storage off */ }
+    if (isPremium) try { localStorage.removeItem("dotawpa-paid"); } catch { /* storage off */ }
+    const ended = $("[data-me-ended]"); if (ended) ended.hidden = !data.ended || isPremium || founderParam === "1" && !failed || stillPaying() || paidLately();
     const planEl = $("[data-me-plan]");
     planEl.textContent = isPremium ? "Founder ✓" : "Free plan";
     planEl.classList.toggle("is-founder", isPremium);
@@ -206,6 +267,7 @@
     const src = safeImg(u.avatar_url);
     if (src) av.src = src; else av.hidden = true;
     show("in");
+    if (refocus) focusOn($("[data-me-name]"));
     const intro = $("[data-me-intro]"); if (intro) intro.hidden = true;   // "Sign in with Steam to see…" is for signed-out visitors
     if (window.dotawpaReport) window.dotawpaReport(u);   // report.js: the "your games" report
     loadFriends();
