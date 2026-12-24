@@ -208,11 +208,12 @@ def render_matchups(facts: dict, scope: str, site: str, fonts: Path, target: Pat
 def render_tiers(facts: dict, scope: str, site: str, fonts: Path, target: Path) -> Path:
     """Draw the hero tier list card. facts: counts (above/avg/below/thin), top and bottom ((name, win rate) x3), min.
     Only numbers already on the page: no match data."""
-    f, img, d = _frame(fonts, site, "Hero tier list")
+    title = facts.get("title", "Hero tier list")
+    f, img, d = _frame(fonts, site, title)
     x, right = 72, W - 72
-    d.text((x, 140), "Hero tier list", font=f.display(64, "Bold"), fill=BONE, anchor="lt")
+    d.text((x, 140), title, font=f.display(64, "Bold"), fill=BONE, anchor="lt")
     d.text((x, 226), "Win rate with a 95% range. Tiers only where the range clears 50%.", font=f.body(26), fill=HAZE, anchor="lt")
-    cells = [("Clearly above", facts["counts"]["above"], "#179dac"), ("About average", facts["counts"]["avg"], HAZE),
+    cells = [("Clearly above", facts["counts"]["above"], "#179dac"), (facts.get("middle", "About average"), facts["counts"]["avg"], HAZE),
              ("Clearly below", facts["counts"]["below"], "#e2552a"), (f"Under {facts['min']} games", facts["counts"]["thin"], DUSK)]
     gap = 16
     cw = (right - x - gap * 3) / 4
