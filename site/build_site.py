@@ -3281,7 +3281,7 @@ def compare_answer(fa: dict, fb: dict) -> str:
     """Answer box for a pair page: head to head, both win rates with range and games, verdict, then counter build."""
     a, b = fa["hero"], fb["hero"]
     h = compare_h2h(a, b)
-    versus = f'<div class="qa-vs">{compare_head(a, b)} {h2h_tag(a, b, h) if h else ""}</div>'
+    versus = f'<span class="qa-vs">{compare_head(a, b)} {h2h_tag(a, b, h) if h else ""}</span>'
     return quick_answer(f"Who wins more: {e(a['name'])} or {e(b['name'])}?",
                         [versus, compare_side(fa), compare_side(fb)],
                         f'<strong>{compare_verdict(fa, fb)}</strong></p><p class="qa-go">'

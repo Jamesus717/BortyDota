@@ -361,7 +361,7 @@ document.querySelectorAll("[data-compare]").forEach(form => {
     /* Same box and order as compare_answer() in build_site.py. */
     const box = el("div", null, "qa"), list = el("ol", null, "qa-list"), vs = el("li");
     const v = !h ? "" : h[2] > 50 ? "helps" : h[3] < 50 ? "hurts" : "unsure";
-    const line = el("div", h ? `${A[0]} wins ` : td.textContent + " ", "qa-vs");
+    const line = el("span", h ? `${A[0]} wins ` : td.textContent + " ", "qa-vs");
     if (h) line.append(el("strong", `${h[1].toFixed(1)}%`), ` of games with ${B[0]} on the other team (likely range ${h[2].toFixed(1)}% to ${h[3].toFixed(1)}%, ${h[0].toLocaleString()} games). `);
     vs.append(line);
     if (v) vs.firstChild.append(el("span", v === "unsure" ? "Not sure yet" : `${(v === "helps" ? A : B)[0]} clearly ahead`, `v ${v}`));

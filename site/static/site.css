@@ -445,7 +445,7 @@ th .name { display: inline-block; padding: 13px 0; min-width: 44px; color: var(-
   form[data-compare] select { width: 100%; font-size: 1rem; }
 }
 /* head to head leads the pair answer */
-.qa-vs { padding: 4px 0; color: var(--bone); line-height: 1.45; }
+.qa-vs { display: block; padding: 4px 0; color: var(--bone); line-height: 1.45; }
 .qa-vs strong { font-size: 1.5rem; }
 .qa-vs .v { display: inline-block; }
 .qa-go { margin: 12px 0 0; }
