@@ -2279,7 +2279,7 @@ def build_heroes_pos(ix) -> list[str]:
                 f'<p>Heroes played at position {pos} in patch {e(HB.meta["patch"])}, most games first. Each tile shows the '
                 f'item that adds the most win chance (ΔW) for them, from {hb.HEADLINE_BUYS}+ buys.</p>{ix.positions_nav(pos)}</div>{ix.hero_grid(HB, pos)}</div></section>')
         path = f"/heroes/pos-{pos}/"
-        page(path, f"Best Dota 2 {name.lower()} heroes, patch {HB.meta['patch']}: builds by win chance added | {NAME}",
+        page(path, fit_title(f"Best Dota 2 {name.lower()} heroes", f", patch {HB.meta['patch']}", ": builds by win chance added", f" | {NAME}"),
              f"Dota 2 {name.lower()} heroes in patch {HB.meta['patch']}, with each hero's item that adds the most win chance.",
              body, active="heroes", extra_head=hb_css(ix.head_assets()), scope=hb_scope())
         paths.append(path)
@@ -2302,8 +2302,8 @@ def build_heroes_index(heroes: list[dict]) -> None:
 <p>{intro}Pick a hero to see which first core items add win chance. Each tile shows the item that adds the most win chance (ΔW) for that hero, from {hb.HEADLINE_BUYS}+ buys, then games and win rate.{" Roles are OpenDota's tags: a hero can have several." if role else ""}</p>{nav}</div>
 {search_box(heroes) if not role else ''}<div class="spacer"></div>{((ix.positions_nav("all") if hb_has_positions() else "") + ix.hero_grid(HB, "all")) if ix and not role else hero_grid(sorted(part, key=lambda h: h['name']))}{tags}</div></section>{role_items_section(role) if role else ''}{ad('heroes-index')}"""
         page(f"/heroes/role/{role_slug(role)}/" if role else "/heroes/",
-             (f"{role} Dota 2 heroes: first core items, patch {S['scope']['patch']} | {NAME}" if role else
-              f"All Dota 2 heroes: best first core items, patch {S['scope']['patch']} | {NAME}"),
+             fit_title(f"{role} Dota 2 heroes" if role else "All Dota 2 heroes", ": first core items" if role else ": best first core items",
+                       f", patch {S['scope']['patch']}", f" | {NAME}"),
              (f"Dota 2 heroes tagged {role}, with their first core items ranked by win chance added." if role else
               f"Every Dota 2 hero's first core items ranked by win chance added, from {site_matches():,} ranked {S['scope']['rank']} games."),
              body, active="heroes", extra_head=hb_css(ix.head_assets()) if ix and not role else "")
@@ -2413,7 +2413,7 @@ def build_items() -> None:
 the two disagree more often than you'd think.</p></div>
 {jump_links(below)}<div class="spacer"></div><div class="items-list">{item_list_views(rows)}</div>
 <div id="why">{explainer(five)}</div>{new}<div id="myths">{myths}</div></div></section>{premium()}{ad('items-bottom')}"""
-    page("/items/", f"Dota 2 {kind} ranked by win chance added, patch {S['scope']['patch']} | {NAME}",
+    page("/items/", fit_title(f"Dota 2 {kind} ranked by win chance added", f", patch {S['scope']['patch']}", f" | {NAME}"),
          f"{count} Dota 2 items ranked by the win chance they add, next to their win rate. Ranked {S['scope']['rank']}.",
          body, active="items", extra_head=hb_css(["hb-base.css"]) if new_items() else "")
     states = item_states(now)
