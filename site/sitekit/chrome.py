@@ -14,7 +14,7 @@ from .markup import item_url
 
 NAV_MAIN = (("home", "/", "Home"), ("heroes", "/heroes/", "Heroes"), ("items", "/items/", "Items"),
             ("tierlist", "/tier-list/", "Tier List"), ("tiers", "/tiers/", "Hero tiers"),
-            ("draft", "/draft/", "Counter build"))
+            ("draft", "/draft/", "Counter build"), ("grade", "/grade/", "Grade a game"))
 NAV_MORE = (("compare", "/compare/", "Compare heroes"), ("counter", "/counter/", "Counter picks"),
             ("method", "/how-dw-works/", "How ΔW works"), ("proof", proof_page.PATH, "Can you trust it?"))
 SPONSOR = {"enabled": True, "name": "SecretLeague", "url": "https://secretshopdota.co.uk/", "logo": "/assets/secretleague.png",
@@ -169,7 +169,8 @@ def home_paths() -> str:
     links = "".join(
         f'<li><a href="{href}"><b>{title}{STAR if href == "/draft/" else ""}</b><span>{text}</span></a></li>'
         for href, title, text in paths)
-    return f'<nav class="paths" aria-label="Start here"><ul>{links}</ul></nav>'
+    return (f'<nav class="paths" aria-label="Start here"><ul>{links}</ul></nav>'
+            f'<p class="more"><a href="/grade/">Grade a game you played</a></p>')
 
 
 # ---- First-visit intro and site tour (D2, 2026-12-15; docs/design/intro-concepts.md, concept A "HUD drop") ----
