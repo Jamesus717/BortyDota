@@ -505,3 +505,22 @@ main:has(.hbnav-wrap) .hbl + section .more { margin: 0; }
 .ans .ev dd.long { max-width: none; }
 /* the page's next step is the filled button */
 main:has(.hbnav-wrap) .hbg a.hbg-get { background: var(--gold); border-color: var(--gold); color: var(--on-gold); font-weight: 600; }
+
+/* Tier and item lists: the picked filter is filled, corners as on home, hero and draft. */
+.tiers-head .jump a, .tiers-head .qa, .items-list .tool-chips button, .items-list .tool-search input, .items-list .table-wrap tbody tr { border-radius: 6px; }
+.tiers-head .jump a[aria-current] { color: var(--on-gold); background: var(--gold); border-color: var(--gold); font-weight: 600; }
+/* Items: rows first. The how-to-read notes sit under the table; the game state note moves up once a state is picked. */
+.items-list { display: flex; flex-direction: column; }
+.items-list [data-states]:not([hidden]) { display: contents; }
+.items-list .view-note { order: 1; }
+.items-list:has([data-state=""][aria-pressed="false"]) [data-states] .view-note { order: 0; }
+#why, #new-h, #myths { scroll-margin-top: 64px; }
+@media (max-width: 640px) {
+  .items-page > .head { margin-bottom: 0; }
+  .items-page > .spacer { height: 12px; }
+  /* A tier row is two lines: the portrait spans both. */
+  .js .tiers-list .item img { align-self: flex-start; margin: 6px 0 -17px; }
+}
+/* Hold the filter bar's room before site.js wakes it, so the rows under it don't jump. */
+.js .items-list .tools[hidden] { display: flex !important; visibility: hidden; }
+.js .items-list [data-states][hidden] { display: contents !important; visibility: hidden; }

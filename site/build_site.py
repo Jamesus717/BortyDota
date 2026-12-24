@@ -1552,7 +1552,7 @@ def matchup_peek(rows: list[dict], n: int = PEEK_ROWS) -> tuple[list[dict], list
     return good, bad
 
 
-def matchup_peek_html(h: dict, href: str) -> str:
+def matchup_peek_html(h: dict, href: str, worst_first: bool = False) -> str:
     """Compact best 3 and worst 3 matchups with signed ranges, linking to the Matchups tab. "" when no rows."""
     if not MATCHUPS:
         return ""
@@ -1571,7 +1571,8 @@ def matchup_peek_html(h: dict, href: str) -> str:
             f'<span class="range">{hb.dw_range(r["lo"] - r["base"], r["hi"] - r["base"])}</span></span></li>' for r in rows)
         return f'<div class="mcol {cls}"><h3>{title}</h3><ol>{lis}</ol></div>'
 
-    return (f'<div class="mpeek">{col("Best against", good, "good")}{col("Worst against", bad, "bad")}</div>'
+    cols = [col("Best against", good, "good"), col("Worst against", bad, "bad")]
+    return (f'<div class="mpeek">{"".join(cols[::-1] if worst_first else cols)}</div>'
             f'<p class="more"><a href="{e(href)}">See every matchup</a></p>')
 
 
@@ -1629,10 +1630,19 @@ def matchups_body(h: dict) -> str:
     scale = max([10.0] + [max(abs(r["lo"] - base), abs(r["hi"] - base)) for r in good + bad])
     parts = (f"<h3>Best against</h3>{matchup_table(good, scale)}" if good else "")
     parts += (f"<h3>Worst against</h3>{matchup_table(bad, scale)}" if bad else "")
-    return f"""<p>{name} wins <strong>{base:.1f}%</strong> of games overall. This is how that changes when one enemy hero is on the other team.
+    return f"""{parts}<p class="faint">{name} wins <strong>{base:.1f}%</strong> of games overall. This is how that changes when one enemy hero is on the other team.
 Only enemies met {MIN}+ times are listed ({len(rows)} of them), and a matchup is only called good or bad when the whole likely range of the edge is above or below zero.
 It&#8217;s win rate, not ΔW: player skill and the rest of the draft are mixed in, so treat it as a hint, not a rule.</p>
-{parts}{compare_links(h)}"""
+{compare_links(h)}"""
+
+
+def matchups_answer(h: dict) -> str:
+    """Top of the matchups page: worst and best 3 with games, then the counter build with this enemy loaded."""
+    rows = matchup_rows(h["id"])
+    usual = (f'<p class="faint">Edge is against {e(h["name"])}&#8217;s usual {rows[0]["base"]:.1f}% win rate. '
+             f'Win rate, not ΔW: a hint, not a rule.</p>') if rows else ""
+    return (f'<div class="mu-answer">{matchup_peek_html(h, "#matchups", worst_first=True)}{usual}'
+            f'<a class="btn primary" href="/draft/?vs={h["slug"]}">Counter build against {e(h["name"])}</a></div>')
 
 
 def compare_links(h: dict) -> str:
@@ -1933,7 +1943,11 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             # the quick guide explains ΔW itself, with an example: no long method copy under it as well
             why = "" if sub == "" else explainer()
             answer = cp.get("answer", "") if sub == "" else ""
-            body = f"""{cp.get("head", "")}
+            head = cp.get("head", "")
+            if sub == "matchups/":  # the title asks who counters this hero: answer under it, before the quick build
+                at = '<p class="hbanswer' if '<p class="hbanswer' in head else "</div></section>"
+                head = head.replace(at, matchups_answer(h) + at, 1)
+            body = f"""{head}
 {nav}
 {answer}
 {top}
@@ -2353,10 +2367,13 @@ def build_items() -> None:
     five = bool(now or order_rows("1"))
     count = len(now or order_rows("1")) or len(rows)
     kind = "items" if now else "first core items"
-    body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">{"Every item" if now else "Every first core item"}</h1>
+    new, myths = new_items_section(), myth_lists(fold=True)
+    below = [("why", "Why not win rate?")] + [(a, t) for a, t, part in (("new-h", "New items", new), ("myths", "Where win rate lies", myths)) if part]
+    body = f"""<section><div class="wrap items-page"><div class="head"><h1 class="page-title">{"Every item" if now else "Every first core item"}</h1>
 <p>All heroes together, ranked by the win chance each item added{"" if now else " as a first core item"}. Compare it with the win rate:
 the two disagree more often than you'd think.</p></div>
-{explainer(five)}{new_items_section()}{myth_lists(fold=True)}<div class="spacer"></div><div class="items-list">{item_list_views(rows)}</div></div></section>{premium()}{ad('items-bottom')}"""
+{jump_links(below)}<div class="spacer"></div><div class="items-list">{item_list_views(rows)}</div>
+<div id="why">{explainer(five)}</div>{new}<div id="myths">{myths}</div></div></section>{premium()}{ad('items-bottom')}"""
     page("/items/", f"Dota 2 {kind} ranked by win chance added, patch {S['scope']['patch']} | {NAME}",
          f"{count} Dota 2 items ranked by the win chance they add, next to their win rate. Ranked {S['scope']['rank']}.",
          body, active="items", extra_head=hb_css(["hb-base.css"]) if new_items() else "")
@@ -3257,11 +3274,22 @@ def compare_side(f: dict) -> str:
             f' <span class="qa-n num">{f["n"]:,} games</span>')
 
 
+def h2h_tag(a: dict, b: dict, h: dict) -> str:
+    """How sure a head to head is: clearly ahead only when the whole range is clear of 50%."""
+    v = "helps" if h["lo"] > TIER_AVG else "hurts" if h["hi"] < TIER_AVG else "unsure"
+    tag = {"helps": f"{e(a['name'])} clearly ahead", "hurts": f"{e(b['name'])} clearly ahead", "unsure": "Not sure yet"}[v]
+    return f'<span class="v {v}">{tag}</span>'
+
+
 def compare_answer(fa: dict, fb: dict) -> str:
-    """Answer box for a pair page: the verdict, both win rates with range and games, then head to head."""
-    return quick_answer(f"Who wins more: {e(fa['hero']['name'])} or {e(fb['hero']['name'])}?",
-                        [compare_side(fa), compare_side(fb)],
-                        f"<strong>{compare_verdict(fa, fb)}</strong> {compare_head(fa['hero'], fb['hero'])}")
+    """Answer box for a pair page: head to head, both win rates with range and games, verdict, then counter build."""
+    a, b = fa["hero"], fb["hero"]
+    h = compare_h2h(a, b)
+    versus = f'<span class="qa-vs">{compare_head(a, b)} {h2h_tag(a, b, h) if h else ""}</span>'
+    return quick_answer(f"Who wins more: {e(a['name'])} or {e(b['name'])}?",
+                        [versus, compare_side(fa), compare_side(fb)],
+                        f'<strong>{compare_verdict(fa, fb)}</strong></p><p class="qa-go">'
+                        f'<a class="btn primary" href="/draft/?hero={a["slug"]}&amp;vs={b["slug"]}">Counter build against {e(b["name"])}</a>')
 
 
 def wide_fold(title: str, inner: str) -> str:
@@ -3276,12 +3304,10 @@ def compare_index_answer(pairs: list[tuple[dict, dict, int]]) -> str:
         h = compare_h2h(a, b)
         if not h:
             continue
-        v = "helps" if h["lo"] > TIER_AVG else "hurts" if h["hi"] < TIER_AVG else "unsure"
-        tag = {"helps": f"{e(a['name'])} clearly ahead", "hurts": f"{e(b['name'])} clearly ahead", "unsure": "Not sure yet"}[v]
         lines.append(f'<a class="name" href="{compare_path(a, b)}">{e(a["name"])} vs {e(b["name"])}</a>'
                      f' <span>{e(a["name"])} wins</span> <b class="num">{h["wr"]:.1f}%</b>'
                      f' <span class="range">range {h["lo"]:.1f}% to {h["hi"]:.1f}%</span>'
-                     f' <span class="qa-n num">{h["n"]:,} games</span> <span class="v {v}">{tag}</span>')
+                     f' <span class="qa-n num">{h["n"]:,} games</span> {h2h_tag(a, b, h)}')
         if len(lines) == COMPARE_TOP:
             break
     return quick_answer("Most-played matchups right now", lines,
@@ -3313,11 +3339,11 @@ def build_compare(heroes: list[dict]) -> list[str]:
         fa, fb = facts[a["id"]], facts[b["id"]]
         body = f"""<section><div class="wrap"><div class="head"><p class="crumbs"><a href="{COMPARE_PATH}">Compare heroes</a> / {e(a['name'])} vs {e(b['name'])}</p>
 <h1 class="page-title">{e(a['name'])} vs {e(b['name'])}</h1>
-<div class="cmp-top">{compare_answer(fa, fb)}<div class="cmp-why">
+{compare_answer(fa, fb)}</div>
+{compare_table(fa, fb)}
 <p>Win rates are from {site_matches():,} ranked games ({scope}), each with a 95% {gl("wilson-range", "likely range")}. Player skill and the draft are mixed into win rate.
 The items below are the most bought, not the best: the ΔW next to each says how it did. {dw_line()}</p>
-<p class="faint"><a href="{COMPARE_PATH}">Compare another pair</a> or see the <a href="{TIERS_PATH}">tier list</a>.</p></div></div></div>
-{compare_table(fa, fb)}</div></section>"""
+<p class="faint"><a href="{COMPARE_PATH}">Compare another pair</a> or see the <a href="{TIERS_PATH}">tier list</a>.</p></div></section>"""
         page(compare_path(a, b), f"{a['name']} vs {b['name']}: win rate, items and matchup, patch {S['scope']['patch']} | {NAME}",
              f"{a['name']} against {b['name']} in Dota 2: win rates with 95% ranges, sample sizes, top core items and head to head. Patch {S['scope']['patch']}.",
              body, active="compare")
@@ -3327,14 +3353,15 @@ The items below are the most bought, not the best: the ΔW next to each says how
     opts = "".join(f'<option value="{f["hero"]["id"]}">{e(f["hero"]["name"])}</option>' for f in by_name)
     plain = "".join(f'<li><a href="{compare_path(a, b)}">{e(a["name"])} vs {e(b["name"])}</a> <span class="faint">({n:,} games head to head)</span></li>' for a, b, n in pairs)
     allh = "".join(f'<li><a href="/heroes/{f["hero"]["slug"]}/">{e(f["hero"]["name"])}</a></li>' for f in by_name)
-    body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Compare two Dota 2 heroes</h1>
-{compare_index_answer(pairs)}
-<p>{gl("win-rate", "Win rate")} with a 95% {gl("wilson-range", "likely range")}, games played ({gl("sample-size", "sample size")}), most-bought {gl("core-item", "core items")} and, when we have {MIN}+ games, how one does against the other. Ranked games, {scope}.</p></div>
+    body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Compare two Dota 2 heroes</h1></div>
 <form class="tools" data-compare hidden>
 <label class="tool-sort">Hero 1 <select name="a">{opts}</select></label>
+<button class="btn line" type="button" data-swap>Swap</button>
 <label class="tool-sort">Hero 2 <select name="b">{opts}</select></label>
 <button class="btn primary" type="submit">Compare</button></form>
 <div data-compare-result role="status" aria-live="polite"></div>
+{compare_index_answer(pairs)}
+<p>{gl("win-rate", "Win rate")} with a 95% {gl("wilson-range", "likely range")}, games played ({gl("sample-size", "sample size")}), most-bought {gl("core-item", "core items")} and, when we have {MIN}+ games, how one does against the other. Ranked games, {scope}.</p>
 {wide_fold("Popular pairs", f'<p class="faint">With JavaScript on, the picker above compares any two heroes. These pages work without it.</p><ul class="plain-list">{plain}</ul>')}
 {wide_fold("All heroes", f'<ul class="plain-list">{allh}</ul>')}
 </div></section>"""
