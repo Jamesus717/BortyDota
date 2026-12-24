@@ -1961,7 +1961,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             path = match_href if sub == "matchups/" else base + sub
             nav = hero_nav(name, hrefs, sub, [(a, t) for a, t, _ in blocks])
             main = "".join(x for _, _, x in blocks)
-            get = guide_data.button_html(h["id"], name, slug, pos) if pos in GUIDES.get(str(h["id"]), ()) else ""
+            get = guide_data.button_html(h["id"], name, pos) if pos in GUIDES.get(str(h["id"]), ()) else ""
             # the ΔW key only where the page shows ΔW chips (skills and matchups are shares and win rates)
             key = f'<div class="wrap">{HB_KEY}</div>' if 'class="dwchip' in main else ""
             play = f'<div class="wrap"><p class="more">{playing_link(h, "" if pos == default else pos)}</p></div>'
@@ -2955,9 +2955,16 @@ def draft_try(d: dict) -> str:
 
 
 def ingame_slim(hero: dict) -> dict:
-    """All /draft/'s "Playing now" panel needs: {item: [dW, {state: [buys, dW]}]}, all roles together, in points."""
-    return {i["key"]: [i["dw5"], {c["state"]: [c["n"], c["dw5"]] for c in i.get("context") or [] if c["dw5"] is not None}]
-            for i in hero["positions"]["all"]["items"] if i.get("dw5") is not None}
+    """All /draft/'s "Playing now" panel needs: {all|"1".."5": {item: [dW, {state: [buys, dW]}]}}, in points.
+    Roles carry only the cells the page can use (100+ buys), to keep the file small."""
+    def block(pos: str, floor: int) -> dict:
+        out = {}
+        for i in hero["positions"].get(pos, {}).get("items", []):
+            cells = {c["state"]: [c["n"], c["dw5"]] for c in i.get("context") or [] if c["dw5"] is not None and c["n"] >= floor}
+            if i.get("dw5") is not None and (cells or not floor):
+                out[i["key"]] = [i["dw5"], cells]
+        return out
+    return {"all": block("all", 0), **{p: b for p in "12345" if (b := block(p, 100))}}
 
 
 def build_draft() -> None:

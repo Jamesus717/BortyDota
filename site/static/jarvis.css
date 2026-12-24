@@ -394,6 +394,7 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
 .draft input[type="search"] { min-height: 52px; border-color: var(--gold-text); border-radius: 6px; }
 .draft .chip { flex: 1 0 150px; max-width: 240px; border-radius: 6px; line-height: 1.2; }
 .draft .chip .x { margin-left: auto; min-width: 40px; min-height: 40px; flex: none; }
+.draft .chip img { max-width: none; }   /* a max-width % counts the picture as 0 wide, so a long name pushed x off a phone screen */
 .draft #roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; margin: 0; }
 .draft #roles button { min-height: 44px; padding: 6px 8px; border-radius: 6px; }
 .draft #role-note:empty { display: none; }
