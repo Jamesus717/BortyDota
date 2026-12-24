@@ -2877,6 +2877,17 @@ def draft_example(d: dict) -> str:
             'three for plenty, two for a fair sample, one for an early sign.</p></aside>')
 
 
+def draft_try(d: dict) -> str:
+    """One tap to the example lineup with the real numbers: a plain share link, so it fills the picks and nothing else."""
+    slugs = {h[1]: h[2] for h in d["heroes"]}
+    (hero, role, vs), _ = DRAFT_EXAMPLE
+    if hero not in slugs or any(v not in slugs for v in vs):
+        return ""
+    query = f"hero={slugs[hero]}&pos={role.split()[1]}&vs={','.join(slugs[v] for v in vs)}"
+    return (f'<p class="draft-try" id="try">Just looking? <a href="/draft/?{e(query)}">Load {e(hero)} against '
+            f'{" and ".join(e(v) for v in vs)}</a></p>')
+
+
 def build_draft() -> None:
     if not DRAFT.exists():
         print("No draft.json (run src/export_draft.py); skipping the draft page")
@@ -2893,20 +2904,21 @@ def build_draft() -> None:
     role_buttons = "".join(f'<button type="button" data-pos="{p}" aria-pressed="false">Pos {p} {e(n)}</button>' for p, n in DRAFT_ROLES)
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Counter build</h1>
 <p>Pick your hero, your role and up to five enemies. We rank your items by the win chance they add on your hero in that role,
-adjusted for each enemy, from {d['totals']['buys']:,} core-item buys in {d['totals']['matches']:,} ranked games with a scored buy, a slightly different sample from the rest of the site.</p></div>
+adjusted for each enemy.</p></div>
 <noscript><p>Counter build needs JavaScript. Without it, each <a href="/heroes/">hero page</a> has its own build, all items and matchups.</p>
 <style>#draft {{ display: none; }}</style></noscript>
-<div class="draft-lay"><div class="draft" id="draft" data-free="{free}" data-founders="{FOUNDERS_PATH if founders_cfg()["enabled"] else "/premium/"}">
+<div class="draft-lay"><script>if (location.search) document.currentScript.parentNode.classList.add("loading")</script><div class="draft" id="draft" data-free="{free}" data-founders="{FOUNDERS_PATH if founders_cfg()["enabled"] else "/premium/"}">
 <div class="pick"><h3>Your hero</h3><div id="mine" class="chips"></div>
-<div class="search" id="mine-box"><label class="faint" for="q-mine">Search your hero</label>
-<input id="q-mine" type="search" placeholder="Like Sniper" autocomplete="off"><ul id="r-mine"></ul></div></div>
+<div class="search" id="mine-box"><label class="sr-only" for="q-mine">Search your hero</label>
+<input id="q-mine" type="search" placeholder="Like Sniper" autocomplete="off"><ul id="r-mine"></ul></div>{draft_try(d)}</div>
 <div class="pick" id="role-box"><h3>Your role <span class="faint">(needed)</span></h3>
 <div class="tool-chips" id="roles" role="group" aria-label="Your role">{role_buttons}</div>
 <p class="faint" id="role-note" role="status"></p></div>
 <div class="pick"><h3>Enemy heroes <span class="faint" id="ecount">0 of 5</span></h3><div id="enemies" class="chips"></div>
-<div class="search" id="enemy-box"><label class="faint" for="q-enemy">Add an enemy</label>
+<div class="search" id="enemy-box"><label class="sr-only" for="q-enemy">Add an enemy</label>
 <input id="q-enemy" type="search" placeholder="Like Phantom Assassin" autocomplete="off"><ul id="r-enemy"></ul></div></div>
 <div class="go-row"><button id="go" class="btn primary" type="button" disabled>Recommend items</button><button id="clear" class="btn line" type="button" hidden>Clear</button><span class="faint" id="quota"></span></div>
+<p class="faint draft-from">Numbers come from {d['totals']['buys']:,} core-item buys in {d['totals']['matches']:,} ranked games with a scored buy, a slightly different sample from the rest of the site.</p>
 </div>{draft_example(d)}</div>
 <div id="out" class="out" aria-live="polite"></div>
 <div id="limit" class="premium" hidden><div><h2>That's today's free counter builds</h2>

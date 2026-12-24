@@ -28,3 +28,10 @@ def test_example_uses_a_real_minus_sign_and_hero_names_as_alt_text():
 def test_example_drops_out_when_its_heroes_or_items_are_missing():
     assert bs.draft_example({**D, "items": {}}) == ""
     assert bs.draft_example({**D, "heroes": D["heroes"][:1]}) == ""
+
+
+def test_try_link_is_the_example_lineup_as_a_share_link():
+    html = bs.draft_try(D)
+    assert 'href="/draft/?hero=juggernaut&amp;pos=1&amp;vs=axe,lion"' in html
+    assert "Load Juggernaut against Axe and Lion" in html
+    assert bs.draft_try({**D, "heroes": D["heroes"][:1]}) == ""
