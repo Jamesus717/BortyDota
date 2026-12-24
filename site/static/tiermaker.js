@@ -230,7 +230,7 @@
   $("[data-tm-png]").addEventListener("click", () => download());
 
   // --- download as image -------------------------------------------------------
-  // Item icons come from Valve's CDN, which doesn't allow other sites to draw them into an image,
+  // Some item icons may still come from Valve's CDN, which doesn't allow other sites to draw them into an image,
   // so the image uses item names on coloured tiles.
   function download() {
     const W = 1200, PAD = 24, LABEL = 96, TW = 164, TH = 40, GAP = 8;

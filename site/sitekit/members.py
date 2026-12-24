@@ -184,10 +184,6 @@ STATIC_ASSETS = ["site.css", "site.js", "draft.js", "usual.js", "report.js", "re
                  "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"]
 
 
-# Steam serves a few item icons at 2 MB each. Small copies in site/static/dota_react/items/ replace them everywhere.
-ITEM_CDN = "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/items/"
-LOCAL_ICONS = "dota_react/items"
-
 
 # A comment or a quoted string. Strings are matched so a "/*" inside one is left alone.
 CSS_COMMENT = re.compile(r"""("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|/\*.*?\*/""", re.S)

@@ -46,6 +46,7 @@ import out_dir
 import proof_page
 import report_data
 import share_card
+import web_images
 from herobuild import data as hb
 from sitekit.config import (  # noqa: F401 - re-exported
     ATTR, BASE, BLURBS, BLURBS_PATH, CARD_H, CARD_W, CF_TOKEN, COUNTER_MAX, COUNTER_PATH, COUNTER_ROWS, CURRENT, DATA_DIR,
@@ -82,7 +83,7 @@ from sitekit.compare import (  # noqa: F401 - re-exported
     tier_card_facts, tier_path, tier_pick_line, tier_picks, wide_fold,
 )
 from sitekit.members import (  # noqa: F401 - re-exported
-    CSS_COMMENT, FOUNDERS_PATH, GUIDES, ITEM_CDN, ITEM_ROLES, ITEM_TIERS, ITEM_TIER_A, ITEM_TIER_S, LOCAL_ICONS, ME_PATH,
+    CSS_COMMENT, FOUNDERS_PATH, GUIDES, ITEM_ROLES, ITEM_TIERS, ITEM_TIER_A, ITEM_TIER_S, ME_PATH,
     PATCH_WINDOW, PAY_SCRIPT, STATIC_ASSETS, STEAM_SVG, TIER_MAKER_PATH, _founders_foot, _manage_link, cancel_how,
     founder_box, founder_cta, founder_label, founders_cfg, item_tier, membership_block, minify_css, pay_panel,
     payments_privacy, premium, price_line, publishable_key,
@@ -105,6 +106,7 @@ BUILD = S.get("build")  # 5-minute window: 1st/2nd/3rd core item tables + timing
 MATCHUPS = json.loads(MATCHUPS_PATH.read_text(encoding="utf-8")) if MATCHUPS_PATH.exists() else {}  # src/export_matchups.py
 DRAFT_VS = hb.read_json(DRAFT) if DRAFT.exists() else {}  # src/export_draft.py, for matchups pages
 CARD_CACHE = Path(os.environ.get("DOTAWPA_CARD_CACHE", SITE / ".card-cache"))  # unchanged cards are copied, not redrawn
+IMG_CACHE = Path(os.environ.get("DOTAWPA_IMG_CACHE", SITE / ".img-cache"))  # downloaded once, then reused
 SHARE_IMAGES = os.environ.get("DOTAWPA_SHARE_IMAGES", "1") != "0"  # 0 skips the share card PNGs (faster builds)
 # Cloudflare Web Analytics: cookieless, no personal data. Only emitted once a token is set in site_config.json.
 ANALYTICS = (f'<script defer src="https://static.cloudflareinsights.com/beacon.min.js" '
@@ -3208,19 +3210,6 @@ def build_tier_maker() -> list[str]:
     return [TIER_MAKER_PATH]
 
 
-def use_local_icons() -> None:
-    """Point every built page and data file at our copy of each icon in site/static/dota_react/items/."""
-    icons = sorted((SITE / "static" / LOCAL_ICONS).glob("*.png"))
-    shutil.copytree(SITE / "static" / LOCAL_ICONS, OUT / "assets" / LOCAL_ICONS)
-    for f in OUT.rglob("*"):
-        if f.suffix in (".html", ".json"):
-            old = text = f.read_text(encoding="utf-8")
-            for icon in icons:
-                text = text.replace(ITEM_CDN + icon.name, f"/assets/{LOCAL_ICONS}/{icon.name}")
-            if text != old:
-                f.write_text(text, encoding="utf-8")
-
-
 def main() -> None:
     if DRAFT_VS and not shutil.which("node"):  # the /draft/ example runs draft.js; say so before touching the output folder
         raise SystemExit("Site build needs Node.js (the `node` command was not found). Install Node 18 or newer, or add it to PATH, then build again.")
@@ -3306,7 +3295,7 @@ def main() -> None:
         paths += [f"{TIERS_PATH}role/{role_slug(r)}/" for r in site_roles(heroes)]
     paths += compare_paths + tier_list_paths + [new_hero_path]
     build_extras(paths)
-    use_local_icons()
+    web_images.use_webp(OUT, SITE / "static", IMG_CACHE)
     size = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())
     print(f"Built {len(paths)} pages and {embeds} embed cards into {OUT} ({size // 1024} KB). Base URL: {BASE}")
 
