@@ -38,7 +38,7 @@ def main(folder: Path, source: str) -> int:
         print(f"LIVE COMPARISON NOT DONE: {source}: {error}")
         return 0
     jumps = []
-    for name, new in (("games", meta["matches"]), ("buys", meta["buys"])):
+    for name, new in (("matches", meta["matches"]), ("buys", meta["buys"])):
         if abs(new / totals[name] - 1) > 0.2:
             jumps.append(f"{name}: live {totals[name]} -> {new}")
     if meta["patch"] != live["scope"]["patch"]:
