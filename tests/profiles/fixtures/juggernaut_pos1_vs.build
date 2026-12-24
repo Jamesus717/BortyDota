@@ -45,12 +45,12 @@
 		"ItemTooltips"
 		{
 			"item_magic_wand"		"pos 1: ΔW +0.6 · ~4 min · 9,913 buys"
-			"item_bfury"		"pos 1: ΔW +7.1 · ~14 min · 1,565 buys · vs this lineup +1.0 = +1.0 on Juggernaut (all roles) + enemy effects · 10,487 buys"
-			"item_manta"		"vs this lineup +0.5 = +0.5 on Juggernaut (all roles) + enemy effects · 5,000 buys"
-			"item_black_king_bar"		"pos 1: ΔW -0.4 · ~24 min · 2,600 buys · vs this lineup +4.6 = +1.1 on Juggernaut (all roles) + enemy effects · 2,704 buys"
-			"item_abyssal_blade"		"vs this lineup +2.1 = +2.1 on Juggernaut (all roles) + enemy effects · 3,952 buys"
-			"item_basher"		"vs this lineup +1.6 = +1.6 on Juggernaut (all roles) + enemy effects · 5,291 buys"
-			"item_silver_edge"		"vs this lineup +3.3 = +0.8 on Juggernaut (all roles) + enemy effects · 400 buys (smaller sample)"
+			"item_bfury"		"pos 1: ΔW +7.1 · ~14 min · 1,565 buys · vs this lineup +1.0 = +1.0 on Juggernaut (all roles) +0.0 enemy effects · 10,487 buys"
+			"item_manta"		"vs this lineup +0.5 = +0.5 on Juggernaut (all roles) +0.0 enemy effects · 5,000 buys"
+			"item_black_king_bar"		"pos 1: ΔW -0.4 · ~24 min · 2,600 buys · vs this lineup +4.6 = +1.1 on Juggernaut (all roles) +3.5 enemy effects · 2,704 buys"
+			"item_abyssal_blade"		"vs this lineup +2.1 = +2.1 on Juggernaut (all roles) +0.0 enemy effects · 3,952 buys"
+			"item_basher"		"vs this lineup +1.6 = +1.6 on Juggernaut (all roles) +0.0 enemy effects · 5,291 buys"
+			"item_silver_edge"		"vs this lineup +3.3 = +0.8 on Juggernaut (all roles) +2.5 enemy effects · 400 buys (smaller sample)"
 		}
 	}
 }
