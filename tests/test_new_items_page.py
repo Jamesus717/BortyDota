@@ -6,6 +6,7 @@ import build_site as bs
 class Stats:
     """Fake new items: one with few buys and a big number, one clear, one unsure."""
     mock = False
+    const = {"heroes": {}, "items": {}}
     meta = {"patch": "7.99", "rank_floor": "Ancient 2+", "matches": 1000, "window": {"from": "2026-01-01", "to": "2026-02-03T04:05:06Z"},
             "new_items_sample": {"note": "Small sample note."}}
     files = {"few": {"buys": 12, "dw5": 9.9, "lo": 5.0, "hi": 14.0, "median_min": 7.0},
