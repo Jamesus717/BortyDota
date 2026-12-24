@@ -2,13 +2,14 @@ import patch from "../../config/patch_window.json";
 import { devMode } from "../_lib/dev";
 import devGames from "../_lib/dev_games.json";
 import { json, notConfigured, type Env, type Handler } from "../_lib/env";
-import { habit, habitCount, type HabitData } from "../_lib/habit";
+import { freeTarget, habit, habitCount, type HabitData } from "../_lib/habit";
 import { pruneHistory, saveHistory } from "../_lib/history";
 import { COOKIE, getCookie, readSession } from "../_lib/session";
 import { fetchHistory, GAMES, StratzError, type Game, type History, type Source } from "../_lib/stratz";
 
 // GET /api/games → the signed-in player's recent ranked games, for the "your games" report on /me/.
-//   { plan, total, games, locked?, private, fetched_at, stale, habit?, since? }
+//   { plan, total, games, locked?, private, fetched_at, stale, habit?, target?, since? }
+// target (free only) is one timing target, picked here (_lib/habit.ts freeTarget): no buys or match ids.
 // ?since=<unix seconds> (the start of the newest game the browser last showed) adds since: { games, won, habit?: { late, of } },
 // counts of the games started after it. The same for both plans; it has no part in the cache.
 // habit (_lib/habit.ts) is worked out from all cached games. Free gets its summary numbers only, never game ids.
@@ -96,10 +97,12 @@ async function habitFor(env: Env, request: Request, games: Game[], premium: bool
       .then((res) => (res.ok ? (res.json() as Promise<HabitData>) : null));
     const slow = new Promise<null>((done) => { timer = setTimeout(() => done(null), HABIT_WAIT_MS); });
     const data = await Promise.race([load, slow]);
-    const found = data && habit(data, games);
-    if (!found) return {};
+    if (!data) return {};
+    const target = premium ? undefined : freeTarget(data, games);
+    const found = habit(data, games);
+    if (!found) return { target };
     const { ids, ...summary } = found;
-    return { habit: premium ? found : summary, again: habitCount(data, newer, found.key) };
+    return { target, habit: premium ? found : summary, again: habitCount(data, newer, found.key) };
   } catch {
     return {};
   } finally {
@@ -111,8 +114,8 @@ async function habitFor(env: Env, request: Request, games: Game[], premium: bool
 async function extras(env: Env, request: Request, games: Game[], premium: boolean) {
   const since = sinceParam(request.url, Math.floor(Date.now() / 1000));
   const newer = since === null ? [] : games.filter((g) => g.start > since);
-  const { habit, again } = await habitFor(env, request, games, premium, newer);
-  return { habit, since: since === null ? undefined : { games: newer.length, won: newer.filter((g) => g.won).length, habit: again } };
+  const { habit, again, target } = await habitFor(env, request, games, premium, newer);
+  return { habit, target, since: since === null ? undefined : { games: newer.length, won: newer.filter((g) => g.won).length, habit: again } };
 }
 
 export const onRequestGet: Handler = async ({ request, env }) => {
@@ -191,10 +194,15 @@ export const onRequestGet: Handler = async ({ request, env }) => {
     return waiting(err instanceof StratzError && err.offline ? "offline" : "busy");
   }
   const data: Cached = { v: CACHE_VERSION, since, ...history };
-  await env.DB.prepare("UPDATE report_cache SET data = ?2, fetched_at = ?3, tried_at = ?3 WHERE steam_id = ?1")
-    .bind(steamId, JSON.stringify(data), now).run();
-  // Housekeeping: drop reports nobody has refreshed in a month (the privacy page promises this).
-  await env.DB.prepare("DELETE FROM report_cache WHERE tried_at < ?1").bind(now - KEEP_SECONDS).run();
+  try {
+    await env.DB.prepare("UPDATE report_cache SET data = ?2, fetched_at = ?3, tried_at = ?3 WHERE steam_id = ?1")
+      .bind(steamId, JSON.stringify(data), now).run();
+    // Housekeeping: drop reports nobody has refreshed in a month (the privacy page promises this).
+    await env.DB.prepare("DELETE FROM report_cache WHERE tried_at < ?1").bind(now - KEEP_SECONDS).run();
+  } catch {
+    // The games are already here: answer with them; the next visit fetches again.
+    console.error("[report] report_cache write failed");
+  }
   // Hero pool coach: keep a premium member's games (no extra STRATZ call), and prune with the same 30-day rule.
   if (premium) await saveHistory(env.DB, steamId, history.games, since);
   await pruneHistory(env.DB, since);

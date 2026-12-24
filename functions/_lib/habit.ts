@@ -2,6 +2,8 @@ import "../../site/static/usual.js";   // sets usualRow, shared with the cards
 import type { Game } from "./stratz";
 
 declare const usualRow: (posMinutes: HabitData["pos_minutes"], hero: number, position: number, key: string) => [number, number] | undefined;
+declare const timingTargets: (posMinutes: HabitData["pos_minutes"], hero: number, position: number,
+  games: { key: string; minute: number }[][], lateAt: number) => Omit<Target, "hero" | "pos">[];
 
 // The one repeat habit across all of a player's cached games: the item they most often buy later than usual
 // for the same hero and position. Reads ids, parts and pos_minutes from /data/report.json (site/report_data.py).
@@ -19,20 +21,44 @@ export interface HabitData {
 /** late of `of` games, `minutes` behind on average in the late ones; looked = games read. ids: those games. */
 export interface Habit { key: string; late: number; of: number; minutes: number; looked: number; ids: number[] }
 
+/** One game's buys as item keys, without the parts built straight into a bigger item. */
+function coreBuys(data: HabitData, g: Game) {
+  const buys = (g.buys ?? []).flatMap(([id, t]) => {
+    const key = data.ids[String(id)];
+    return key ? [{ key, t }] : [];
+  });
+  return buys.filter((b) => !buys.some((big) =>
+    (data.parts[big.key] ?? []).includes(b.key) && big.t >= b.t && big.t - b.t <= PART_SECONDS));
+}
+
+export interface Target { hero: number; pos: number; key: string; usual: number; you: number; games: number; late: boolean }
+
+/** The free plan's one timing target: on the most played hero, the item furthest behind its usual minute.
+ *  Picked here so no other item ever leaves the server. Fields by name: no buys, no match ids. */
+export function freeTarget(data: HabitData, games: Game[]): Target | undefined {
+  const played = new Map<number, number>();
+  for (const g of games) played.set(g.hero, (played.get(g.hero) ?? 0) + 1);
+  const hero = [...played].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const all = [1, 2, 3, 4, 5].flatMap((pos) => {
+    const own = games.filter((g) => g.hero === hero && g.position === pos)
+      .map((g) => coreBuys(data, g).map(({ key, t }) => ({ key, minute: Math.max(0, t / 60) })));
+    return timingTargets(data.pos_minutes, hero, pos, own, LATE_MINUTES).map((t) => ({ pos, ...t }));
+  });
+  const top = all.sort((a, b) => (b.you - b.usual) - (a.you - a.usual))[0];
+  if (!top) return undefined;
+  const { pos, key, usual, you, games: of, late } = top;
+  return { hero, pos, key, usual, you, games: of, late };
+}
+
 /** Per item: games it was bought (and could be compared) in, and the delays and ids of the late ones. */
 function tally(data: HabitData, games: Game[]) {
   const items = new Map<string, { of: number; delays: number[]; ids: number[] }>();
   for (const g of games) {
     if (!g.position) continue;
-    const buys = (g.buys ?? []).flatMap(([id, t]) => {
-      const key = data.ids[String(id)];
-      return key ? [{ key, t }] : [];
-    });
     const seen = new Set<string>();
-    for (const b of buys) {
+    for (const b of coreBuys(data, g)) {
       const usual = usualRow(data.pos_minutes, g.hero, g.position, b.key);
       if (!usual || seen.has(b.key)) continue;
-      if (buys.some((big) => (data.parts[big.key] ?? []).includes(b.key) && big.t >= b.t && big.t - b.t <= PART_SECONDS)) continue;
       seen.add(b.key);
       const item = items.get(b.key) ?? { of: 0, delays: [], ids: [] };
       items.set(b.key, item);

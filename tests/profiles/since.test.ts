@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { onRequestGet as games, CACHE_VERSION } from "../../functions/api/games";
+import { freeTarget } from "../../functions/_lib/habit";
 import { makeSession } from "../../functions/_lib/session";
 import patch from "../../config/patch_window.json";
 // @ts-expect-error plain browser script, loaded for its pure functions
@@ -92,5 +93,25 @@ describe("since line", () => {
     expect(line(undefined)).toBe("");
     expect(line({ games: 20, won: 9 })).toBe("Since Tuesday: your latest 20 games are all new, 9 won.");
     expect(line({ games: 2, won: 1 }, 2, now - 30 * 86400)).toBe("Since 24 November: 2 new games, 1 won.");
+  });
+});
+
+describe("free timing target", () => {
+  it("is one item with no buys or ids, and only for free", async () => {
+    // treads: games at 16, 12, 16, 16 minutes against a usual 10
+    expect((await ask("free", "")).target).toEqual(
+      { hero: 8, pos: 1, key: "treads", usual: 10, you: 16, games: 4, late: true });
+    expect(await ask("premium", "")).not.toHaveProperty("target");
+  });
+  it("picks the biggest gap on the most played hero, and needs 3 games, a usual minute and a role", () => {
+    const data = { ids: { "1": "a", "2": "b" }, parts: {}, pos_minutes: { "8:1:a": [10, 500], "8:1:b": [20, 500],
+      "9:1:a": [1, 500] } as Record<string, [number, number]> };
+    const of = (hero: number, position: number | null, n: number) => Array.from({ length: n }, (_, i) =>
+      ({ ...game(i, true, 0), hero, position, buys: [[1, 12 * 60], [2, 29 * 60]] })) as unknown as Parameters<typeof freeTarget>[1];
+    expect(freeTarget(data, [...of(8, 1, 4), ...of(9, 1, 3)])).toEqual(
+      { hero: 8, pos: 1, key: "b", usual: 20, you: 29, games: 4, late: true });
+    expect(freeTarget(data, of(8, 1, 2))).toBeUndefined();
+    expect(freeTarget(data, of(8, null, 4))).toBeUndefined();
+    expect(freeTarget({ ...data, pos_minutes: {} }, of(8, 1, 4))).toBeUndefined();
   });
 });
