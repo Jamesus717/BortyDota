@@ -41,14 +41,14 @@ function guideRoles(file) {
     .sort((a, b) => (a.pos === "all" ? -1 : b.pos === "all" ? 1 : b.games - a.games));
 }
 
-/** The free line from a preview=1 answer, or null if the answer isn't one. */
+/** The line from a preview=1 answer, or null if the answer isn't one. */
 function guidePreviewText(d, enemyCount, itemName) {
   if (!d || !Number.isInteger(d.count) || d.count < 0) return null;
-  if (d.count === 0) return "The standard guide already fits this lineup.";
+  const one = enemyCount === 1;
+  if (d.count === 0) return one ? "This enemy doesn't change this build." : `These ${enemyCount} don't change this build.`;
   if (!d.item || (d.dir !== "up" && d.dir !== "down")) return null;
-  const who = enemyCount === 1 ? "this hero" : "these heroes";
-  const moved = d.count === 1 ? "1 item moves" : `${d.count} items move`;
-  return `Against ${who}, ${moved} in your guide. Biggest: ${itemName(d.item)}, moves ${d.dir}.`;
+  const items = d.count === 1 ? "1 item" : `${d.count} items`;
+  return `Against ${one ? "this hero" : "these heroes"}, the guide flags ${items}. Biggest ${d.dir === "up" ? "gain" : "loss"}: ${itemName(d.item)}.`;
 }
 
 const previewCache = new Map();   // url -> answer, so the same lineup is asked once per page
@@ -141,6 +141,8 @@ if (typeof window !== "undefined") window.dotawpaGuide = async ({ hero, enemies,
   if (enemies.length) {
     const n = enemies.length;
     const what = `Download this build vs ${n === 1 ? "this enemy" : `these ${n}`}`;
+    const pitch = `The standard build is free. Founders also get the items that gain most against ${n === 1 ? "this enemy" : "these enemies"}.`;
+    let vsButton;
     if (premium) {
       const vs = el("button", "btn primary", what);
       vs.type = "button";
@@ -148,11 +150,12 @@ if (typeof window !== "undefined") window.dotawpaGuide = async ({ hero, enemies,
         vs.disabled = true;
         try {
           if (await download(guideUrl(hero.id, select.value, enemies.map(h => h.id))))
-            note.textContent = `Downloaded. It's tuned to ${enemies.map(h => h.name).join(", ")}.`;
+            note.textContent = `Downloaded: the standard build plus any items that gain or lose against ${enemies.map(h => h.name).join(", ")}.`;
         } finally {
           vs.disabled = false;
         }
       });
+      vsButton = vs;
       buttons.append(vs, standard);
     } else {
       const lock = el("a", "btn line dg-lock");
@@ -161,49 +164,49 @@ if (typeof window !== "undefined") window.dotawpaGuide = async ({ hero, enemies,
       lock.append(star, ` ${what}`);
       lock.href = founders;
       lock.title = "For founders";
+      vsButton = lock;
       buttons.append(lock, standard);
-      note.textContent = posGap + "The standard build is free. Founders get one tuned to this enemy lineup.";
-
-      // Free preview: one line above the buttons. The CSS holds its room; on any failure it stays empty.
-      const line = el("p", "dg-preview");
-      line.setAttribute("role", "status");
-      box.append(line);
-      const itemName = (key) => (items && items[key] && items[key][0]) || key.replace(/_/g, " ");
-      let timer, wanted;
-      const show = (d) => {
-        const text = guidePreviewText(d, n, itemName);
-        line.textContent = text || "";
-        line.hidden = !!d && !text;   // d null: still asking, so hold the room
-        const fits = !!text && d.count === 0;   // nothing to sell: hide the founder button but keep its room
-        if (fits === (lock.style.visibility === "hidden")) return;   // leave the note (and any download message) alone
-        note.style.minHeight = `${note.offsetHeight}px`;   // the shorter note mustn't shrink the box
-        lock.style.visibility = fits ? "hidden" : "";
-        lock.style.order = fits ? "1" : "";
-        note.textContent = posGap + (fits ? "The standard build is free." : "The standard build is free. Founders get one tuned to this enemy lineup.");
-      };
-      const preview = () => {
-        clearTimeout(timer);
-        const url = `${guideUrl(hero.id, select.value, enemies.map(h => h.id).sort((a, b) => a - b))}&preview=1`;
-        wanted = url;
-        if (previewCache.has(url)) { show(previewCache.get(url)); return; }
-        show(null);
-        const none = () => { if (wanted === url) line.hidden = true; };   // no preview: no blank gap
-        timer = setTimeout(async () => {
-          try {
-            const r = await fetch(url);
-            if (!r.ok) return none();
-            const d = await r.json();
-            previewCache.set(url, d);
-            if (wanted === url) show(d);   // a later role pick wins
-          } catch { none(); }
-        }, 250);
-      };
-      select.addEventListener("change", preview);
-      preview();
+      note.textContent = posGap + pitch;
     }
+    // Preview for everyone: one line above the buttons. The CSS holds its room; on any failure it stays empty.
+    const line = el("p", "dg-preview");
+    line.setAttribute("role", "status");
+    box.append(line);
+    const itemName = (key) => (items && items[key] && items[key][0]) || key.replace(/_/g, " ");
+    let timer, wanted;
+    const show = (d) => {
+      const text = guidePreviewText(d, n, itemName);
+      line.textContent = text || "";
+      line.hidden = !!d && !text;   // d null: still asking, so hold the room
+      const fits = !!text && d.count === 0;   // no change: hide the lineup button but keep its room
+      if (fits === (vsButton.style.visibility === "hidden")) return;   // leave the note (and any download message) alone
+      note.style.minHeight = `${note.offsetHeight}px`;   // a shorter note mustn't shrink the box
+      vsButton.style.visibility = fits ? "hidden" : "";
+      vsButton.style.order = fits ? "1" : "";
+      if (!premium) note.textContent = posGap + (fits ? "The standard build is free." : pitch);
+    };
+    const preview = () => {
+      clearTimeout(timer);
+      const url = `${guideUrl(hero.id, select.value, enemies.map(h => h.id).sort((a, b) => a - b))}&preview=1`;
+      wanted = url;
+      if (previewCache.has(url)) { show(previewCache.get(url)); return; }
+      show(null);
+      const none = () => { if (wanted === url) line.hidden = true; };   // no preview: no blank gap
+      timer = setTimeout(async () => {
+        try {
+          const r = await fetch(url);
+          if (!r.ok) return none();
+          const d = await r.json();
+          previewCache.set(url, d);
+          if (wanted === url) show(d);   // a later role pick wins
+        } catch { none(); }
+      }, 250);
+    };
+    select.addEventListener("change", preview);
+    preview();
   } else {
     buttons.append(standard);
-    note.textContent = posGap + "Add enemies to get a build tuned to them (founders).";
+    note.textContent = posGap + "Add enemies to see which items gain most against them (founders).";
   }
   box.append(buttons, note);
   const how = el("p", "faint");
