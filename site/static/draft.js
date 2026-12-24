@@ -143,7 +143,34 @@ const gameUsed = g => !!(g.bought.length || g.state || g.minute != null);
 // A reload may redraw the build by itself only when that costs nothing: a founder, or the lineup already paid for today.
 const canRestore = (game, lastPaid, premium) => gameUsed(game) && (premium || game.picks === lastPaid);
 
-if (typeof module !== "undefined") module.exports = { scoreDraft, splitRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, POS_NAME,
+/** The player's recent heroes against these enemies, best first. score: mean over enemies of (win rate against that
+    enemy minus the hero's usual), in points; pairs under 100 games are skipped (C = /assets/compare-data.json). */
+function myHeroes(C, games, enemyIds) {
+  const played = new Map();
+  games.forEach(g => played.set(g.hero, (played.get(g.hero) || 0) + 1));
+  return [...played].flatMap(([id, n]) => {
+    if (enemyIds.includes(id) || !C.heroes[id]) return [];
+    const diffs = enemyIds.map(e => C.h2h[`${id}|${e}`]).filter(p => p && p[0] >= SOLID_BUYS).map(p => p[1] - C.heroes[id][3]);
+    return diffs.length ? [{ id, played: n, known: diffs.length, score: diffs.reduce((s, v) => s + v, 0) / diffs.length }] : [];
+  }).sort((a, b) => b.score - a.score || b.played - a.played).slice(0, 5);
+}
+
+/** The signed-in player's games and habit, or null (signed out: no call at all; slow, failed, private or no games). */
+async function recentPlay(signedIn, get) {
+  if (!signedIn) return null;
+  try {
+    const r = await get("/api/games", { credentials: "same-origin", signal: AbortSignal.timeout(8000) });
+    const d = r.ok ? await r.json() : null;
+    const games = d && !d.private ? [...(d.games || []), ...(d.locked || [])] : [];
+    return games.length ? { games, habit: d.habit || null } : null;
+  } catch { return null; }
+}
+
+/** usual: report.json's [minute, buys] for this hero, role and item; without it that part is left out. */
+const habitLine = (h, name, usual) =>
+  `${name} late in ${h.late} of your last ${h.of}.` + (usual ? ` Usual here: ${usual[0]} min.` : "");
+
+if (typeof module !== "undefined") module.exports = { myHeroes, recentPlay, habitLine, scoreDraft, splitRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, POS_NAME,
   applyState, stateWhy, otherEnemies, groupByMinute, stepMinute, loadGame, canRestore };
 
 if (typeof document !== "undefined" && document.getElementById("draft")) (async () => {   // /me/ loads this file for scoreDraft only
@@ -175,6 +202,8 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   const planCheck = !signedIn ? Promise.resolve() : fetch("/api/me", { credentials: "same-origin", signal: AbortSignal.timeout(8000) })   // Go waits for this
     .then(r => r.json()).then(d => { premium = !!(d && d.signedIn && d.user && d.user.plan === "premium"); })
     .catch(() => { /* stay on the free limit */ });
+  let recent = null, pairs = null, pairsAsked = false, usual = null, usualAsked = false;
+  let redraw = null;   // redraws the build on screen when the habit or its usual minute arrives late
 
   function el(tag, cls, text) {
     const x = document.createElement(tag);
@@ -272,8 +301,47 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     $("#share-url").hidden = true;
     $("#share-status").textContent = "";
     drawQuota();
+    drawMine();
     pin();
   }
+
+  const mineBox = el("section", "pick mine-rank"), mineList = el("ul"), mineNote = el("p", "faint");
+  const mineTitle = el("h3", null, "Your heroes against this lineup");
+  mineTitle.id = "mine-rank-h";
+  mineBox.setAttribute("aria-labelledby", mineTitle.id);
+  mineBox.hidden = true;
+  mineBox.append(mineTitle, mineList, mineNote);
+  root.querySelector(".draft-from").before(mineBox);   // under the buttons, so arriving late never moves them
+  function drawMine() {
+    if (!recent || !enemies.length) { mineBox.hidden = true; return; }
+    if (!pairs) {
+      if (!pairsAsked) fetch("/assets/compare-data.json").then(r => (r.ok ? r.json() : null)).then(j => { pairs = j; if (j) drawMine(); }).catch(() => {});
+      pairsAsked = true;
+      return;
+    }
+    const rows = myHeroes(pairs, recent.games, enemies.map(h => h.id)).filter(r => H.has(r.id));
+    mineBox.hidden = !rows.length;
+    mineList.replaceChildren(...rows.map(r => {
+      const h = H.get(r.id), li = el("li"), text = el("span", "mr-name"), score = Math.round(r.score * 10);
+      const b = button("", null, () => {
+        mine = h; changed();
+        mineList.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+      });
+      b.setAttribute("aria-pressed", String(!!mine && mine.id === h.id));
+      text.append(el("b", null, h.name), el("span", "faint", `played ${r.played} ${r.played === 1 ? "time" : "times"} lately`
+        + (r.known < enemies.length ? `, ${r.known} of ${enemies.length} enemies counted` : "")));
+      const sc = el("b", `mr-score ${score > 0 ? "helps" : score < 0 ? "hurts" : ""}`, signedTenths(score).replace("%", ""));
+      sc.append(el("span", "sr-only", " points"));
+      b.append(heroImg(h, 44), text, sc);
+      li.append(b);
+      return li;
+    }));
+    mineNote.textContent = "Points above or below each hero's usual win rate: the average of single matchups, not a lineup win rate.";
+  }
+  recentPlay(signedIn, (url, opts) => fetch(url, opts)).then(r => {
+    recent = r;
+    if (r) { drawMine(); redraw?.(); }
+  });
   function picker(inputId, listId, choose, taken) {
     const input = $(inputId);
     combo(input, $(listId), {
@@ -313,7 +381,9 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       const buy = el("button", "got");   // stretched over the row by CSS: tap the item = bought
       buy.type = "button"; buy.dataset.key = r.key;
       buy.append(el("b", null, it[0]), el("span", "sr-only", ": mark as bought"));
-      top.append(buy);   // when players buy it, so a ranked list still answers "buy it when?"
+      top.append(buy);
+      if (recent?.habit?.key === r.key) top.append(el("span", "habit-tag", "Your habit"));
+      // when players buy it, so a ranked list still answers "buy it when?"
       if (Number.isFinite(r.minute) && r.minute > 0) top.append(el("span", "when", `bought ~${Math.round(r.minute)} min`));
       name.append(top, el("span", `conf ${level}`,
         `${label} · ${r.n.toLocaleString("en-GB")} buys${r.fallback ? " · all roles" : ""}`));
@@ -407,7 +477,9 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     });
     clock.append(less, at, more);
     const have = el("div", "have");
-    panel.append(title, el("p", "muted", "Tap an item when you buy it."), states, note, retry, clock, have, say);
+    const habit = el("p", "habit");
+    habit.hidden = true;
+    panel.append(title, habit, el("p", "muted", "Tap an item when you buy it."), states, note, retry, clock, have, say);
     out.append(panel, list);
 
     async function fetchState() {
@@ -420,7 +492,17 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       if (panel.isConnected) update();
     }
 
+    function drawHabit() {
+      const h = recent?.habit;
+      habit.hidden = !h || !scored.some(r => r.key === h.key);
+      if (habit.hidden) return;
+      if (!usualAsked) fetch("/data/report.json").then(r => (r.ok ? r.json() : null)).then(j => { usual = j; if (j) redraw?.(); }).catch(() => {});
+      usualAsked = true;
+      habit.replaceChildren(el("b", null, "Your habit:"), ` ${habitLine(h, D.items[h.key][0], usual && usualRow(usual.pos_minutes, heroId, pos, h.key))}`);
+    }
+
     function draw() {
+      drawHabit();
       const shown = load === "failed" ? null : game.state;
       states.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.state === shown)));
       note.textContent = load === "loading" ? "Loading numbers for this hero…"
@@ -442,6 +524,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
         const img = el("img");
         img.src = D.items[r.key][1]; img.alt = ""; img.width = 33; img.height = 24;
         b.append(img, D.items[r.key][0], el("span", "sr-only", ": put back"));
+        if (recent?.habit?.key === r.key) b.append(el("span", "habit-tag", "Your habit"));
         return b;
       }));
 
@@ -486,6 +569,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       say.textContent = next ? `Next: ${next.textContent}` : "Nothing left to buy.";
     }
 
+    redraw = () => { if (panel.isConnected) draw(); };
     draw();
     if (game.state) fetchState();
   }
