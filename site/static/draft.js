@@ -398,9 +398,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     });
     clock.append(less, at, more);
     const have = el("div", "have");
-    panel.append(title, el("p", "muted", "Tap an item when you buy it."), states, note, retry, clock, have,
-      el("p", "faint", "Behind, even and ahead compare how an item did when bought at that team net worth lead with how it did overall, "
-        + "on this hero, all roles together. Only 100+ games move a score. The minute only groups by usual buy time. Not cause and effect."), say);
+    panel.append(title, el("p", "muted", "Tap an item when you buy it."), states, note, retry, clock, have, say);
     out.append(panel, list);
 
     async function fetchState() {
@@ -450,6 +448,8 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       }
       if (!rows.length) list.append(el("p", "muted", "You have every item we can rank here."));
       list.append(el("p", "muted", hint(enemies.length, " The bars show how many games back it: three for plenty, two for a fair sample, one for an early sign.")));   // the answer first, how to read it after
+      list.append(el("p", "faint", "Behind, even and ahead compare how an item did when bought at that team net worth lead with how it did overall, "
+        + "on this hero, all roles together. Only 100+ games move a score. The minute only groups by usual buy time. Not cause and effect."));
       if (early.length) {
         list.append(el("h3", null, `Early signs: under ${SOLID_BUYS} buys on ${mine.name}`));
         list.append(recs(early, n, game));

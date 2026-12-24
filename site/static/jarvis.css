@@ -415,7 +415,9 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
 .draft-lay + .out .rec.next > img { width: 64px; height: 46px; }
 .draft-lay + .out .rec.next { grid-template-columns: 26px 64px minmax(0, 1fr) auto; }
 /* Playing now: one-thumb controls, and the whole row marks an item bought */
-.play { display: grid; gap: 10px; margin-bottom: 14px; max-width: 640px; }
+.play { display: grid; gap: 10px; margin: 12px 0 14px; padding: 0; border: 0; max-width: 640px; }
+.build { display: grid; gap: 10px; }
+.build > * { margin: 0; }
 .play > * { margin: 0; }
 .play [hidden] { display: none; }
 .play .states { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
