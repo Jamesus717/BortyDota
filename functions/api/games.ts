@@ -2,13 +2,15 @@ import patch from "../../config/patch_window.json";
 import { devMode } from "../_lib/dev";
 import devGames from "../_lib/dev_games.json";
 import { json, notConfigured, type Env, type Handler } from "../_lib/env";
-import { habit, type HabitData } from "../_lib/habit";
+import { habit, habitCount, type HabitData } from "../_lib/habit";
 import { pruneHistory, saveHistory } from "../_lib/history";
 import { COOKIE, getCookie, readSession } from "../_lib/session";
 import { fetchHistory, GAMES, StratzError, type Game, type History, type Source } from "../_lib/stratz";
 
 // GET /api/games → the signed-in player's recent ranked games, for the "your games" report on /me/.
-//   { plan, total, games, locked?, private, fetched_at, stale, habit? }
+//   { plan, total, games, locked?, private, fetched_at, stale, habit?, since? }
+// ?since=<unix seconds> (the last visit, kept by the browser) adds since: { games, won, habit?: { late, of } },
+// counts of the games started after it. The same for both plans; it has no part in the cache.
 // habit (_lib/habit.ts) is worked out from all cached games. Free gets its summary numbers only, never game ids.
 // Premium gets every game. Free gets one in full (the newest with item buys) and, in `locked`, only hero, won,
 // start and K/D/A of each other one: their buys, enemies, position, length and match id never leave the server.
@@ -79,9 +81,15 @@ export function gate(history: History, premium: boolean): { total: number; games
   return { total, games: teaser ? [teaser] : [], locked };
 }
 
-/** The repeat habit this plan may see. Any trouble with /data/report.json means no habit, never a failed report. */
-async function habitFor(env: Env, request: Request, games: Game[], premium: boolean) {
-  if (!env.ASSETS) return undefined;
+/** ?since= as whole unix seconds; missing, junk or in the future: null. */
+export function sinceParam(url: string, now: number): number | null {
+  const value = new URL(url).searchParams.get("since") ?? "";
+  return /^\d+$/.test(value) && Number(value) <= now ? Number(value) : null;
+}
+
+/** The repeat habit this plan may see, and its count in the newer games. Any trouble with /data/report.json means no habit, never a failed report. */
+async function habitFor(env: Env, request: Request, games: Game[], premium: boolean, newer: Game[]) {
+  if (!env.ASSETS) return {};
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const load = env.ASSETS.fetch(new URL("/data/report.json", request.url).toString())
@@ -89,14 +97,22 @@ async function habitFor(env: Env, request: Request, games: Game[], premium: bool
     const slow = new Promise<null>((done) => { timer = setTimeout(() => done(null), HABIT_WAIT_MS); });
     const data = await Promise.race([load, slow]);
     const found = data && habit(data, games);
-    if (!found) return undefined;
+    if (!found) return {};
     const { ids, ...summary } = found;
-    return premium ? found : summary;
+    return { habit: premium ? found : summary, again: habitCount(data, newer, found.key) };
   } catch {
-    return undefined;
+    return {};
   } finally {
     clearTimeout(timer ?? null);
   }
+}
+
+/** The habit, plus the since block when the request asked for it. */
+async function extras(env: Env, request: Request, games: Game[], premium: boolean) {
+  const since = sinceParam(request.url, Math.floor(Date.now() / 1000));
+  const newer = since === null ? [] : games.filter((g) => g.start > since);
+  const { habit, again } = await habitFor(env, request, games, premium, newer);
+  return { habit, since: since === null ? undefined : { games: newer.length, won: newer.filter((g) => g.won).length, habit: again } };
 }
 
 export const onRequestGet: Handler = async ({ request, env }) => {
@@ -112,7 +128,7 @@ export const onRequestGet: Handler = async ({ request, env }) => {
     // Local premium tests (functions/_lib/dev.ts): the made-up fixture, through the same gate. No STRATZ, no cache.
     const fixture = devGames as History;
     const history = { ...fixture, games: fixture.games.slice(0, GAMES) };   // the real fetch returns at most 20
-    return json({ plan, ...gate(history, premium), habit: await habitFor(env, request, history.games, premium),
+    return json({ plan, ...gate(history, premium), ...await extras(env, request, history.games, premium),
                   private: history.private, fetched_at: Math.floor(Date.now() / 1000), stale: false });
   }
   const src = source(env);
@@ -132,7 +148,7 @@ export const onRequestGet: Handler = async ({ request, env }) => {
   }
   const cached = parse(row);
   const answer = async (c: History, fetchedAt: number, stale: boolean) =>
-    json({ plan, ...gate(c, premium), habit: await habitFor(env, request, c.games, premium),
+    json({ plan, ...gate(c, premium), ...await extras(env, request, c.games, premium),
            private: c.private, fetched_at: fetchedAt, stale });
 
   if (cached && row) {

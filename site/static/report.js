@@ -16,6 +16,7 @@
   const CITE_BUYS = 100;      // an enemy adjustment is only shown with this many buys behind it
   const CITE_SIZE = 3;        // tenths
   const LATE_MINUTES = 3;
+  const SAME_VISIT = 6 * 60 * 60;
 
   /* The player's core item buys in this game, in order. */
   function coreBuys(D, R, game) {
@@ -216,7 +217,7 @@
     card.scrollIntoView();
   }
 
-  if (typeof module !== "undefined") module.exports = { openGame, counterLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES };
+  if (typeof module !== "undefined") module.exports = { openGame, counterLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, sinceText };
   if (typeof window === "undefined") return;
   window.dotawpaDate = date;   // reportcard.js, loaded after this file
   window.addEventListener("hashchange", () => openGame(document, location.hash));
@@ -587,6 +588,43 @@
     return () => { status.classList.remove("me-empty"); button.remove(); box?.remove(); };
   }
 
+  /* "Since your last visit". The browser keeps { at, since } per Steam id: `at` is this visit, `since` the one
+     before. Within 6 hours it is still the same visit, so a reload keeps the line. */
+  function visit(raw, now) {
+    let saved;
+    try { saved = JSON.parse(raw); } catch { /* junk: start again */ }
+    const time = t => (Number.isInteger(t) && t > 0 && t <= now ? t : null);
+    const at = time(saved?.at);
+    if (at && now - at < SAME_VISIT) return { at, since: time(saved.since) };
+    return { at: now, since: at };
+  }
+
+  function sinceText(block, total, itemName, since, now) {
+    if (!block?.games) return "";
+    const then = new Date(since * 1000), days = (now - since) / 86400;
+    const when = then.toDateString() === new Date(now * 1000).toDateString() ? "earlier today"
+      : days < 6 ? then.toLocaleDateString("en-GB", { weekday: "long" })
+      : then.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+    // The report holds 20 games at most: when all of them are new, there may be more.
+    const count = block.games === total && total >= 20 ? `your latest ${total} games are all new`
+      : `${block.games} new ${block.games === 1 ? "game" : "games"}`;
+    const late = block.habit?.of >= 1 && itemName ? ` ${itemName} later than usual in ${block.habit.late} of ${block.habit.of}.` : "";
+    return `Since ${when}: ${count}, ${block.won} won.${late}`;
+  }
+
+  // Founders' cards of the newer games are marked "new"; free has only the line.
+  function showSince(root, D, data, since, now) {
+    const text = !data.stale && since && sinceText(data.since, data.total, D.items[data.habit?.key]?.[0], since, now);
+    if (!text) return;
+    const line = el("p", null, text);
+    line.setAttribute("data-report-since", "");
+    root.querySelector("[data-report-status]").before(line);
+    if (data.plan !== "premium") return;
+    for (const g of data.games) {
+      if (g.start > since) root.querySelector(`#game-${g.id} .rg-who .faint`)?.append(" · ", el("b", null, "new"));
+    }
+  }
+
   window.dotawpaReport = async user => {
     const root = document.querySelector("[data-report]");
     if (!root) return;
@@ -597,11 +635,15 @@
     locked.hidden = true;
     root.classList.add("rg-loading");
     root.rgClear?.();   // a retry takes the last attempt's extras away
+    root.querySelector("[data-report-since]")?.remove();
+    const now = Math.floor(Date.now() / 1000), seenKey = `dotawpa-seen:${user?.steam_id}`;
+    let seen = null;   // stays null when storage is blocked or there is no Steam id: no line
+    try { if (user?.steam_id) seen = visit(localStorage.getItem(seenKey), now); } catch { /* blocked */ }
     let canRetry = true, signedOut = false;
     status.textContent = "Loading your games… your report appears here.";
     try {
       const [d, r, g] = await Promise.all([
-        fetch("/data/draft.json"), fetch("/data/report.json"), fetch("/api/games", { credentials: "same-origin", signal: AbortSignal.timeout(60000) }),
+        fetch("/data/draft.json"), fetch("/data/report.json"), fetch(seen?.since ? `/api/games?since=${seen.since}` : "/api/games", { credentials: "same-origin", signal: AbortSignal.timeout(60000) }),
       ]);
       const data = await g.json();
       if (!g.ok) {
@@ -617,7 +659,13 @@
         return;
       }
       if (!d.ok || !r.ok) throw new Error("data");
-      draw(await d.json(), await r.json(), root, data);
+      const D = await d.json();
+      draw(D, await r.json(), root, data);
+      if (seen) showSince(root, D, data, seen.since, now);
+      // Only a fresh report with games counts as seen, so a saved or empty one doesn't use up the new games.
+      if (seen && !data.stale && data.games.length) {
+        try { localStorage.setItem(seenKey, JSON.stringify(seen)); } catch { /* full or blocked */ }
+      }
       locked.hidden = data.plan === "premium";
       canRetry = false;
       status.textContent = statusText(data);
