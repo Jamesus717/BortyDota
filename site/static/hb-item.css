@@ -80,6 +80,7 @@ main:has(.itop) .item-head h1 { font-size: clamp(1.5rem, 3.4vw, 2.5rem); line-he
 .itop .iclear .hcell { font-weight: 600; }
 .itop .inext { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 12px; border: 1px solid var(--gold); border-radius: 6px; color: var(--gold-text); font-weight: 600; text-align: center; text-decoration: none; }
 .itop .inext:hover { background: var(--line); }
+.itop .inext + .inext { margin-top: 8px; }
 .itop .istate-h { margin-top: 20px; }
 .itop .istate { gap: 8px; margin-bottom: 0; }
 .itop .istate li { border-radius: 6px; padding: 8px 12px; }
@@ -100,8 +101,10 @@ main:has(.itop) .item-head h1 { font-size: clamp(1.5rem, 3.4vw, 2.5rem); line-he
 .mpeek.iagainst li a { display: inline-block; padding-block: 2px; }
 @media (max-width: 599px) { .mpeek.iagainst { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 599px) {
-  main:has(.itop) .item-head { grid-template-columns: 48px minmax(0, 1fr); gap: 12px; }
-  main:has(.itop) .item-head img { width: 48px; }
+  /* the icon sits beside the crumbs only: beside the title it squeezed it to 3-4 lines */
+  main:has(.itop) .item-head { display: flow-root; }
+  main:has(.itop) .item-head img { float: left; width: 48px; margin-right: 12px; }
+  main:has(.itop) .item-head h1 { clear: left; padding-top: 10px; }
 }
 /* closed sections read as one list of places to go next */
 main:has(.itop) .ifold > summary { font-family: var(--display); font-weight: 700; color: var(--bone); padding-block: 16px; min-height: 44px; cursor: pointer; }
