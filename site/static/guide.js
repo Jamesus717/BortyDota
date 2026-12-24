@@ -88,7 +88,6 @@ if (typeof window !== "undefined") window.dotawpaGuide = async ({ hero, enemies,
   }
   if (pos && roles.some(r => r.pos === pos)) select.value = pos;   // the role picked on the page
   row.append(label, select);
-  box.append(row);
 
   const buttons = el("div", "dg-row");
   const note = el("p", "faint dg-note");
@@ -214,5 +213,7 @@ if (typeof window !== "undefined") window.dotawpaGuide = async ({ hero, enemies,
   const link = el("a", null, "How to install");
   link.href = "/how-it-works/#dota-guide";
   how.append(link, ". Enemy effects are each item's ΔW against those heroes, compared with items in general, across all heroes in our data (per-hero enemy data isn't ready yet).");
-  box.append(how);
+  const more = el("details");   // folded, so the box stays short between the item lists
+  more.append(el("summary", null, "Role and how to install"), row, how);
+  box.append(more);
 };

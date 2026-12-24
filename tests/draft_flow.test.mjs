@@ -1,0 +1,177 @@
+// The draft page run for real against a tiny fake DOM: remembered picks, the ?vs= chip, the limit box
+// and the one guide box. Run: node --test tests/draft_flow.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import vm from "node:vm";
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+
+const { loadLast } = createRequire(import.meta.url)("../site/static/draft.js");
+const SRC = readFileSync(new URL("../site/static/draft.js", import.meta.url), "utf8");
+
+test("loadLast: junk, a removed hero or a bad role never get through", () => {
+  const H = new Map([[2, "axe"]]);
+  for (const raw of [null, "", "{", "null", "7", '{"h":999,"p":"3"}', '{"h":"2"}']) assert.equal(loadLast(raw, H), null, String(raw));
+  assert.deepEqual(loadLast('{"h":2,"p":"3"}', H), { hero: "axe", pos: "3" });
+  assert.deepEqual(loadLast('{"h":2,"p":"9"}', H), { hero: "axe", pos: null });
+});
+
+class Node {
+  constructor(tag = "div") { Object.assign(this, { tag, kids: [], parentNode: null, hidden: false, dataset: {}, style: {}, attrs: {}, on: {}, className: "", text: "" }); }
+  get classList() {
+    const set = () => new Set(this.className.split(" ").filter(Boolean));
+    const put = s => { this.className = [...s].join(" "); };
+    return { add: c => put(set().add(c)), remove: c => { const s = set(); s.delete(c); put(s); }, toggle: (c, on) => (on ? this.classList.add(c) : this.classList.remove(c)) };
+  }
+  adopt(k) { if (typeof k === "string") { const t = new Node("#"); t.text = k; k = t; } k.remove(); k.parentNode = this; return k; }
+  append(...k) { for (const x of k) this.kids.push(this.adopt(x)); }
+  prepend(k) { this.kids.unshift(this.adopt(k)); }
+  before(k) { k = this.parentNode.adopt(k); this.parentNode.kids.splice(this.parentNode.kids.indexOf(this), 0, k); }
+  remove() { const p = this.parentNode; if (p) p.kids.splice(p.kids.indexOf(this), 1); this.parentNode = null; }
+  replaceChildren(...k) { for (const x of [...this.kids]) x.remove(); this.text = ""; this.append(...k); }
+  set innerHTML(v) { this.replaceChildren(); }
+  set textContent(v) { this.replaceChildren(); this.text = String(v); }
+  get textContent() { return this.text + this.kids.map(k => k.textContent).join(""); }
+  get firstChild() { return this.kids[0]; }
+  get childElementCount() { return this.kids.length; }
+  get isConnected() { return !!this.parentNode; }
+  setAttribute(k, v) { this.attrs[k] = v; }
+  addEventListener(type, f) { (this.on[type] ||= []).push(f); }
+  async click() { for (const f of this.on.click || []) await f({ detail: 1 }); if (this.onclick) this.onclick({ detail: 1 }); }
+  closest() { return null; } focus() {} select() {} scrollIntoView() { this.scrolled = true; }
+  getBoundingClientRect() { return { bottom: 0 }; }
+  all() { return this.kids.flatMap(k => [k, ...k.all()]); }
+  matches(sel) { return sel[0] === "#" ? this.id === sel.slice(1) : sel[0] === "." ? this.className.split(" ").includes(sel.slice(1)) : this.tag === sel; }
+  querySelectorAll(sel) {
+    const parts = sel.split(" ");
+    const up = (n, i) => i < 0 || (!!n && (n.matches(parts[i]) ? up(n.parentNode, i - 1) : up(n.parentNode, i)));
+    return this.all().filter(n => n.matches(parts.at(-1).split("[")[0]) && up(n.parentNode, parts.length - 2));
+  }
+  querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+}
+
+const DATA = {
+  heroes: [[8, "Juggernaut", "juggernaut", "/j.png"], [2, "Axe", "axe", "/a.png"]],
+  items: { bkb: ["Black King Bar", "b.png"], blink: ["Blink Dagger", "d.png"] },
+  hero: { 8: { bkb: [10, 400, 0, 0, 0, 20], blink: [20, 150, 0, 0, 0, 12] } },
+  vs: {},
+};
+
+async function open(search, { store = {}, blocked = false, session = {} } = {}) {
+  const body = new Node("body");
+  const add = (parent, tag, id, cls = "") => { const n = new Node(tag); n.id = id; n.className = cls; parent.append(n); return n; };
+  const lay = add(body, "div", "", "draft-lay loading full");
+  const root = add(lay, "div", "draft", "draft");
+  Object.assign(root.dataset, { free: "3" });
+  const minePick = add(root, "div", "", "pick");
+  add(minePick, "div", "mine", "chips");
+  add(add(minePick, "div", "mine-box"), "input", "q-mine"); add(minePick, "ul", "r-mine");
+  const roles = add(add(root, "div", "role-box"), "div", "roles");
+  for (const p of "12345") add(roles, "button", "").dataset.pos = p;
+  add(root, "p", "role-note");
+  const enemyPick = add(root, "div", "", "pick");
+  const h3 = add(enemyPick, "h3", ""); h3.append("Enemy heroes "); add(h3, "span", "ecount");
+  add(enemyPick, "div", "enemies", "chips");
+  add(add(enemyPick, "div", "enemy-box"), "input", "q-enemy"); add(enemyPick, "ul", "r-enemy");
+  const row = add(root, "div", "", "go-row");
+  for (const id of ["go", "clear", "quota"]) add(row, "button", id);
+  for (const id of ["share-row", "share", "share-url", "share-status"]) add(root, "p", id);
+  add(root, "p", "", "draft-from");
+  add(body, "div", "out"); add(body, "div", "limit").hidden = true;
+
+  const url = { search, pathname: "/draft/", origin: "https://x", href: `https://x/draft/${search}` };
+  const storage = s => ({ getItem: k => s[k] ?? null, setItem: (k, v) => { s[k] = String(v); }, removeItem: k => { delete s[k]; } });
+  const locked = () => { throw new Error("blocked"); };
+  const guides = [], combos = {};
+  const ctx = {
+    console, URLSearchParams, AbortSignal, setTimeout, navigator: {}, location: url,
+    history: { replaceState: (_, __, to) => { url.search = to.startsWith("?") ? to : ""; } },
+    document: { referrer: "", cookie: "", body, visibilityState: "visible", getElementById: id => body.querySelector(`#${id}`),
+      querySelector: s => body.querySelector(s), querySelectorAll: s => body.querySelectorAll(s), createElement: t => new Node(t), addEventListener() {} },
+    localStorage: blocked ? { getItem: locked, setItem: locked, removeItem: locked } : storage(store),
+    sessionStorage: storage(session),
+    performance: { getEntriesByType: () => [{ type: "navigate" }] },
+    matchMedia: q => ({ matches: q.includes("max-width") }), scrollY: 0, innerHeight: 667,
+    addEventListener() {}, MutationObserver: class { observe() {} },
+    combo: (input, list, o) => { combos[input.id] = o; }, heroRow() {},
+    fetch: async u => ({ ok: u === "/data/draft.json", json: async () => DATA }),
+  };
+  ctx.window = ctx;
+  ctx.dotawpaGuide = ({ out }) => { const b = new Node("div"); b.className = "dg"; out.append(b); guides.push(b); };
+  vm.runInNewContext(SRC, ctx);
+  await new Promise(r => setTimeout(r, 10));
+  const $ = s => body.querySelector(s);
+  return { $, body, url, store, guides, combos, lay,
+    built: () => !!$("#out").childElementCount, pos: () => roles.kids.find(b => b.attrs["aria-pressed"] === "true")?.dataset.pos,
+    button: text => body.all().find(n => n.tag === "button" && n.textContent === text) };
+}
+const LAST = { "dwpa-draft-last": '{"h":8,"p":"3"}' };
+const spent = () => JSON.stringify({ d: new Date().toISOString().slice(0, 10), n: 3, k: "other" });
+
+test("?vs= puts the enemy first as an Against chip that can be removed", async () => {
+  const p = await open("?vs=axe");
+  const first = p.$("#draft").kids[0];
+  assert.match(first.textContent, /^Against: 1 of 5Axe×/);
+  await first.querySelector(".x").click();
+  assert.equal(p.$("#enemies").childElementCount, 0);
+  assert.match((await open("")).$("#draft").kids[0].textContent, /^(?!Against)/);
+});
+
+test("last hero and role are prefilled with a Change button, and nothing is built or spent", async () => {
+  const p = await open("?vs=axe", { store: { ...LAST } });
+  assert.match(p.$("#mine").textContent, /Juggernaut.*Change/);
+  assert.equal(p.pos(), "3");
+  assert.equal(p.built(), false);
+  assert.equal(p.store["dwpa-draft-uses"], undefined);
+  assert.equal(p.url.search, "?vs=axe");   // so reopening the address cannot count as a full link
+  await p.button("Change").click();
+  assert.equal(p.$("#mine").childElementCount, 0);
+});
+
+test("a remembered role is not posManual: a ?pos= link with a prefilled hero doesn't build", async () => {
+  const p = await open("?pos=3&vs=axe", { store: { ...LAST } });
+  assert.equal(p.built(), false);
+  assert.equal(p.store["dwpa-draft-uses"], undefined);
+});
+
+test("a prefilled hero with a game in this tab is not restored by itself", async () => {
+  const uses = JSON.stringify({ d: new Date().toISOString().slice(0, 10), n: 1, k: "8" });
+  const p = await open("", { store: { ...LAST, "dwpa-draft-uses": uses }, session: { "dwpa-draft-game": '{"picks":"8","bought":["bkb"]}' } });
+  assert.equal(p.built(), false);
+});
+
+test("the address wins over memory, and picks are saved on use", async () => {
+  const p = await open("?hero=axe&pos=4", { store: { ...LAST } });
+  assert.match(p.$("#mine").textContent, /^Axe×$/);
+  assert.equal(p.pos(), "4");
+  const q = await open("", { store: {} });
+  q.combos["q-mine"].choose({ id: 8, name: "Juggernaut", slug: "juggernaut", img: "/j.png" });
+  assert.equal(JSON.parse(q.store["dwpa-draft-last"]).h, 8);
+});
+
+test("corrupt, removed-hero and blocked storage are all ignored", async () => {
+  for (const opts of [{ store: { "dwpa-draft-last": "{oops" } }, { store: { "dwpa-draft-last": '{"h":999,"p":"3"}' } }, { blocked: true }]) {
+    const p = await open("?vs=axe", opts);
+    assert.equal(p.$("#mine").childElementCount, 0);
+    assert.equal(p.built(), false);
+    p.combos["q-mine"].choose({ id: 8, name: "Juggernaut", slug: "juggernaut", img: "/j.png" });
+  }
+});
+
+test("a full link with no free builds left shows the limit box at once", async () => {
+  const p = await open("?hero=juggernaut&pos=1&vs=axe", { store: { "dwpa-draft-uses": spent() } });
+  assert.equal(p.$("#limit").hidden, false);
+  assert.equal(p.built(), false);
+  assert.equal(p.$("#limit").scrolled, true);
+  assert.equal((await open("?vs=axe", { store: { "dwpa-draft-uses": spent() } })).$("#limit").hidden, true);
+});
+
+test("the guide box sits under the first list and three redraws leave one", async () => {
+  const p = await open("?hero=juggernaut&pos=1&vs=axe");
+  assert.equal(p.built(), true);
+  const kids = () => p.$(".build").kids.map(k => k.className);
+  for (let i = 0; i < 3; i++) await p.$(".clock").kids.at(-1).click();
+  assert.equal(p.$("#out").querySelectorAll(".dg").length, 1);
+  assert.equal(p.guides.length, 1);
+  assert.equal(kids().indexOf("dg-slot"), kids().indexOf("recs") + 1);
+});

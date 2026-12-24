@@ -100,6 +100,14 @@ function parsePicks(params, bySlug) {
   return { mine, enemies, pos: /^[1-5]$/.test(p || "") ? p : null };
 }
 
+/** The hero and role last used here (localStorage). Junk, or a hero no longer in the data, is null; a bad role is dropped. */
+function loadLast(raw, heroes) {
+  try {
+    const l = JSON.parse(raw), hero = heroes.get(l.h);
+    return hero ? { hero, pos: /^[1-5]$/.test(l.p) ? l.p : null } : null;
+  } catch { return null; }
+}
+
 // After a chip is removed, focus the box that refills the gap: by keyboard (no click count) or mouse. A tap must not open the phone keyboard.
 const refocusAfterRemove = (clicks, finePointer) => !clicks || finePointer;
 
@@ -273,7 +281,7 @@ function screenLock(wakeLock, doc, isOpen, store, refused) {
 }
 
 if (typeof module !== "undefined") module.exports = { screenLock, myHeroes, recentPlay, habitLine, vsAverages, scoreDraft, itemTier, groupRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, POS_NAME,
-  applyState, stateWhy, enemyParts, otherRows, buyFirst, groupByMinute, stepMinute, loadGame, canRestore, mayAutoBuild };
+  applyState, stateWhy, enemyParts, otherRows, buyFirst, groupByMinute, stepMinute, loadGame, canRestore, mayAutoBuild, loadLast };
 
 if (typeof document !== "undefined" && document.getElementById("draft")) (async () => {   // /me/ loads this file for scoreDraft only
   const root = document.getElementById("draft");
@@ -341,14 +349,28 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
 
   const H = new Map(D.heroes.map(h => [h[0], { id: h[0], name: h[1], slug: h[2], img: h[3] }]));
   const bySlug = new Map([...H.values()].map(h => [h.slug, h]));
-  let { mine, enemies, pos } = parsePicks(new URLSearchParams(location.search), bySlug);
+  const params = new URLSearchParams(location.search);
+  let { mine, enemies, pos } = parsePicks(params, bySlug);
   let posManual = !!pos;   // a role from the link or a click sticks; otherwise it follows the hero's most played one
-  if (mine && !pos) pos = defaultRole(D, mine.id);
+  const LAST = "dwpa-draft-last";
+  let last = null;
+  try { last = loadLast(localStorage.getItem(LAST), H); } catch { /* storage blocked */ }
+  // Prefill from last time, only where the address names no hero. It is not a link: it never sets posManual or builds.
+  let prefilled = !params.get("hero") && !!last && !enemies.includes(last.hero);
+  if (prefilled) mine = last.hero;
+  const usualRole = () => (!mine ? null : (last && last.hero === mine && last.pos) || defaultRole(D, mine.id));
+  if (mine && !pos) pos = prefilled ? usualRole() : defaultRole(D, mine.id);
+  function remember() {
+    if (!mine) return;
+    last = { hero: mine, pos };
+    try { localStorage.setItem(LAST, JSON.stringify({ h: mine.id, p: pos })); } catch { /* storage blocked */ }
+  }
 
   function sync() {
     const p = new URLSearchParams();
-    if (mine) p.set("hero", mine.slug);
-    if (mine && pos) p.set("pos", pos);
+    // An untouched prefill stays out of the address: reopening that address would count as a full link and build.
+    if (mine && !prefilled) p.set("hero", mine.slug);
+    if (mine && pos && !prefilled) p.set("pos", pos);
     if (enemies.length) p.set("vs", enemies.map(h => h.slug).join(","));
     history.replaceState(null, "", p.toString() ? `?${p}` : location.pathname);
   }
@@ -362,7 +384,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     return c;
   }
   function changed() {
-    out.innerHTML = ""; limit.hidden = true; if (!posManual) pos = mine ? defaultRole(D, mine.id) : null; drawPicks();
+    out.innerHTML = ""; limit.hidden = true; prefilled = false; if (!posManual) pos = usualRole(); remember(); drawPicks();
     if (!gameUsed(loadGame(savedGame(), picksKey()))) { try { sessionStorage.removeItem(GAME); } catch { /* private window */ } }
   }
   function roleGames() { const r = mine && pos && D.roles[mine.id] && D.roles[mine.id][pos]; return r ? r.g : 0; }
@@ -392,6 +414,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     m.innerHTML = "";
     if (mine) m.append(chip(mine, () => { mine = null; changed(); }));
     $("#mine-box").hidden = !!mine;
+    if (prefilled && mine) m.append(button("btn line", "Change", () => { mine = null; changed(); $("#q-mine").focus(); }));
     const en = $("#enemies");
     en.innerHTML = "";
     enemies.forEach((h, i) => en.append(chip(h, () => { enemies.splice(i, 1); changed(); })));
@@ -469,7 +492,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   $("#clear").addEventListener("click", () => { mine = null; enemies = []; pos = null; posManual = false; changed(); $("#q-mine").focus(); });
 
   // The address bar already holds the share link (sync() keeps it up to date).
-  $("#share").addEventListener("click", () => copyLink(location.href, navigator.clipboard, $("#share-url"), text => { $("#share-status").textContent = text; }));
+  $("#share").addEventListener("click", () => (prefilled = false, sync(), copyLink(location.href, navigator.clipboard, $("#share-url"), text => { $("#share-status").textContent = text; })));
 
   function confidence(n) {
     return n >= 300 ? ["solid", "Plenty of games"] : n >= SOLID_BUYS ? ["fair", "Fair sample"] : ["early", "Early sign"];
@@ -517,6 +540,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
 
   go.addEventListener("click", async () => {
     await planCheck;
+    prefilled = false; sync(); remember();
     out.innerHTML = "";
     limit.hidden = (!premium && picksKey() === lastPicks()) || left() > 0;
     if (!limit.hidden) { limit.scrollIntoView({ block: "nearest" }); return; }
@@ -549,9 +573,10 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     if (!scored.length) { out.append(el("p", "muted", `Not enough games on ${mine.name} yet. More data is on the way.`)); return false; }
     const as = `${mine.name}, ${POS_NAME[pos]}`;
     out.append(el("h2", null, enemies.length ? `${as}, against ${enemies.map(h => h.name).join(", ")}` : `${as}: best items (add enemies to adjust)`));
-    playingNow(scored);
+    const guide = el("div", "dg-slot");   // one node for this build: redraws move it, never make a second
+    playingNow(scored, guide);
     out.append(el("p", "faint", "Score = win chance the item adds in the 5 minutes after buying it, on this hero in this role (items with few games in the role use the all-role number, tagged all roles), plus how much better or worse it does against each enemy than items usually do (faded = under 100 buys). Small samples are pulled toward zero, so thin numbers stay modest. Not cause and effect."));
-    if (typeof window !== "undefined") window.dotawpaGuide?.({ hero: mine, enemies: [...enemies], pos, premium, out, items: D.items });   // guide.js: the Dota 2 build download
+    if (typeof window !== "undefined") window.dotawpaGuide?.({ hero: mine, enemies: [...enemies], pos, premium, out: guide, items: D.items });   // guide.js: the Dota 2 build download
     return true;
   }
 
@@ -561,7 +586,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     return b;
   }
 
-  function playingNow(scored) {
+  function playingNow(scored, guide) {
     const heroId = mine.id, game = loadGame(savedGame(), picksKey());
     let ing = null, load = "";   // load: "", "loading" or "failed"
     const panel = el("section", "play"), list = el("div", "build"), say = el("p", "sr-only"), note = el("p", "faint load");
@@ -662,6 +687,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
         if (!group.length) return;
         if (head) list.append(el("h3", null, head));
         list.append(recs(group, n, game));
+        if (n === 1) list.append(guide);   // right under Core items
         n += group.length;
       };
       // core is already in buying order; with a minute chosen, the headings say when
@@ -673,6 +699,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
         add(enemies.length ? "Best against this lineup" : "Other items that help most", best);
       } else for (const [head, group] of groupByMinute([...core, ...best], game.minute)) add(head, group);
       add("Situational, few players buy it", rare);
+      if (n === 1) list.append(guide);
       const others = otherRows(rows, { core, best, rare });
       if (others.length) {
         const more = el("details", "xp others"), ul = el("ul");
@@ -719,15 +746,23 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     if (game.state) fetchState();
   }
 
+  if (enemies.length) {   // arrived with ?vs=: who you're up against goes first
+    const pick = $("#enemies").parentNode;
+    pick.classList.add("against");
+    pick.querySelector("h3").firstChild.textContent = "Against: ";
+    root.prepend(pick);
+  }
   drawPicks();
   // A shared full link: hero, role and an enemy all in the address. /draft/'s own example link only fills the picks.
-  const link = posManual && mine && enemies.length && !document.referrer.startsWith(`${location.origin}/draft/`) && location.search;
+  const link = !prefilled && posManual && mine && enemies.length && !document.referrer.startsWith(`${location.origin}/draft/`) && location.search;
   const nav = performance.getEntriesByType("navigation")[0]?.type;
   function openLink() {
     if (!link || link !== location.search || out.childElementCount) return;   // not a full link, or the picks changed
-    if (!mayAutoBuild(nav, premium, picksKey() === lastPicks(), left()) || !draft()) return;
+    const spent = !left() && picksKey() !== lastPicks();   // nothing free left: say so now, not after a tap
+    if (spent) { limit.hidden = false; unreserve(); }
+    else if (!mayAutoBuild(nav, premium, picksKey() === lastPicks(), left()) || !draft()) return;
     // phones: the answer is below the fold. Only from the top of a fresh visit, so nothing moves under the reader.
-    if (nav === "navigate" && !scrollY && matchMedia("(max-width: 639px)").matches) out.scrollIntoView({ behavior: "instant", block: "start" });
+    if (nav === "navigate" && !scrollY && matchMedia("(max-width: 639px)").matches) (spent ? limit : out).scrollIntoView({ behavior: "instant", block: spent ? "nearest" : "start" });
   }
   if (!signedIn) { openLink(); unreserve(); }   // before the picks are unhidden: one paint
   ready();
@@ -736,6 +771,6 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     if (premium) { limit.hidden = true; drawQuota(); }
     if (signedIn) openLink();   // a founder's plan has to be known first
     unreserve();
-    if (mine && pos && !out.childElementCount && canRestore(loadGame(savedGame(), picksKey()), lastPicks(), premium)) showBuild();
+    if (!prefilled && mine && pos && !out.childElementCount && canRestore(loadGame(savedGame(), picksKey()), lastPicks(), premium)) showBuild();
   });
 })();

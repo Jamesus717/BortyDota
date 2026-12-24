@@ -217,7 +217,7 @@ test("a free use is spent in one place: Recommend or a shared link", () => {
   assert.equal(src.match(/\bspend\(/g).length, 2);   // its definition and the one call
   assert.match(src, /function draft\(\)[\s\S]{0,300}\bspend\(picks\)/);
   assert.equal(src.match(/\bdraft\(\)/g).length, 3);   // its definition, the button, openLink()
-  assert.match(src, /const link = posManual && mine && enemies\.length &&/);   // a part link never draws by itself
+  assert.match(src, /const link = !prefilled && posManual && mine && enemies\.length &&/);   // a part link never draws by itself
 });
 
 test("the habit line leaves out the usual minute when the data has none", () => {

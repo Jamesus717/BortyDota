@@ -406,6 +406,8 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
 .draft #roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; margin: 0; }
 .draft #roles button { min-height: 44px; padding: 6px 8px; border-radius: 6px; }
 .draft #role-note:empty { display: none; }
+.draft .against { display: flex; flex-wrap: wrap; align-items: center; }   /* "Against: [Axe x]" on one line */
+.draft .against .search { flex-basis: 100%; }
 .draft-lay.loading { visibility: hidden; animation: draft-show 0s 6s forwards; }   /* shows anyway if draft.js never loads */
 @keyframes draft-show { to { visibility: visible; } }
 .draft-lay.full + .out:empty { min-height: 100vh; animation: draft-unreserve 0s 6s forwards; }   /* keeps the footer off screen until the answer lands */
