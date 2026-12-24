@@ -49,8 +49,14 @@ def test_build_without_node_stops_with_one_clear_line(monkeypatch):
     assert "\n" not in str(stop.value.code)
 
 
-def test_ingame_file_holds_only_each_items_number_and_its_state_numbers():
-    hero = {"positions": {"all": {"items": [
-        {"key": "bkb", "n": 500, "dw5": 1.87, "median_min": 20, "context": [{"state": "behind", "n": 502, "dw5": 0.29, "lo": -1, "hi": 1}]},
-        {"key": "blink", "dw5": 0.5}, {"key": "none", "dw5": None}]}}}
-    assert bs.ingame_slim(hero) == {"bkb": [1.87, {"behind": [502, 0.29]}], "blink": [0.5, {}]}
+def test_ingame_file_holds_all_roles_and_only_the_usable_role_cells():
+    hero = {"positions": {
+        "all": {"items": [
+            {"key": "bkb", "n": 500, "dw5": 1.87, "median_min": 20, "context": [{"state": "behind", "n": 502, "dw5": 0.29, "lo": -1, "hi": 1}]},
+            {"key": "blink", "dw5": 0.5}, {"key": "none", "dw5": None}]},
+        "1": {"items": [
+            {"key": "bkb", "dw5": 2.1, "context": [{"state": "behind", "n": 100, "dw5": 0.4}, {"state": "ahead", "n": 99, "dw5": 3.0}]},
+            {"key": "blink", "dw5": 0.7, "context": [{"state": "even", "n": 40, "dw5": 1.0}]}]},
+        "5": {"items": []}}}
+    assert bs.ingame_slim(hero) == {"all": {"bkb": [1.87, {"behind": [502, 0.29]}], "blink": [0.5, {}]},
+                                    "1": {"bkb": [2.1, {"behind": [100, 0.4]}]}}

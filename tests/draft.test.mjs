@@ -118,9 +118,9 @@ test("copyLink copies the link, or shows it selected when the clipboard is block
   }
 });
 
-// "Playing now": {item: [dW, {state: [buys, dW]}]} in points; scores are tenths
+// "Playing now": {all|role: {item: [dW, {state: [buys, dW]}]}} in points; scores are tenths
 const { applyState, stateWhy, otherEnemies, groupByMinute, stepMinute, loadGame, canRestore } = createRequire(import.meta.url)("../site/static/draft.js");
-const ING = { bkb: [1, { behind: [540, 2], ahead: [99, 9] }], blink: [2, { behind: [100, 1] }] };
+const ING = { all: { bkb: [1, { behind: [540, 2], ahead: [99, 9] }], blink: [2, { behind: [100, 1] }] } };
 const rows = () => scoreDraft(D, 1, []);   // blink 20, bkb 10, gone 5
 
 test("state moves a score by the shrunk difference and says who climbed", () => {
@@ -168,4 +168,17 @@ test("with a state chosen, usual + enemy tags + other enemies + state add up to 
   assert.equal(otherEnemies(bkb), 3);
   assert.equal(bkb.base + tags + otherEnemies(bkb) + bkb.shift, bkb.score);
   assert.equal(otherEnemies(parts.find(r => r.key === "bkb")), 0);   // helper not used: no extra tag
+});
+
+const ROLED = { ...ING, 1: { bkb: [3, { behind: [240, 2] }] } };
+
+test("a picked role uses its own cell against its own item number, else all roles and says so", () => {
+  const [bkb, blink, gone] = ["bkb", "blink", "gone"].map(k => applyState(rows(), ROLED, "behind", "1").find(r => r.key === k));
+  assert.deepEqual([bkb.role, bkb.shift, bkb.stateN, bkb.score], ["1", -8, 240, 2]);   // (2 - 3) * 240/300, not the all-role (2 - 1)
+  assert.equal(bkb.base + bkb.shift, bkb.score);
+  assert.equal(stateWhy(bkb, "behind"), "Does worse than usual as Pos 1 Carry when behind (−0.8%, 240 buys)");
+  assert.deepEqual([blink.role, blink.shift], [null, -6]);
+  assert.equal(stateWhy(blink, "behind"), "Does worse than usual when behind (−0.6%, 100 buys, all roles)");
+  assert.equal(stateWhy(gone, "behind"), "Not enough games when behind");
+  assert.equal(stateWhy({ role: null, shift: 0, thin: false, up: 0, stateN: 300 }, "even"), "Same as usual when even (300 buys, all roles)");
 });
