@@ -71,6 +71,16 @@ describe("friends", () => {
 });
 
 describe("openid hardening", () => {
+  it("refuses a reply that repeats any openid.* key, without asking Steam", async () => {
+    let asked = 0;
+    const spy = (async () => { asked++; return new Response("is_valid:true\n"); }) as unknown as typeof fetch;
+    for (const key of callbackParams().keys()) {
+      const p = callbackParams();
+      p.append(key, p.get(key)!);
+      expect(await verifySteamCallback(p, CB, spy), key).toBeNull();
+    }
+    expect(asked).toBe(0);
+  });
   it("rejects a callback path that only shares a prefix", async () => {
     expect(await verifySteamCallback(callbackParams({ "openid.return_to": CB + "X" }), CB, steamSays(true))).toBeNull();
   });

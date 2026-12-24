@@ -3846,10 +3846,11 @@ def founder_label() -> str:
 
 def founder_cta(where: str) -> str:
     """The pay button. With no payment_url yet it's a disabled 'opens soon' button, never a dead link.
-    data-founder-link lets me.js add the signed-in Steam ID (client_reference_id) so payments match accounts."""
+    data-founder-link lets site.js / me.js add the signed-in Steam ID (client_reference_id) so payments match accounts.
+    Until then href is the sign-in step, so a middle click or a page without JS never pays without an account."""
     f = founders_cfg()
     if f["url"]:
-        return (f'<a class="btn primary" href="{e(f["url"])}" rel="noopener" data-founder-link data-where="{where}">'
+        return (f'<a class="btn primary" href="{ME_PATH}?founder=signin" data-founder-url="{e(f["url"])}" rel="noopener" data-founder-link data-where="{where}">'
                 f'Become a founder: {e(f["price"])}</a>')
     return '<button class="btn primary" type="button" disabled>Payment opens in a few days</button>'
 
@@ -4050,7 +4051,7 @@ def build_me() -> None:
 <p data-me-intro>{intro}</p></div>
 <p class="me-note" role="alert" data-me-error hidden></p>
 <div class="me-panel" data-me-state="loading"><p class="muted">Checking if you're signed in… your report or the sign-in button appears here.</p></div>
-<noscript><p class="muted">Turn on JavaScript to sign in.</p></noscript>
+<noscript><p class="muted">Turn on JavaScript to sign in.</p><style>[data-me-state="loading"] {{ display: none; }}</style></noscript>
 <div class="me-panel" data-me-state="out" hidden>
 <div class="me-signin">
 <a class="btn primary me-steam" href="/auth/steam/login">{STEAM_SVG}<span>Sign in with Steam</span></a>

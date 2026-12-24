@@ -162,6 +162,8 @@
     if (!data.signedIn) {
       show("out");
       if (founderParam) note("Sign in with Steam first, so your payment is linked to your account. The payment form opens straight after.");
+      // A middle click or "open in new tab" never ran site.js's click handler: remember it here.
+      if (founderParam === "signin") try { sessionStorage.setItem("dotawpa-founder-intent", String(Date.now())); } catch { /* storage off */ }
       return;
     }
     let failed = false;
@@ -197,7 +199,7 @@
     }
     // Tag the payment link with the Steam ID so a founder payment can be matched to this account.
     document.querySelectorAll("a[data-founder-link]").forEach(a => {
-      try { const url = new URL(a.href); url.searchParams.set("client_reference_id", u.steam_id); a.href = url.toString(); } catch { /* leave it */ }
+      try { const url = new URL(a.dataset.founderUrl); url.searchParams.set("client_reference_id", u.steam_id); a.href = url.toString(); } catch { /* leave it */ }
     });
     $("[data-me-steam]").href = `https://steamcommunity.com/profiles/${encodeURIComponent(u.steam_id)}`;
     const av = $("[data-me-avatar]");
@@ -214,12 +216,15 @@
   function resumeFounderClick(isPremium, steamId) {
     let at = 0;
     try { at = Number(sessionStorage.getItem("dotawpa-founder-intent")); sessionStorage.removeItem("dotawpa-founder-intent"); } catch { /* storage off */ }
-    if (isPremium || founderParam === "1" || !at || Date.now() - at > 15 * 60 * 1000) return;
+    // Already signed in on ?founder=signin (the link was opened before it was tagged): carry on too, once.
+    const asked = founderParam === "signin";
+    if (asked) history.replaceState(null, "", location.pathname);
+    if (isPremium || founderParam === "1" || (!asked && (!at || Date.now() - at > 15 * 60 * 1000))) return;
     const click = () => {
       const a = document.querySelector("a[data-founder-link]");
       if (!a) return;
       // Tag the link here: site.js bounces an untagged link back to /me/?founder=signin, and its own tagging waits on /api/me.
-      if (steamId) { try { const url = new URL(a.href); url.searchParams.set("client_reference_id", steamId); a.href = url.toString(); } catch { /* leave it */ } }
+      if (steamId) { try { const url = new URL(a.dataset.founderUrl); url.searchParams.set("client_reference_id", steamId); a.href = url.toString(); } catch { /* leave it */ } }
       a.click();
     };
     // founders.js is a later deferred script: it must be listening before the click.
