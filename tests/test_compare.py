@@ -111,6 +111,20 @@ def test_matchups_link_only_built_compare_pages(out, monkeypatch):
     assert bs.compare_links(c) == ""          # no pair page: no empty box
 
 
+def test_hero_page_links_hardest_enemies_pages_that_exist(monkeypatch):
+    a, b, c, d = hero_list(4)
+    fake(monkeypatch, [a, b, c, d], [[5000, 50.0]] * 4,
+         {(0, 1): [900, 55.0, 51.7, 58.3], (0, 2): [900, 40.0, 36.8, 43.2], (0, 3): [900, 45.0, 41.8, 48.2]})
+    monkeypatch.setattr(bs, "COMPARE_LINKS", {a["id"]: [(b["name"], "/compare/a-vs-b/")]})
+    monkeypatch.setattr(bs, "hero_matchups_href", lambda h: f"/heroes/{h['slug']}/matchups/")
+    html = bs.hero_versus(a)
+    # the pair page first, then the worst enemies' matchups pages, hardest first
+    assert re.findall(r'href="([^"]+)"', html) == ["/compare/a-vs-b/", f"/heroes/{c['slug']}/matchups/", f"/heroes/{d['slug']}/matchups/"]
+    monkeypatch.setattr(bs, "hero_matchups_href", lambda h: f"/heroes/{h['slug']}/#matchups")   # no matchups pages
+    assert re.findall(r'href="([^"]+)"', bs.hero_versus(a)) == ["/compare/a-vs-b/"]
+    assert bs.hero_versus(b) == ""
+
+
 def test_hidden_picker_only_takes_space_when_scripts_run():
     """The picker needs JavaScript, so CSS may only override [hidden] inside a scripting query."""
     css = (Path(__file__).resolve().parents[1] / "site/static/site.css").read_text(encoding="utf-8")

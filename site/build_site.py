@@ -1651,6 +1651,26 @@ def compare_links(h: dict) -> str:
     return f'<p>Compare {e(h["name"])} with:</p><p class="jump">{links}</p>' if links else ""
 
 
+VERSUS_LINKS = 3
+
+
+def hero_versus(h: dict) -> str:
+    """A hero page's links about single enemies, hardest first: its built /compare/ pages, topped up with the
+    matchups pages of the enemies it does worst against. Empty when there are none."""
+    hard = sorted(matchup_rows(h["id"]), key=lambda r: r["edge"])
+    rank = {r["enemy"]["name"]: i for i, r in enumerate(hard)}
+    pairs = sorted(COMPARE_LINKS.get(h["id"], ()), key=lambda c: rank.get(c[0], len(rank)))
+    links = [(path, f"{h['name']} vs {other}") for other, path in pairs[:VERSUS_LINKS]]
+    for r in hard:
+        href = hero_matchups_href(r["enemy"])
+        if len(links) < VERSUS_LINKS and r["edge"] < 0 and href.endswith("/matchups/"):
+            links.append((href, f"{r['enemy']['name']} matchups"))
+    if not links:
+        return ""
+    body = "".join(f'<a href="{path}">{e(text)}</a>' for path, text in links)
+    return f'<section class="hbblock quiet" id="versus"><h2>{e(h["name"])} matchup pages</h2><p class="jump">{body}</p></section>'
+
+
 # "What to buy against" (matchups page): which of draft.json's item-vs-enemy numbers are clear enough to show.
 BUY_AGAINST_MIN_BUYS = 300   # smaller pairs are mostly noise
 BUY_AGAINST_MIN_TENTHS = 5   # half a point: smaller is not worth reading
@@ -1989,6 +2009,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                 "Win rate against each enemy hero compared with this hero's usual win rate (likely range under each). "
                 "Win rate, not ΔW.", peek)))
         more_heroes = f'<section class="hbblock quiet" id="heroes"><h2>More heroes</h2>{hero_grid(neighbours)}</section>'
+        more_heroes = hero_versus(h) + more_heroes
         emit("", blocks, f"{name}{role} build {patch}: items, skills, timings | {NAME}",
              fit(f"{name}{role} build, {sample}", lead, "Items, skills and timings."), more_heroes)
         if item_secs:

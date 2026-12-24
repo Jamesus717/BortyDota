@@ -73,10 +73,10 @@
     if (portal) portal.textContent = "Update card (Stripe)";
   }
 
-  async function loadMembership() {
+  async function loadMembership(member) {
     if (!subBox) return;
     const first = subBox.hidden;   // the reload after a failed change keeps what's on screen
-    if (first) {
+    if (first && member) {   // hold room only for a paid membership: a hand-made founder has nothing to show
       subBox.hidden = false;
       $("[data-me-sub-text]").textContent = "Loading your membership…";
     }
@@ -193,7 +193,7 @@
     planEl.classList.toggle("is-founder", isPremium);
     if (isPremium) {
       const m = $("[data-me-manage]"); if (m) m.hidden = false;   // only rendered when founders.manage_url is set
-      loadMembership();
+      loadMembership(data.member);
     }
     // Tag the payment link with the Steam ID so a founder payment can be matched to this account.
     document.querySelectorAll("a[data-founder-link]").forEach(a => {
