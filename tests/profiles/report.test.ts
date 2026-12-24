@@ -38,6 +38,10 @@ function fakeDb(plan: string | null, opts: { row?: Row; noTable?: boolean; noWri
             state.calls++;
             return { meta: { changes: 1 } };
           }
+          if (sql.startsWith("UPDATE report_calls")) {
+            if (state.calls > 0) state.calls--;
+            return { meta: { changes: 1 } };
+          }
           if (opts.noWrite && sql.startsWith("UPDATE report_cache SET data")) throw new Error("D1_ERROR");
           if (sql.startsWith("INSERT")) {
             const r = state.row;
@@ -201,8 +205,24 @@ describe("/api/games", () => {
     const used = { STRATZ_DAILY_CAP: "3" };
     const saved = await call(env(fakeDb("premium", { calls: 3, row: cachedRow(7 * 3600) }).db, used));
     expect(saved.body).toMatchObject({ stale: true, total: 3 });
-    expect(await call(env(fakeDb("premium", { calls: 3 }).db, used))).toMatchObject({ status: 503, body: { error: "busy" } });
+    expect(await call(env(fakeDb("premium", { calls: 3 }).db, used))).toMatchObject({ status: 503, body: { error: "cap" } });
     expect(f).not.toHaveBeenCalled();
+  });
+
+  it("gives the counted call back when the relay is offline, and keeps the wait", async () => {
+    const f = vi.fn(async () => new Response("", { status: 530 }));
+    vi.stubGlobal("fetch", f);
+    const { db, state } = fakeDb("free");
+    const e = env(db, { STRATZ_RELAY_URL: "https://relay.x.test/report", STRATZ_RELAY_SECRET: "s", STRATZ_DAILY_CAP: "3" });
+    for (let i = 0; i < 2; i++) {
+      expect((await call(e)).body.error).toBe("offline");
+      expect((await call(e)).body.error).toBe("busy");   // still inside the 60 s wait
+      state.row!.tried_at -= 61;
+    }
+    expect([state.calls, f.mock.calls.length]).toEqual([0, 2]);
+    f.mockImplementation(async () => reply([match(1, patch.min_start_time + 100)]));
+    expect((await call(e)).status).toBe(200);
+    expect(state.calls).toBe(1);
   });
 
   it("keeps the last third of the cap for founders", async () => {

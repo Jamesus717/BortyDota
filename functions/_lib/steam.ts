@@ -2,6 +2,9 @@
 export const STEAM_OPENID = "https://steamcommunity.com/openid/login";
 const CLAIMED_ID_RE = /^https:\/\/steamcommunity\.com\/openid\/id\/(\d{17})$/;
 
+/** Give up on a Steam call after this long, so a hanging Steam can't hang the page. */
+const TIMEOUT_MS = 8000;
+
 export function steamLoginUrl(returnTo: string, realm: string): string {
   const p = new URLSearchParams({
     "openid.ns": "http://specs.openid.net/auth/2.0",
@@ -58,6 +61,7 @@ export async function verifySteamCallback(
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: body.toString(),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!res.ok) return null;
   const text = await res.text();
@@ -86,7 +90,7 @@ function apiUrl(path: string, key: string, params: Record<string, string>): stri
 
 /** The player's name and avatar. null if Steam has no such player; throws SteamApiError if the call fails. */
 export async function getPlayerSummary(key: string, steamId: string, fetchFn: typeof fetch = fetch): Promise<SteamPlayer | null> {
-  const res = await fetchFn(apiUrl("ISteamUser/GetPlayerSummaries/v2/", key, { steamids: steamId }), { headers: API_HEADERS });
+  const res = await fetchFn(apiUrl("ISteamUser/GetPlayerSummaries/v2/", key, { steamids: steamId }), { headers: API_HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!res.ok) throw new SteamApiError("GetPlayerSummaries", res.status);
   const j = (await res.json()) as { response?: { players?: SteamPlayer[] } };
   return j.response?.players?.[0] ?? null;
@@ -97,7 +101,7 @@ export async function getPlayerSummary(key: string, steamId: string, fetchFn: ty
  * Throws SteamApiError on anything else, e.g. 403 when Steam rejects the key, so it isn't shown as "private".
  */
 export async function getFriendIds(key: string, steamId: string, fetchFn: typeof fetch = fetch): Promise<string[] | null> {
-  const res = await fetchFn(apiUrl("ISteamUser/GetFriendList/v1/", key, { steamid: steamId, relationship: "friend" }), { headers: API_HEADERS });
+  const res = await fetchFn(apiUrl("ISteamUser/GetFriendList/v1/", key, { steamid: steamId, relationship: "friend" }), { headers: API_HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (res.status === 401) return null;
   if (!res.ok) throw new SteamApiError("GetFriendList", res.status);
   const j = (await res.json()) as { friendslist?: { friends?: { steamid: string }[] } };

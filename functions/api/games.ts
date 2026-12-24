@@ -71,6 +71,12 @@ async function spendCall(db: D1Database, now: number, limit: number): Promise<bo
   return r.meta.changes > 0;
 }
 
+/** Give today's counted call back: the relay was never reached, so STRATZ saw nothing. Atomic, never below 0. */
+async function refundCall(db: D1Database, now: number): Promise<void> {
+  const day = new Date(now * 1000).toISOString().slice(0, 10);
+  await db.prepare("UPDATE report_calls SET calls = calls - 1 WHERE day = ?1 AND calls > 0").bind(day).run();
+}
+
 /** The relay when both relay settings are there, else the token, else null (not configured). */
 export function source(env: { STRATZ_RELAY_URL?: string; STRATZ_RELAY_SECRET?: string; STRATZ_TOKEN?: string }): Source | null {
   const url = env.STRATZ_RELAY_URL?.trim(), secret = env.STRATZ_RELAY_SECRET?.trim();
@@ -183,6 +189,7 @@ export const onRequestGet: Handler = async ({ request, env }) => {
     if (now - row.fetched_at < ttl) return fromCache(cached, row.fetched_at, false);
   }
   // error "offline": the relay PC or its tunnel is down, so /me/ says the report is offline, not "try again soon".
+  // error "cap": today's calls are used up until midnight UTC.
   const waiting = (error = "busy") =>
     cached && row ? fromCache(cached, row.fetched_at, true) : json({ error }, 503, { "retry-after": String(RETRY_SECONDS) });
   if (row && row.tried_at > row.fetched_at && now - row.tried_at < RETRY_SECONDS) return waiting();
@@ -207,7 +214,7 @@ export const onRequestGet: Handler = async ({ request, env }) => {
     console.error("[report] daily STRATZ cap reached");
     // No call was made, so give the claim back: someone who has just become a founder isn't held for a minute.
     await env.DB.prepare("UPDATE report_cache SET tried_at = fetched_at WHERE steam_id = ?1").bind(steamId).run();
-    return waiting();
+    return waiting("cap");
   }
   let history: History;
   try {
@@ -215,7 +222,10 @@ export const onRequestGet: Handler = async ({ request, env }) => {
   } catch (err) {
     // Log the status only: never the token, the secret or the response body.
     console.error(`[report] STRATZ: ${err instanceof StratzError ? err.message : "failed"}`);
-    return waiting(err instanceof StratzError && err.offline ? "offline" : "busy");
+    if (!(err instanceof StratzError && err.offline)) return waiting();
+    // The claim stays, so this user still waits RETRY_SECONDS. A failed give-back only costs one call of today's count.
+    await refundCall(env.DB, now).catch(() => console.error("[report] report_calls give-back failed"));
+    return waiting("offline");
   }
   const data: Cached = { v: CACHE_VERSION, since, ...history };
   try {

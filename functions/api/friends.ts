@@ -17,7 +17,7 @@ export const onRequestGet: Handler = async ({ request, env }) => {
     return json({ error: "steam", status: logSteamError("friends", err) }, 502);
   }
   if (all === null) return json({ friends: [], private: true });
-  const ids = all.slice(0, 500);
+  const ids = all.slice(0, 2000)   // Steam's friends list maximum: at most 20 D1 queries;
   if (ids.length === 0) return json({ friends: [] });
   return json({ friends: await signedUp(env.DB, ids) });
 };
