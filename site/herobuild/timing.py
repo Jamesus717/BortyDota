@@ -196,6 +196,25 @@ def svg_chart(item: dict, label: str) -> str:
             f'{"".join(out)}</svg>')
 
 
+def _when(b: dict) -> str:
+    """A bucket's minutes, as the numbers table says them."""
+    return f'around {_m(b["at"])} min' if "at" in b else f'{_m(b["from"])} to {_m(b["to"])} min'
+
+
+def strongest(stats: Stats, hero_id: str, pos: str, curves: dict | None = None) -> dict | None:
+    """The biggest clear gain among the numbers the panel shows for this hero, for the share card and description.
+    Only full cards (those with a table) and never an all-heroes chart. None when no minute clearly helps."""
+    build = ((stats.hero(hero_id) or {}).get("positions") or {}).get(pos) or {}
+    hname = stats.hero_meta(hero_id).get("name", "this hero")
+    role = None if pos == "all" else f"Position {pos}"
+    srcs = _sources(stats, hero_id, build, hname, role, curves)[:SHOWN_CARDS]
+    clear = [(b, k, s) for k, item, s in srcs if "all heroes" not in s for b in _counted(item) if verdict(b) == "helps"]
+    if not clear:
+        return None
+    b, key, source = max(clear, key=lambda c: c[0]["dw5"])
+    return {"item": stats.item_name(key), "when": _when(b), "dw": b["dw5"], "n": b["n"], "all_roles": bool(source)}
+
+
 def numbers_table(item: dict) -> str:
     rows = []
     has_wr = any(b.get("wr") is not None for b in _counted(item))
@@ -205,7 +224,7 @@ def numbers_table(item: dict) -> str:
             rng = ' <span class="sub">too few to say</span>'
         elif b.get("lo") is not None and b.get("hi") is not None:
             rng = f' <span class="sub">({data.dw_range(b["lo"], b["hi"])})</span>'
-        when = f'around {_m(b["at"])} min' if "at" in b else f'{_m(b["from"])} to {_m(b["to"])} min'
+        when = _when(b)
         wr = f'<td class="num">{pct(b.get("wr"), 1)}</td>' if has_wr else ""
         rows.append(f'<tr><th scope="row">{when}</th>'
                     f'<td class="num">{data.dwp(b.get("dw5"))}{rng}</td>{wr}'

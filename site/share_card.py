@@ -253,6 +253,31 @@ def render_ico(target: Path) -> None:
     img.save(target, "ICO", sizes=[(16, 16), (32, 32), (48, 48)])
 
 
+def render_timing(facts: dict, scope: str, site: str, fonts: Path, target: Path) -> Path:
+    """Draw one hero's item timings card. facts: name, item, when, dw (as printed, "+2.1%"), n, all_roles.
+    One row of the timing page's numbers: no match data."""
+    f, img, d = _frame(fonts, site, "Item timings")
+    x, right = 72, W - 72
+    nf, name = fit(d, facts["name"], lambda s: f.display(s, "Bold"), 72, right - x, 36)
+    d.text((x, 164), name, font=nf, fill=BONE, anchor="lm")
+    d.text((x, 248), "Item timings", font=f.display(40, "SemiBold"), fill=GOLD, anchor="lm")
+    itf, it = fit(d, facts["item"], lambda s: f.display(s, "SemiBold"), 52, 620, 28)
+    d.text((x, 340), it, font=itf, fill=BONE, anchor="lm")
+    d.text((x, 408), f"bought {facts['when']}", font=f.body(40, 600), fill=HAZE, anchor="lm")
+    games = f"{facts['n']:,} buys" + (", all roles" if facts["all_roles"] else "")
+    d.text((x, 466), games, font=f.body(30), fill=DUSK, anchor="lm")
+    d.rounded_rectangle((740, 292, right, 492), radius=24, fill=PANEL_2, outline=GOLD, width=4)
+    d.text(((740 + right) // 2, 374), facts["dw"], font=f.display(68, "Bold"), fill=GOLD, anchor="mm")
+    d.text(((740 + right) // 2, 448), "win chance added", font=f.body(30, 600), fill=HAZE, anchor="mm")
+    d.line((x, 520, right, 520), fill=LINE, width=2)
+    sf, st = fit(d, scope, lambda s: f.body(s), 26, right - x, 16)
+    d.text((x, 556), st, font=sf, fill=HAZE, anchor="lm")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    # 64 colours: flat shapes and text look the same, and each file is about a third of the size
+    img.quantize(colors=64).save(target, "PNG", optimize=True)
+    return target
+
+
 def render_site(facts: dict, scope: str, site: str, fonts: Path, target: Path) -> Path:
     """The site-wide share card, for pages without their own. facts: tagline. No match data."""
     f, img, d = _frame(fonts, site, "Dota 2")
@@ -278,13 +303,13 @@ def card_hash(kind: str, facts: dict, scope: str, site: str) -> str:
 
 
 def cached(kind: str, facts: dict, scope: str, site: str, fonts: Path, target: Path, cache: Path) -> Path:
-    """Render kind ('item', 'hero', 'matchups', 'tiers' or 'site') to target, reusing cache/<hash>.png when nothing on the card changed."""
+    """Render kind ('item', 'hero', 'matchups', 'timing', 'tiers' or 'site') to target, reusing cache/<hash>.png when nothing on the card changed."""
     hit = cache / f"{card_hash(kind, facts, scope, site)}.png"
     target.parent.mkdir(parents=True, exist_ok=True)
     if hit.exists():
         shutil.copyfile(hit, target)
         return target
-    {"hero": render_hero, "matchups": render_matchups, "tiers": render_tiers, "site": render_site}.get(kind, render)(facts, scope, site, fonts, target)
+    {"hero": render_hero, "matchups": render_matchups, "timing": render_timing, "tiers": render_tiers, "site": render_site}.get(kind, render)(facts, scope, site, fonts, target)
     cache.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(target, hit)
     return target

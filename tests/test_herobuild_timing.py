@@ -70,6 +70,19 @@ def test_unsure_everywhere():
     assert timing.verdict_text(it) == "Timing doesn't change much"
 
 
+def test_strongest_is_the_biggest_clear_gain_on_the_page():
+    st = stats_for([row("a", timing=[bucket(10, 13, 2, 1, 3), bucket(13, 16, 9, -1, 19)]),
+                    row("b", timing=[bucket(10, 13, 3, 1, 5), bucket(13, 16, 8, 7, 9, n=50, tier="thin")])])
+    top = timing.strongest(st, "1", "all")
+    assert top == {"item": "B", "when": "10 to 13 min", "dw": 3, "n": 300, "all_roles": False}
+
+
+def test_no_strongest_line_without_a_clear_gain_or_from_all_heroes():
+    assert timing.strongest(stats_for([row("a", timing=[bucket(10, 13, 2, -1, 3)])]), "1", "all") is None
+    files = {"c": {"timing": [bucket(10, 13, 4, 2, 6)]}}
+    assert timing.strongest(stats_for([row("c")], path=["c"], files=files), "1", "all") is None
+
+
 def test_too_few():
     it = row("a", timing=[bucket(8, 11, 2, 1, 3), bucket(11, 14, 0, -1, 1, n=10, tier="too_few")])
     assert timing.verdict_text(it) == "Too few games to read timing"

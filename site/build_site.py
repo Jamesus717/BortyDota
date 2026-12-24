@@ -1925,6 +1925,17 @@ def hb_relink(html: str, base: str, sub: str, has_items_anchor: bool) -> str:
     return html
 
 
+def timing_share_image(slug: str, facts: dict) -> str:
+    """The card for /heroes/<slug>/timing/, or "" (the page then shows the site card)."""
+    if not SHARE_IMAGES or not share_card.available(FONTS):
+        return ""
+    url = f"/heroes/{slug}/timing/share-card.png"
+    m = HB.meta
+    scope = f"Patch {m['patch']} · {m['rank_floor']} · {m['matches']:,} ranked games"
+    share_card.cached("timing", facts, scope, NAME, FONTS, OUT / url.lstrip("/"), CARD_CACHE)
+    return url
+
+
 def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
     """Split hero pages, one set per position: Build (overview), Items, Skills, When to buy; plus one Matchups page
     per hero (matchups don't depend on position). Returns the paths written (for the sitemap)."""
@@ -2035,10 +2046,23 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             emit("skills/", skill_secs, fit_title(f"{name}{role} Dota 2 skills and talents", f" {patch}", f" | {NAME}"),
                  f"{name}{role} skill order, max order and talents, {sample}")
         if "timing" in mods:
-            emit("timing/", [("timing", "When to buy", mods["timing"].render(
-                HB, h["id"], pos, curves=(BUILD or {}).get("curves", {}).get("hero_item")))],
-                 fit_title(f"{name}{role} Dota 2 item timings", f" {patch}", ": when to buy", f" | {NAME}"),
-                 fit(f"When to buy {name}{role} items, {sample}", "Win chance added by the minute bought."))
+            curves = (BUILD or {}).get("curves", {}).get("hero_item")
+            top = mods["timing"].strongest(HB, h["id"], pos, curves)
+            said, image, image_alt = "", "", ""
+            if top:
+                top["dw"] = hb.dwp(top["dw"])
+                # a role page borrowing an all-roles chart says so: the number isn't that role's own
+                said = (f"{top['item']} bought {top['when']}: {top['dw']} win chance added "
+                        f"({top['n']:,} buys{', all roles' if top['all_roles'] else ''}).")
+                if pos == default:
+                    image = timing_share_image(slug, {"name": name, **top})
+                    image_alt = f"{name} item timings: {said}" if image else ""
+            first = f"When to buy {name}{role} items, patch {patch}."
+            emit("timing/", [("timing", "When to buy", mods["timing"].render(HB, h["id"], pos, curves=curves))],
+                 fit_title(f"{name}{role} Dota 2 item timings", ": when to buy", f" {patch}", f" | {NAME}"),
+                 fit(first, said) if said else
+                 fit(f"When to buy {name}{role} items, {sample}", "Win chance added by the minute bought."),
+                 image=image, image_alt=image_alt)
         if matchups and pos == default:
             blocks = [("matchups", "Matchups", hb_block(
                 "matchups", f"{name}’s best and worst matchups",
