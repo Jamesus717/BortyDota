@@ -105,7 +105,7 @@ def test_filter_page_summary_counts_match_its_listed_heroes(out, monkeypatch):
     bs.build_tiers()
     for attr, label in bs.ATTR_PAGES:
         page = (out / "tiers" / attr / "index.html").read_text(encoding="utf-8")
-        listed = {k: len(re.findall(rf'<tr class="{v}">', page)) for k, v in (("above", "helps"), ("avg", "unsure"), ("below", "hurts"))}
+        listed = {k: len(re.findall(rf'<tr class="{v}"[ >]', page)) for k, v in (("above", "helps"), ("avg", "unsure"), ("below", "hurts"))}
         thin = int(re.search(r'id="thin"><h2>Not enough games <span class="faint">\((\d+)\)', page).group(1)) if 'id="thin"' in page else 0
         m = re.search(rf"{label} heroes: (\d+) clearly above, (\d+) clearly below, (\d+) about average and (\d+) without", page)
         assert m and "Across all heroes" not in page
