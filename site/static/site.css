@@ -436,6 +436,36 @@ section > .wrap#timing > .chart:first-child { margin-top: 0; }
 .tools .btn { min-height: 44px; }
 th .name { display: inline-block; padding: 13px 0; min-width: 44px; color: var(--bone); text-decoration: none; }
 [data-compare-result] table th[scope="row"] { white-space: nowrap; }
+[data-compare-result] > .qa + .table-wrap { margin-bottom: 20px; }
+/* keep the picker's space while its data loads, so the popular matchups below don't jump */
+@media (scripting: enabled) { form[data-compare][hidden] { display: flex !important; visibility: hidden; } }
+@media (scripting: enabled) and (max-width: 600px) { form[data-compare][hidden] { display: grid !important; } }
+@media (max-width: 600px) {
+  form[data-compare]:not([hidden]) { display: grid !important; }
+  form[data-compare] .tool-sort { display: grid; grid-template-columns: 4em minmax(0, 1fr); }
+  form[data-compare] select { width: 100%; font-size: 1rem; }
+}
+/* head to head leads the pair answer */
+.qa-vs { display: block; padding: 4px 0; color: var(--bone); line-height: 1.45; }
+.qa-vs strong { font-size: 1.5rem; }
+.qa-vs .v { display: inline-block; }
+.qa-go { margin: 12px 0 0; }
+.qa-go .btn, .mu-answer > .btn { display: flex; align-items: center; justify-content: center; min-height: 48px; max-width: 420px; text-align: center; }
+/* matchups page answer, under the title */
+.mu-answer { margin-top: 12px; }
+.mu-answer .mpeek + .more { display: none; }
+.mu-answer .mcol h3 { margin-bottom: 4px; }
+.mu-answer .mcol ol { gap: 4px; }
+.mu-answer .mcol li { padding: 4px 10px; }
+.mu-answer > p { margin: 8px 0; }
+/* phones: worst and best side by side, so both and the next step fit the first screen */
+@media (max-width: 640px) {
+  .mu-answer .mpeek { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .mu-answer .mcol li { display: block; padding: 4px 8px; line-height: 1.35; }
+  .mu-answer .mcol:only-child { grid-column: 1 / -1; }
+  .mu-answer .mcol li img { display: none; }
+  .mu-answer .mcol .me { align-items: flex-start; text-align: left; }
+}
 /* quick answer box: tiers, compare and counter pages lead with this */
 .qa { margin: 16px 0 20px; padding: 14px 16px; border: 1px solid var(--gold-dim); border-radius: 12px; background: var(--tint); max-width: 780px; }
 .qa-h { margin: 0 0 6px; font-size: 1.125rem; line-height: 1.3; }

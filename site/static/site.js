@@ -358,14 +358,33 @@ document.querySelectorAll("[data-compare]").forEach(form => {
       : "The two ranges overlap, so we can't say either hero wins more overall.";
     const lead = el("p", null, "qa-note"), strong = el("strong", verdict);
     lead.append(strong, " Items are the most bought, not the best: the ΔW next to each says how it did.");
-    const title = el("h2", `${A[0]} vs ${B[0]}`);
-    out.append(title, lead, wrap);
+    /* Same box and order as compare_answer() in build_site.py. */
+    const box = el("div", null, "qa"), list = el("ol", null, "qa-list"), vs = el("li");
+    const v = !h ? "" : h[2] > 50 ? "helps" : h[3] < 50 ? "hurts" : "unsure";
+    const line = el("span", h ? `${A[0]} wins ` : td.textContent + " ", "qa-vs");
+    if (h) line.append(el("strong", `${h[1].toFixed(1)}%`), ` of games with ${B[0]} on the other team (likely range ${h[2].toFixed(1)}% to ${h[3].toFixed(1)}%, ${h[0].toLocaleString()} games). `);
+    vs.append(line);
+    if (v) vs.firstChild.append(el("span", v === "unsure" ? "Not sure yet" : `${(v === "helps" ? A : B)[0]} clearly ahead`, `v ${v}`));
+    list.append(vs);
+    [A, B].forEach(x => {
+      const li = el("li"); li.append(el("span", x[0], "qa-lab"));
+      if (x[3] == null) li.append(el("span", `Too few games for a win rate (${x[2].toLocaleString()}; we need ${data.min}+)`, "qa-none"));
+      else li.append(el("b", `${x[3].toFixed(1)}%`, "num"), el("span", `range ${x[4].toFixed(1)}% to ${x[5].toFixed(1)}%`, "range"), el("span", `${x[2].toLocaleString()} games`, "qa-n num"));
+      list.append(li);
+    });
+    const go = el("p", null, "qa-go"), link = el("a", `Counter build against ${B[0]}`, "btn primary");
+    link.href = `/draft/?hero=${A[1]}&vs=${B[1]}`; go.append(link);
+    box.append(el("h2", `Who wins more: ${A[0]} or ${B[0]}?`, "qa-h"), list, lead, go);
+    out.append(box, wrap);
   }
   fetch("/assets/compare-data.json", FRESH).then(r => r.json()).then(d => {
     data = d;
     form.hidden = false;
     const sels = form.querySelectorAll("select");
     if (sels[1].options.length > 1) sels[1].selectedIndex = 1;
+    const redraw = () => { if (out.firstChild) draw(sels[0].value, sels[1].value); };   // once shown, follow the picks
+    form.addEventListener("change", redraw);
+    form.querySelector("[data-swap]").addEventListener("click", () => { [sels[0].value, sels[1].value] = [sels[1].value, sels[0].value]; redraw(); });
     form.addEventListener("submit", ev => { ev.preventDefault(); draw(sels[0].value, sels[1].value); });
   }).catch(() => {});
 });
