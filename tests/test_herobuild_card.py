@@ -319,9 +319,9 @@ def test_quick_guide_order_words_and_links():
     assert 'href="/items/abyss/' not in out  # no item page: no dead link
     assert "win chance for this core" not in out
     assert "Best-supported path" in out and "not a combined score" in out and "Most bought" in out and "/how-dw-works/" in top
-    # the coverage line is one sentence and keeps why the win rate runs high
     # said once: the rail has the record and why it runs high, the details only the share
-    assert "of games used this exact order." in out and "so that win rate runs high" not in out
+    best = out.split('id="hbp-1-all-best"')[1].split('id="hbp-1-all-most"')[0]
+    assert "of games used this exact order." in best and "so that win rate runs high" not in best
     assert "Won with this order" in top and "runs high" in top
 
 
