@@ -143,6 +143,10 @@ const gameUsed = g => !!(g.bought.length || g.state || g.minute != null);
 // A reload may redraw the build by itself only when that costs nothing: a founder, or the lineup already paid for today.
 const canRestore = (game, lastPaid, premium) => gameUsed(game) && (premium || game.picks === lastPaid);
 
+// A shared full link draws its build on load. A new lineup costs a use, so only arriving by the link may spend one:
+// never a reload or Back.
+const mayAutoBuild = (nav, premium, repeat, left) => premium || repeat || (nav === "navigate" && left > 0);
+
 /** The player's recent heroes against these enemies, best first. score: mean over enemies of (win rate against that
     enemy minus the hero's usual), in points; pairs under 100 games are skipped (C = /assets/compare-data.json). */
 function myHeroes(C, games, enemyIds) {
@@ -171,7 +175,7 @@ const habitLine = (h, name, usual) =>
   `${name} late in ${h.late} of your last ${h.of}.` + (usual ? ` Usual here: ${usual[0]} min.` : "");
 
 if (typeof module !== "undefined") module.exports = { myHeroes, recentPlay, habitLine, scoreDraft, splitRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, POS_NAME,
-  applyState, stateWhy, otherEnemies, groupByMinute, stepMinute, loadGame, canRestore };
+  applyState, stateWhy, otherEnemies, groupByMinute, stepMinute, loadGame, canRestore, mayAutoBuild };
 
 if (typeof document !== "undefined" && document.getElementById("draft")) (async () => {   // /me/ loads this file for scoreDraft only
   const root = document.getElementById("draft");
@@ -218,6 +222,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   }
 
   const ready = () => root.parentNode.classList.remove("loading");   // a linked lineup stays unseen until drawn, so nothing jumps
+  const unreserve = () => root.parentNode.classList.remove("full");   // gives back the room held for a full link's answer
   quota.textContent = "Loading draft data…";
   let D;
   try {
@@ -228,6 +233,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     D.roles = await fetch("/data/draft-roles.json").then(r => (r.ok ? r.json() : null)).then(j => (j && j.roles) || {}).catch(() => ({}));
   } catch {
     quota.textContent = "";
+    unreserve();
     ready();
     out.append(el("p", "muted", "The draft data didn't load. Refresh the page to try again."));
     return;
@@ -411,22 +417,27 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   go.addEventListener("click", async () => {
     await planCheck;
     out.innerHTML = "";
-    const picks = picksKey();
-    const repeat = !premium && picks === lastPicks();
-    limit.hidden = repeat || left() > 0;
-    if (!repeat && left() <= 0) { limit.scrollIntoView({ block: "nearest" }); return; }
-    if (!showBuild()) return;
-    if (!premium && !repeat) spend(picks);
-    drawQuota();
+    limit.hidden = (!premium && picksKey() === lastPicks()) || left() > 0;
+    if (!limit.hidden) { limit.scrollIntoView({ block: "nearest" }); return; }
+    if (!draft()) return;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     out.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
   });
+
+  // Recommend and a shared link: one free use for a new lineup, none for the same one again. Callers check the allowance.
+  function draft() {
+    const picks = picksKey(), repeat = !premium && picks === lastPicks();
+    if (!showBuild()) return false;
+    if (!premium && !repeat) spend(picks);
+    drawQuota();
+    return true;
+  }
 
   const hint = (on, text) => (on
     ? "The big number is the win chance the item adds against these enemies, in points. The small hero tags show who pushes it up or down."
     : "The big number is the win chance the item adds, in points: +2.0 turns a 50% game into 52%.") + text;
 
-  // Draws the answer for the current picks. Never spends a free use: only the Recommend button does.
+  // Draws the answer for the current picks. Never spends a free use by itself.
   function showBuild() {
     out.innerHTML = "";
     const scored = scoreDraft(D, mine.id, enemies.map(h => h.id), pos);
@@ -575,10 +586,22 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   }
 
   drawPicks();
+  // A shared full link: hero, role and an enemy all in the address. /draft/'s own example link only fills the picks.
+  const link = posManual && mine && enemies.length && !document.referrer.startsWith(`${location.origin}/draft/`) && location.search;
+  const nav = performance.getEntriesByType("navigation")[0]?.type;
+  function openLink() {
+    if (!link || link !== location.search || out.childElementCount) return;   // not a full link, or the picks changed
+    if (!mayAutoBuild(nav, premium, picksKey() === lastPicks(), left()) || !draft()) return;
+    // phones: the answer is below the fold. Only from the top of a fresh visit, so nothing moves under the reader.
+    if (nav === "navigate" && !scrollY && matchMedia("(max-width: 639px)").matches) out.scrollIntoView({ behavior: "instant", block: "start" });
+  }
+  if (!signedIn) { openLink(); unreserve(); }   // before the picks are unhidden: one paint
   ready();
   if (!mine && matchMedia("(pointer: fine)").matches) $("#q-mine").focus({ preventScroll: true });   // not on touch: the keyboard would cover the page
   planCheck.then(() => {
     if (premium) { limit.hidden = true; drawQuota(); }
+    if (signedIn) openLink();   // a founder's plan has to be known first
+    unreserve();
     if (mine && pos && !out.childElementCount && canRestore(loadGame(savedGame(), picksKey()), lastPicks(), premium)) showBuild();
   });
 })();

@@ -70,3 +70,10 @@ def test_a_heros_full_item_table_links_back_to_the_item_pages(dist):
     if not listed:
         pytest.skip("no 7.42a hero files")
     assert any("/items/black-king-bar/" in d["links"] for d in listed)
+
+
+def test_hero_matchup_and_item_titles_say_dota_2_once_and_fit(dist):
+    pages = [f for kind in ("heroes", "items") for f in (dist / kind).rglob("index.html")]
+    titles = [re.search(r"<title>([^<]*)</title>", f.read_text(encoding="utf-8")).group(1) for f in pages]
+    assert titles
+    assert not [t for t in titles if t.count("Dota 2") != 1 or len(t.replace("&#x27;", "'")) > 60]

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 
-const { scoreDraft, splitRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink } = createRequire(import.meta.url)("../site/static/draft.js");
+const { scoreDraft, splitRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, mayAutoBuild } = createRequire(import.meta.url)("../site/static/draft.js");
 
 // draft.json row: [base, buys, raw dW, win rate, W at buy, minute]
 const D = {
@@ -208,14 +208,25 @@ test("signed out never calls /api/games; failed, private and empty answers give 
   assert.deepEqual([free.games.map(g => g.hero), free.habit.key], [[1, 2], "bkb"]);
 });
 
-test("only the Recommend button spends a free use", () => {
+test("a free use is spent in one place: Recommend or a shared link", () => {
   const src = readFileSync(new URL("../site/static/draft.js", import.meta.url), "utf8");
   assert.equal(src.match(/\bspend\(/g).length, 2);   // its definition and the one call
-  assert.match(src, /go\.addEventListener\("click"[\s\S]{0,600}\bspend\(picks\)/);
+  assert.match(src, /function draft\(\)[\s\S]{0,300}\bspend\(picks\)/);
+  assert.equal(src.match(/\bdraft\(\)/g).length, 3);   // its definition, the button, openLink()
+  assert.match(src, /const link = posManual && mine && enemies\.length &&/);   // a part link never draws by itself
 });
 
 test("the habit line leaves out the usual minute when the data has none", () => {
   const h = { key: "bkb", late: 4, of: 7 };
   assert.equal(habitLine(h, "Black King Bar", [19.5, 3193]), "Black King Bar late in 4 of your last 7. Usual here: 19.5 min.");
   assert.equal(habitLine(h, "Black King Bar", undefined), "Black King Bar late in 4 of your last 7.");
+});
+
+test("a shared full link builds on load: a use once, free again, never past the limit", () => {
+  assert.ok(mayAutoBuild("navigate", false, false, 3));    // first arrival: costs a use, as a tap would
+  assert.ok(mayAutoBuild("reload", false, true, 0));       // the same lineup again is free, even with none left
+  assert.ok(!mayAutoBuild("reload", false, false, 3));     // a reload of picks never paid for spends nothing
+  assert.ok(!mayAutoBuild("back_forward", false, false, 3));
+  assert.ok(!mayAutoBuild("navigate", false, false, 0));   // none left: the button and its message, as before
+  assert.ok(mayAutoBuild("navigate", true, false, Infinity));
 });

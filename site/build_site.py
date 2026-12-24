@@ -1766,19 +1766,20 @@ def item_against_section(key: str, name: str) -> str:
             "</div></section>")
 
 
+def fit_title(head: str, *tails: str) -> str:
+    """A <title> of at most 60 characters: head, then each tail (most important first) that still fits."""
+    for tail in tails:
+        if len(head + tail) <= 60:
+            head += tail
+    return head
+
+
 def item_title(name: str, patch: str, when: bool, against: bool) -> str:
-    """The item page's <title>: the longest wording that fits in 60 characters, with the site name if there is room."""
-    if when and against:
-        options = [f"{name}: when to buy and against whom, by hero, {patch}",
-                   f"{name}: when to buy, against whom, by hero, {patch}", f"{name}: when to buy, against whom, {patch}"]
-    elif when:
-        options = [f"{name}: when to buy, win chance by hero, {patch}", f"{name}: when to buy, by hero, {patch}"]
-    elif against:
-        options = [f"{name}: against whom, win chance by hero, {patch}", f"{name}: against whom, by hero, {patch}"]
-    else:
-        return f"{name} item stats by hero, patch {patch} | {NAME}"
-    title = next((t for t in options if len(t) <= 60), options[-1])
-    return f"{title} | {NAME}" if len(f"{title} | {NAME}") <= 60 else title
+    """The item page's <title>: what the page answers, as far as it fits."""
+    asks = ", ".join(x for x in ("when to buy" * when, "against whom" * against) if x)
+    if len(f"{name} Dota 2: {asks}") > 60:
+        asks = asks.replace("when to buy", "when")
+    return fit_title(f"{name} Dota 2", f": {asks}" if asks else " item stats", ", by hero", f", {patch}", f" | {NAME}")
 
 
 def matchups_section(h: dict) -> str:
@@ -2018,18 +2019,18 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                 "Win rate, not ΔW.", peek)))
         more_heroes = f'<section class="hbblock quiet" id="heroes"><h2>More heroes</h2>{hero_grid(neighbours)}</section>'
         more_heroes = hero_versus(h) + more_heroes
-        emit("", blocks, f"{name}{role} build {patch}: items, skills, timings | {NAME}",
+        emit("", blocks, fit_title(f"{name}{role} Dota 2 build", f" {patch}", ": items, skills, timings", f" | {NAME}"),
              fit(f"{name}{role} build, {sample}", lead, "Items, skills and timings."), more_heroes)
         if item_secs:
-            emit("items/", item_secs, f"{name}{role} items {patch}: every item ranked by ΔW | {NAME}",
+            emit("items/", item_secs, fit_title(f"{name}{role} Dota 2 items", f" {patch}", ": every item ranked by ΔW", f" | {NAME}"),
                  fit(f"Every item {name}{role} buys, {sample}", "Ranked by win chance added, not win rate.", lead))
         if skill_secs:
-            emit("skills/", skill_secs, f"{name}{role} skills and talents {patch} | {NAME}",
+            emit("skills/", skill_secs, fit_title(f"{name}{role} Dota 2 skills and talents", f" {patch}", f" | {NAME}"),
                  f"{name}{role} skill order, max order and talents, {sample}")
         if "timing" in mods:
             emit("timing/", [("timing", "When to buy", mods["timing"].render(
                 HB, h["id"], pos, curves=(BUILD or {}).get("curves", {}).get("hero_item")))],
-                 f"{name}{role} item timings {patch}: when to buy | {NAME}",
+                 fit_title(f"{name}{role} Dota 2 item timings", f" {patch}", ": when to buy", f" | {NAME}"),
                  fit(f"When to buy {name}{role} items, {sample}", "Win chance added by the minute bought."))
         if matchups and pos == default:
             blocks = [("matchups", "Matchups", hb_block(
@@ -2048,7 +2049,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                 long = len(f"{lead}, and items to buy against {name}. {tail}") > 160  # a long name is said once, not twice
                 lead += f", and items to buy against {'them' if long else name}"
             image, image_alt = matchups_share_image(h)
-            emit("matchups/", blocks, f"{name} counters {patch}: best and worst matchups | {NAME}",
+            emit("matchups/", blocks, fit_title(f"{name} Dota 2 counters", f" {patch}", ": best and worst matchups", f" | {NAME}"),
                  fit(f"{lead}.", tail), tabs=False, image=image, image_alt=image_alt)
         if pos == "all":
             all_base, all_hrefs, all_items_anchor = base, dict(hrefs), has_items_anchor
@@ -2098,7 +2099,7 @@ def build_thin_roles(h: dict, hero: dict, neighbours: list[dict], mods: dict, al
 <section><div class="wrap"><p class="more"><a href="/how-it-works/">How it works</a> · <a href="{METHOD_PATH}">How ΔW works</a></p></div></section>
 {ad('hero-bottom')}"""
         body = hb_relink(body, all_base, "", all_items_anchor)
-        page(path, f"{name} {role} build {patch}: few games so far | {NAME}",
+        page(path, fit_title(f"{name} {role} Dota 2 build", f" {patch}", ": few games so far", f" | {NAME}"),
              fit(f"{name} as {role} in patch {patch}: only {games:,} ranked games so far, too few for {article(role)} {role} build.",
                  "Shows the all-roles build."),
              body, active="heroes",
@@ -2176,7 +2177,7 @@ Items under {MIN} buys on {e(h['name'])} are early signs only (see {gl("sample-s
              "n": main_item["n"],
              "best": (S["items"][best["key"]]["name"], best["dw"]) if best and best["key"] != main_item["key"] else None}
     image = hero_share_image(h, facts)
-    page(f"/heroes/{h['slug']}/", f"{h['name']} best first core item, patch {S['scope']['patch']} | {NAME}", desc, body,
+    page(f"/heroes/{h['slug']}/", fit_title(f"{h['name']} Dota 2 first core item", f" {S['scope']['patch']}", f" | {NAME}"), desc, body,
          active="heroes", extra_head=crumbs_ld(("Heroes", "/heroes/"), (h["name"], f"/heroes/{h['slug']}/")),
          image=image, image_alt=f"{h['name']}: {facts['item']} {hb.dwp(facts['dw'])} win chance added, patch {S['scope']['patch']}")
 
@@ -2276,7 +2277,7 @@ def build_heroes_pos(ix) -> list[str]:
                 f'<p>Heroes played at position {pos} in patch {e(HB.meta["patch"])}, most games first. Each tile shows the '
                 f'item that adds the most win chance (ΔW) for them, from {hb.HEADLINE_BUYS}+ buys.</p>{ix.positions_nav(pos)}</div>{ix.hero_grid(HB, pos)}</div></section>')
         path = f"/heroes/pos-{pos}/"
-        page(path, f"Best Dota 2 {name.lower()} heroes, patch {HB.meta['patch']}: builds by win chance added | {NAME}",
+        page(path, fit_title(f"Best Dota 2 {name.lower()} heroes", f", patch {HB.meta['patch']}", ": builds by win chance added", f" | {NAME}"),
              f"Dota 2 {name.lower()} heroes in patch {HB.meta['patch']}, with each hero's item that adds the most win chance.",
              body, active="heroes", extra_head=hb_css(ix.head_assets()), scope=hb_scope())
         paths.append(path)
@@ -2299,8 +2300,8 @@ def build_heroes_index(heroes: list[dict]) -> None:
 <p>{intro}Pick a hero to see which first core items add win chance. Each tile shows the item that adds the most win chance (ΔW) for that hero, from {hb.HEADLINE_BUYS}+ buys, then games and win rate.{" Roles are OpenDota's tags: a hero can have several." if role else ""}</p>{nav}</div>
 {search_box(heroes) if not role else ''}<div class="spacer"></div>{((ix.positions_nav("all") if hb_has_positions() else "") + ix.hero_grid(HB, "all")) if ix and not role else hero_grid(sorted(part, key=lambda h: h['name']))}{tags}</div></section>{role_items_section(role) if role else ''}{ad('heroes-index')}"""
         page(f"/heroes/role/{role_slug(role)}/" if role else "/heroes/",
-             (f"{role} Dota 2 heroes: first core items, patch {S['scope']['patch']} | {NAME}" if role else
-              f"All Dota 2 heroes: best first core items, patch {S['scope']['patch']} | {NAME}"),
+             fit_title(f"{role} Dota 2 heroes" if role else "All Dota 2 heroes", ": first core items" if role else ": best first core items",
+                       f", patch {S['scope']['patch']}", f" | {NAME}"),
              (f"Dota 2 heroes tagged {role}, with their first core items ranked by win chance added." if role else
               f"Every Dota 2 hero's first core items ranked by win chance added, from {site_matches():,} ranked {S['scope']['rank']} games."),
              body, active="heroes", extra_head=hb_css(ix.head_assets()) if ix and not role else "")
@@ -2410,7 +2411,7 @@ def build_items() -> None:
 the two disagree more often than you'd think.</p></div>
 {jump_links(below)}<div class="spacer"></div><div class="items-list">{item_list_views(rows)}</div>
 <div id="why">{explainer(five)}</div>{new}<div id="myths">{myths}</div></div></section>{premium()}{ad('items-bottom')}"""
-    page("/items/", f"Dota 2 {kind} ranked by win chance added, patch {S['scope']['patch']} | {NAME}",
+    page("/items/", fit_title(f"Dota 2 {kind} ranked by win chance added", f", patch {S['scope']['patch']}", f" | {NAME}"),
          f"{count} Dota 2 items ranked by the win chance they add, next to their win rate. Ranked {S['scope']['rank']}.",
          body, active="items", extra_head=hb_css(["hb-base.css"]) if new_items() else "")
     states = item_states(now)
@@ -2469,7 +2470,7 @@ def build_new_item(r: dict) -> str:
 <div class="wrap">{when}</div>
 {'' if top else f'<section><div class="wrap">{explainer()}</div></section>'}"""
     path = item_url(key)
-    page(path, f"{name} (new in 7.42) win chance added, patch {S['scope']['patch']} | {NAME}",
+    page(path, fit_title(f"{name} Dota 2 item", " (new in 7.42)", ": win chance added", f", {S['scope']['patch']}", f" | {NAME}"),
          f"{name}, new in Dota 2 7.42: win chance added in the 5 minutes after the buy, from {pool:,} parsed ranked games.",
          body, active="items",
          extra_head=(hb_css(ip.head_assets()) if when else "") + crumbs_ld(("Items", "/items/"), (name, path)))
@@ -2993,7 +2994,7 @@ def build_draft() -> None:
 adjusted for each enemy.</p></div>
 <noscript><p>Counter build needs JavaScript. Without it, each <a href="/heroes/">hero page</a> has its own build, all items and matchups.</p>
 <style>#draft {{ display: none; }}</style></noscript>
-<div class="draft-lay"><script>if (location.search) document.currentScript.parentNode.classList.add("loading")</script><div class="draft" id="draft" data-free="{free}" data-founders="{FOUNDERS_PATH if founders_cfg()["enabled"] else "/premium/"}">
+<div class="draft-lay"><script>if (location.search) document.currentScript.parentNode.classList.add("loading"); if (["hero", "pos", "vs"].every(k => new URLSearchParams(location.search).get(k))) document.currentScript.parentNode.classList.add("full")</script><div class="draft" id="draft" data-free="{free}" data-founders="{FOUNDERS_PATH if founders_cfg()["enabled"] else "/premium/"}">
 <div class="pick"><h3>Your hero</h3><div id="mine" class="chips"></div>
 <div class="search" id="mine-box"><label class="sr-only" for="q-mine">Search your hero</label>
 <input id="q-mine" type="search" placeholder="Like Sniper" autocomplete="off"><ul id="r-mine"></ul></div>{draft_try(d)}</div>
@@ -3371,6 +3372,11 @@ def compare_index_answer(pairs: list[tuple[dict, dict, int]]) -> str:
                         f"No pair has {MIN}+ games head to head yet.")
 
 
+def compare_title(a: str, b: str, patch: str) -> str:
+    """A matchup page's <title>: both names whole, then as much of the rest as fits."""
+    return fit_title(f"{a} vs {b} Dota 2", ": win rate and items", f", patch {patch}", f" | {NAME}")
+
+
 def build_compare(heroes: list[dict]) -> list[str]:
     """/compare/ plus pre-built pages for the most-played pairs. The picker needs JS for any other pair;
     without JS the page lists the popular pairs and every hero. Returns the paths built."""
@@ -3400,7 +3406,7 @@ def build_compare(heroes: list[dict]) -> list[str]:
 <p>Win rates are from {site_matches():,} ranked games ({scope}), each with a 95% {gl("wilson-range", "likely range")}. Player skill and the draft are mixed into win rate.
 The items below are the most bought, not the best: the ΔW next to each says how it did. {dw_line()}</p>
 <p class="faint"><a href="{COMPARE_PATH}">Compare another pair</a> or see the <a href="{TIERS_PATH}">tier list</a>.</p></div></section>"""
-        page(compare_path(a, b), f"{a['name']} vs {b['name']}: win rate, items and matchup, patch {S['scope']['patch']} | {NAME}",
+        page(compare_path(a, b), compare_title(a["name"], b["name"], S["scope"]["patch"]),
              f"{a['name']} against {b['name']} in Dota 2: win rates with 95% ranges, sample sizes, top core items and head to head. Patch {S['scope']['patch']}.",
              body, active="compare")
         for hero, other in ((a, b), (b, a)):
