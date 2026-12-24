@@ -59,11 +59,11 @@ test("free: one game judged late, made or not bought", () => {
   const played = buys => ({ hero: 8, position: 1, buys: buys.map(([key, minute]) => ({ key, minute })) });
   const line = (target, ...buys) => judge("X", freeGoal(R, target, played(buys)));
   const target = { hero: 8, pos: 1, key: "bfury", usual: 15.7, late: true };
-  assert.equal(line(target, ["bfury", 18 + 20 / 60]), "X at 18:20. Goal 16:00: 2:20 late.");
-  assert.equal(line(target, ["manta", 20]), "X: not bought in this game. Goal 16:00.");
+  assert.equal(line(target, ["bfury", 18 + 20 / 60]), "X at 18 min. Goal 16 min: 2 min late.");
+  assert.equal(line(target, ["manta", 20]), "X: not bought in this game. Goal 16 min.");
   // no target: all on time, so the one closest to late
   assert.equal(freeGoal(R, undefined, played([["bfury", 10], ["manta", 20 + 20 / 60]])).key, "manta");
-  assert.equal(line(undefined, ["bfury", 10], ["manta", 20 + 20 / 60]), "X at 20:20. Goal 21:00: made it with 0:40 to spare.");
+  assert.equal(line(undefined, ["bfury", 10], ["manta", 20 + 20 / 60]), "X at 20 min. Goal 21 min: made it with 1 min to spare.");
   // a target on another hero is ignored; nothing with a typical time: no goal
   assert.equal(freeGoal(R, { ...target, hero: 14 }, played([["bfury", 15]])).key, "bfury");
   assert.equal(freeGoal(R, undefined, played([["hook", 5]])), null);
@@ -81,6 +81,18 @@ test("broken or blocked storage reads as no goals and never throws", () => {
   assert.deepEqual(loadGoals(s), [goal]);
 });
 
+test("one rule for both plans: just under, on and just over the goal", () => {
+  const R = { pos_minutes: { "8:1:bfury": [16, 900] } };
+  for (const [minute, hit, text] of [[15.4, true, "made it with 1 min to spare"], [15.9, true, "right on time"],
+    [16, true, "right on time"], [16 + 20 / 60, true, "right on time"], [16.5, false, "1 min late"], [17, false, "1 min late"]]) {
+    const g = game(1, minute);
+    assert.equal(tally(goal, [g]).hit, hit ? 1 : 0, `founder ${minute}`);
+    const line = judge("X", freeGoal(R, undefined, g));
+    assert.ok(line.includes(text), `free ${minute}: ${line}`);
+    assert.equal(/late/.test(line), !hit);
+  }
+});
+
 async function draw(plan, storage) {
   const box = new El("div");
   window.localStorage = storage;
@@ -95,7 +107,7 @@ async function draw(plan, storage) {
 test("free: the one game judged, one locked line, no weekly verdict, no form", async () => {
   const box = await draw("free", memory(JSON.stringify([{ ...goal, minute: 5 }])));
   assert.match(box.text, /Battle Fury on Juggernaut by 16 min/);
-  assert.match(box.text, /Battle Fury at 15:00\. Goal 16:00: made it with 1:00 to spare\./);
+  assert.match(box.text, /Battle Fury at 15 min\. Goal 16 min: made it with 1 min to spare\./);
   assert.doesNotMatch(box.text, /This week|verdict|Under 3/);
   assert.match(box.text, /Founders pick up to 3 goals/);
   assert.doesNotMatch(box.text, /£|by 5 min/);

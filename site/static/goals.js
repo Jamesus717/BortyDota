@@ -33,6 +33,9 @@
     }
   }
 
+  /* The one hit/late rule, for both plans: whole minutes, as the rest of /me/ shows them. Over 0 is late. */
+  const minutesLate = (goal, buy) => Math.round(buy.minute) - goal.minute;
+
   /* One goal over some games [{ hero, start, buys: [{ key, minute }] }]. Games on other heroes aren't counted.
      A week is hit when the time was made in more than half of the games, not bought included. */
   function tally(goal, games) {
@@ -42,7 +45,7 @@
       const buy = g.buys.find(b => b.key === goal.key);
       out.games += 1;
       if (!buy) out.notBought += 1;
-      else if (Math.round(buy.minute) <= goal.minute) out.hit += 1;
+      else if (minutesLate(goal, buy) <= 0) out.hit += 1;
       else out.late += 1;
     }
     if (out.games >= MIN_GAMES) out.verdict = out.hit * 2 > out.games ? "hit" : "missed";
@@ -84,8 +87,6 @@
     return out;
   }
 
-  const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-
   /* The free card: one goal judged on one game. data.target's item when it is late there on this hero and position
      (it may be missing from this game); else this game's core item furthest past its typical minute, which is the
      one closest to late when all were on time. null: nothing in the game has a typical minute. */
@@ -93,13 +94,13 @@
     const items = heroItems(R, [game], game.hero);
     const at = key => {
       const buy = game.buys.find(b => b.key === key);
-      return buy ? Math.round(buy.minute * 60) : null;
+      return buy ? buy.minute : null;
     };
     let key, minute;
     if (target?.late && target.hero === game.hero && target.pos === game.position) {
       [key, minute] = [target.key, Math.round(target.usual)];
     } else {
-      const past = k => at(k) - items[k] * 60;
+      const past = k => at(k) - items[k];
       key = game.buys.map(b => b.key).filter(k => k in items).sort((a, b) => past(b) - past(a))[0];
       if (!key) return null;
       minute = items[key];
@@ -108,10 +109,10 @@
   }
 
   function judge(name, g) {
-    const goal = clock(g.minute * 60);
-    if (g.bought == null) return `${name}: not bought in this game. Goal ${goal}.`;
-    const spare = g.minute * 60 - g.bought;
-    return `${name} at ${clock(g.bought)}. Goal ${goal}: ${spare < 0 ? `${clock(-spare)} late` : `made it with ${clock(spare)} to spare`}.`;
+    if (g.bought == null) return `${name}: not bought in this game. Goal ${g.minute} min.`;
+    const late = minutesLate(g, { minute: g.bought });
+    const verdict = late > 0 ? `${late} min late` : late < 0 ? `made it with ${-late} min to spare` : "made it, right on time";
+    return `${name} at ${Math.round(g.bought)} min. Goal ${g.minute} min: ${verdict}.`;
   }
 
   if (typeof module !== "undefined") module.exports = { loadGoals, saveGoals, tally, goalWeeks, streak, heroItems, freeGoal, judge };
