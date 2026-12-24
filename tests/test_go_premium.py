@@ -84,6 +84,7 @@ def test_payment_panel_only_with_a_publishable_key(out, monkeypatch):
 
 def test_copy_follows_the_site_rules(out):
     text = re.sub(r"<[^>]+>", " ", build(out)).lower()
+    assert "tuned" not in text
     assert "caused" not in text and "causes it" in text   # only in "not proof it causes it"
     assert "linked to" in text
 

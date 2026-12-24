@@ -31,7 +31,7 @@ FEATURES = [
     ("pool", "Hero pool coach", "Which heroes and roles to keep and which builds to fix, like “Lion pos 5: fix the build”.",
      "An example row", "Your own heroes, from up to 200 games", "hero-pool"),
     ("build", "Build to Dota 2", "Any hero's build as an in-game Dota 2 guide, shown in the shop during your match.",
-     "The standard build", "Tuned to the 5 enemies you pick", "build-to-dota"),
+     "The standard build", "The standard build plus the items that gain most against your 5 enemies", "build-to-dota"),
     ("goals", "Timing goals", "An item time to work on, like “Battle Fury by 15 min”, checked against your games.",
      "One suggested goal, checked on your latest game", "Up to 3 goals of your own, week by week", "timing-goals"),
     ("progress", "Week by week progress", "Whether your item grades are getting better or worse from week to week.",
@@ -113,13 +113,12 @@ def pool_preview() -> str:
 </figure>"""
 
 
-# Same order as the real file (functions/_lib/guide.ts): the Vs category sits right after starting items and
-# never repeats a core item.
+# Same order as the real file (functions/_lib/guide.ts): the whole standard guide, then the founder's block against the enemies.
 GUIDE = [("Starting items", ["Tango", "Quelling Blade", "Healing Salve", "Slippers of Agility"], ""),
-         ("Vs Lion, Pudge, Sniper, Axe, Storm Spirit", ["Blade Mail", "Monkey King Bar", "Linken's Sphere"], "vs"),
          ("Early game", ["Power Treads", "Wraith Band", "Magic Wand"], ""),
          ("Core", ["Battle Fury", "Manta Style", "Black King Bar", "Butterfly"], ""),
-         ("Situational", ["Abyssal Blade", "Satanic", "Swift Blink"], "")]
+         ("Situational", ["Abyssal Blade", "Satanic", "Swift Blink"], ""),
+         ("Against Lion, Pudge, Sniper, Axe, Storm Spirit", ["Blade Mail", "Monkey King Bar", "Linken's Sphere"], "vs")]
 
 
 def build_preview() -> str:
@@ -204,8 +203,8 @@ those enemies, and your strongest buy. Each line shows how many buys it rests on
     build = f"""<section class="gp-feat" id="build-to-dota" tabindex="-1" aria-labelledby="gp-h-build"><div class="gp-row">
 <div class="gp-text"><h2 id="gp-h-build">Build to Dota 2 {state("build" in live)}</h2>
 <p>Download a {e(brand.NAME)} build as a Dota 2 guide file. Put it in your guides folder and it shows in the shop during your match.</p>
-<p>Founders can tune it to a lineup: pick 5 enemies in Counter build and the guide gets a category of items linked to the most ΔW against them.</p>
-{plans("The standard build for any hero and role.", "A build tuned to the 5 enemies you pick.")}
+<p>Founders can pick 5 enemies: the guide adds the items that gain most against them (enemy effect from all heroes).</p>
+{plans("The standard build for any hero and role.", "The standard build plus the items that gain most against your 5 enemies.")}
 {status("build" in live, draft_path, "Open Counter build")}</div>
 {build_preview()}</div></section>"""
     goals = f"""<section class="gp-feat" id="timing-goals" tabindex="-1" aria-labelledby="gp-h-goals"><div class="gp-row">
