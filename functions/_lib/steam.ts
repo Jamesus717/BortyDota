@@ -30,6 +30,9 @@ export async function verifySteamCallback(
   fetchFn: typeof fetch = fetch,
   now: number = Date.now(),
 ): Promise<string | null> {
+  // A repeated key could be read one way here and another way by Steam: refuse the whole reply.
+  const keys = [...params.keys()].filter((k) => k.startsWith("openid."));
+  if (new Set(keys).size !== keys.length) return null;
   if (params.get("openid.mode") !== "id_res") return null;
   if (params.get("openid.op_endpoint") !== STEAM_OPENID) return null;
   // return_to must be exactly our callback (same origin and path), not just a prefix.
