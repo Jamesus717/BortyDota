@@ -36,6 +36,7 @@ import math
 import os
 import re
 import shutil
+import subprocess
 from datetime import date
 from pathlib import Path
 
@@ -2841,36 +2842,48 @@ def build_glossary() -> None:
 
 
 DRAFT_ROLES = (("1", "Carry"), ("2", "Mid"), ("3", "Offlane"), ("4", "Support"), ("5", "Hard support"))
-# The empty Counter build page shows what a result looks like. Made-up numbers, labelled as such on the page;
-# real item and hero icons. (item key, score, usual, minute, sample level, buys, [(enemy, adjust)])
-DRAFT_EXAMPLE = (("Juggernaut", "Pos 1 Carry", ("Axe", "Lion")), (
-    ("bfury", 3.1, 1.9, 14, "solid", 4200, (("Axe", 0.4), ("Lion", 0.8))),
-    ("black_king_bar", 2.6, 1.4, 24, "fair", 240, (("Lion", 1.2),)),
-    ("armlet", 0.9, 1.6, 19, "early", 60, (("Axe", -0.7),)),
-))
 DRAFT_CONF = {"solid": "Plenty of games", "fair": "Fair sample", "early": "Early sign"}   # draft.js confidence()
+# The empty Counter build page shows the real answer for one lineup, the same one "Load ..." opens.
+DRAFT_EXAMPLE = ("Juggernaut", "1", ("Axe", "Lion"))   # hero, role, enemies
+# Runs draft.js's own scoring and formatting, so the box can't differ from what the link gives.
+DRAFT_TOP_JS = """
+const d = require(process.argv[1]), q = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const {main, early} = d.splitRows(d.scoreDraft(q.D, q.hero, q.enemies, q.pos));
+console.log(JSON.stringify([...main, ...early].slice(0, 3).map(r => ({
+  key: r.key, n: r.n, fallback: r.fallback, minute: r.minute > 0 ? Math.round(r.minute) : 0,
+  buys: r.n.toLocaleString("en-GB"), up: Math.sign(r.score), score: d.signedTenths(r.score), usual: d.signedTenths(r.base),
+  adj: r.adj.filter(a => Math.abs(a.v) >= 3).map(a => ({id: a.id, n: a.n, up: a.v > 0, v: d.signedTenths(a.v)}))}))));
+"""
 
 
-def draft_example(d: dict) -> str:
-    """A labelled example result beside the empty form, in the same markup draft.js draws (so it can't drift in look)."""
-    heroes = {h[1]: h for h in d["heroes"]}
-    (hero, role, vs), rows = DRAFT_EXAMPLE
-    if hero not in heroes or any(v not in heroes for v in vs) or any(r[0] not in d["items"] for r in rows):
+def draft_example(d: dict, roles: dict) -> str:
+    """The top three for the example lineup, in the same markup draft.js draws. Empty if the data can't answer it."""
+    ids = {h[1]: h[0] for h in d["heroes"]}
+    heroes = {h[0]: h for h in d["heroes"]}
+    hero, pos, vs = DRAFT_EXAMPLE
+    if hero not in ids or any(v not in ids for v in vs):
         return ""
-    sign = lambda v: f"{'+' if v > 0 else '−' if v < 0 else ''}{abs(v):.1f}%"   # noqa: E731  (draft.js signedTenths)
+    query = {"D": {**d, "roles": roles}, "hero": ids[hero], "enemies": [ids[v] for v in vs], "pos": pos}
+    rows = json.loads(subprocess.run(["node", "-e", DRAFT_TOP_JS, str(SITE / "static" / "draft.js")],
+                                     input=json.dumps(query), capture_output=True, text=True, check=True).stdout)
+    if not rows:
+        return ""
     lis = ""
-    for i, (key, score, usual, minute, level, buys, adj) in enumerate(rows, 1):
-        name, img = d["items"][key][0], d["items"][key][1]
+    for i, r in enumerate(rows, 1):
+        name, img = d["items"][r["key"]][0], d["items"][r["key"]][1]
+        level = "solid" if r["n"] >= 300 else "fair" if r["n"] >= 100 else "early"   # draft.js confidence()
         chips = "".join(
-            f'<span class="ac {"helps" if v > 0 else "hurts"}"><img src="{e(heroes[h][3])}" alt="{e(h)}" width="28" height="16" loading="lazy">{sign(v)}</span>'
-            for h, v in adj)
+            f'<span class="ac {"helps" if a["up"] else "hurts"}{" weak" if a["n"] < 100 else ""}">'
+            f'<img src="{e(heroes[a["id"]][3])}" alt="{e(heroes[a["id"]][1])}" width="28" height="16" loading="lazy">{a["v"]}</span>'
+            for a in r["adj"])
+        when = f'<span class="when">bought ~{r["minute"]} min</span>' if r["minute"] else ""
         lis += (f'<li class="rec"><span class="rk">{i}</span><img src="{e(img)}" alt="" width="44" height="32" loading="lazy">'
-                f'<div class="rn"><span class="rnm"><b>{e(name)}</b><span class="when">bought ~{minute} min</span></span>'
-                f'<span class="conf {level}">{DRAFT_CONF[level]} · {buys:,} buys</span></div>'
-                f'<div class="rs {"helps" if score > 0 else "hurts"}"><b>{sign(score)}</b><span>usually {sign(usual)}</span></div>'
-                f'<div class="adj">{chips}</div></li>')
-    return (f'<aside class="draft-eg" aria-labelledby="draft-eg-h"><p class="eg-tag">Example with made-up numbers</p>'
-            f'<h2 id="draft-eg-h">{e(hero)}, {e(role)}, against {" and ".join(e(v) for v in vs)}</h2>'
+                f'<div class="rn"><span class="rnm"><b>{e(name)}</b>{when}</span>'
+                f'<span class="conf {level}">{DRAFT_CONF[level]} · {r["buys"]} buys{" · all roles" if r["fallback"] else ""}</span></div>'
+                f'<div class="rs {"helps" if r["up"] > 0 else "hurts" if r["up"] < 0 else ""}"><b>{r["score"]}</b>'
+                f'<span>usually {r["usual"]}</span></div><div class="adj">{chips}</div></li>')
+    return (f'<aside class="draft-eg" aria-labelledby="draft-eg-h"><p class="eg-tag">Example from real games</p>'
+            f'<h2 id="draft-eg-h">{e(hero)}, Pos {pos} {e(dict(DRAFT_ROLES)[pos])}, against {" and ".join(e(v) for v in vs)}</h2>'
             f'<ol class="recs">{lis}</ol>'
             '<p class="faint">The big number is the win chance the item adds against these enemies, in points. '
             'The hero tags show who pushes it up or down. The bars show how many games back it: '
@@ -2880,10 +2893,10 @@ def draft_example(d: dict) -> str:
 def draft_try(d: dict) -> str:
     """One tap to the example lineup with the real numbers: a plain share link, so it fills the picks and nothing else."""
     slugs = {h[1]: h[2] for h in d["heroes"]}
-    (hero, role, vs), _ = DRAFT_EXAMPLE
+    hero, pos, vs = DRAFT_EXAMPLE
     if hero not in slugs or any(v not in slugs for v in vs):
         return ""
-    query = f"hero={slugs[hero]}&pos={role.split()[1]}&vs={','.join(slugs[v] for v in vs)}"
+    query = f"hero={slugs[hero]}&pos={pos}&vs={','.join(slugs[v] for v in vs)}"
     return (f'<p class="draft-try" id="try">Just looking? <a href="/draft/?{e(query)}">Load {e(hero)} against '
             f'{" and ".join(e(v) for v in vs)}</a></p>')
 
@@ -2897,9 +2910,11 @@ def build_draft() -> None:
     for key, item in d["items"].items():
         item[0] = hb.level_name(key, item[0])
     (OUT / "data" / "draft.json").write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
+    roles = {}
     if HB and not HB.mock:   # per-role item numbers for the role picker; without them the page falls back to all-role numbers
-        (OUT / "data" / "draft-roles.json").write_text(
-            json.dumps(draft_roles.draft_roles(d, HB.hero), separators=(",", ":")), encoding="utf-8")
+        data = draft_roles.draft_roles(d, HB.hero)
+        roles = data["roles"]
+        (OUT / "data" / "draft-roles.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
     free = int(cfg["premium"].get("free_draft_uses_per_day", 3))
     role_buttons = "".join(f'<button type="button" data-pos="{p}" aria-pressed="false">Pos {p} {e(n)}</button>' for p, n in DRAFT_ROLES)
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Counter build</h1>
@@ -2919,7 +2934,7 @@ adjusted for each enemy.</p></div>
 <input id="q-enemy" type="search" placeholder="Like Phantom Assassin" autocomplete="off"><ul id="r-enemy"></ul></div></div>
 <div class="go-row"><button id="go" class="btn primary" type="button" disabled>Recommend items</button><button id="clear" class="btn line" type="button" hidden>Clear</button><span class="faint" id="quota"></span></div>
 <p class="faint draft-from">Numbers come from {d['totals']['buys']:,} core-item buys in {d['totals']['matches']:,} ranked games with a scored buy, a slightly different sample from the rest of the site.</p>
-</div>{draft_example(d)}</div>
+</div>{draft_example(d, roles)}</div>
 <div id="out" class="out" aria-live="polite"></div>
 <div id="limit" class="premium" hidden><div><h2>That's today's free counter builds</h2>
 <p>You get {free} free counter builds a day. {FOUNDER_BADGE} gives unlimited counter builds, your full games report and no ads, ever. {e(price_line())}.</p></div>

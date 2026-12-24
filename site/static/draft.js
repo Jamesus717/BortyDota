@@ -156,6 +156,13 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   document.querySelectorAll("#roles button").forEach(b => b.addEventListener("click", () => {
     pos = b.dataset.pos; posManual = true; changed();
   }));
+  // On phones Recommend sticks to the bottom, but never on top of the enemy chips.
+  function pin() {
+    const row = go.parentNode;
+    row.classList.toggle("unpin", $("#enemies").getBoundingClientRect().bottom > innerHeight - row.offsetHeight);
+  }
+  addEventListener("scroll", pin, { passive: true });
+  addEventListener("resize", pin);
   function drawPicks() {
     const m = $("#mine");
     m.innerHTML = "";
@@ -173,6 +180,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     drawRoles();
     sync();
     drawQuota();
+    pin();
   }
   function picker(inputId, listId, choose, taken) {
     const input = $(inputId);

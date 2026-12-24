@@ -424,6 +424,7 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
   .draft #roles button:last-child { grid-column: span 2; }
   .draft input { scroll-margin-bottom: 120px; }
   .draft .go-row:has(#go:not(:disabled)) { box-shadow: 0 -1px 0 var(--line); }
+  .draft .go-row.unpin:has(#go:not(:disabled)) { position: static; box-shadow: none; }
 }
 
 /* ---- /me/ signed out: what the games report looks like (made-up example, tagged) ---- */
