@@ -481,7 +481,7 @@ def home_board(pages: set[str], limit: int = 6) -> str:
         return ""
     top = rows[0]["dw5"]
     li = "".join(
-        f'<li><span class="rk num">{i}</span><img src="{e(HB.item(r["key"]).get("img", ""))}" alt="" width="44" height="32">'
+        f'<li><span class="rk num">{i}</span><img src="{e(HB.item(r["key"]).get("img", ""))}" alt="" width="44" height="32" loading="lazy">'
         f'<span class="bn">{home_item_link(r["key"], HB.item_name(r["key"]), pages)}'
         f'<span class="faint num">{(r.get("buys") or r.get("n") or 0):,} buys</span></span>'
         f'<span class="bb" aria-hidden="true"><i style="--w:{max(4, r["dw5"] / top * 100):.0f}%"></i></span>'
@@ -543,7 +543,7 @@ def home_hook() -> list[dict]:
 def hook_row(s: dict, scale: float) -> str:
     """One item in the hook: when it was bought, and what that buy changed (ΔW)."""
     width = max(6, abs(s["dw"]) / scale * 50)
-    return (f'<li class="hk-row helps"><img src="{e(myth_item(s["key"])[1])}" alt="" width="58" height="42">'
+    return (f'<li class="hk-row helps"><img src="{e(myth_item(s["key"])[1])}" alt="" width="58" height="42" loading="lazy">'
             f'<a class="hk-name" href="{item_url(s["key"])}">{e(s["name"])}</a>'
             f'<p class="hk-wr">{s["note"]}</p>'
             f'<p class="hk-dw"><span class="hk-word">{e(s["word"])}</span> <b class="num">{e(hb.dwp(s["dw"]))}</b> win chance</p>'
