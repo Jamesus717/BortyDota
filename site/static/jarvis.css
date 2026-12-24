@@ -81,6 +81,7 @@ main section.ans-wrap { padding: 14px 0 22px; border-top: 0; }
 .ans-why { margin: 14px 0 0; color: var(--haze); max-width: 62ch; }
 .ans-why b { color: var(--bone); font-weight: 600; }
 .ans-why .dwchip { margin-right: 4px; }
+.ans .hbdraft { display: block; max-width: 420px; margin-top: 14px; text-align: center; text-wrap: balance; }
 .ans-basis { display: block; margin-top: 4px; font-size: var(--fs-cap); }
 .ans-side { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .ans-h { margin: 0 0 6px; color: var(--haze); font-size: var(--fs-sm); font-weight: 500; }
@@ -165,10 +166,6 @@ main section.ans-wrap { padding: 14px 0 22px; border-top: 0; }
 .hbl, .hbl.hbl { grid-template-columns: minmax(0, 1fr); }
 .hbl .hbmain { grid-column: 1; }
 @media (max-width: 600px) {
-  .hbnav-wrap .hbnav-list { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter);
-    /* the cut-off tab fades out, so the row reads as one that scrolls */
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
-            mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
   .hbnav-wrap .hbnav-list > li > a { padding: 10px 10px; }
 }
 
@@ -521,14 +518,6 @@ main:has(.hbnav-wrap) .hbl + section .more { margin: 0; }
   main:has(.hbnav-wrap) .hbhead-q:has(.hbanswer) > div > * { grid-column: 1 / -1; }
   main:has(.hbnav-wrap) .hbhead-q:has(.hbanswer) > div > h1 { grid-column: 2; grid-row: 1; }
   main:has(.hbnav-wrap) .hbhead-q:has(.hbanswer) .hbport { grid-column: 1; grid-row: 1; margin: 0; }
-  /* positions and "on this page": one swipeable row each, so the build starts higher up */
-  main:has(.hbnav-wrap) .hbpos, .hbonpage { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-            mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
-  main:has(.hbnav-wrap) .hbpos { padding-bottom: 4px; }
-  main:has(.hbnav-wrap) .hbpos a { flex: none; }
-  .hbonpage { margin-top: 2px; padding-right: 28px; }
-  .hbonpage > * { flex: none; white-space: nowrap; }
   main section.ans-wrap { padding-top: 8px; }
   .ans .ans-why { margin-top: 10px; font-size: var(--fs-sm); line-height: 1.5; }
   /* one line per step: when, item, win chance added */

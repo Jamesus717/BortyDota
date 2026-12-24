@@ -72,7 +72,7 @@ from sitekit.hero import (  # noqa: F401 - re-exported
     HERO_SUBS, ITEM_STATES, METHOD_PATH, NEW_BADGE, PEEK_ROWS, PROOF_CSS, ROLE_ITEM_ROWS, SITE_CARD_PATH, VERSUS_LINKS,
     article, curve_verdict, draft_try, fit_title, five_min_scale, fold, grade_cutoffs, hb_block, hb_fold, hb_modules,
     hb_path, hb_relink, hero_nav, hero_role_links, ingame_slim, item_title, jump_links, matchup_card_rows, matchup_peek,
-    matchup_table, playing_link, pool_rows, role_nav, role_slug, split_top_bottom, state_switch, svg_curve, svg_line,
+    matchup_table, playing_link, pool_rows, role_nav, role_slug, split_top_bottom, state_switch, svg_curve, svg_line, with_draft,
     unsure_tag, wilson_pct,
 )
 from sitekit.compare import (  # noqa: F401 - re-exported
@@ -1381,11 +1381,11 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             get = guide_data.button_html(h["id"], name, pos) if pos in GUIDES.get(str(h["id"]), ()) else ""
             # the ΔW key only where the page shows ΔW chips (skills and matchups are shares and win rates)
             key = f'<div class="wrap">{HB_KEY}</div>' if 'class="dwchip' in main else ""
-            play = f'<div class="wrap"><p class="more">{playing_link(h, "" if pos == default else pos)}</p>{insights.hero_line(stories(), h["id"])}</div>'
+            play = f'<div class="wrap">{insights.hero_line(stories(), h["id"])}</div>'
             top = (cp.get("quick", "") + play + get + cp.get("situational", "")) if sub == "" else key
             # the quick guide explains ΔW itself, with an example: no long method copy under it as well
             why = "" if sub == "" else explainer()
-            answer = cp.get("answer", "") if sub == "" else ""
+            answer = with_draft(cp.get("answer", ""), h, "" if pos == default else pos) if sub == "" else ""
             head = cp.get("head", "")
             if sub == "matchups/":  # the title asks who counters this hero: answer under it, before the quick build
                 at = '<p class="hbanswer' if '<p class="hbanswer' in head else "</div></section>"
@@ -1508,9 +1508,8 @@ def build_thin_roles(h: dict, hero: dict, neighbours: list[dict], mods: dict, al
         more_heroes = f'<section class="hbblock quiet" id="heroes"><h2>More heroes</h2>{hero_grid(neighbours)}</section>'
         body = f"""{tp["head"]}
 {nav}
-{tp.get("answer", "")}
+{with_draft(tp.get("answer", ""), h, pos)}
 {tp["quick"]}
-<div class="wrap"><p class="more">{playing_link(h, pos)}</p></div>
 <div class="wrap"><p class="more hbthin-more"><a href="{all_base}">Full all-roles build for {e(name)}</a>: items, skills and timings from every role.</p></div>
 {ad('hero-top')}
 <div class="wrap hbl"><div class="hbmain">{more_heroes}</div></div>
@@ -1569,6 +1568,7 @@ def build_hero(h: dict, meta: dict, neighbours: list[dict]) -> None:
 <div><p class="crumbs"><a href="/heroes/">Heroes</a> / {e(h['name'])}</p>
 <h1>{e(h['name'])}: {'core items' if five else 'first core items'} that win</h1>
 <p class="answer num">{answer}</p>
+<p>{playing_link(h)}</p>
 {hero_role_links(role_list)}<p class="faint">{blurb} {total:,} first core items scored at {e(S['scope']['rank'])}, patch {e(S['scope']['patch'])}.</p>
 {jump}</div></div>
 </div></section>
@@ -1577,7 +1577,6 @@ def build_hero(h: dict, meta: dict, neighbours: list[dict]) -> None:
 <p>{gl("delta-w", "ΔW")} is the win chance gained{' in the 5 minutes after the buy' if five else ' while the item was held'}, vs where the buyer already was. The line is the {gl("wilson-range", "range")} the real value very likely sits in.
 Items under {MIN} buys on {e(h['name'])} are early signs only (see {gl("sample-size", "sample size")}). Not sure what a {gl("core-item", "core item")} is? <a href="{GLOSSARY_PATH}">Read the glossary</a>.</p></div>
 {first_views(h, rows, scale, five)}
-<p class="more">{playing_link(h)}</p>
 {'' if five else timing}
 </div></section>
 {later}
