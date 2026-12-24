@@ -73,18 +73,33 @@ export function parseVs(raw: string | null, hero: number): Parsed<number[]> | nu
   return { ok: true, value: ids };
 }
 
-export interface VsRow { key: string; base: number; n: number; score: number; fallback: boolean }
-export interface VsGroups { core: VsRow[]; best: VsRow[]; rare: VsRow[] }
+export interface VsRow { key: string; base: number; n: number; score: number; fallback: boolean; adj: { n: number }[] }
 
-/** The counter build page's own lists for this hero, role and lineup (site/static/draft.js scoreDraft + groupRows).
- *  pos "all" is the page without a role. */
-export function vsGroups(file: HeroBuildFile, pos: string, enemies: number[]): VsGroups {
+/** What an item needs to appear in a lineup block. Shifts are in tenths of a point (score - base on the counter
+ *  build page). The buys rule is that page's SOLID_BUYS, for the hero's buys and for every enemy cell. */
+export const BLOCK_MIN_BUYS = 100;
+export const BLOCK_MIN_SHIFT = 3;
+export const AGAINST_MAX = 6;
+export const WEAKER_MAX = 3;
+
+/** The two lineup blocks, best (or worst) first. The guide file and the free preview both read this.
+ *  Numbers come from the counter build page's scoreDraft; pos "all" is the page without a role. */
+export function lineupBlocks(file: HeroBuildFile, pos: string, enemies: number[]): { against: VsRow[]; weaker: VsRow[] } {
   const items = Object.fromEntries(Object.keys(file.draft).map((k) => [k, true]));
   const data = { hero: { [file.id]: file.draft }, items, vs: file.vs, vsAvg: file.vsAvg, roles: { [file.id]: file.roles ?? {} }, all: { [file.id]: file.all } };
-  return draft.groupRows(draft.scoreDraft(data, file.id, enemies, pos === "all" ? undefined : pos));
+  const rows: (VsRow & { tier: string | null })[] = draft.scoreDraft(data, file.id, enemies, pos === "all" ? undefined : pos);
+  const shift = (r: VsRow) => r.score - r.base;
+  const trusted = rows.filter((r) => r.n >= BLOCK_MIN_BUYS && r.adj.every((a) => a.n >= BLOCK_MIN_BUYS));
+  const g = file.positions[pos];
+  const standard = new Set(g ? [...g.start, ...g.early, g.boots, ...g.core, ...g.situational] : []);
+  return {
+    // draft.js drops rarely bought Travel boots as a late upgrade, not a counter
+    against: trusted.filter((r) => shift(r) >= BLOCK_MIN_SHIFT && !(r.tier === null && r.key.startsWith("travel_boots")))
+      .sort((a, b) => shift(b) - shift(a)).slice(0, AGAINST_MAX),
+    weaker: trusted.filter((r) => shift(r) <= -BLOCK_MIN_SHIFT && standard.has(r.key))
+      .sort((a, b) => shift(a) - shift(b)).slice(0, WEAKER_MAX),
+  };
 }
-
-const flat = (l: VsGroups) => [...l.core, ...l.best, ...l.rare];
 
 /** KeyValues strings can't hold a double quote; keep them to one line too. */
 export function kv(s: string): string {
@@ -118,19 +133,14 @@ function role(file: HeroBuildFile, pos: string): string {
   return Number(p) >= 4 ? "#DOTA_HeroGuide_Role_Support" : "#DOTA_HeroGuide_Role_Core";
 }
 
-/** The guide's categories, in shop order. vs: the page's lists for the founder variant, null for the standard one. */
-function guideCats(file: HeroBuildFile, g: PositionGuide, vs: VsGroups | null, names: string[]) {
-  const shown = new Set(vs ? flat(vs).map((r) => r.key) : []);
-  const early = g.early.concat(g.boots ? [g.boots] : []).filter((k) => !shown.has(k));
-  const keys = (rows: VsRow[]) => rows.map((r) => r.key);
+/** The guide's categories, in shop order: the standard guide, then the lineup blocks (founder variant only). */
+function guideCats(g: PositionGuide, blocks: [string, VsRow[]][]) {
   const cats: [string, string[]][] = [
     ["#DOTA_Item_Build_Starting_Items", g.start],
-    ["Early (best ΔW)", early],
-    ...(vs
-      ? [[`Core on ${file.name}`, keys(vs.core)], [`Vs ${names.join(", ")}`, keys(vs.best)],
-         ["Situational, few players buy it", keys(vs.rare)]] as [string, string[]][]
-      : [[g.core_from === "path" ? "Core order (best ΔW path)" : "Core items (best ΔW)", g.core],
-         ["Situational", g.situational]] as [string, string[]][]),
+    ["Early (best ΔW)", g.early.concat(g.boots ? [g.boots] : [])],
+    [g.core_from === "path" ? "Core order (best ΔW path)" : "Core items (best ΔW)", g.core],
+    ["Situational", g.situational],
+    ...blocks.map(([name, rows]) => [name, rows.map((r) => r.key)] as [string, string[]]),
   ];
   // an empty category last: the site's name shows in the shop's guide panel
   return [...cats.filter(([, k]) => k.length), [SITE, []] as [string, string[]]];
@@ -138,46 +148,39 @@ function guideCats(file: HeroBuildFile, g: PositionGuide, vs: VsGroups | null, n
 
 export interface Preview { count: number; item: string | null; dir: "up" | "down" | null }
 
-/** The free preview: what these enemies change in the founder guide, against the same guide with no enemies.
- *  Counts items only the enemies put in the lists (up) and items in both that changed places.
- *  "item" is the moved one with the largest enemy effect that points the way it moved. */
-export function previewMoves(file: HeroBuildFile, pos: string, enemies: number[]): Preview {
-  const rows = flat(vsGroups(file, pos, enemies));
-  const before = flat(vsGroups(file, pos, [])).map((r) => r.key);
-  const after = rows.map((r) => r.key);
-  const move = (item: string, up: boolean) => ({ item, dir: up ? "up" as const : "down" as const });
-  const was = before.filter((k) => after.includes(k));
-  const moves = [
-    ...after.filter((k) => !before.includes(k)).map((k) => move(k, true)),
-    ...after.filter((k) => before.includes(k)).flatMap((k, i) => (was[i] === k ? [] : [move(k, was.indexOf(k) > i)])),
-  ];
-  const effect = new Map(rows.map((r) => [r.key, r.score - r.base]));
-  const by = (m: { item: string; dir: "up" | "down" }) => (effect.get(m.item) ?? 0) * (m.dir === "up" ? 1 : -1);
-  const big = moves.filter((m) => by(m) > 0).sort((a, b) => by(b) - by(a))[0];
-  return { count: moves.length, item: big?.item ?? null, dir: big?.dir ?? null };
+/** The free preview: how many items are in the founder guide's lineup blocks, and the first of them. */
+export function previewLineup(file: HeroBuildFile, pos: string, enemies: number[]): Preview {
+  const { against, weaker } = lineupBlocks(file, pos, enemies);
+  const first = against[0] ?? weaker[0];
+  return { count: against.length + weaker.length, item: first?.key ?? null, dir: first ? (against.length ? "up" : "down") : null };
 }
 
 /** The whole .build file. enemies: hero ids for the premium "vs this lineup" variant, else undefined. */
 export function guideText(file: HeroBuildFile, pos: string, now: number, enemies?: number[]): string {
   const g = file.positions[pos];
   if (!g) throw new Error(`no ${pos} build for hero ${file.id}`);
-  const vs = enemies?.length ? vsGroups(file, pos, enemies) : null;
+  const vs = enemies?.length ? lineupBlocks(file, pos, enemies) : null;
   const names = (enemies ?? []).map((id) => file.heroes[String(id)] || `hero ${id}`);
 
-  const cats = guideCats(file, g, vs, names);
+  const these = names.length === 1 ? "this enemy" : `these ${names.length}`;
+  const blocks: [string, VsRow[]][] = vs ? [[`Against ${names.join(", ")}`, vs.against], [`Weaker against ${these}`, vs.weaker]] : [];
+  const cats = guideCats(g, blocks);
+  const vsRows = blocks.flatMap(([, rows]) => rows);
 
   const games = g.games.toLocaleString("en-GB");
   const overview = [
     `Built by ${BRAND} from ${games} ranked games on ${file.name} (${POS_LABEL[pos]}), ${file.rank}, patch ${file.patch}.`,
     "Items are ranked by ΔW: how much the buyer's win chance moved in the 5 minutes after buying, on average. Linked to winning, not proof it causes it.",
-    vs ? `Tuned against ${names.join(", ")}. ${VS_NOTE}` : "",
+    !vs ? "" : vsRows.length
+      ? `This is the standard build, plus the items that gain or lose most against ${names.join(", ")}. ${VS_NOTE}`
+      : `No change against ${names.join(", ")}: this is the standard build, because no item passes our sample and size rules against them. ${VS_NOTE}`,
     g.games < 300 ? "Smaller sample: under 300 games in this role, so treat it as rough." : "",
     `Hover an item for its ΔW, usual minute and sample. More at ${SITE}`,
   ].filter(Boolean).join(" ");
 
   const tips: string[] = [];
   const seen = new Set<string>();
-  const vsByKey = new Map((vs ? flat(vs) : []).map((r) => [r.key, r]));
+  const vsByKey = new Map(vsRows.map((r) => [r.key, r]));
   for (const [, keys] of cats) {
     for (const k of keys) {
       if (seen.has(k)) continue;

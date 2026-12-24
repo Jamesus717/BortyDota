@@ -148,8 +148,8 @@ def button_html(hero_id: str, hero_name: str, pos: str) -> str:
             f'download rel="nofollow">Get this build in Dota 2</a>'
             f'<details class="hbg-how"><summary>How to install</summary>{install_steps(title)}'
             f'<p class="faint">An in-game guide file with this page\'s {escape(role)} build: start, early, core order, boots '
-            f'and situational items, each with its ΔW and sample. Free for every hero and role. Founders can also get one '
-            f'tuned to the enemy lineup in the Counter build. '
+            f'and situational items, each with its ΔW and sample. Free for every hero and role. Founders can also get it '
+            f'with the items that gain most against the enemies picked in the Counter build. '
             f'<a href="/how-it-works/#{HOW_ANCHOR}">More</a></p></details></div>')
 
 
@@ -163,7 +163,8 @@ def how_section() -> str:
             f'<p>Items are picked by ΔW: the starting set with the best lane ΔW (100+ games), early items with ΔW of 0 or more, '
             f'the core order with the best average ΔW (300+ games), the best boots and the hero\'s situational items. '
             f'Hover an item in game to see its ΔW, usual minute and number of buys.</p>'
-            f'<p>Founders can also download a build tuned to five enemies from the <a href="/draft/">Counter build</a>. '
-            f'Its items from the core order on are the Counter build page\'s own lists for your hero, role and those enemies: core, '
-            f'best against this lineup and situational. The enemy effects are each item\'s ΔW against those heroes, compared '
+            f'<p>Founders can also pick up to five enemies in the <a href="/draft/">Counter build</a> and download '
+            f'the standard build plus the items that gain most against them, and the standard items that do worse. '
+            f'An item is only listed with enough buys on your hero and against each of those heroes; if none passes, '
+            f'the page says so. The enemy effects are each item\'s ΔW against those heroes, compared '
             f'with items in general, across all heroes in our data, not just yours: per-hero enemy data isn\'t ready yet.</p></div></section>')

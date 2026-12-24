@@ -7,7 +7,7 @@ const SOLID_BUYS = 100;      // the main list; under this is an "early sign"
 const SHOWN_ADJUST = 3;      // tenths of a point: smaller enemy effects are added up as "other enemies"
 const K_ROLE = 60;           // buys at which a role's own number counts half against the hero's all-role base (export_draft K_HERO)
 const THIN_ROLE_GAMES = 300; // a role with fewer games on this hero gets a "few games" note (site/herobuild/data.py THIN_ROLE)
-// What gets listed, shared with the founder guide (functions/_lib/guide.ts). share = part of the games, 0 to 1.
+// What gets listed. share = part of the games, 0 to 1.
 const CORE_SHARE = 0.5, RARE_SHARE = 0.1, RARE_BONUS = 5, CORE_MAX = 5, BEST_MAX = 10, RARE_MAX = 3;   // bonus in tenths
 const POS_NAME = { 1: "Pos 1 Carry", 2: "Pos 2 Mid", 3: "Pos 3 Offlane", 4: "Pos 4 Support", 5: "Pos 5 Hard support" };
 
