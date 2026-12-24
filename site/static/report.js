@@ -835,7 +835,9 @@
           ? "Couldn't get your games just now. Try again in a few minutes."
           : data.error === "offline"
             ? "The games report is offline right now. We're on it: check back later."
-            : "The games report isn't available right now. Try again later.";
+            : data.error === "cap"
+              ? "We've fetched as many reports as we can today. Reports are back after midnight UTC."
+              : "The games report isn't available right now. Try again later.";
         return;
       }
       if (!d.ok || !r.ok) throw new Error("data");
