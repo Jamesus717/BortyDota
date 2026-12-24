@@ -1766,19 +1766,22 @@ def item_against_section(key: str, name: str) -> str:
             "</div></section>")
 
 
+def fit_title(head: str, *tails: str) -> str:
+    """A <title> of at most 60 characters: head, then each tail (most important first) that still fits."""
+    for tail in tails:
+        if len(head + tail) <= 60:
+            head += tail
+    return head
+
+
+# The item page's next step, under its hero list.
+ITEM_DRAFT_LINK = '<p><a class="btn line" href="/draft/">Playing against someone? Get a build for your enemies</a></p>'
+
+
 def item_title(name: str, patch: str, when: bool, against: bool) -> str:
-    """The item page's <title>: the longest wording that fits in 60 characters, with the site name if there is room."""
-    if when and against:
-        options = [f"{name}: when to buy and against whom, by hero, {patch}",
-                   f"{name}: when to buy, against whom, by hero, {patch}", f"{name}: when to buy, against whom, {patch}"]
-    elif when:
-        options = [f"{name}: when to buy, win chance by hero, {patch}", f"{name}: when to buy, by hero, {patch}"]
-    elif against:
-        options = [f"{name}: against whom, win chance by hero, {patch}", f"{name}: against whom, by hero, {patch}"]
-    else:
-        return f"{name} item stats by hero, patch {patch} | {NAME}"
-    title = next((t for t in options if len(t) <= 60), options[-1])
-    return f"{title} | {NAME}" if len(f"{title} | {NAME}") <= 60 else title
+    """The item page's <title>: what the page answers, as far as it fits."""
+    asks = ", ".join(x for x in ("when to buy" * when, "against whom" * against) if x)
+    return fit_title(f"{name} Dota 2", f": {asks}" if asks else " item stats", ", by hero", f", {patch}", f" | {NAME}")
 
 
 def matchups_section(h: dict) -> str:
@@ -2018,18 +2021,18 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                 "Win rate, not ΔW.", peek)))
         more_heroes = f'<section class="hbblock quiet" id="heroes"><h2>More heroes</h2>{hero_grid(neighbours)}</section>'
         more_heroes = hero_versus(h) + more_heroes
-        emit("", blocks, f"{name}{role} build {patch}: items, skills, timings | {NAME}",
+        emit("", blocks, fit_title(f"{name}{role} Dota 2 build", f" {patch}", ": items, skills, timings", f" | {NAME}"),
              fit(f"{name}{role} build, {sample}", lead, "Items, skills and timings."), more_heroes)
         if item_secs:
-            emit("items/", item_secs, f"{name}{role} items {patch}: every item ranked by ΔW | {NAME}",
+            emit("items/", item_secs, fit_title(f"{name}{role} Dota 2 items", f" {patch}", ": every item ranked by ΔW", f" | {NAME}"),
                  fit(f"Every item {name}{role} buys, {sample}", "Ranked by win chance added, not win rate.", lead))
         if skill_secs:
-            emit("skills/", skill_secs, f"{name}{role} skills and talents {patch} | {NAME}",
+            emit("skills/", skill_secs, fit_title(f"{name}{role} Dota 2 skills and talents", f" {patch}", f" | {NAME}"),
                  f"{name}{role} skill order, max order and talents, {sample}")
         if "timing" in mods:
             emit("timing/", [("timing", "When to buy", mods["timing"].render(
                 HB, h["id"], pos, curves=(BUILD or {}).get("curves", {}).get("hero_item")))],
-                 f"{name}{role} item timings {patch}: when to buy | {NAME}",
+                 fit_title(f"{name}{role} Dota 2 item timings", f" {patch}", ": when to buy", f" | {NAME}"),
                  fit(f"When to buy {name}{role} items, {sample}", "Win chance added by the minute bought."))
         if matchups and pos == default:
             blocks = [("matchups", "Matchups", hb_block(
@@ -2048,7 +2051,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                 long = len(f"{lead}, and items to buy against {name}. {tail}") > 160  # a long name is said once, not twice
                 lead += f", and items to buy against {'them' if long else name}"
             image, image_alt = matchups_share_image(h)
-            emit("matchups/", blocks, f"{name} counters {patch}: best and worst matchups | {NAME}",
+            emit("matchups/", blocks, fit_title(f"{name} Dota 2 counters", f" {patch}", ": best and worst matchups", f" | {NAME}"),
                  fit(f"{lead}.", tail), tabs=False, image=image, image_alt=image_alt)
         if pos == "all":
             all_base, all_hrefs, all_items_anchor = base, dict(hrefs), has_items_anchor
@@ -2098,7 +2101,7 @@ def build_thin_roles(h: dict, hero: dict, neighbours: list[dict], mods: dict, al
 <section><div class="wrap"><p class="more"><a href="/how-it-works/">How it works</a> · <a href="{METHOD_PATH}">How ΔW works</a></p></div></section>
 {ad('hero-bottom')}"""
         body = hb_relink(body, all_base, "", all_items_anchor)
-        page(path, f"{name} {role} build {patch}: few games so far | {NAME}",
+        page(path, fit_title(f"{name} {role} Dota 2 build", f" {patch}", ": few games so far", f" | {NAME}"),
              fit(f"{name} as {role} in patch {patch}: only {games:,} ranked games so far, too few for {article(role)} {role} build.",
                  "Shows the all-roles build."),
              body, active="heroes",
@@ -2176,7 +2179,7 @@ Items under {MIN} buys on {e(h['name'])} are early signs only (see {gl("sample-s
              "n": main_item["n"],
              "best": (S["items"][best["key"]]["name"], best["dw"]) if best and best["key"] != main_item["key"] else None}
     image = hero_share_image(h, facts)
-    page(f"/heroes/{h['slug']}/", f"{h['name']} best first core item, patch {S['scope']['patch']} | {NAME}", desc, body,
+    page(f"/heroes/{h['slug']}/", fit_title(f"{h['name']} Dota 2 first core item", f" {S['scope']['patch']}", f" | {NAME}"), desc, body,
          active="heroes", extra_head=crumbs_ld(("Heroes", "/heroes/"), (h["name"], f"/heroes/{h['slug']}/")),
          image=image, image_alt=f"{h['name']}: {facts['item']} {hb.dwp(facts['dw'])} win chance added, patch {S['scope']['patch']}")
 
@@ -2457,7 +2460,7 @@ def build_new_item(r: dict) -> str:
     games, pool = f.get("matches") or r.get("matches") or 0, smp.get("matches") or 0
     rate = f" ({games / pool:.0%})" if pool else ""
     ip = hb_mod("itempage")
-    top = ip.top_block(HB, key, heroes_anchor="#when") if ip else ""
+    top = ip.top_block(HB, key, heroes_anchor="#when", after_heroes=ITEM_DRAFT_LINK) if ip else ""
     when = ip.render(HB, key, split=not top) if ip else ""
     body = f"""<section><div class="wrap">
 <div class="hp item-head"><img src="{e(HB.item(key).get('img', ''))}" alt="{e(name)}" width="88" height="64">
@@ -2465,11 +2468,11 @@ def build_new_item(r: dict) -> str:
 <h1>{e(name)} {NEW_BADGE}</h1>
 <p class="answer num">Bought in {games:,} of the {pool:,} games where we can see its buys{rate}, {(f.get('buys') or 0):,} buys in all.</p>
 <p class="faint">{e(smp.get('note', ''))} Treat these numbers as early: the sample is small.</p></div></div>
-{top}</div></section>
+{top or ITEM_DRAFT_LINK}</div></section>
 <div class="wrap">{when}</div>
 {'' if top else f'<section><div class="wrap">{explainer()}</div></section>'}"""
     path = item_url(key)
-    page(path, f"{name} (new in 7.42) win chance added, patch {S['scope']['patch']} | {NAME}",
+    page(path, fit_title(f"{name} Dota 2 item", " (new in 7.42)", ": win chance added", f", {S['scope']['patch']}", f" | {NAME}"),
          f"{name}, new in Dota 2 7.42: win chance added in the 5 minutes after the buy, from {pool:,} parsed ranked games.",
          body, active="items",
          extra_head=(hb_css(ip.head_assets()) if when else "") + crumbs_ld(("Items", "/items/"), (name, path)))
@@ -2532,7 +2535,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
         overall = first5
     v = verdict(overall)
     ip = hb_mod("itempage")
-    top = ip.top_block(HB, key) if ip else ""  # the answer first
+    top = ip.top_block(HB, key, after_heroes=ITEM_DRAFT_LINK) if ip else ""  # the answer first
     when = ip.render(HB, key, split=not top) if ip else ""  # the 7.42a section: timing, heroes, core slot
     now_rows = hero_pairs_now(key) if when else []
     rows = now_rows or rows
@@ -2569,7 +2572,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
 <h1>{name}: which heroes it helps</h1>
 {'' if top else f'<p class="answer num">{lead}</p>'}
 </div></div>
-{top}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so it is not counted as a core item. The by hero table below uses the old first-item rule (1,900+ gold, or Drum, Vanguard, Veil, Distiller, Mekansm), counted until it is sold or the game ends.</p>' if not_core and not now_rows and key not in EXPORT_ONLY else ''}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so builds don&#8217;t count it as a core item.</p>' if not_core and now_rows else ''}{f'<p class="faint small iblurb">What it does: {e(blurb)}</p>' if blurb else ''}{jump_links([("when", "Timing")] * bool(when) + [("against", "Against heroes")] * bool(against) + [("by-hero", "All heroes")] + [("report-card", "Report card")] * bool(facts))}</div></section>
+{top or ITEM_DRAFT_LINK}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so it is not counted as a core item. The by hero table below uses the old first-item rule (1,900+ gold, or Drum, Vanguard, Veil, Distiller, Mekansm), counted until it is sold or the game ends.</p>' if not_core and not now_rows and key not in EXPORT_ONLY else ''}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so builds don&#8217;t count it as a core item.</p>' if not_core and now_rows else ''}{f'<p class="faint small iblurb">What it does: {e(blurb)}</p>' if blurb else ''}{jump_links([("when", "Timing")] * bool(when) + [("against", "Against heroes")] * bool(against) + [("by-hero", "All heroes")] + [("report-card", "Report card")] * bool(facts))}</div></section>
 {ad('item-top')}
 {against}
 {fold(f"Report card: grade {facts['grade']}", report_card(key, image)) if facts else ''}

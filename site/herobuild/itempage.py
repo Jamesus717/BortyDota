@@ -160,7 +160,7 @@ def _best_when(item: dict) -> str:
             '<p class="sub">A pattern in past games, not a minute to aim for. <a href="#when">Chart and numbers</a></p></div>')
 
 
-def top_block(stats: Stats, key: str, heroes_anchor: str = "#by-hero") -> str:
+def top_block(stats: Stats, key: str, heroes_anchor: str = "#by-hero", after_heroes: str = "") -> str:
     """The answer first: verdict, ΔW explained with this item's own numbers, then heroes, timing and
     behind / even / ahead, each only when the data supports it. "" without an item file."""
     item = stats.item_file(key)
@@ -189,4 +189,4 @@ def top_block(stats: Stats, key: str, heroes_anchor: str = "#by-hero") -> str:
     return (f'<div class="itop"><p class="iv v-{v}"><b class="num">{data.dwp(item["dw5"])}</b> <span>win chance added (ΔW)</span> '
             f'<span class="v {v}">{data.VERDICT_LABEL[v]}</span></p>'
             f'<p class="iv-sub num">{nums}. All heroes, any time in the game, 5 minutes after the buy.</p>{late}'
-            f'<div class="ians">{answers}</div>{split}{eg}</div>')
+            f'<div class="ians">{answers}</div>{after_heroes}{split}{eg}</div>')

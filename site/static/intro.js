@@ -103,12 +103,19 @@ if (typeof document !== "undefined") (() => {
   if (/[?&](guide|tour)=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash);
 
   /* ---- the offer card (and the still welcome under reduced motion) ---- */
-  let card = null;
+  let card = null, waiting = null;
   function closeOffer() {
+    if (waiting) { removeEventListener("scroll", waiting); waiting = null; }
     if (card) { card.remove(); card = null; }
   }
   function offer(calm) {
-    if (card || !steps.length) return;
+    if (card || waiting || !steps.length) return;
+    // phones: wait for the first scroll, so the first screen keeps the search box and the heroes clear
+    if (innerWidth < 640 && !scrollY) {
+      waiting = () => { closeOffer(); offer(calm); };
+      addEventListener("scroll", waiting, { passive: true });
+      return;
+    }
     const o = data.offer;
     card = make("section", "tour-offer" + (calm ? " calm" : ""));
     card.setAttribute("aria-labelledby", "to-h");
