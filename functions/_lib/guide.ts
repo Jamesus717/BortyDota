@@ -35,6 +35,7 @@ export interface HeroBuildFile {
   roles?: Record<string, { g: number; i: Record<string, [number, number]> }>;   // draft-roles.json, this hero
   all?: { g: number; i: Record<string, number> } | null;
   vs: Record<string, Record<string, [number, number]>>; // item -> enemy id -> [ΔW tenths adjustment, buys]
+  vsAvg?: Record<string, number> | null;               // draft.js vsAverages over the full table
   heroes: Record<string, string>;                      // hero id -> display name
 }
 
@@ -42,7 +43,7 @@ export const POSITIONS = ["all", "1", "2", "3", "4", "5"] as const;
 export const MAX_ENEMIES = 5;
 export const SITE = DOMAIN;   // the live host (site_config.json base_url)
 export const VS_NOTE =
-  "Enemy effects are each item's ΔW against these heroes across all heroes in our data (per-hero enemy data isn't ready yet).";
+  "Enemy effects are each item's ΔW against these heroes, compared with items in general, across all heroes in our data (per-hero enemy data isn't ready yet).";
 
 const POS_LABEL: Record<string, string> = { all: "all roles", 1: "pos 1", 2: "pos 2", 3: "pos 3", 4: "pos 4", 5: "pos 5" };
 
@@ -79,7 +80,7 @@ export interface VsGroups { core: VsRow[]; best: VsRow[]; rare: VsRow[] }
  *  pos "all" is the page without a role. */
 export function vsGroups(file: HeroBuildFile, pos: string, enemies: number[]): VsGroups {
   const items = Object.fromEntries(Object.keys(file.draft).map((k) => [k, true]));
-  const data = { hero: { [file.id]: file.draft }, items, vs: file.vs, roles: { [file.id]: file.roles ?? {} }, all: { [file.id]: file.all } };
+  const data = { hero: { [file.id]: file.draft }, items, vs: file.vs, vsAvg: file.vsAvg, roles: { [file.id]: file.roles ?? {} }, all: { [file.id]: file.all } };
   return draft.groupRows(draft.scoreDraft(data, file.id, enemies, pos === "all" ? undefined : pos));
 }
 

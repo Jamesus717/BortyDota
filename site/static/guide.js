@@ -210,6 +210,6 @@ if (typeof window !== "undefined") window.dotawpaGuide = async ({ hero, enemies,
   how.append("An in-game guide file for the shop's guide panel. ");
   const link = el("a", null, "How to install");
   link.href = "/how-it-works/#dota-guide";
-  how.append(link, ". Enemy effects are each item's ΔW against those heroes across all heroes in our data (per-hero enemy data isn't ready yet).");
+  how.append(link, ". Enemy effects are each item's ΔW against those heroes, compared with items in general, across all heroes in our data (per-hero enemy data isn't ready yet).");
   box.append(how);
 };

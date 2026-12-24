@@ -11,15 +11,33 @@ const THIN_ROLE_GAMES = 300; // a role with fewer games on this hero gets a "few
 const CORE_SHARE = 0.5, RARE_SHARE = 0.1, RARE_BONUS = 5, CORE_MAX = 5, BEST_MAX = 10, RARE_MAX = 3;   // bonus in tenths
 const POS_NAME = { 1: "Pos 1 Carry", 2: "Pos 2 Mid", 3: "Pos 3 Offlane", 4: "Pos 4 Support", 5: "Pos 5 Hard support" };
 
+/* Each enemy's average over all items, weighted by buys: how much any item does better or worse against that hero.
+   Taken off, an enemy number says "this item counters them", not "they are strong or weak". Whole tenths, so the
+   shown parts still add up. It moves every item the same, so it changes no order. */
+const VS_AVERAGES = new WeakMap();
+function vsAverages(vs) {
+  if (!VS_AVERAGES.has(vs)) {
+    const sum = {}, buys = {};
+    for (const row of Object.values(vs)) for (const [id, [v, n]] of Object.entries(row)) {
+      sum[id] = (sum[id] || 0) + v * n;
+      buys[id] = (buys[id] || 0) + n;
+    }
+    VS_AVERAGES.set(vs, Object.fromEntries(Object.keys(sum).map(id => [id, buys[id] ? Math.round(sum[id] / buys[id]) : 0])));
+  }
+  return VS_AVERAGES.get(vs);
+}
+
 /* Items for one hero against the chosen enemies, best first. Values are tenths of
    a point. draft.json row: [base, buys, raw dW, win rate, W at buy, minute].
    pos ("1".."5", optional) uses D.roles[heroId][pos] (/data/draft-roles.json: {g: games, i: {item: [dW, buys]}}).
    An item with 30+ buys in that role gets base = its role dW shrunk toward the hero's all-role base (K_ROLE),
    else it keeps the all-role base and is marked fallback. Without pos or role data it is the all-role number.
-   share comes from the same games as the number: the role's, or all roles (D.all, {g, i: {item: buys}}). */
+   share comes from the same games as the number: the role's, or all roles (D.all, {g, i: {item: buys}}).
+   D.vsAvg (guide files, which carry only some items' vs rows) is vsAverages of the full table. */
 function scoreDraft(D, heroId, enemyIds, pos) {
   const role = pos && D.roles && D.roles[heroId] && D.roles[heroId][pos];
   const all = D.all && D.all[heroId];
+  const avg = D.vsAvg || vsAverages(D.vs);
   return Object.entries(D.hero[heroId] || {})
     .filter(([key, row]) => row[1] >= MIN_ROW_BUYS && D.items[key])
     .map(([key, row]) => {
@@ -29,7 +47,7 @@ function scoreDraft(D, heroId, enemyIds, pos) {
       const buys = own ? rr[1] : row[1];
       const adj = enemyIds.map(id => {
         const a = (D.vs[key] || {})[id];
-        return { id, v: a ? a[0] : 0, n: a ? a[1] : 0 };
+        return { id, v: (a ? a[0] : 0) - (avg[id] || 0), n: a ? a[1] : 0 };   // no number (n 0) = no lift, like any other
       });
       const share = own ? rr[1] / role.g : all && all.i[key] ? all.i[key] / all.g : null;
       const bonus = adj.reduce((s, a) => s + a.v, 0);
@@ -135,7 +153,7 @@ function stateWhy(r, state) {
 }
 
 /** With a state chosen, the enemy effects too small for their own tag, so the parts add up to the score. Else 0. */
-const otherEnemies = r => (r.shift === undefined ? 0 : r.adj.filter(a => Math.abs(a.v) < SHOWN_ADJUST).reduce((s, a) => s + a.v, 0));
+const otherEnemies = r => (r.shift === undefined ? 0 : r.adj.filter(a => !a.n || Math.abs(a.v) < SHOWN_ADJUST).reduce((s, a) => s + a.v, 0));
 
 const hasMinute = r => Number.isFinite(r.minute) && r.minute > 0;
 
@@ -244,7 +262,7 @@ function screenLock(wakeLock, doc, isOpen, store, refused) {
   };
 }
 
-if (typeof module !== "undefined") module.exports = { screenLock, myHeroes, recentPlay, habitLine, scoreDraft, itemTier, groupRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, POS_NAME,
+if (typeof module !== "undefined") module.exports = { screenLock, myHeroes, recentPlay, habitLine, vsAverages, scoreDraft, itemTier, groupRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, POS_NAME,
   applyState, stateWhy, otherEnemies, buyFirst, groupByMinute, stepMinute, loadGame, canRestore, mayAutoBuild };
 
 if (typeof document !== "undefined" && document.getElementById("draft")) (async () => {   // /me/ loads this file for scoreDraft only
@@ -472,7 +490,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       sc.append(el("b", null, signedTenths(r.score)));
       if (enemies.length || r.shift) sc.append(el("span", null, `usually ${signedTenths(r.base)}`));
       const chips = el("div", "adj");
-      r.adj.filter(a => Math.abs(a.v) >= SHOWN_ADJUST).forEach(a => {
+      r.adj.filter(a => a.n && Math.abs(a.v) >= SHOWN_ADJUST).forEach(a => {
         const hero = H.get(Number(a.id));
         const ch = el("span", `ac ${a.v > 0 ? "helps" : "hurts"}${a.n < SOLID_BUYS ? " weak" : ""}`);
         ch.title = `${a.n} buys of ${it[0]} against ${hero.name}`;
@@ -522,7 +540,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     const as = `${mine.name}, ${POS_NAME[pos]}`;
     out.append(el("h2", null, enemies.length ? `${as}, against ${enemies.map(h => h.name).join(", ")}` : `${as}: best items (add enemies to adjust)`));
     playingNow(scored);
-    out.append(el("p", "faint", "Score = win chance the item adds in the 5 minutes after buying it, on this hero in this role (items with few games in the role use the all-role number, tagged all roles), plus how it does against each enemy (faded = under 100 buys). Small samples are pulled toward zero, so thin numbers stay modest. Not cause and effect."));
+    out.append(el("p", "faint", "Score = win chance the item adds in the 5 minutes after buying it, on this hero in this role (items with few games in the role use the all-role number, tagged all roles), plus how much better or worse it does against each enemy than items usually do (faded = under 100 buys). Small samples are pulled toward zero, so thin numbers stay modest. Not cause and effect."));
     if (typeof window !== "undefined") window.dotawpaGuide?.({ hero: mine, enemies: [...enemies], pos, premium, out, items: D.items });   // guide.js: the Dota 2 build download
     return true;
   }
