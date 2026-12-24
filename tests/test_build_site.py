@@ -626,7 +626,9 @@ def test_item_page_lists_top_and_bottom_heroes_without_js_or_raw_data(out, monke
     assert 'id="top-heroes"' in page and "Biggest win chance added" in page
     section = page.split('id="top-heroes"')[1].split("</section>")[0]
     assert "<script" not in section and "match_id" not in section
-    assert section.count("<tbody>") <= 2 and section.count("<tr><th scope=\"row\"") <= 2 * bs.HERO_LIST
+    best_worst = section.split("<details")[0]   # the "Too close to call" group is not one of the two lists
+    assert best_worst.count("<tbody>") <= 2 and best_worst.count("<tr><th scope=\"row\"") <= 2 * bs.HERO_LIST
+    assert "Not sure yet" not in best_worst
 
 
 def test_item_heroes_section_says_not_sure_yet_when_no_hero_has_enough_buys(monkeypatch):

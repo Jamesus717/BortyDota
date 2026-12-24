@@ -1715,7 +1715,8 @@ def build_heroes_pos(ix) -> list[str]:
         name = hb.POS_NAME[pos]
         body = (f'<section><div class="wrap"><div class="head"><h1 class="page-title">{e(name)} heroes</h1>'
                 f'<p>Heroes played at position {pos} in patch {e(HB.meta["patch"])}, most games first. Each tile shows the '
-                f'item that adds the most win chance (ΔW) for them, from {hb.HEADLINE_BUYS}+ buys.</p>{ix.positions_nav(pos)}</div>{ix.hero_grid(HB, pos)}</div></section>')
+                f'item that adds the most win chance (ΔW) for them, from {hb.HEADLINE_BUYS}+ buys.</p>'
+                f'<p><a href="{pos_tier_path(pos)}">{e(next(t for p, _, t in POS_TIERS if p == pos))} tier list: win rate by hero</a></p>{ix.positions_nav(pos)}</div>{ix.hero_grid(HB, pos)}</div></section>')
         path = f"/heroes/pos-{pos}/"
         page(path, fit_title(f"Best Dota 2 {name.lower()} heroes", f", patch {HB.meta['patch']}", ": builds by win chance added", f" | {NAME}"),
              f"Dota 2 {name.lower()} heroes in patch {HB.meta['patch']}, with each hero's item that adds the most win chance.",
@@ -2418,10 +2419,12 @@ def tier_table(rows: list[dict], start: int, v: str) -> str:
     body = []
     for i, r in enumerate(rows, start):
         h = r["hero"]
+        href = r.get("href") or f"/heroes/{h['slug']}/"
+        share = f'<br><span class="range tier-share">{r["share"]:.0f}% of its games</span>' if "share" in r else ""
         s = {"dw": r["wr"] - TIER_AVG, "lo": r["lo"] - TIER_AVG, "hi": r["hi"] - TIER_AVG}
-        body.append(f"""<tr class="{v}" {name_attrs(h['name'])}><td class="col-item"><div class="item"><img src="{e(h['img'])}" alt="" width="44" height="25" loading="lazy"><span><a class="name" href="/heroes/{h['slug']}/"><span class="faint">{i}.</span> {e(h['name'])}</a></span></div></td>
+        body.append(f"""<tr class="{v}" {name_attrs(h['name'])}><td class="col-item"><div class="item"><img src="{e(h['img'])}" alt="" width="44" height="25" loading="lazy"><span><a class="name" href="{href}"><span class="faint">{i}.</span> {e(h['name'])}</a></span></div></td>
 <td class="col-bar">{bar(s, 10.0, v)}</td>
-<td class="r col-dw"><span class="dw">{r['wr']:.1f}%</span><br><span class="range">{r['lo']:.1f}% to {r['hi']:.1f}%</span></td>
+<td class="r col-dw"><span class="dw">{r['wr']:.1f}%</span><br><span class="range">{r['lo']:.1f}% to {r['hi']:.1f}%</span>{share}</td>
 <td class="r col-n">{r['n']:,}</td></tr>""")
     return ("""<div class="table-wrap games tiers-list"><table><thead><tr><th scope="col">Hero</th><th scope="col" class="col-bar">Win rate against 50% (line = likely range)</th>
 <th scope="col" class="r">Win rate (likely range)</th><th scope="col" class="r">Games</th></tr></thead><tbody>"""
@@ -2521,6 +2524,7 @@ A hero only moves out of "about average" when the whole range is above or below 
 {who}: {fc['above']} clearly above, {fc['below']} clearly below, {fc['avg']} about average and {fc['thin']} without {MIN}+ games yet.</p>
 <p class="faint">Player skill and the draft are mixed into win rate. Order inside a tier is just by win rate, so close neighbours are not really different.</p>
 {attr_nav}{role_filt}
+{pos_tier_nav()}{role_tag_note(role) if role else ""}
 {jumps}
 <div class="tools" data-tier-search hidden><label class="tool-search"><span class="sr">Filter heroes</span><input type="search" placeholder="Filter heroes" autocomplete="off"></label>
 <span class="faint num" data-count aria-live="polite"></span></div></div></div></section>
@@ -2530,6 +2534,102 @@ A hero only moves out of "about average" when the whole range is above or below 
              f"Dota 2 {label.lower() + ' ' if kind else ''}heroes ranked by win rate with 95% ranges and games played. Tiers only where the ranges separate. Patch {S['scope']['patch']}, {S['scope']['rank']}.",
              body, active="tiers", image=image,
              image_alt=f"Hero tier list: {c['above']} clearly above average, {c['avg']} about average, {c['below']} clearly below, patch {S['scope']['patch']}")
+# (position, address, name, what the page title calls them)
+POS_TIERS = [("1", "carry", "Carry"), ("2", "mid", "Mid"), ("3", "offlane", "Offlane"), ("4", "support", "Support"),
+             ("5", "hard-support", "Hard support")]
+POS_SHARE = 10   # a hero is listed for a position only with this % of its games there
+POS_GROUPS = [("above", "Clearly above average", "helps", "The whole likely range is above 50%."),
+              ("unsure", "Too close to call", "unsure", "The likely range includes 50%, so we can't say these heroes are above or below average."),
+              ("below", "Clearly below average", "hurts", "The whole likely range is below 50%.")]
+
+
+def pos_tier_path(pos: str) -> str:
+    return f"{TIERS_PATH}{next(slug for p, slug, _ in POS_TIERS if p == pos)}/"
+
+
+def pos_tier_nav(current: str = "") -> str:
+    """Links to the five position lists; nothing when the stats have no positions."""
+    if not hb_has_positions():
+        return ""
+    links = "".join(f'<a href="{pos_tier_path(p)}"{CURRENT if p == current else ""}>{label}</a>' for p, _, label in POS_TIERS)
+    return f'<nav class="jump" aria-label="Tier lists by position"><span class="faint">By position:</span> {links}</nav>'
+
+
+def role_tag_note(role: str) -> str:
+    """On a role-tag page: say the tag is Valve's, and link the position list(s) that match it."""
+    if not hb_has_positions():
+        return ""
+    match = {"Carry": ["1"], "Support": ["4", "5"]}.get(role, [p for p, *_ in POS_TIERS])
+    links = ", ".join(f'<a href="{pos_tier_path(p)}">{label.lower()} tier list</a>' for p, _, label in POS_TIERS if p in match)
+    return (f'<p class="faint">&#8220;{e(role)}&#8221; is Valve&#8217;s hero tag, not where players put the hero. '
+            f'By the position actually played: {links}.</p>')
+
+
+def pos_tier_rows(pos: str) -> list[dict]:
+    """Heroes with at least POS_SHARE% of their games in this position, ranked by the low end of the 95% range.
+    'thin' under MIN games there."""
+    ix = hb_mod("indexpage")
+    rows = []
+    for h in S["heroes"]:
+        b = ((HB.hero(h["id"]) or {}).get("positions") or {}).get(pos)
+        if not b or (b.get("share") or 0) < POS_SHARE:
+            continue
+        n, wr, lo, hi = b.get("games") or 0, b.get("wr"), b.get("lo"), b.get("hi")
+        thin = n < MIN or None in (wr, lo, hi)
+        tier = "thin" if thin else "above" if lo > TIER_AVG else "below" if hi < TIER_AVG else "unsure"
+        rows.append({"hero": h, "n": n, "wr": wr, "lo": lo, "hi": hi, "share": b["share"], "tier": tier,
+                     "href": ix.hero_link(HB, h["id"], pos)})
+    return sorted(rows, key=lambda r: (-(r["lo"] or 0), r["hero"]["name"]))
+
+
+def build_pos_tiers() -> list[str]:
+    """/tiers/<position>/: win rate in that position, from the same export as the hero position pages."""
+    if not hb_has_positions():
+        return []
+    patch, rank = HB.meta["patch"], HB.meta["rank_floor"]
+    until = str(HB.meta.get("window", {}).get("to", ""))[:10]
+    paths = []
+    for pos, slug, label in POS_TIERS:
+        rows, path = pos_tier_rows(pos), pos_tier_path(pos)
+        sections, start = [], 1
+        for key, title, v, rule in POS_GROUPS:
+            part = [r for r in rows if r["tier"] == key]
+            table = tier_table(part, start, v) if part else ""
+            none = "" if part else " No hero is here yet."
+            sections.append(f'<section><div class="wrap"><div class="head" id="{key}"><h2>{title} <span class="faint">({len(part)})</span></h2>'
+                            f'<p>{rule}{none}</p></div>{table}</div></section>')
+            start += len(part)
+        thin = [r for r in rows if r["tier"] == "thin"]
+        if thin:
+            links = "".join(f'<li><a href="{r["href"]}">{e(r["hero"]["name"])}</a> <span class="faint">({r["n"]:,} games)</span></li>' for r in thin)
+            sections.append(f'<section><div class="wrap"><div class="head" id="thin"><h2>Not enough games <span class="faint">({len(thin)})</span></h2>'
+                            f'<p>Under {MIN} games in this position. No win rate or verdict.</p></div><ul class="plain-list">{links}</ul></div></section>')
+        count = {k: sum(1 for r in rows if r["tier"] == k) for k in ("above", "unsure", "below", "thin")}
+        body = f"""<section><div class="wrap"><div class="head tiers-head"><h1 class="page-title">Dota 2 {label.lower()} tier list, patch {e(patch)}</h1>
+<p>Heroes at position {pos} in ranked games ({e(rank)}), patch {e(patch)}, games up to {e(until)}. Ranked by the low end of each
+hero's 95% likely range, a cautious number, so a high win rate from few games does not jump to the top.</p>
+<p>This is win rate in the position, not win chance added (ΔW). Player skill and the draft are mixed into it.
+Only heroes that play {POS_SHARE}% or more of their games here are listed. <a href="{tier_path()}">All heroes tier list</a></p>
+{pos_tier_nav(pos)}</div></div></section>
+{''.join(sections)}"""
+        image = ""
+        if SHARE_IMAGES and share_card.available(FONTS):
+            picks = [(r["hero"]["name"], r["wr"]) for r in rows if r["tier"] == "above"][:3]
+            low = [(r["hero"]["name"], r["wr"]) for r in rows if r["tier"] == "below"][-3:][::-1]
+            facts = {"title": f"{label} tier list", "middle": "Too close to call", "min": MIN, "top": picks, "bottom": low,
+                     "counts": {"above": count["above"], "avg": count["unsure"], "below": count["below"], "thin": count["thin"]}}
+            image = path + "share-card.png"
+            share_card.cached("tiers", facts, f"Patch {patch} · {rank} · games up to {until}", NAME, FONTS,
+                              OUT / image.lstrip("/"), CARD_CACHE)
+        page(path, fit_title(f"Dota 2 {label.lower()} tier list", f", patch {patch}", f" | {NAME}"),
+             f"Dota 2 {label.lower()} heroes (position {pos}) ranked by win rate with 95% ranges and games. Patch {patch}, {rank}.",
+             body, active="tiers", extra_head=crumbs_ld(("Hero tiers", TIERS_PATH), (label, path)), image=image,
+             image_alt=f"{label} tier list: {count['above']} clearly above average, {count['unsure']} too close to call, "
+                       f"{count['below']} clearly below, patch {patch}", scope=hb_scope())
+        paths.append(path)
+    return paths
+
+
 COMPARE_LINKS: dict[str, list[tuple[str, str]]] = {}  # hero id -> (other hero, pair page); filled by build_compare
 COMPARE_PAIRS = 40   # pre-built pair pages: the pairs with the most head-to-head games
 
@@ -3373,6 +3473,7 @@ def main() -> None:
     if MATCHUPS:
         paths += [tier_path(a) for a in [""] + [a for a, _ in ATTR_PAGES]]
         paths += [f"{TIERS_PATH}role/{role_slug(r)}/" for r in site_roles(heroes)]
+    paths += build_pos_tiers()
     paths += compare_paths + tier_list_paths + [new_hero_path] + build_insights()
     build_extras(paths)
     web_images.use_webp(OUT, SITE / "static", IMG_CACHE)
