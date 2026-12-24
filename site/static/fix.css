@@ -224,7 +224,7 @@ span.dwchip > b.num { color: inherit; }
   .hbt.paths tbody td { display: flex; align-items: baseline; gap: 4px; padding: 0; border: 0; }
   .hbt.paths tbody td::before { content: attr(data-label); color: var(--dusk); font-size: 0.75rem; }
   .hbt.paths tbody td.col-wr { margin-left: auto; }
-  .hbt.paths .badges { margin: 0; }
+  .hbt.paths .badges { margin: 0; flex: 1 0 100%; }  /* own line, so Games and Win % always share one */
   .hbt.paths .psteps { order: 1; flex: 1 0 100%; flex-direction: column; align-items: stretch; gap: 4px; }
   .hbt.paths .parr { display: none; }
   .hbt.paths .pstep { grid-template-columns: 40px minmax(0, 1fr) auto auto; align-items: center; justify-items: start; gap: 8px; }

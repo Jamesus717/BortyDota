@@ -81,6 +81,7 @@ main section.ans-wrap { padding: 14px 0 22px; border-top: 0; }
 .ans-why { margin: 14px 0 0; color: var(--haze); max-width: 62ch; }
 .ans-why b { color: var(--bone); font-weight: 600; }
 .ans-why .dwchip { margin-right: 4px; }
+.ans-basis { display: block; margin-top: 4px; font-size: var(--fs-cap); }
 .ans-side { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .ans-h { margin: 0 0 6px; color: var(--haze); font-size: var(--fs-sm); font-weight: 500; }
 /* game state readout: behind / even / ahead for the next item */
@@ -461,6 +462,5 @@ main:has(.hbnav-wrap) .hbl + section .more { margin: 0; }
 /* the record cell is a sentence: it takes the rest of its row */
 .ans .ev > div:has(dd.long) { flex: 1 1 14rem; }
 .ans .ev dd.long { max-width: none; }
-@media (max-width: 600px) { .ans .ev > div:has(dd.long) { grid-column: 1 / -1; } }
 /* the page's next step is the filled button */
 main:has(.hbnav-wrap) .hbg a.hbg-get { background: var(--gold); border-color: var(--gold); color: var(--on-gold); font-weight: 600; }
