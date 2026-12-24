@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 
 const require = createRequire(import.meta.url);
-const { lateBy, betterRole, worstItem, verdict, poolGroups, roleHref } = require("../site/static/heropool.js");
+const { lateBy, betterRole, worstItem, verdict, poolGroups, roleHref, keptGames } = require("../site/static/heropool.js");
 const { compareGame } = require("../site/static/report.js");
 
 // draft.json shape: item = [name, img, cost]; hero row = [base, buys, raw, wr, w0, typical minute].
@@ -126,4 +126,31 @@ test("the dev fixture gives the five groups the test steps expect", () => {
   const list = poolGroups(Rmin, fixture.games.map(g => compareGame(D, Rmin, g)));
   assert.deepEqual(list.map(g => [g.hero, g.pos, g.games]), [[8, 1, 8], [26, 5, 6], [14, 4, 4], [1, 1, 3], [74, 2, 3]]);
   assert.ok(list.every(g => g.verdict !== "few"));   // 3 games is enough: Invoker and Anti-Mage get a verdict
+});
+
+test("timing targets: under 3 games, no usual minute or no role hides the item; ordered by usual minute", () => {
+  const R2 = { ...R, pos_minutes: { "8:1:bfury": [15.7, 900], "8:1:manta": [12, 900], "8:1:good": [20, 900] } };
+  const g = (pos, buys) => game(8, pos, buys.map(([id, m]) => [id, m * 60]));
+  const all = [[1, 19], [2, 12], [4, 9]];
+  const [row] = poolGroups(R2, results([g(1, [...all, [3, 20]]), g(1, [...all, [3, 20]]), g(1, all)]));
+  assert.deepEqual(row.targets, [   // good: 2 games; bad: no pos_minutes row
+    { key: "manta", usual: 12, you: 12, games: 3, late: false },
+    { key: "bfury", usual: 15.7, you: 19, games: 3, late: true },
+  ]);
+  assert.deepEqual(poolGroups(R2, results([g(null, all), g(null, all), g(null, all)]))[0].targets, []);
+});
+
+test("timing targets: last 5 games against earlier only when both have 3+", () => {
+  const R2 = { ...R, pos_minutes: { "8:1:bfury": [15, 900] } };
+  const of = minutes => poolGroups(R2, results(minutes.map(m => game(8, 1, [[1, m * 60]]))))[0].targets[0];
+  assert.partialDeepStrictEqual(of([16, 16, 16, 16, 16, 22, 22, 22]), { recent: 16, earlier: 22, games: 8 });
+  assert.ok(!("recent" in of([16, 16, 16, 16, 16, 22, 22])));
+});
+
+test("kept games: 403, a failed call or nothing extra means the latest games stay", async () => {
+  const reply = (ok, games) => async () => ({ ok, json: async () => ({ games }) });
+  assert.equal(await keptGames(reply(false, [1, 2, 3]), 1), null);
+  assert.equal(await keptGames(async () => { throw new Error("offline"); }, 1), null);
+  assert.equal(await keptGames(reply(true, [1]), 1), null);
+  assert.deepEqual(await keptGames(reply(true, [1, 2]), 1), [1, 2]);
 });

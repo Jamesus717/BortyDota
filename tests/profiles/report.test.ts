@@ -22,7 +22,7 @@ const reply = (matches: { id: number }[], anonymous = false) => new Response(JSO
 type Row = { data: string | null; fetched_at: number; tried_at: number };
 
 /** A fake D1 holding one user and one report_cache row. */
-function fakeDb(plan: string | null, opts: { row?: Row; noTable?: boolean; calls?: number } = {}) {
+function fakeDb(plan: string | null, opts: { row?: Row; noTable?: boolean; noWrite?: boolean; calls?: number } = {}) {
   const state = { row: opts.row ?? null as Row | null, calls: opts.calls ?? 0 };
   const db = {
     prepare: (sql: string) => ({
@@ -38,6 +38,7 @@ function fakeDb(plan: string | null, opts: { row?: Row; noTable?: boolean; calls
             state.calls++;
             return { meta: { changes: 1 } };
           }
+          if (opts.noWrite && sql.startsWith("UPDATE report_cache SET data")) throw new Error("D1_ERROR");
           if (sql.startsWith("INSERT")) {
             const r = state.row;
             if (r && r.tried_at > r.fetched_at && r.tried_at > (p[2] as number)) return { meta: { changes: 0 } };
@@ -269,5 +270,17 @@ describe("/api/games", () => {
       vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status, headers: { "x-relay": "1" } })));
       expect(await call(env(fakeDb("premium").db, relay))).toMatchObject({ status: 503, body: { error: "busy" } });
     }
+  });
+});
+
+describe("D1 write error after a good fetch", () => {
+  it("logs it and still returns the games", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => reply([match(1, patch.min_start_time + 1)])));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { status, body } = await call(env(fakeDb("premium", { noWrite: true }).db));
+    expect(status).toBe(200);
+    expect(body.games).toHaveLength(1);
+    expect(log).toHaveBeenCalledWith("[report] report_cache write failed");
+    log.mockRestore();
   });
 });

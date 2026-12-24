@@ -6,9 +6,10 @@
    results[i] = compareGame() for data.games[i]. D = /data/draft.json, R = /data/report.json
    (R.role_strength["hero:pos"] = [games, win rate %, low, high, home]). ΔW values are tenths, like draft.json.
    Premium: the games kept this patch from /api/history (up to 200), falling back to the /api/games list.
-   Free: /api/history says 403, so the panel is locked with a made-up example row. */
+   Free: only the one timing target /api/games picked (data.target). */
 "use strict";
 (() => {
+  if (typeof require === "function") require("./usual.js");
   const draft = typeof signedTenths === "function" ? { signedTenths } : require("./draft.js");
 
   const MIN_GAMES = 3;        // fewer games in a group → "Too few games"
@@ -101,8 +102,9 @@
     const groups = new Map();
     results.forEach((r, i) => {
       const g = r.game, k = `${g.hero}:${g.position || 0}`;
-      if (!groups.has(k)) groups.set(k, { hero: g.hero, pos: g.position || null, games: 0, wins: 0, buys: [] });
+      if (!groups.has(k)) groups.set(k, { hero: g.hero, pos: g.position || null, games: 0, wins: 0, buys: [], core: [] });
       const x = groups.get(k);
+      x.core.push(r.buys);
       x.games += 1; x.wins += g.won ? 1 : 0;
       for (const b of r.compared) x.buys.push({ ...b, game: i, late: lateBy(R, g, b) });
     });
@@ -111,7 +113,8 @@
       const out = { hero: x.hero, pos: x.pos, games: x.games, wins: x.wins, compared: x.buys.length,
                     average: mean(x.buys.map(b => b.score)), flagged,
                     flagShare: x.buys.length ? flagged / x.buys.length : 0,
-                    small: x.buys.some(b => b.small), role: betterRole(R, x.hero, x.pos), worst: worstItem(x.buys) };
+                    small: x.buys.some(b => b.small), role: betterRole(R, x.hero, x.pos), worst: worstItem(x.buys),
+                    targets: x.pos ? timingTargets(R.pos_minutes, x.hero, x.pos, x.core, OFF_MINUTES) : [] };
       return { ...out, verdict: verdict(out) };
     }).sort((a, b) => b.games - a.games || b.wins - a.wins || a.hero - b.hero || (a.pos || 9) - (b.pos || 9));
   }
@@ -126,7 +129,19 @@
     return row && !row[4] ? `/heroes/${slug}/pos-${pos}/` : `/heroes/${slug}/`;
   }
 
-  if (typeof module !== "undefined") module.exports = { lateBy, betterRole, worstItem, verdict, poolGroups, roleHref };
+  /* The kept games from /api/history when it has more than the latest ones, else null (403, 503, offline). */
+  async function keptGames(get, latest) {
+    try {
+      const r = await get();
+      if (!r.ok) return null;
+      const h = await r.json();
+      return h.games && h.games.length > latest ? h.games : null;
+    } catch {
+      return null;
+    }
+  }
+
+  if (typeof module !== "undefined") module.exports = { lateBy, betterRole, worstItem, verdict, poolGroups, roleHref, keptGames };
   if (typeof window === "undefined") return;
 
   /* ---- drawing ---- */
@@ -141,6 +156,23 @@
                   unknown: "Not enough data" };
   const plural = (n, one, many) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
   const posText = p => (p ? `pos ${p}` : "any role");
+
+  /* "Battle Fury: usual 15.7 min, you 19 (5 games)", then Late (triangle + word) or On time. */
+  function targetLine(D, t) {
+    const trend = t.recent != null ? ` Last 5 games ${t.recent}, earlier ${t.earlier}.` : "";
+    return el("li", t.late ? "hpc-target late" : "hpc-target",
+      el("span", null, el("b", null, (D.items[t.key] || [t.key])[0]),
+        `: usual ${t.usual} min, you ${t.you} (${plural(t.games, "game", "games")}).${trend}`),
+      el("span", "hpc-mark", t.late ? "Late" : "On time"));
+  }
+
+  function targetsView(D, list) {
+    if (!list.length) return null;
+    const late = list.filter(t => t.late).length;
+    return el("details", "hpc-targets",
+      el("summary", null, `Your timing targets: ${plural(list.length, "item", "items")}${late ? `, ${late} late` : ""}`),
+      el("ul", null, ...list.map(t => targetLine(D, t))));
+  }
 
   function rowsView(D, R, groups) {
     const H = new Map(D.heroes.map(h => [h[0], { name: h[1], slug: h[2], img: h[3] }]));
@@ -188,7 +220,7 @@
       const sample = `Based on ${g.games} of your games, ${g.wins} won` +
         (g.compared ? ` · ${plural(g.compared, "buy", "buys")} compared` : "");
       const text = el("div", "hpc-text", el("b", null, `${h.name} `, el("span", "faint", posText(g.pos))),
-        el("span", "hpc-why", ...why(g)), el("span", "faint hpc-sample", sample, " ", small(g.small && g.verdict !== "few")));
+        el("span", "hpc-why", ...why(g)), el("span", "faint hpc-sample", sample, " ", small(g.small && g.verdict !== "few")), targetsView(D, g.targets));
       return el("li", `hpc-row ${g.verdict}`, pic, text, el("span", `hpc-verdict ${g.verdict}`, LABEL[g.verdict]));
     }));
   }
@@ -199,6 +231,9 @@
     `came ${OFF_MINUTES}+ min after that item's best ΔW window on the hero. Keep: +${KEEP_DW / 10}% or more on average and under a third ` +
     `flagged. Fix the build: under 0 on average, or half or more flagged. Try another role: this role's win rate range in our data ` +
     `stays under ${EVEN}% and another role's stays over it. Timing curves cover the hero in all roles.`;
+
+  const USUAL = `Usual is the typical minute others buy it on that hero and position, not a proven best time. ` +
+    `Late: your middle minute is ${OFF_MINUTES}+ min after it. Items need 3+ of your games.`;
 
   function panel(root) {
     let box = root.querySelector("[data-pool]");
@@ -211,32 +246,32 @@
     return box;
   }
 
-  /* Free plan: no second upsell. The report's one founders box (build_site.report_block) lists the hero pool
-     coach with the other premium parts, so the pool panel stays hidden. */
-  function locked(root, box) {
-    box.replaceChildren();
-    box.hidden = true;
+  /* Free plan: no second upsell (the report's founders box already lists the coach), only the one timing target
+     the server picked. No target: the panel stays hidden. */
+  function free(D, box, t) {
+    const hero = t && D.heroes.find(h => h[0] === t.hero);
+    box.replaceChildren(...(hero ? [el("h3", "hpc-title", "Your timing target"),
+      el("p", "faint hpc-lead", `Your most played hero: ${hero[1]} ${posText(t.pos)}.`),
+      el("ul", "hpc-free", targetLine(D, t)), el("p", "faint hpc-note", USUAL)] : []));
+    box.hidden = !hero;
   }
 
   function show(D, R, box, results, source) {
     const groups = poolGroups(R, results);
     box.replaceChildren(el("h3", "hpc-title", "Your hero pool"), el("p", "faint hpc-lead", LEAD),
-      el("p", "faint hpc-source", source), rowsView(D, R, groups), el("p", "faint hpc-note", NOTE));
+      el("p", "faint hpc-source", source), rowsView(D, R, groups), el("p", "faint hpc-note", NOTE),
+      ...(groups.some(g => g.targets.length) ? [el("p", "faint hpc-note", USUAL)] : []));
     box.hidden = !groups.length;
   }
 
   let run = 0;
   window.dotawpaPool = async ({ results, D, R, data, root, compareGame }) => {
     const box = panel(root), mine = ++run;
-    if (data.plan !== "premium") { locked(root, box); return; }
+    if (data.plan !== "premium") { free(D, box, data.target); return; }
     show(D, R, box, results, `From your latest ${plural(results.length, "analysed game", "analysed games")}.`);
-    try {
-      const r = await fetch("/api/history", { credentials: "same-origin" });
-      if (!r.ok) return;   // 503 before migration 0003: the latest games above stay
-      const h = await r.json();
-      if (mine !== run || !h.games || h.games.length <= results.length) return;
-      show(D, R, box, h.games.map(g => compareGame(D, R, g)),
-        `From ${plural(h.games.length, "analysed game", "analysed games")} we've kept for you this patch (up to 200). The rest of this page covers only your latest ${results.length}.`);
-    } catch { /* keep the latest games */ }
+    const kept = await keptGames(() => fetch("/api/history", { credentials: "same-origin" }), results.length);
+    if (!kept || mine !== run) return;   // the latest games above stay
+    show(D, R, box, kept.map(g => compareGame(D, R, g)),
+      `From ${plural(kept.length, "analysed game", "analysed games")} we've kept for you this patch (up to 200). The rest of this page covers only your latest ${results.length}.`);
   };
 })();
