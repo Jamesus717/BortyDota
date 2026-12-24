@@ -2945,9 +2945,16 @@ def draft_try(d: dict) -> str:
 
 
 def ingame_slim(hero: dict) -> dict:
-    """All /draft/'s "Playing now" panel needs: {item: [dW, {state: [buys, dW]}]}, all roles together, in points."""
-    return {i["key"]: [i["dw5"], {c["state"]: [c["n"], c["dw5"]] for c in i.get("context") or [] if c["dw5"] is not None}]
-            for i in hero["positions"]["all"]["items"] if i.get("dw5") is not None}
+    """All /draft/'s "Playing now" panel needs: {all|"1".."5": {item: [dW, {state: [buys, dW]}]}}, in points.
+    Roles carry only the cells the page can use (100+ buys), to keep the file small."""
+    def block(pos: str, floor: int) -> dict:
+        out = {}
+        for i in hero["positions"].get(pos, {}).get("items", []):
+            cells = {c["state"]: [c["n"], c["dw5"]] for c in i.get("context") or [] if c["dw5"] is not None and c["n"] >= floor}
+            if i.get("dw5") is not None and (cells or not floor):
+                out[i["key"]] = [i["dw5"], cells]
+        return out
+    return {"all": block("all", 0), **{p: b for p in "12345" if (b := block(p, 100))}}
 
 
 def build_draft() -> None:
