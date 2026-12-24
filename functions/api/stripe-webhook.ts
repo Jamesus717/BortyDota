@@ -46,7 +46,7 @@ export const onRequestPost: Handler = async ({ request, env }) => {
     if (o.mode === "payment") return json({ ok: true, matched: false, reason: "not a membership" });   // we only sell subscriptions
     let plan;
     try {
-      plan = await grantCheckout(env, steamId, customerId(o), event.id);
+      plan = await grantCheckout(env, steamId, customerId(o), `${event.type} ${event.id}`);
     } catch (err) {
       logStripeError("webhook lookup", err);
       return json({ error: "could not ask Stripe" }, 500);
@@ -71,7 +71,7 @@ export const onRequestPost: Handler = async ({ request, env }) => {
     const plan = paid ? "premium" : "free";
     const r = await env.DB.prepare("UPDATE users SET plan = ?2 WHERE stripe_customer_id = ?1").bind(cust, plan).run();
     const matched = ((r as { meta?: { changes?: number } }).meta?.changes ?? 0) > 0;
-    if (!matched) console.warn("stripe-webhook: no user for customer", cust, event.id);
+    if (!matched) console.warn("stripe-webhook: no user for customer", event.type, event.id);
     return json({ ok: true, matched, plan });
   }
 
