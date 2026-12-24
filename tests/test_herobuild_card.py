@@ -455,7 +455,7 @@ def test_dw_example_sits_in_each_panel_and_quotes_that_panels_chip():
 
 def test_page_without_role_tabs_still_names_itself():
     head = card.render_parts(FakeStats(hero()), "1", "all", None, "2026-12-08", title="matchups")["head"]
-    assert "<h1>Juggernaut counters and matchups</h1>" in head
+    assert "<h1>Juggernaut matchups</h1>" in head
 
 
 # --- thin roles (all-roles option B) ---------------------------------------------
