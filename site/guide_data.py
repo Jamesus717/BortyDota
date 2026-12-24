@@ -123,6 +123,7 @@ def guide_data(hero_id: str, hero_file: dict, constants: dict, draft: dict, meta
         "roles": split["roles"].get(str(hero_id), {}),
         "all": split["all"].get(str(hero_id)),
         "vs": {k: v for k, v in vs.items() if v},
+        "vsAvg": draft.get("vsAvg"),   # over every item, so it can't be worked out from this hero's `vs`
         "heroes": {str(i): h.get("name") or "" for i, h in (constants.get("heroes") or {}).items()},
     }
 
@@ -164,5 +165,5 @@ def how_section() -> str:
             f'Hover an item in game to see its ΔW, usual minute and number of buys.</p>'
             f'<p>Founders can also download a build tuned to five enemies from the <a href="/draft/">Counter build</a>. '
             f'Its items from the core order on are the Counter build page\'s own lists for your hero, role and those enemies: core, '
-            f'best against this lineup and situational. The enemy effects are each item\'s ΔW against those heroes '
-            f'across all heroes in our data, not just yours: per-hero enemy data isn\'t ready yet.</p></div></section>')
+            f'best against this lineup and situational. The enemy effects are each item\'s ΔW against those heroes, compared '
+            f'with items in general, across all heroes in our data, not just yours: per-hero enemy data isn\'t ready yet.</p></div></section>')

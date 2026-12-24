@@ -19,6 +19,7 @@ const D = {
     },
   },
   vs: { bkb: { 7: [15, 200], 8: [-4, 40] }, blink: { 7: [-5, 90] } },
+  vsAvg: {},   // too few items here for a fair average: these cases check the other rules
 };
 
 test("score is base plus each enemy adjustment, best first", () => {
@@ -271,6 +272,7 @@ const AXE = {
   hero: { 2: { blink: [11, 13000, 0, 0, 0, 16], blade_mail: [7, 11000, 0, 0, 0, 12], crimson: [20, 3000, 0, 0, 0, 30],
                pipe: [60, 250, 0, 0, 0, 25], travel_boots: [80, 200, 0, 0, 0, 40], travel_boots_2: [90, 120, 0, 0, 0, 50] } },
   vs: { pipe: { 7: [4, 500], 8: [1, 500] }, travel_boots: { 7: [30, 500] } },
+  vsAvg: {},   // too few items here for a fair average: these cases check the other rules
   roles: { 2: { 3: { g: 12000, i: { blink: [12, 11900], blade_mail: [6, 10900], crimson: [21, 2800], pipe: [60, 240], travel_boots: [80, 180], travel_boots_2: [90, 100] } } } },
   all: { 2: { g: 13600, i: { blink: 13360, blade_mail: 11900, crimson: 3000, pipe: 250, travel_boots: 200, travel_boots_2: 120 } } },
 };
@@ -304,4 +306,18 @@ test("Travel only when most games buy it; an unknown share is an ordinary item",
 test("core holds five at most, the most bought; the rest join the other list", () => {
   const rows = [1, 2, 3, 4, 5, 6].map(i => ({ key: `i${i}`, tier: "core", share: 1 - i / 100, n: 500, minute: 30 - i }));
   assert.deepEqual(keys(groupRows(rows)), { core: ["i5", "i4", "i3", "i2", "i1"], best: ["i6"], rare: [] });
+});
+
+const { vsAverages } = createRequire(import.meta.url)("../site/static/draft.js");
+
+test("each enemy's buy-weighted average over items is taken off", () => {
+  const vs = { a: { 7: [20, 300], 8: [-6, 100] }, b: { 7: [0, 100], 8: [-2, 300] } };
+  assert.deepEqual(vsAverages(vs), { 7: 15, 8: -3 });
+  const hero = { 1: { a: [0, 500, 0, 0, 0, 10], b: [0, 500, 0, 0, 0, 10], c: [0, 500, 0, 0, 0, 10] } };
+  const rows = scoreDraft({ hero, items: { a: [], b: [], c: [] }, vs }, 1, [7, 8]);
+  assert.deepEqual(rows.map(r => [r.key, r.score]), [["a", 2], ["c", -12], ["b", -14]]);
+  for (const id of [7, 8]) {
+    const [sum, buys] = Object.entries(vs).reduce(([s, t], [k, row]) => [s + rows.find(r => r.key === k).adj.find(a => a.id === id).v * row[id][1], t + row[id][1]], [0, 0]);
+    assert.ok(Math.abs(sum / buys) <= 0.5);   // whole tenths: zero to the nearest tenth
+  }
 });

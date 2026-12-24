@@ -2955,6 +2955,10 @@ def build_guides() -> int:
     draft = hb.read_json(DRAFT) if DRAFT.exists() else {}
     raw = hb.read_json(HB.folder / "constants.json")  # HB.const has the site's slugs
     (OUT / "data" / "builds").mkdir(parents=True, exist_ok=True)
+    if draft.get("vs"):   # draft.js's own averages, so the guide takes off what the Counter build page does
+        js = 'const d = require(process.argv[1]); console.log(JSON.stringify(d.vsAverages(JSON.parse(require("fs").readFileSync(0, "utf8")))))'
+        draft["vsAvg"] = json.loads(subprocess.run(["node", "-e", js, str(SITE / "static" / "draft.js")],
+                                                   input=json.dumps(draft["vs"]), capture_output=True, text=True, check=True).stdout)
     for hid in raw.get("heroes") or {}:
         hero = HB.hero(hid)
         data = guide_data.guide_data(hid, hero, raw, draft, HB.meta) if hero else None

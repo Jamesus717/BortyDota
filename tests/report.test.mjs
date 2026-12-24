@@ -16,6 +16,7 @@ const D = {
                manta: [11, 900, 0, 0, 0, 20], good: [18, 400, 0, 0, 0, 16], thin: [60, 99, 0, 0, 0, 15],
                rare: [60, 900, 0, 0, 0, 15], late: [60, 900, 0, 0, 0, 40], treads: [60, 900, 0, 0, 0, 15] } },
   vs: { good: { 14: [7, 300] }, blink: { 14: [-3, 50] } },
+  vsAvg: {},   // too few items here for a fair average: these cases check the other rules
 };
 const R = {
   min_item_buys: 500, min_hero_buys: 100, small_hero_buys: 500, parts: { manta: ["yasha"] },
