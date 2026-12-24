@@ -137,7 +137,7 @@ describe("/api/games", () => {
   it("leaks nothing but hero, won, start and K/D/A of a free account's locked games", async () => {
     stratz(match(3, 300, []), match(2, 200), match(1, 100));
     const { body } = await call(env(fakeDb("free").db));
-    expect(Object.keys(body).sort()).toEqual(["fetched_at", "games", "locked", "plan", "private", "stale", "total"]);
+    expect(Object.keys(body).sort()).toEqual(["fetched_at", "games", "locked", "plan", "private", "stale", "total", "week"]);
     expect(body.locked.map((g: { start: number }) => g.start)).toEqual([300, 100]);
     for (const row of body.locked) expect(Object.keys(row).sort()).toEqual(["hero", "kda", "start", "won"]);
   });

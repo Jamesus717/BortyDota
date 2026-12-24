@@ -21,7 +21,7 @@ export interface Game {
   buys: [number, number][];  // [item id, game second], first buy of each item, in time order
 }
 
-export interface History { private: boolean; games: Game[] }
+export interface History { private: boolean; games: Game[]; full?: boolean }   // full: STRATZ had GAMES or more
 
 export class StratzError extends Error {
   /** offline: the relay couldn't be reached (PC off, tunnel down), so it's not STRATZ saying no. */
@@ -121,7 +121,7 @@ export async function fetchHistory(source: Source, steamId64: string, since: num
     .sort((a, b) => b.start - a.start);
   // Matches came back but none could be read: a changed answer shape, not an empty history. Don't cache that.
   if (raw.length && !games.length) throw new StratzError(res.status, "unreadable matches");
-  return { private: raw.length === 0 && !!mine?.steamAccount?.isAnonymous, games };
+  return { private: raw.length === 0 && !!mine?.steamAccount?.isAnonymous, games, ...(raw.length >= GAMES && { full: true }) };
 }
 
 interface Reply {

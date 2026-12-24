@@ -2,13 +2,15 @@ import patch from "../../config/patch_window.json";
 import { devMode } from "../_lib/dev";
 import devGames from "../_lib/dev_games.json";
 import { json, notConfigured, type Env, type Handler } from "../_lib/env";
-import { freeTarget, habit, habitCount, type HabitData } from "../_lib/habit";
+import { freeTarget, habit, habitCount, type HabitData } from "../_lib/habit";   // loads usual.js too
 import { pruneHistory, saveHistory } from "../_lib/history";
 import { COOKIE, getCookie, readSession } from "../_lib/session";
 import { fetchHistory, GAMES, StratzError, type Game, type History, type Source } from "../_lib/stratz";
 
 // GET /api/games → the signed-in player's recent ranked games, for the "your games" report on /me/.
-//   { plan, total, games, locked?, private, fetched_at, stale, habit?, target?, since? }
+//   { plan, total, games, locked?, private, fetched_at, stale, habit?, target?, since?, week? }
+// week (not when stale): free gets the last two weeks as counts (usual.js weekSummary); premium gets only the clock
+// and coverage, and the page counts from its games.
 // target (free only) is one timing target, picked here (_lib/habit.ts freeTarget): no buys or match ids.
 // ?since=<unix seconds> (the start of the newest game the browser last showed) adds since: { games, won, habit?: { late, of } },
 // counts of the games started after it. The same for both plans; it has no part in the cache.
@@ -35,6 +37,8 @@ type Row = { data: string | null; fetched_at: number; tried_at: number };
 type Cached = History & { v: number; since: number };
 
 const since: number = patch.min_start_time;
+declare const weekSummary: (games: Game[], at: number, full: boolean, patch: number,
+  count?: (list: Game[]) => { late: number; of: number } | undefined) => object;
 
 function parse(row: Row | null): Cached | null {
   if (!row?.data) return null;
@@ -102,7 +106,8 @@ async function habitFor(env: Env, request: Request, games: Game[], premium: bool
     const found = habit(data, games);
     if (!found) return { target };
     const { ids, ...summary } = found;
-    return { target, habit: premium ? found : summary, again: habitCount(data, newer, found.key) };
+    const count = (list: Game[]) => habitCount(data, list, found.key);
+    return { target, habit: premium ? found : summary, again: count(newer), count };
   } catch {
     return {};
   } finally {
@@ -110,12 +115,15 @@ async function habitFor(env: Env, request: Request, games: Game[], premium: bool
   }
 }
 
-/** The habit, plus the since block when the request asked for it. */
-async function extras(env: Env, request: Request, games: Game[], premium: boolean) {
-  const since = sinceParam(request.url, Math.floor(Date.now() / 1000));
+/** The habit and the week, plus the since block when the request asked for it. */
+async function extras(env: Env, request: Request, history: History, premium: boolean, stale = false) {
+  const { games } = history, at = Math.floor(Date.now() / 1000), full = history.full || games.length >= GAMES;
+  const since = sinceParam(request.url, at);
   const newer = since === null ? [] : games.filter((g) => g.start > since);
-  const { habit, again, target } = await habitFor(env, request, games, premium, newer);
-  return { habit, target, since: since === null ? undefined : { games: newer.length, won: newer.filter((g) => g.won).length, habit: again } };
+  const { habit, again, target, count } = await habitFor(env, request, games, premium, newer);
+  const week = stale ? undefined : premium ? { at, full, patch: patch.min_start_time }
+    : weekSummary(games, at, full, patch.min_start_time, count);
+  return { habit, target, week, since: since === null ? undefined : { games: newer.length, won: newer.filter((g) => g.won).length, habit: again } };
 }
 
 export const onRequestGet: Handler = async ({ request, env }) => {
@@ -131,7 +139,7 @@ export const onRequestGet: Handler = async ({ request, env }) => {
     // Local premium tests (functions/_lib/dev.ts): the made-up fixture, through the same gate. No STRATZ, no cache.
     const fixture = devGames as History;
     const history = { ...fixture, games: fixture.games.slice(0, GAMES) };   // the real fetch returns at most 20
-    return json({ plan, ...gate(history, premium), ...await extras(env, request, history.games, premium),
+    return json({ plan, ...gate(history, premium), ...await extras(env, request, history, premium),
                   private: history.private, fetched_at: Math.floor(Date.now() / 1000), stale: false });
   }
   const src = source(env);
@@ -151,7 +159,7 @@ export const onRequestGet: Handler = async ({ request, env }) => {
   }
   const cached = parse(row);
   const answer = async (c: History, fetchedAt: number, stale: boolean) =>
-    json({ plan, ...gate(c, premium), ...await extras(env, request, c.games, premium),
+    json({ plan, ...gate(c, premium), ...await extras(env, request, c, premium, stale),
            private: c.private, fetched_at: fetchedAt, stale });
 
   if (cached && row) {
