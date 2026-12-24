@@ -158,15 +158,19 @@ def _likely(r: dict) -> str:
     return f"likely {data.dw_range(r['lo'], r['hi'])}"
 
 
-def _best_on(stats: Stats, item: dict, key: str, anchor: str, total: int) -> str:
+def hero_list(stats: Stats, item: dict, key: str) -> str:
+    """The heroes the item clearly helps, as a list. "" when there are none."""
     rows = "".join(
         f'<li>{_hero_cell(stats, r.get("hero"))} {dw_chip(r)}'
         f'<span class="sub num">{_likely(r)}, {(r.get("n") or 0):,} buys</span></li>' for r in clear_heroes(stats, item, key))
+    return f'<ul class="iclear">{rows}</ul>' if rows else ""
+
+
+def _best_on(stats: Stats, item: dict, key: str, anchor: str, total: int) -> str:
     rates = [r for r in stats.item_heroes(key) if r.get("buy_rate") is not None]
     often = (f" Only heroes who buy it in {data.LIST_MIN_RATE:.0f}% of games or more."
              if rates and not data.common_rows(rates)[1] else "" if rates else f" {data.NO_RATE}")
-    body = (f'<ul class="iclear">{rows}</ul>' if rows else
-            '<p>No hero clearly stands out yet.</p>')
+    body = hero_list(stats, item, key) or '<p>No hero clearly stands out yet.</p>'
     if anchor == "#by-hero" and total > 8:  # over 8 rows the table has a filter box (build_site.py)
         more = f'</p><a class="inext" href="{anchor}" data-find="item-table">Not your hero? Search all {total}</a>'
     else:
