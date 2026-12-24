@@ -742,6 +742,11 @@ img[tabindex="0"]:focus-visible { outline: 2px solid var(--gold); outline-offset
 .rg-habit, .rg-week { margin-bottom: 14px; }
 .rg-week p { margin: 0 0 6px; max-width: 70ch; }
 .rg-week h4 { margin: 14px 0 2px; }
+.rg-week h5 { margin: 8px 0 6px; font-size: 0.875rem; color: var(--dusk); }
+.rg-weeks { display: flex; gap: 10px; margin-bottom: 10px; }
+.rg-week .rg-weeks p { flex: 0 1 14rem; min-width: 0; margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--slate-2); }
+.rg-weeks span, .rg-weeks b { display: block; }
+.rg-weeks b { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
 .rg-habit .rg-habit-games { display: flex; flex-wrap: wrap; gap: 0 18px; }
 .rg-habit-line { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 8px; }
 .rg-others { margin-bottom: 14px; }

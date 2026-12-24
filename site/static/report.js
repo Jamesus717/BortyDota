@@ -228,20 +228,22 @@
 
   const gamesWord = n => `${n} ${n === 1 ? "game" : "games"}`;
 
-  /* The "Your week" sentences from a weekSummary, or null: nothing to show. Counts only, never a verdict. */
+  const ofText = c => `${c.late}\u00a0of\u00a0${c.of}`;   // never split over two lines
+
+  /* The "Your week" blocks, note and item line from a weekSummary, or null: nothing to show. Counts only, never a verdict. */
   function weekLines(s, itemName) {
     const { last, before } = s;
     if (!last.games && (before ? !before.games : s.why !== "games")) return null;
-    const first = s.lastCut === "games" ? `From your latest ${gamesWord(last.games)}, all in the last 7 days: ${last.won} won.`
-      : !last.games ? "No games in the last 7 days."
-      : `${s.lastCut ? "Since the patch" : "Last 7 days"}: ${gamesWord(last.games)}, ${last.won} won.`;
-    const second = before ? (before.games ? `7 days before: ${gamesWord(before.games)}, ${before.won} won.` : "7 days before: no games.")
-      : s.lastCut === "games" ? "The week before isn't shown."
+    const side = (label, w) => ({ label, games: w.games ? gamesWord(w.games) : "no games", won: w.games ? `${w.won} won` : "" });
+    const weeks = [side(s.lastCut === "games" ? "Your latest games" : s.lastCut ? "Since the patch" : "Last 7 days", last)];
+    if (before) weeks.push(side("7 days before", before));
+    const note = before ? ""
+      : s.lastCut === "games" ? "All in the last 7 days, so the week before isn't shown."
       : s.why === "games" ? "From your latest 20 games, so the week before isn't shown."
       : "The week before goes back past this patch, so it isn't shown.";
     const { last: now, before: then } = s.habit || {};
-    const habit = now && itemName ? `${itemName} late ${now.late} of ${now.of}${then ? ` (before: ${then.late} of ${then.of})` : ""}` : "";
-    return { text: `${first} ${second}`, habit };
+    const habit = now && itemName ? `${itemName} late ${ofText(now)}${then ? ` (before: ${ofText(then)})` : ""}` : "";
+    return { weeks, note, habit };
   }
 
   /* One item's {late, of} over these games: late = LATE_MINUTES+ whole minutes after the usual one. */
@@ -488,7 +490,10 @@
       if (!lines) return null;
       const allNew = data.since?.games && data.since.games === s.last.games;   // then the since line is not shown
       const box = el("div", "rg-list rg-week", el("h3", null, "Your week"),
-        el("p", null, lines.text + (allNew ? " All new since your last visit." : "")));
+        el("div", "rg-weeks", ...lines.weeks.map(w => el("p", null,
+          el("span", "faint", w.label), el("b", null, w.games), el("span", null, w.won)))));
+      const note = [lines.note, allNew && "All new since your last visit."].filter(Boolean).join(" ");
+      if (note) box.append(el("p", "faint", note));
       if (allNew) box.setAttribute("data-all-new", "");
       // The repeat habit box below already says it when the counts are the same.
       if (lines.habit && !(s.habit.last.late === data.habit.late && s.habit.last.of === data.habit.of)) {
@@ -502,9 +507,10 @@
           ...rows.flatMap(w => [
             el("h4", null, w.i === 0 ? "Last 7 days" : w.i === 1 ? "7 days before" : `${day(w.from)} to ${day(w.to)}`),
             el("p", "faint", `${gamesWord(w.games)}, ${w.won} won`),
-            w.items.length ? el("ul", null, ...w.items.map(c => el("li", null, itemImg(c.key),
-              el("span", null, `${hero(c.hero).name}: ${item(c.key).name} late ${c.late} of ${c.of}`)))) : null,
-          ].filter(Boolean))));
+            ...[...new Set(w.items.map(c => c.hero))].flatMap(h => [el("h5", null, hero(h).name),
+              el("ul", null, ...w.items.filter(c => c.hero === h).map(c => el("li", null, itemImg(c.key),
+                el("span", null, `${item(c.key).name} late ${ofText(c)}`))))]),
+          ])));
       }
       return box;
     }

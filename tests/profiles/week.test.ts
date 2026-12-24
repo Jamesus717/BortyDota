@@ -14,7 +14,10 @@ const g = (age: number, won = true, buy = 16, id = 1000 + age * 10): Game => ({
   buys: [[1, buy * 60], [2, 30 * 60]],
 });
 const sum = (list: Game[], full = false, start: number = patch.min_start_time) => weekSummary(list, NOW, full, start);
-const say = (list: Game[], full = false, start?: number) => report.weekLines(sum(list, full, start), null)?.text;
+const say = (list: Game[], full = false, start?: number) => {
+  const l = report.weekLines(sum(list, full, start), null);
+  return l ? [...l.weeks.map((w: Record<string, string>) => `${w.label}: ${[w.games, w.won].filter(Boolean).join(", ")}.`), l.note].join(" ").trim() : undefined;
+};
 
 describe("your week", () => {
   it("counts a game exactly 7 days old once, in the older week", () => {
@@ -22,7 +25,7 @@ describe("your week", () => {
   });
   it("never shows a cut week as a full one", () => {
     expect(say([g(1), g(10)], true)).toBe("Last 7 days: 1 game, 1 won. From your latest 20 games, so the week before isn't shown.");
-    expect(say([g(1), g(2, false)], true)).toBe("From your latest 2 games, all in the last 7 days: 1 won. The week before isn't shown.");
+    expect(say([g(1), g(2, false)], true)).toBe("Your latest games: 2 games, 1 won. All in the last 7 days, so the week before isn't shown.");
     expect(say([g(1), g(15)], true)).toBe("Last 7 days: 1 game, 1 won. 7 days before: no games.");
     expect(say([g(1)], false, NOW - 10 * DAY)).toContain("goes back past this patch");
     expect(say([g(1)], false, NOW - 3 * DAY)).toMatch(/^Since the patch: 1 game/);
@@ -31,12 +34,12 @@ describe("your week", () => {
   it("hides the card with no games, keeps the week before when only the last is empty", () => {
     expect(say([])).toBeUndefined();
     expect(say([g(20)])).toBeUndefined();
-    expect(say([g(9)])).toBe("No games in the last 7 days. 7 days before: 1 game, 1 won.");
+    expect(say([g(9)])).toBe("Last 7 days: no games. 7 days before: 1 game, 1 won.");
   });
   it("shows the item only with 3+ games in the week, and no verdict words", () => {
     const habit = { last: { late: 2, of: 5 }, before: { late: 3, of: 4 } };
     const s = { ...sum([g(1), g(9)]), habit };
-    expect(report.weekLines(s, "Battle Fury").habit).toBe("Battle Fury late 2 of 5 (before: 3 of 4)");
+    expect(report.weekLines(s, "Battle Fury").habit).toBe("Battle Fury late 2\u00a0of\u00a05 (before: 3\u00a0of\u00a04)");
     expect(JSON.stringify(report.weekLines(s, "x"))).not.toMatch(/improved|better|worse/i);
     const two = weekSummary([g(1), g(2), g(3), g(8), g(9)], NOW, false, 0, (l: Game[]) => ({ late: 1, of: l.length }));
     expect(two.habit).toEqual({ last: { late: 1, of: 3 }, before: undefined });
