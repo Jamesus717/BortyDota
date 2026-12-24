@@ -22,6 +22,8 @@ import re
 import sys
 from pathlib import Path
 
+from herobuild.data import read_json
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get("DATA_DIR") or ROOT.parent / "BortyDota-private" / "data")  # derived data lives in the private companion repo
 CONSTANTS = DATA_DIR / "constants"
@@ -32,7 +34,7 @@ STOP = {"The", "His", "Her", "He", "She", "It", "In", "When", "With", "And", "It
 
 
 def load(name: str):
-    return json.loads((CONSTANTS / name).read_text(encoding="utf-8"))
+    return read_json(CONSTANTS / name)
 
 
 def ability_names() -> tuple[dict[int, set[str]], dict[str, set[int]]]:

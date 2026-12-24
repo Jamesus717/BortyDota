@@ -35,7 +35,7 @@ LABEL = {"helps": "Clearly helps", "hurts": "Clearly hurts", "unsure": "Not sure
 
 e = html.escape
 cfg = json.loads((SITE / "site_config.json").read_text(encoding="utf-8"))
-S = json.loads(STATS.read_text(encoding="utf-8"))
+S = hb.read_json(STATS)
 MIN = S["totals"]["min_support"]
 BASE = (os.environ.get("DOTAWPA_BASE_URL") or cfg["base_url"]).rstrip("/")  # the one place the site address lives
 NAME = brand.NAME  # BortyDota (site/brand.py reads site_config.json: name, short_name, brand_spaced, domains)

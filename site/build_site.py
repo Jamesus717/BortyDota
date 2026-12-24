@@ -103,7 +103,7 @@ for _k, _it in S["items"].items():
     _it["name"] = hb.level_name(_k, _it["name"])
 BUILD = S.get("build")  # 5-minute window: 1st/2nd/3rd core item tables + timing curves (src/export_build.py)
 MATCHUPS = json.loads(MATCHUPS_PATH.read_text(encoding="utf-8")) if MATCHUPS_PATH.exists() else {}  # src/export_matchups.py
-DRAFT_VS = json.loads(DRAFT.read_text(encoding="utf-8")) if DRAFT.exists() else {}  # src/export_draft.py, for matchups pages
+DRAFT_VS = hb.read_json(DRAFT) if DRAFT.exists() else {}  # src/export_draft.py, for matchups pages
 CARD_CACHE = Path(os.environ.get("DOTAWPA_CARD_CACHE", SITE / ".card-cache"))  # unchanged cards are copied, not redrawn
 SHARE_IMAGES = os.environ.get("DOTAWPA_SHARE_IMAGES", "1") != "0"  # 0 skips the share card PNGs (faster builds)
 # Cloudflare Web Analytics: cookieless, no personal data. Only emitted once a token is set in site_config.json.
@@ -2270,7 +2270,7 @@ def build_draft() -> None:
         print("No draft.json (run src/export_draft.py); skipping the draft page")
         return
     (OUT / "data").mkdir(parents=True, exist_ok=True)
-    d = json.loads(DRAFT.read_text(encoding="utf-8"))
+    d = hb.read_json(DRAFT)
     for key, item in d["items"].items():
         item[0] = hb.level_name(key, item[0])
     (OUT / "data" / "draft.json").write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
@@ -2891,7 +2891,7 @@ def build_report_data() -> bool:
         print("No draft.json or 7.42a constants; /me/ builds without the games report data")
         return False
     window = json.loads(PATCH_WINDOW.read_text(encoding="utf-8"))
-    draft = json.loads(DRAFT.read_text(encoding="utf-8"))
+    draft = hb.read_json(DRAFT)
     positions = {h: (HB.hero(h) or {}).get("positions") or {} for h in draft["hero"]}
     data = report_data.report_data(draft, HB.const,
                                    (BUILD or {}).get("curves") or {}, window["min_start_time"],
@@ -2906,8 +2906,8 @@ def build_guides() -> int:
     if not HB:
         print("No 7.42a stats; no Dota 2 guide downloads")
         return 0
-    draft = json.loads(DRAFT.read_text(encoding="utf-8")) if DRAFT.exists() else {}
-    raw = json.loads((HB.folder / "constants.json").read_text(encoding="utf-8"))  # HB.const has the site's slugs
+    draft = hb.read_json(DRAFT) if DRAFT.exists() else {}
+    raw = hb.read_json(HB.folder / "constants.json")  # HB.const has the site's slugs
     (OUT / "data" / "builds").mkdir(parents=True, exist_ok=True)
     for hid in raw.get("heroes") or {}:
         hero = HB.hero(hid)

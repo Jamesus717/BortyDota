@@ -386,7 +386,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   function picker(inputId, listId, choose, taken) {
     const input = $(inputId);
     combo(input, $(listId), {
-      options: text => [...H.values()].filter(h => h.name.toLowerCase().includes(text) && !taken().includes(h.id)),
+      options: text => [...H.values()].filter(h => (h.id === 76 ? `${h.name} od outworld devourer` : h.name).toLowerCase().includes(text) && !taken().includes(h.id)),
       draw: heroRow,
       choose: h => {
         input.value = "";

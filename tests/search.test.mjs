@@ -94,3 +94,12 @@ test("items list address: search text from the address is capped at 50 character
   assert.equal(listQuery(new URLSearchParams("")), "");
   assert.equal(listQuery(new URLSearchParams({ q: `${"a".repeat(49)}\u{1F600}b` })), `${"a".repeat(49)}\u{1F600}`);   // whole emoji
 });
+
+test("hero 76 is found by the game's name, the old name and od, in the search box and the table filter", () => {
+  const name = "Outworld Destroyer";
+  for (const q of ["od", "outworld devourer", "outworld destroyer", "devourer"]) {
+    assert.deepEqual(find([name], q), [name], q);
+    // table rows split data-alias on spaces (site.js), so no nickname may rely on one
+    assert.equal(searchMatches([{ name, aliases: aliases[name].join(" ").split(" ") }], q).length, 1, q);
+  }
+});
