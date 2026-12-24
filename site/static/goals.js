@@ -9,6 +9,7 @@
   if (typeof require === "function") require("./usual.js");
 
   const KEY = "dotawpa-goals", MAX = 3, MIN_GAMES = 3, MAX_MINUTE = 120;
+  const LATE_MINUTES = 3;   // as functions/_lib/habit.ts
   const POSITIONS = [1, 2, 3, 4, 5];
 
   const valid = g => !!g && Number.isInteger(g.hero) && typeof g.key === "string" &&
@@ -87,17 +88,61 @@
     return out;
   }
 
-  /* The free card: one goal judged on one game. data.target's item when it is late there on this hero and position
-     (it may be missing from this game); else this game's core item furthest past its typical minute, which is the
+  const lateBy = (buy, usual) => Math.round(buy.minute) - Math.round(usual);
+  const why = n => `You were late on this in ${n.late} of ${n.of} games`;
+
+  /* What to suggest, best first: the repeat habit item on the hero and position it is most often late on, then the
+     biggest gaps over 3+ games. An item mostly bought on time on that hero and position is never in either list.
+     onTime: "hero:key" of those, for the form's own fallback. */
+  function suggestions(R, games, habit) {
+    const groups = new Map(), habits = [], gaps = [], onTime = new Set();
+    for (const g of games) {
+      const id = `${g.hero}:${g.position}`;
+      if (!groups.has(id)) groups.set(id, []);
+      groups.get(id).push(g);
+    }
+    for (const list of groups.values()) {
+      const { hero, position } = list[0], seen = new Map();
+      for (const g of list) {
+        for (const key of new Set(g.buys.map(b => b.key))) {
+          const usual = usualRow(R.pos_minutes, hero, position, key)?.[0];
+          if (usual == null) continue;
+          const n = seen.get(key) || { hero, key, minute: Math.round(usual), late: 0, of: 0 };
+          seen.set(key, n);
+          n.of += 1;
+          if (lateBy(g.buys.find(b => b.key === key), usual) >= LATE_MINUTES) n.late += 1;
+        }
+      }
+      for (const n of seen.values()) {
+        if (n.late * 2 < n.of) onTime.add(`${hero}:${n.key}`);
+        else if (n.key === habit?.key) habits.push(n);
+      }
+      for (const t of timingTargets(R.pos_minutes, hero, position, list.map(g => g.buys), LATE_MINUTES)) {
+        if (t.late) gaps.push({ ...seen.get(t.key), gap: t.you - t.usual });
+      }
+    }
+    habits.sort((a, b) => b.late - a.late);
+    gaps.sort((a, b) => b.gap - a.gap);
+    // The habit's reason is the habit card's own counts, so the two agree.
+    return { list: [...habits.map(n => ({ ...n, why: why(habit) })), ...gaps.map(n => ({ ...n, why: why(n) }))], onTime };
+  }
+
+  /* The free card: one goal judged on one game. The repeat habit item when this game or data.target shows it late on
+     this hero and position; else data.target's item when it is late there (it may be missing from this game); else this game's core item furthest past its typical minute, which is the
      one closest to late when all were on time. null: nothing in the game has a typical minute. */
-  function freeGoal(R, target, game) {
+  function freeGoal(R, target, game, habit) {
     const items = heroItems(R, [game], game.hero);
     const at = key => {
       const buy = game.buys.find(b => b.key === key);
       return buy ? buy.minute : null;
     };
-    let key, minute;
-    if (target?.late && target.hero === game.hero && target.pos === game.position) {
+    let key, minute, reason;
+    const aimed = target?.late && target.hero === game.hero && target.pos === game.position;
+    const row = habit && usualRow(R.pos_minutes, game.hero, game.position, habit.key);
+    const lateHere = row && at(habit.key) != null && lateBy({ minute: at(habit.key) }, row[0]) >= LATE_MINUTES;
+    if (lateHere || (aimed && target.key === habit?.key)) {
+      [key, minute, reason] = [habit.key, Math.round(row ? row[0] : target.usual), why(habit)];
+    } else if (aimed) {
       [key, minute] = [target.key, Math.round(target.usual)];
     } else {
       const past = k => at(k) - items[k];
@@ -105,7 +150,7 @@
       if (!key) return null;
       minute = items[key];
     }
-    return { hero: game.hero, key, minute, bought: at(key) };
+    return { hero: game.hero, key, minute, bought: at(key), ...(reason && { why: reason }) };
   }
 
   function judge(name, g) {
@@ -124,7 +169,7 @@
       `your middle minute is ${target.you} (${target.late ? "late" : "on time"}).${trend}`;
   }
 
-  if (typeof module !== "undefined") module.exports = { loadGoals, saveGoals, tally, goalWeeks, streak, heroItems, freeGoal, judge, targetFact };
+  if (typeof module !== "undefined") module.exports = { loadGoals, saveGoals, tally, goalWeeks, streak, heroItems, freeGoal, suggestions, judge, targetFact };
   if (typeof window === "undefined") return;
 
   /* ---- drawing ---- */
@@ -157,14 +202,14 @@
   const goalTitle = (n, g) => el("b", "goal-title", `${n.item(g.key)} on ${n.hero(g.hero)} by ${g.minute} min`);
 
   function free(n, R, box, data, game, pool) {
-    const goal = game && freeGoal(R, data.target, game);
+    const goal = game && freeGoal(R, data.target, game, data.habit);
     const link = el("a", null, "See what founders get");
     link.href = "/premium/";
     const locked = el("p", "faint goal-locked", "Founders pick up to 3 goals of their own, kept week by week with a streak, and see whether their item grades are improving. ", link);
     const parts = [el("h3", "hpc-title", "Timing goal")];
     if (goal) {
       parts.push(el("p", "faint hpc-lead", `A suggested goal, checked against the full game in your free report (${n.hero(goal.hero)}).`),
-        goalTitle(n, goal), el("p", "goal-result", judge(n.item(goal.key), goal)),
+        goalTitle(n, goal), goal.why && el("p", "faint goal-why", goal.why), el("p", "goal-result", judge(n.item(goal.key), goal)),
         el("p", "faint hpc-note", `The goal is the typical time others buy it. ${ABOUT}`));
       const fact = targetFact(data.target, goal);
       if (fact) {
@@ -206,12 +251,12 @@
           el("ul", "goal-weeks", ...older.map(weekLine))) : null,
         el("div", "goal-actions",
           button("Change", `Change goal: ${title}`, `goal-change-${i}`, () => {
-            Object.assign(state, { edit: i, hero: g.hero, key: g.key, minute: g.minute });
+            Object.assign(state, { auto: false, edit: i, hero: g.hero, key: g.key, minute: g.minute });
             redraw("#goal-hero");
           }),
           button("Remove", `Remove goal: ${title}`, `goal-remove-${i}`, () => {
             goals.splice(i, 1);
-            state.edit = null;
+            Object.assign(state, { auto: true, edit: null });
             store();
             redraw("#goal-hero");
           })));
@@ -220,10 +265,20 @@
     function form() {
       if (state.edit == null && goals.length >= MAX) return el("p", "faint", `You have ${MAX} goals. Change or remove one to set another.`);
       if (!heroes.length) return el("p", "faint", "A goal needs a hero with a known typical item time. Play a few games and check back.");
+      const taken = new Set(goals.map(g => g.key));
+      const { list, onTime } = suggestions(R, state.games, state.habit);
+      const ideas = list.filter(s => !taken.has(s.key) && heroes.includes(s.hero));
+      // Until the form is touched it follows the best suggestion, also when the kept games arrive.
+      if (state.auto) Object.assign(state, { hero: ideas[0]?.hero ?? heroes[0], key: null });
       if (!heroes.includes(state.hero)) state.hero = heroes[0];
       const items = heroItems(R, games, state.hero);
+      const idea = ideas.find(s => s.hero === state.hero);
+      if (idea) items[idea.key] = idea.minute;
       const keys = Object.keys(items).sort((a, b) => n.item(a).localeCompare(n.item(b)));
-      if (!(state.key in items)) Object.assign(state, { key: keys[0], minute: items[keys[0]] });
+      if (!(state.key in items)) {
+        const key = idea?.key ?? keys.find(k => !taken.has(k) && !onTime.has(`${state.hero}:${k}`)) ?? keys[0];
+        Object.assign(state, { key, minute: items[key] });
+      }
       const field = (label, input, id) => {
         input.id = id;
         const l = el("label", null, label);
@@ -240,21 +295,22 @@
         return s;
       };
       const hero = select(heroes, n.hero, state.hero);
-      hero.addEventListener("change", () => { state.hero = Number(hero.value); state.key = null; redraw("#goal-hero"); });
+      hero.addEventListener("change", () => { Object.assign(state, { auto: false, hero: Number(hero.value), key: null }); redraw("#goal-hero"); });
       const item = select(keys, n.item, state.key);
-      item.addEventListener("change", () => { state.key = item.value; state.minute = items[item.value]; redraw("#goal-item"); });
+      item.addEventListener("change", () => { state.auto = false; state.key = item.value; state.minute = items[item.value]; redraw("#goal-item"); });
       const minute = el("input");
       minute.type = "number";
       minute.min = 1;
       minute.max = MAX_MINUTE;
       minute.required = true;
       minute.value = String(state.minute);
-      minute.addEventListener("input", () => { state.minute = Number(minute.value); });
+      minute.addEventListener("input", () => { state.auto = false; state.minute = Number(minute.value); });
       const submit = el("button", "btn line", state.edit == null ? "Add goal" : "Save goal");
       submit.type = "submit";
       const f = el("form", "goal-form", field("Hero", hero, "goal-hero"), field("Item", item, "goal-item"),
         field("Buy it by (minute)", minute, "goal-minute"), submit,
-        state.edit == null ? null : button("Cancel", "Cancel the change", "goal-cancel", () => { state.edit = null; redraw("#goal-hero"); }),
+        state.edit == null ? null : button("Cancel", "Cancel the change", "goal-cancel", () => { Object.assign(state, { auto: true, edit: null }); redraw("#goal-hero"); }),
+        idea?.key === state.key ? el("p", "faint goal-why", idea.why) : null,
         el("p", "faint goal-typical", `Typical on this hero: ${items[state.key]} min.`));
       f.addEventListener("submit", e => {
         e.preventDefault();
@@ -262,7 +318,7 @@
         if (!valid(goal)) return;
         if (state.edit == null) goals.push(goal);
         else goals[state.edit] = goal;
-        state.edit = null;
+        Object.assign(state, { auto: true, edit: null });
         store();
         redraw("#goal-hero");
       });
@@ -296,7 +352,7 @@
     if (data.plan !== "premium") { free(n, R, box, data, results[0] && slim(results[0]), root.querySelector("[data-pool]")); return; }
     let storage = null, saved = false;
     try { storage = window.localStorage; storage.getItem(KEY); saved = true; } catch { /* blocked */ }
-    const state = { storage, goals: loadGoals(storage), saved, games: results.map(slim), at, edit: null };
+    const state = { storage, goals: loadGoals(storage), saved, games: results.map(slim), at, edit: null, auto: true, habit: data.habit };
     founder(n, D, R, box, state);
     try {
       const reply = await kept;

@@ -19,7 +19,7 @@ globalThis.window = {};
 globalThis.document = { createElement: tag => new El(tag), getElementById: () => null, querySelector: () => null, activeElement: null };
 
 const require = createRequire(import.meta.url);
-const { loadGoals, saveGoals, tally, goalWeeks, streak, heroItems, freeGoal, judge, targetFact } = require("../site/static/goals.js");
+const { loadGoals, saveGoals, tally, goalWeeks, streak, heroItems, freeGoal, suggestions, judge, targetFact } = require("../site/static/goals.js");
 
 const DAY = 86400, AT = 1_800_000_000;
 const goal = { hero: 8, key: "bfury", minute: 16 };
@@ -151,4 +151,46 @@ test("free: hiding the timing target panel keeps its three definitions on the pa
   for (const words of ["not a proven best time", "Late: your middle minute is 3+ min after it", "Items need 3+ of your games"]) {
     assert.equal(shown.split(words).length - 1, 1, words);
   }
+});
+
+const PICK_R = { pos_minutes: { "8:1:bfury": [15, 900], "8:1:manta": [21, 900], "8:1:abyssal": [30, 900] } };
+const pickGame = buys => ({ hero: 8, position: 1, start: AT - DAY, buys: buys.map(([key, minute]) => ({ key, minute })) });
+// bfury: late in 4 of 5. manta: the bigger gap. abyssal (first in the list): always on time.
+const PICK = [0, 1, 2, 3, 4].map(i => pickGame([["abyssal", 29], ["bfury", i ? 20 : 14], ["manta", 35]]));
+const HABIT = { key: "bfury", late: 4, of: 5 };
+async function drawPick(goals, habit) {
+  const box = new El("div");
+  window.localStorage = memory(JSON.stringify(goals));
+  await window.dotawpaGoals({ results: PICK.map(g => ({ game: g, buys: g.buys })), R: PICK_R, compareGame: null, kept: null,
+    D: { heroes: [[8, "Juggernaut"]], items: { bfury: ["Battle Fury"], manta: ["Manta Style"], abyssal: ["Abyssal Blade"] } },
+    root: { querySelector: () => box }, data: { plan: "premium", week: { at: AT }, habit } });
+  const by = id => box.all.find(x => x.id === id);
+  return { item: by("goal-item").value, minute: by("goal-minute").value,
+    why: box.all.find(x => x.className === "faint goal-why")?.text };
+}
+
+test("the form suggests the habit item and says why", async () => {
+  assert.deepEqual(await drawPick([], HABIT), { item: "bfury", minute: "15", why: "You were late on this in 4 of 5 games" });
+});
+
+test("habit item has a goal already: the next one; on-time items never", async () => {
+  assert.deepEqual(await drawPick([{ hero: 8, key: "bfury", minute: 15 }], HABIT),
+    { item: "manta", minute: "21", why: "You were late on this in 5 of 5 games" });
+  const none = await drawPick([{ hero: 8, key: "bfury", minute: 15 }, { hero: 8, key: "manta", minute: 21 }], HABIT);
+  assert.equal(none.why, undefined);
+  assert.equal(none.item, "abyssal");   // nothing left to suggest: the form's plain first item, with no reason line
+});
+
+test("no habit: the biggest gap with 3+ games; under 3 games, nothing", async () => {
+  assert.equal((await drawPick([], undefined)).item, "manta");
+  assert.deepEqual(suggestions(PICK_R, PICK.slice(0, 2), undefined).list, []);
+});
+
+test("free: the habit item when this game or the target shows it late, with the habit's counts only", () => {
+  const late = pickGame([["bfury", 20], ["manta", 35]]);
+  const got = freeGoal(PICK_R, undefined, late, HABIT);
+  assert.deepEqual([got.key, got.why], ["bfury", "You were late on this in 4 of 5 games"]);
+  const onTime = pickGame([["bfury", 14], ["manta", 35]]);
+  assert.deepEqual(freeGoal(PICK_R, undefined, onTime, HABIT), freeGoal(PICK_R, undefined, onTime));
+  assert.equal(freeGoal(PICK_R, undefined, late).why, undefined);
 });
