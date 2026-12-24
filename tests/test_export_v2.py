@@ -8,6 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -580,3 +581,14 @@ def test_a_failed_export_leaves_the_old_output_untouched(small, tmp_path, monkey
     assert (out / "notes.txt").read_text() == "not the exporter's"
     assert not (out / "heroes" / "999.json").exists()
     assert sorted(p.name for p in top.iterdir()) == ["all", "mirror"]
+
+
+def test_matchup_lists_in_batches_equal_one_join(monkeypatch):
+    """The self-join runs a few matches at a time; a tiny batch must not change games, wins or order."""
+    rng = np.random.default_rng(0)
+    pg = pd.DataFrame({"mid": np.repeat(np.arange(60), 10), "hero": rng.integers(1, 14, 600),
+                       "radiant": np.tile([True] * 5 + [False] * 5, 60), "won": rng.integers(0, 2, 600).astype(bool),
+                       "slot": np.tile([0, 1, 2, 3, 4, 128, 129, 130, 131, 132], 60)})
+    whole = ev.matchup_lists(pg)
+    monkeypatch.setattr(ev, "MATCHUP_BATCH", 7)
+    assert whole and ev.matchup_lists(pg) == whole

@@ -203,3 +203,17 @@ Per-row p_radiant: new model max difference 0.0024; production recipe max **0.01
 5. **Done on 3k: `holdout_check.py --matrix` (see above).** Not run at 228k: wall time and memory there are not known.
 6. rust-anything `record`/`diff`/`gate` were not used: the output-file comparison (byte parity) replaced it, as the recon predicted for DataFrame-heavy code.
 7. **Done:** no RUNBOOK stage needs the match JSON unpacked. Other tools that read a match folder (`score_wpa.py`, `audit_wpa.py`, `export_v2.py` without `--tables`) still do.
+
+### Export memory, second round (branch rust/export-ram)
+
+What grew with games and was cut: `item_rows` kept a copy of every item's rows (together a second copy of all buys); `_override_with_scored` merged the whole buys table; `__init__` kept the old `pg` and `buys` alive; `build_meta` merged the win-model table into another copy; `matchup_lists` joined all games at once. No spill files.
+
+Measured with `--tables`, 3 GB / 200% CPU cap, one run each (`dota-data/out/export_ram/run.sh`). Outputs equal `main` except `generated` (`PYTHONHASHSEED=0`).
+
+| games | `main`: wall / peak RSS | now: wall / peak RSS |
+|---|---|---|
+| 500 | 0:20 / 118 MB | 0:20 / 111 MB |
+| 1,500 | 0:44 / 154 MB | 0:45 / 140 MB |
+| 3,000 | 1:17 / 205 MB | 1:19 / 179 MB |
+
+**Estimate for 228,887 games, not measured: 3.5 to 4.7 GB, so 4 GB is not proven.** The 1.5k-3k line gives ~6.0 GB now against ~7.8 GB for `main`, but small slices overstate it (15k-30k gave ~6.1 GB for `main`). The low end takes the 15k-30k slope (26.9 KB a game) less the removed copies (~11 KB a game, counted from table sizes); the high end scales the new line by 6.1 / 7.8. A size test at 15k and 30k, as above, would settle it.

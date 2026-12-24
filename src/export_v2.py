@@ -351,6 +351,7 @@ class Data:
             self.position_agree = position_agreement(self.matches)
         self.metrics = read_json(data / "model" / "crossfit_metrics.json")
         self.wp = wp
+        del wp  # so _wp_matrix can free the unfiltered rows
         self._wp_matrix()
         if tables:
             self._take_tables(flat)
@@ -375,7 +376,7 @@ class Data:
 
     def _take_tables(self, flat: dict) -> None:
         self._set_neutrals(flat["neutral_obs"])
-        self.pg, self.buys = flat["pg"], flat["buys"]
+        self.pg, self.buys = flat.pop("pg"), flat.pop("buys")  # pop: no second reference
 
     def _set_neutrals(self, neutral_obs: dict[str, list[int]]) -> None:
         self.neutral_tier = {k: Counter(v).most_common(1)[0][0] for k, v in neutral_obs.items()}
@@ -385,7 +386,7 @@ class Data:
     def _wp_matrix(self) -> None:
         ids = [m["match_id"] for m in self.matches]
         self.mi_of = {mid: i for i, mid in enumerate(ids)}
-        wp = self.wp[self.wp["match_id"].isin(self.mi_of)]
+        wp = self.wp = self.wp[self.wp["match_id"].isin(self.mi_of)]  # only the exported matches
         width = int(wp["snapshot_time"].max() // 60) + 1 if len(wp) else 1
         mat = np.full((len(ids), width), np.nan)
         rows = wp["match_id"].map(self.mi_of).to_numpy()
@@ -477,28 +478,31 @@ class Data:
                                                             "purchase_log_index": "idx"})
         if s.empty:
             return
-        merged = self.buys.merge(s, on=["mid", "slot", "idx"], how="left", suffixes=("", "_s"))
+        merged = self.buys[["mid", "slot", "idx"]].merge(s, on=["mid", "slot", "idx"], how="left")  # keys only: small
         for mine, theirs in (("W", "p_team_start"), ("dw5", "delta_w_5m"), ("dw_end", "delta_w")):
             ok = merged[theirs].notna().to_numpy()
             self.buys.loc[ok, mine] = merged.loc[ok, theirs].to_numpy()
 
     def _derive(self) -> None:
         self.collapsed = 0
+        del self.buys["mi"]  # not read after pricing; not worth copying below
         if len(self.buys):
             gone = collapsed_components(self.buys, self.items)
             self.collapsed = int(gone.sum())
             self.buys = self.buys.drop(index=gone.index[gone])  # one copy: [~gone].copy() made two
+            self.buys.index = pd.RangeIndex(len(self.buys))  # the row labels took 8 bytes a buy
         b = self.buys
         b["hero"] = b["pid"].map(self.pg["hero"])
         costs = {k: self.items[k].get("cost") for k in b["key"].unique()}
         b["is_core"] = b["key"].map(lambda k: k not in BOOTS and is_core(k, costs.get(k), self.core_cfg)).astype(bool)
-        order = b[b["is_core"]].sort_values(["pid", "t", "idx"], kind="mergesort")
+        order = b.loc[b["is_core"], ["pid", "t", "idx"]].sort_values(["pid", "t", "idx"], kind="mergesort")
         b["core_order"] = np.nan
         b.loc[order.index, "core_order"] = order.groupby("pid").cumcount().to_numpy() + 1
         first = order.groupby("pid")["t"].min()
         b["first_core_t"] = b["pid"].map(first)
+        del b["idx"]
         b["dw_end_adj"] = end_vs_typical(b)
-        self.pg_by_hero = {h: g for h, g in self.pg.groupby("hero")}
+        self.pg_by_hero = self.pg.groupby("hero").indices  # row numbers; hero_file takes one hero at a time
         # each player-game seen from the other team: (mid, buyer side) -> the 5 enemy heroes
         self.enemies = pd.DataFrame({"mid": self.pg["mid"].to_numpy(), "radiant": ~self.pg["radiant"].to_numpy(),
                                      "enemy": self.pg["hero"].to_numpy()}) if len(self.pg) else \
@@ -891,15 +895,24 @@ def neutrals_block(d: Data, pg: pd.DataFrame) -> list[dict]:
     return out
 
 
+MATCHUP_BATCH = 20_000  # matches joined at once (the self-join is 100 rows a match)
+
+
 def matchup_lists(pg_all: pd.DataFrame) -> dict[int, dict]:
     """Per hero: enemy and ally heroes with games, win rate and Wilson range (games >= MATCHUP_MIN, top 25)."""
     a = pg_all[["mid", "hero", "radiant", "won", "slot"]]
-    both = a.merge(a, on="mid", suffixes=("", "_o"))
-    both = both[both["slot"] != both["slot_o"]]
+    mids = a["mid"].unique()
+    counts: dict[str, list[pd.DataFrame]] = {"enemies": [], "allies": []}
+    for start in range(0, len(mids), MATCHUP_BATCH):  # games and wins add up, so batches don't change them
+        part = a[a["mid"].isin(mids[start:start + MATCHUP_BATCH])]
+        both = part.merge(part, on="mid", suffixes=("", "_o"))
+        both = both[both["slot"] != both["slot_o"]]
+        for kind, mask in (("enemies", both["radiant"] != both["radiant_o"]),
+                           ("allies", both["radiant"] == both["radiant_o"])):
+            counts[kind].append(both[mask].groupby(["hero", "hero_o"])["won"].agg(["size", "sum"]))
     out: dict[int, dict] = {}
-    for kind, mask in (("enemies", both["radiant"] != both["radiant_o"]),
-                       ("allies", both["radiant"] == both["radiant_o"])):
-        grp = both[mask].groupby(["hero", "hero_o"])["won"].agg(["size", "sum"]).rename(columns={"sum": "wins"}).reset_index()
+    for kind, parts in counts.items():
+        grp = pd.concat(parts).groupby(level=["hero", "hero_o"]).sum().rename(columns={"sum": "wins"}).reset_index()
         grp = grp[grp["size"] >= MATCHUP_MIN]
         for hero, g in grp.groupby("hero"):
             g = g.sort_values(["size", "hero_o"], ascending=[False, True]).head(25)
@@ -914,7 +927,7 @@ def matchup_lists(pg_all: pd.DataFrame) -> dict[int, dict]:
 def hero_file(d: Data, hero_id: int, matchups: dict, position_min_games: int = POSITION_MIN_GAMES) -> dict:
     """positions: "all" plus a block per role with position_min_games+ games. A role block under
     POSITION_SOLID_GAMES carries "sample": "thin" (the site's "Few games in this role" banner), else "solid"."""
-    pg = d.pg_by_hero[hero_id]
+    pg = d.pg.take(d.pg_by_hero[hero_id])
     buys = d.buys[d.buys["pid"].isin(pg["pid"])]
     total = len(pg)
     all_block = hero_block(d, hero_id, pg, buys, total, with_vs=True)
@@ -993,9 +1006,7 @@ def item_rows(d: Data) -> dict[str, dict]:
     out = {}
     counts = d.buys["key"].value_counts()
     for key in counts[counts >= FILE_MIN_BUYS].index:
-        g = d.buys[d.buys["key"] == key]
-        s = buy_stats(g)
-        out[key] = {"sub": g, "stats": s}
+        out[key] = buy_stats(d.buys[d.buys["key"] == key])  # not the rows: all items together are all the buys
     return out
 
 
@@ -1092,9 +1103,8 @@ def build_meta(d: Data) -> dict:
     cf = mets["metrics"]["crossfit"]
     by_min = [{"m": int(r["minute"]), "acc": r1(r["accuracy"] * 100), "n": int(r["rows"])}
               for r in mets["metrics_by_minute"]["crossfit"]]
-    wp = d.wp[d.wp["match_id"].isin(d.mi_of)].merge(
-        pd.DataFrame({"match_id": [m["match_id"] for m in d.matches],
-                      "rw": [int(bool(m["radiant_win"])) for m in d.matches]}), on="match_id")
+    rw = {m["match_id"]: int(bool(m["radiant_win"])) for m in d.matches}
+    wp = d.wp[["p_radiant"]].assign(rw=d.wp["match_id"].map(rw))  # a map, not a merge: no second table
     calib = []
     if len(wp):
         bins = np.minimum((wp["p_radiant"] * 20).astype(int), 19)
@@ -1147,7 +1157,6 @@ def build_index(d: Data, heroes_out: list[dict], item_stats: dict[str, dict]) ->
     rows = []
     fresh = set(new_items(d))
     for key, s in item_stats.items():
-        s = s["stats"]
         rows.append({"key": key, "buys": s["n"], "n": s["n"], "matches": s["matches"], "wr": s["wr"], "w0": s["w0"],
                      "dw5": s["dw5"], "lo": s["lo"], "hi": s["hi"], "dw_end": s["dw_end"], **late_fields(s),
                      "avg_min": s["avg_min"], "tier": s["tier"], "grade": grade(s["n"], s["dw5"], s["lo"], s["hi"]),
@@ -1215,8 +1224,9 @@ def write_export(data: Path, out: Path, config: Path | None, position_min_games:
     for h in heroes_out:
         sizes[f"heroes/{h['hero']}.json"] = write_json(out / "heroes" / f"{h['hero']}.json", h)
     for key, s in istats.items():
-        f = item_file(key, s["sub"], s["stats"])
-        f["heroes"] = hero_lists(s["sub"])
+        sub = d.buys[d.buys["key"] == key]
+        f = item_file(key, sub, s)
+        f["heroes"] = hero_lists(sub)
         if key in fresh:
             f["sample"] = sample
         f["is_new"] = key in fresh
