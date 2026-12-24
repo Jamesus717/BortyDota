@@ -92,4 +92,5 @@ test("items list address: search text from the address is capped at 50 character
   const listQuery = new Function(`${between("list address")}; return listQuery;`)();
   assert.equal(listQuery(new URLSearchParams(`q=${"a".repeat(300)}`)), "a".repeat(50));
   assert.equal(listQuery(new URLSearchParams("")), "");
+  assert.equal(listQuery(new URLSearchParams({ q: `${"a".repeat(49)}\u{1F600}b` })), `${"a".repeat(49)}\u{1F600}`);   // whole emoji
 });

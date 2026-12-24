@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { openGame, counterLink, coreBuys, compareGame, summarize, buildsByHero, paceText, timelineMarks, meta } = createRequire(import.meta.url)("../site/static/report.js");
+const { openGame, counterLink, playingLink, coreBuys, compareGame, summarize, buildsByHero, paceText, timelineMarks, meta } = createRequire(import.meta.url)("../site/static/report.js");
 
 // draft.json shape: item = [name, img, cost]; hero row = [base, buys, raw, wr, w0, typical minute].
 const D = {
@@ -189,4 +189,13 @@ test("a game hash opens its fold and scrolls to it; anything else does nothing",
   for (const hash of ["", "#main", "#game-8", "#game-7x", "#game-[", "#game-7"]) openGame(doc, hash);
   assert.equal(fold.open, true);
   assert.equal(scrolled, 1);
+});
+
+test("playing now link: the most played hero, the newest on a tie, nothing without games", () => {
+  const D = { heroes: [[1, "Anti-Mage", "anti-mage"], [2, "Axe", "axe"]] };
+  const games = (...ids) => ids.map(hero => ({ game: { hero } }));
+  assert.deepEqual(playingLink(D, games(2, 1, 1)), { href: "/draft/?hero=anti-mage", text: "Playing Anti-Mage now? See what to buy next" });
+  assert.equal(playingLink(D, games(2, 1)).href, "/draft/?hero=axe");
+  assert.equal(playingLink(D, []), null);
+  assert.equal(playingLink(D, games(99)), null);
 });

@@ -189,6 +189,12 @@ span.dwchip > b.num { color: inherit; }
   .js .tiers-list .item .name { min-height: 0; padding: 0 0 0 54px; }
   .js .tiers-list .item .name::after { content: ""; position: absolute; inset: 0; }
 }
+/* Narrow phones: a smaller portrait and name, so the longest hero names stay on one line. */
+@media (max-width: 420px) {
+  .js .tiers-list .item img { width: 32px; height: 24px; top: calc(50% - 12px); }
+  .js .tiers-list .item .name { padding-left: 40px; font-size: 0.9375rem; }
+  .js .tiers-list .col-n { padding-left: 40px; }
+}
 /* The rest of a tier page on phones, tightened: filters on one swipeable row each, sort chips on one row, less padding. */
 @media (max-width: 640px) {
   .tiers-head .jump[aria-label^="Filter"] { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }

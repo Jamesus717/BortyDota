@@ -65,7 +65,7 @@ def test_guide_data_uses_the_internal_hero_name_and_keeps_only_solid_draft_rows(
 
 
 def test_button_links_the_role_and_escapes():
-    html = gd.button_html("8", "Juggernaut", "juggernaut", "1")
+    html = gd.button_html("8", "Juggernaut", "1")
     assert 'href="/api/build?hero=8&amp;pos=1"' in html and "download" in html
     assert "BortyDota Juggernaut pos 1" in html and "How to install" in html
 

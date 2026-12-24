@@ -47,3 +47,12 @@ def test_a_role_that_gets_enough_games_is_indexed_again_on_the_next_build(tmp_pa
     assert "noindex" in before and path not in sitemap
     after, path, sitemap = build_axe_like(tmp_path, monkeypatch, True, 5000)  # same folder
     assert "noindex" not in after and path in sitemap
+
+
+@pytest.mark.skipif(not bs.HB, reason="no 7.42a stats")
+@pytest.mark.parametrize("has_block", [False, True])
+def test_a_role_page_links_once_to_playing_now_with_its_role(tmp_path, monkeypatch, has_block):
+    page, path, _ = build_axe_like(tmp_path, monkeypatch, has_block, 5000)
+    slug = path.split("/")[2]
+    assert page.count(f'href="/draft/?hero={slug}') == 1
+    assert f'href="/draft/?hero={slug}&amp;pos=5">Playing ' in page

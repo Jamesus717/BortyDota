@@ -134,7 +134,7 @@ def install_steps(title: str) -> str:
             f'<li>Restart Dota 2. Open the hero\'s guides in the shop and pick <b>{escape(title)}</b>.</li></ol>')
 
 
-def button_html(hero_id: str, hero_name: str, slug: str, pos: str) -> str:
+def button_html(hero_id: str, hero_name: str, pos: str) -> str:
     """The "Get this build in Dota 2" button for one role page, with a no-JS "How to install" popover."""
     role = "all roles" if pos == "all" else f"pos {pos}"
     title = f"{brand.NAME} {hero_name} {role}"
@@ -143,7 +143,7 @@ def button_html(hero_id: str, hero_name: str, slug: str, pos: str) -> str:
             f'<details class="hbg-how"><summary>How to install</summary>{install_steps(title)}'
             f'<p class="faint">An in-game guide file with this page\'s {escape(role)} build: start, early, core order, boots '
             f'and situational items, each with its ΔW and sample. Free for every hero and role. Founders can also get one '
-            f'tuned to the enemy lineup in the <a href="/draft/?hero={escape(slug)}">Counter build</a>. '
+            f'tuned to the enemy lineup in the Counter build. '
             f'<a href="/how-it-works/#{HOW_ANCHOR}">More</a></p></details></div>')
 
 

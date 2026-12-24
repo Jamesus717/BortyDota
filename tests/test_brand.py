@@ -40,7 +40,7 @@ def test_header_wordmark_is_light_borty_heavy_dota():
 
 
 def test_no_old_brand_in_generated_copy():
-    html = guide_data.button_html("8", "Juggernaut", "juggernaut", "1") + guide_data.how_section()
+    html = guide_data.button_html("8", "Juggernaut", "1") + guide_data.how_section()
     html += gp.body(live=set(gp.FEATURE_FILES), cta="", price_line="£2/mo", me_path="/me/", draft_path="/draft/",
                     founders_path="/founders/", free_drafts=3, manage="")
     assert "SecretStats" not in html and "BortyDota Juggernaut pos 1" in html

@@ -60,3 +60,10 @@ def test_ingame_file_holds_all_roles_and_only_the_usable_role_cells():
         "5": {"items": []}}}
     assert bs.ingame_slim(hero) == {"all": {"bkb": [1.87, {"behind": [502, 0.29]}], "blink": [0.5, {}]},
                                     "1": {"bkb": [2.1, {"behind": [100, 0.4]}]}}
+
+
+def test_playing_link_names_the_hero_and_carries_the_role():
+    h = {"name": "Nature's Prophet", "slug": "natures-prophet"}
+    assert bs.playing_link(h) == ('<a href="/draft/?hero=natures-prophet">'
+                                  'Playing Nature&#x27;s Prophet now? See what to buy next</a>')
+    assert 'href="/draft/?hero=natures-prophet&amp;pos=4"' in bs.playing_link(h, "4")
