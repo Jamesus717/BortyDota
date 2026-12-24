@@ -54,3 +54,10 @@ def test_ingame_file_holds_only_each_items_number_and_its_state_numbers():
         {"key": "bkb", "n": 500, "dw5": 1.87, "median_min": 20, "context": [{"state": "behind", "n": 502, "dw5": 0.29, "lo": -1, "hi": 1}]},
         {"key": "blink", "dw5": 0.5}, {"key": "none", "dw5": None}]}}}
     assert bs.ingame_slim(hero) == {"bkb": [1.87, {"behind": [502, 0.29]}], "blink": [0.5, {}]}
+
+
+def test_playing_link_names_the_hero_and_carries_the_role():
+    h = {"name": "Nature's Prophet", "slug": "natures-prophet"}
+    assert bs.playing_link(h) == ('<a href="/draft/?hero=natures-prophet">'
+                                  'Playing Nature&#x27;s Prophet now? See what to buy next</a>')
+    assert 'href="/draft/?hero=natures-prophet&amp;pos=4"' in bs.playing_link(h, "4")

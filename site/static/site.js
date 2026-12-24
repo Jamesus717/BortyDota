@@ -120,7 +120,7 @@ function listAddress(href, view) {
   return url.href;
 }
 // The search text an address may bring in: 50 characters, longer than any item name.
-const listQuery = params => (params.get("q") || "").slice(0, 50);
+const listQuery = params => [...(params.get("q") || "")].slice(0, 50).join("");   // by code point: no half emoji
 /* end list address */
 
 /* Filter chips, name search and sort for a table the build marked data-tools. */

@@ -200,6 +200,15 @@
     return `/draft/?${p}`;
   }
 
+  // The "Playing now" link for the most played hero in these games (a tie goes to the newest), or null.
+  function playingLink(D, results) {
+    const played = new Map();
+    for (const r of results) played.set(r.game.hero, (played.get(r.game.hero) || 0) + 1);
+    const [top] = [...played].sort((a, b) => b[1] - a[1]);
+    const hero = top && D.heroes.find(h => h[0] === top[0]);
+    return hero ? { href: `/draft/?hero=${hero[2]}`, text: `Playing ${hero[1]} now? See what to buy next` } : null;
+  }
+
   // A missing or junk start time gives "" and drops out of the line, separator and all.
   const date = t => {
     const d = new Date(t * 1000);
@@ -216,7 +225,7 @@
     card.scrollIntoView();
   }
 
-  if (typeof module !== "undefined") module.exports = { openGame, counterLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES };
+  if (typeof module !== "undefined") module.exports = { openGame, counterLink, playingLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES };
   if (typeof window === "undefined") return;
   window.dotawpaDate = date;   // reportcard.js, loaded after this file
   window.addEventListener("hashchange", () => openGame(document, location.hash));
@@ -516,6 +525,13 @@
     const hint = buildsBox.querySelector("[data-report-builds-n]");
     if (hint) hint.textContent = `${heroes} ${heroes === 1 ? "hero" : "heroes"}, item by item`;
     const sum = root.querySelector("[data-report-summary]"), games = root.querySelector("[data-report-games]");
+    root.querySelector(".rg-play")?.remove();
+    const play = playingLink(D, results);
+    if (play) {
+      const a = el("a", null, play.text);
+      a.href = play.href;
+      games.before(el("p", "more rg-play", a));
+    }
     sum.replaceChildren();
     games.replaceChildren(...results.map((r, i) => gameCard(r, false, i)));
     root.querySelector(".rg-habit")?.remove();

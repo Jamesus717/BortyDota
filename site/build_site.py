@@ -1964,7 +1964,8 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             get = guide_data.button_html(h["id"], name, slug, pos) if pos in GUIDES.get(str(h["id"]), ()) else ""
             # the ΔW key only where the page shows ΔW chips (skills and matchups are shares and win rates)
             key = f'<div class="wrap">{HB_KEY}</div>' if 'class="dwchip' in main else ""
-            top = (cp.get("quick", "") + get + cp.get("situational", "")) if sub == "" else key
+            play = f'<div class="wrap"><p class="more">{playing_link(h, "" if pos == default else pos)}</p></div>'
+            top = (cp.get("quick", "") + play + get + cp.get("situational", "")) if sub == "" else key
             # the quick guide explains ΔW itself, with an example: no long method copy under it as well
             why = "" if sub == "" else explainer()
             answer = cp.get("answer", "") if sub == "" else ""
@@ -1972,13 +1973,15 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             if sub == "matchups/":  # the title asks who counters this hero: answer under it, before the quick build
                 at = '<p class="hbanswer' if '<p class="hbanswer' in head else "</div></section>"
                 head = head.replace(at, matchups_answer(h) + at, 1)
+            end = "" if sub == "" else (f'<section><div class="wrap">{why}<p class="more"><a href="/draft/?hero={slug}">'
+                                       f'Counter build with {e(name)}</a></p></div></section>')
             body = f"""{head}
 {nav}
 {answer}
 {top}
 {ad('hero-top')}
 <div class="wrap hbl"><div class="hbmain">{main}{extra}</div></div>
-<section><div class="wrap">{why}<p class="more"><a href="/draft/?hero={slug}">Counter build with {e(name)}</a></p></div></section>
+{end}
 {ad('hero-bottom')}"""
             body = hb_relink(body, base, sub, has_items_anchor)
             trail = [("Heroes", "/heroes/"), (name, f"/heroes/{slug}/")]
@@ -2054,6 +2057,12 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
     return written
 
 
+def playing_link(h: dict, pos: str = "") -> str:
+    """The quiet way from a hero's build to /draft/'s "Playing now" panel. Opening it spends no free use."""
+    role = f"&amp;pos={pos}" if pos else ""
+    return f'<a href="/draft/?hero={h["slug"]}{role}">Playing {e(h["name"])} now? See what to buy next</a>'
+
+
 def article(word: str) -> str:
     """"a" or "an" before a hero, item or role name."""
     return "an" if word[:1].lower() in "aeiou" else "a"
@@ -2082,10 +2091,11 @@ def build_thin_roles(h: dict, hero: dict, neighbours: list[dict], mods: dict, al
 {nav}
 {tp.get("answer", "")}
 {tp["quick"]}
+<div class="wrap"><p class="more">{playing_link(h, pos)}</p></div>
 <div class="wrap"><p class="more hbthin-more"><a href="{all_base}">Full all-roles build for {e(name)}</a>: items, skills and timings from every role.</p></div>
 {ad('hero-top')}
 <div class="wrap hbl"><div class="hbmain">{more_heroes}</div></div>
-<section><div class="wrap"><p class="more"><a href="/how-it-works/">How it works</a> · <a href="{METHOD_PATH}">How ΔW works</a> · <a href="/draft/?hero={slug}">Counter build with {e(name)}</a></p></div></section>
+<section><div class="wrap"><p class="more"><a href="/how-it-works/">How it works</a> · <a href="{METHOD_PATH}">How ΔW works</a></p></div></section>
 {ad('hero-bottom')}"""
         body = hb_relink(body, all_base, "", all_items_anchor)
         page(path, f"{name} {role} build {patch}: few games so far | {NAME}",
@@ -2148,7 +2158,7 @@ def build_hero(h: dict, meta: dict, neighbours: list[dict]) -> None:
 <p>{gl("delta-w", "ΔW")} is the win chance gained{' in the 5 minutes after the buy' if five else ' while the item was held'}, vs where the buyer already was. The line is the {gl("wilson-range", "range")} the real value very likely sits in.
 Items under {MIN} buys on {e(h['name'])} are early signs only (see {gl("sample-size", "sample size")}). Not sure what a {gl("core-item", "core item")} is? <a href="{GLOSSARY_PATH}">Read the glossary</a>.</p></div>
 {first_views(h, rows, scale, five)}
-<p class="more"><a class="btn line" href="/draft/?hero={h['slug']}">Counter build for {e(h['name'])}: items against these enemies</a></p>
+<p class="more">{playing_link(h)}</p>
 {'' if five else timing}
 </div></section>
 {later}
