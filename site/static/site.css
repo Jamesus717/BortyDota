@@ -322,6 +322,7 @@ footer a { color: var(--haze); }
 @media (max-width: 640px) {
   .myths { grid-template-columns: 1fr; }
   .table-wrap { overflow: visible; padding: 0; border: 0; background: none; }
+  .table-wrap caption { display: block; } /* in a block table a caption shrinks to one narrow column */
   .table-wrap table, .table-wrap tbody { display: block; }
   .table-wrap thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .table-wrap tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "item dw" "bar bar" "wr n"; gap: 6px 12px; padding: 12px; margin-bottom: 8px; background: var(--slate); border: 1px solid var(--line); border-radius: 10px; }

@@ -1211,10 +1211,27 @@ def hero_versus(h: dict) -> str:
 
 
 @functools.cache
+def vs_avg() -> dict[str, int]:
+    """What all items did against each enemy, in tenths: draft.js's own vsAverages, so no second formula."""
+    js = 'const d = require(process.argv[1]); console.log(JSON.stringify(d.vsAverages(JSON.parse(require("fs").readFileSync(0, "utf8")))))'
+    return json.loads(subprocess.run(["node", "-e", js, str(SITE / "static" / "draft.js")],
+                                     input=json.dumps(DRAFT_VS["vs"]), capture_output=True, text=True, check=True).stdout)
+
+
+@functools.cache
+def vs_net() -> dict[str, dict[str, tuple[int, int]]]:
+    """draft.json's item-vs-enemy numbers with the enemy's average taken off, as the Counter build page shows them."""
+    if not DRAFT_VS.get("vs"):
+        return {}
+    avg = vs_avg()
+    return {key: {hid: (adj - avg.get(hid, 0), n) for hid, (adj, n) in v.items()} for key, v in DRAFT_VS["vs"].items()}
+
+
+@functools.cache
 def buy_against_offsets() -> dict[str, float]:
     """Each item's average leftover over all enemies (not exactly zero), so a pair is tested against the item's own usual."""
     k = DRAFT_VS["method"]["k_enemy"]
-    return {key: sum(adj * (n + k) for adj, n in v.values()) / sum(n for _, n in v.values()) for key, v in DRAFT_VS["vs"].items()}
+    return {key: sum(adj * (n + k) for adj, n in v.values()) / sum(n for _, n in v.values()) for key, v in vs_net().items()}
 
 
 def clear_pair(key: str, adj: int, n: int) -> bool:
@@ -1229,7 +1246,7 @@ def clear_pair(key: str, adj: int, n: int) -> bool:
 def buy_against(hero_id: int) -> tuple[list[tuple[str, int, int]], list[tuple[str, int, int]]]:
     """(better, worse) items against this enemy hero as (key, adj in tenths, buys), strongest first."""
     found = []
-    for key, v in DRAFT_VS["vs"].items():
+    for key, v in vs_net().items():
         adj, n = v.get(str(hero_id), (0, 0))
         if key in DRAFT_VS["items"] and clear_pair(key, adj, n):
             found.append((key, adj, n))
@@ -1264,7 +1281,7 @@ def buy_against_body(h: dict) -> str:
 
 def item_against(key: str) -> tuple[list[tuple[int, int, int]], list[tuple[int, int, int]]]:
     """(better, worse) enemy heroes for one item as (hero id, adj in tenths, buys), strongest first."""
-    found = [(int(hid), adj, n) for hid, (adj, n) in DRAFT_VS.get("vs", {}).get(key, {}).items() if clear_pair(key, adj, n)]
+    found = [(int(hid), adj, n) for hid, (adj, n) in vs_net().get(key, {}).items() if clear_pair(key, adj, n)]
     found.sort(key=lambda r: -abs(r[1]))
     return [r for r in found if r[1] > 0][:6], [r for r in found if r[1] < 0][:6]
 
@@ -1287,8 +1304,9 @@ def item_against_section(key: str, name: str) -> str:
         return f'<div class="mcol"><h3>{title}</h3><ol>{lis}</ol></div>'
 
     return (f'<section><div class="wrap"><div class="head" id="against"><h2>Who it does better and worse against</h2>'
-            f"<p>Enemy heroes {name} did better or worse than usual against, in points of win chance added. "
-            "All buyers together: linked in past games, not proof of cause.</p></div>"
+            f"<p>How much better or worse than its usual {name} did against each enemy hero, after taking off what "
+            "all items did against that hero. In points of win chance added. All buyers together: linked in past games, "
+            "not proof of cause.</p></div>"
             f'<div class="mpeek iagainst">{col("Did better than usual", better, "helps")}{col("Did worse than usual", worse, "hurts")}</div>'
             "</div></section>")
 
@@ -1484,8 +1502,9 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             if buys:
                 blocks.append(("buy-against", "What to buy", hb_block(
                     "buy-against", f"What to buy against {name}",
-                    f"Items that did better or worse than usual against {name}, in points of win chance added. "
-                    "All buyers together: a pattern in past games, not proof.", buys)))
+                    f"How much better or worse than its usual each item did against {name}, after taking off what all "
+                    f"items did against {name}. In points of win chance added. All buyers together: a pattern in past "
+                    "games, not proof.", buys)))
             n_enemies = len(matchup_rows(h["id"]))
             lead = f"Who counters {name}? Best and worst matchups, patch {patch}: win rate against {n_enemies} enemy heroes"
             tail = "With the likely range."
@@ -2969,9 +2988,7 @@ def build_guides() -> int:
     raw = hb.read_json(HB.folder / "constants.json")  # HB.const has the site's slugs
     (OUT / "data" / "builds").mkdir(parents=True, exist_ok=True)
     if draft.get("vs"):   # draft.js's own averages, so the guide takes off what the Counter build page does
-        js = 'const d = require(process.argv[1]); console.log(JSON.stringify(d.vsAverages(JSON.parse(require("fs").readFileSync(0, "utf8")))))'
-        draft["vsAvg"] = json.loads(subprocess.run(["node", "-e", js, str(SITE / "static" / "draft.js")],
-                                                   input=json.dumps(draft["vs"]), capture_output=True, text=True, check=True).stdout)
+        draft["vsAvg"] = vs_avg()
     for hid in raw.get("heroes") or {}:
         hero = HB.hero(hid)
         data = guide_data.guide_data(hid, hero, raw, draft, HB.meta) if hero else None
