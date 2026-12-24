@@ -25,6 +25,8 @@ DATA=${DATA:-/srv/immich/borty-work/dota-data}
 PY=${PY:-/srv/immich/borty-work/j3a-venv/bin/python}
 if [ "$MODE" = full ]; then RUN=$DATA/run CHUNKS=$DATA/full CAP="-p MemoryMax=5G -p CPUQuota=300%"
 else RUN=$DATA/run-slice$N CHUNKS=$RUN/chunks CAP="-p MemoryMax=3G -p CPUQuota=200%"; fi
+# A scope's default OOMPolicy ends every process in it, so a killed step would leave no STOP line.
+CAP="$CAP -p OOMPolicy=continue"
 
 if [ -z "${FULL_RUN_WRAPPED:-}" ]; then
   # A slice just waits its turn (heavy does that); the full run must not queue for hours unnoticed.
@@ -127,8 +129,8 @@ step flatten "$BIN/flatten" --chunks-dir "$CHUNKS" "${C[@]}" --wp "$RUN/wpa/minu
 step pack tar -C "$RUN" -cf "$RUN/kirbyon-export-inputs.tar" constants tables wpa/minute_wp.csv \
   wpa/scored_actions.csv model/crossfit_metrics.json
 # ~6-6.5 GB at 228k (estimate): over the 5 GB cap, so it swaps. If it fails, export on Kirbyon from the tar.
-step export bash -c 'rm_and "$@"' _ "$RUN/export" "$PY" src/export_v2.py --out "$RUN/export" --data "$RUN" \
-  --tables "$RUN/tables"
+# No rm first: export_v2 builds beside the old export and swaps it in only when complete.
+step export "$PY" src/export_v2.py --out "$RUN/export" --data "$RUN" --tables "$RUN/tables"
 
 # ---- output check (always run) ----
 "$PY" site/contract_check.py "$RUN/export" || die "contract_check failed on $RUN/export"
