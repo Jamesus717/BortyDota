@@ -65,7 +65,10 @@ describe("/api/games habit", () => {
     const body = await ask("free", file);
     expect(body.habit).toEqual({ key: "treads", late: 2, of: 3, minutes: 6, looked: 3 });
     expect(body.games.map((g) => g.id)).toEqual([101]);
-    expect(JSON.stringify(body)).not.toMatch(/102|103/);
+    JSON.stringify(body, (_key, value) => {   // no field anywhere is a locked game id (times may contain the digits)
+      expect([102, 103, "102", "103"]).not.toContain(value);
+      return value;
+    });
   });
   it("founders also get the game ids", async () => {
     expect((await ask("premium", file)).habit?.ids).toEqual([102, 103]);

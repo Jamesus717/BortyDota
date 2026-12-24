@@ -77,7 +77,7 @@ LABEL = {"helps": "Clearly helps", "hurts": "Clearly hurts", "unsure": "Not sure
 
 e = html.escape
 cfg = json.loads((SITE / "site_config.json").read_text(encoding="utf-8"))
-S = json.loads(STATS.read_text(encoding="utf-8"))
+S = hb.read_json(STATS)
 MIN = S["totals"]["min_support"]
 # Made-up test stats (tests/make_fixture_stats.py) must never be built into a real site.
 if (S.get("fixture") or (HB and HB.meta.get("fixture"))) and not os.environ.get("DOTAWPA_FIXTURE"):
@@ -105,7 +105,7 @@ MYTH_BUYS = 300   # solid samples only (wpa_breakdown.SOLID_BUYS): a wide range 
 HOME_MIN_BUYS = hb.HEADLINE_BUYS  # home page lists (top board, at a glance, win rate lies): only well-sampled items can rank there
 BUILD = S.get("build")  # 5-minute window: 1st/2nd/3rd core item tables + timing curves (src/export_build.py)
 MATCHUPS = json.loads(MATCHUPS_PATH.read_text(encoding="utf-8")) if MATCHUPS_PATH.exists() else {}  # src/export_matchups.py
-DRAFT_VS = json.loads(DRAFT.read_text(encoding="utf-8")) if DRAFT.exists() else {}  # src/export_draft.py, for matchups pages
+DRAFT_VS = hb.read_json(DRAFT) if DRAFT.exists() else {}  # src/export_draft.py, for matchups pages
 MATCHUP_ROWS = 5  # best and worst this many each
 MATCHUP_LABEL = {"helps": "Clearly good", "hurts": "Clearly bad", "unsure": "Not sure yet"}
 ORDINAL = {"1": "1st", "2": "2nd", "3": "3rd"}
@@ -3004,7 +3004,7 @@ def build_draft() -> None:
         print("No draft.json (run src/export_draft.py); skipping the draft page")
         return
     (OUT / "data").mkdir(parents=True, exist_ok=True)
-    d = json.loads(DRAFT.read_text(encoding="utf-8"))
+    d = hb.read_json(DRAFT)
     for key, item in d["items"].items():
         item[0] = hb.level_name(key, item[0])
     (OUT / "data" / "draft.json").write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
@@ -3998,7 +3998,7 @@ def build_report_data() -> bool:
         print("No draft.json or 7.42a constants; /me/ builds without the games report data")
         return False
     window = json.loads(PATCH_WINDOW.read_text(encoding="utf-8"))
-    draft = json.loads(DRAFT.read_text(encoding="utf-8"))
+    draft = hb.read_json(DRAFT)
     positions = {h: (HB.hero(h) or {}).get("positions") or {} for h in draft["hero"]}
     data = report_data.report_data(draft, HB.const,
                                    (BUILD or {}).get("curves") or {}, window["min_start_time"],
@@ -4016,8 +4016,8 @@ def build_guides() -> int:
     if not HB:
         print("No 7.42a stats; no Dota 2 guide downloads")
         return 0
-    draft = json.loads(DRAFT.read_text(encoding="utf-8")) if DRAFT.exists() else {}
-    raw = json.loads((HB.folder / "constants.json").read_text(encoding="utf-8"))  # HB.const has the site's slugs
+    draft = hb.read_json(DRAFT) if DRAFT.exists() else {}
+    raw = hb.read_json(HB.folder / "constants.json")  # HB.const has the site's slugs
     (OUT / "data" / "builds").mkdir(parents=True, exist_ok=True)
     for hid in raw.get("heroes") or {}:
         hero = HB.hero(hid)

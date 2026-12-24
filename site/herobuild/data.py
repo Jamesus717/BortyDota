@@ -67,7 +67,7 @@ class Stats:
         self._item_heroes: dict | None = None
 
     def _read(self, rel: str) -> dict:
-        return json.loads((self.folder / rel).read_text(encoding="utf-8"))
+        return read_json(self.folder / rel)
 
     @property
     def mock(self) -> bool:
@@ -76,7 +76,7 @@ class Stats:
     def hero(self, hero_id: str) -> dict | None:
         if hero_id not in self._heroes:
             p = self.folder / "heroes" / f"{hero_id}.json"
-            self._heroes[hero_id] = json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+            self._heroes[hero_id] = read_json(p) if p.exists() else None
         return self._heroes[hero_id]
 
     def item_file(self, key: str) -> dict | None:
@@ -85,7 +85,7 @@ class Stats:
         p = self.folder / "items" / f"{key}.json"
         if not p.exists():
             return None
-        item = json.loads(p.read_text(encoding="utf-8"))
+        item = read_json(p)
         rows = [r for r in self.item_heroes(key) if r["n"] >= SOLID and r.get("dw5") is not None]
         if rows:
             rows.sort(key=lambda r: -r["dw5"])
@@ -122,6 +122,11 @@ class Stats:
 
     def hero_meta(self, hero_id: str) -> dict:
         return self.const["heroes"].get(hero_id, {})
+
+
+def read_json(path: Path):
+    """A stats or constants file, with hero 76 under the name the game shows. The data still has the old one."""
+    return json.loads(path.read_text(encoding="utf-8").replace("Outworld Devourer", "Outworld Destroyer"))
 
 
 def load() -> Stats | None:
