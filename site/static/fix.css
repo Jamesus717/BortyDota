@@ -182,6 +182,7 @@ span.dwchip > b.num { color: inherit; }
   .js .tiers-list .col-dw, .js .tiers-list .col-dw span { line-height: 1.15; }
   .js .tiers-list .col-bar { display: none; }
   .js .tiers-list .col-n { padding-left: 54px; text-align: left; } /* lines up with the name, past the portrait */
+  .js .tiers-list tbody tr:has(.tier-share) { padding-block: 6px; } /* position lists: three lines in the win rate cell */
   /* The portrait sits beside both lines instead of making the first one taller. */
   .js .tiers-list .item img { position: absolute; left: 10px; top: calc(50% - 14px); margin: 0; }
   .js .tiers-list .item .name { min-height: 0; padding: 0 0 0 54px; }
