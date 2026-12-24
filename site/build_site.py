@@ -3134,7 +3134,7 @@ def build_go_premium() -> None:
                            me_path=ME_PATH, draft_path="/draft/", founders_path=FOUNDERS_PATH,
                            free_drafts=int(cfg["premium"].get("free_draft_uses_per_day", 3)), manage=f"{manage} {cancel_how()}")
     page(go_premium.PATH, f"Go premium: your games graded | {NAME}",
-         f"What {NAME} founders get: a grade for every game, a hero pool coach, timing goals and builds inside Dota 2. {price_line()}.",
+         f"What {NAME} founders get: game grades, a hero pool coach, timing goals and in-game builds. {price_line()}.",
          body + panel, active="premium", extra_head=go_premium.CSS + (PAY_SCRIPT if panel else ""), body_class="pg-wide")
 
 
@@ -3196,7 +3196,7 @@ def report_block() -> str:
 <li><b>Season card:</b> your average grade and how many buys came late, across those games.</li>
 <li><b>Patterns:</b> your strongest buys, the swaps that keep coming up and your timings.</li>
 <li><b>Hero pool coach:</b> which heroes and roles to keep and which builds to fix, from up to 200 games this patch.</li>
-{more}<li><b>Habit games and enemies:</b> the games your repeat habit shows up in, and up to 5 enemies you keep meeting.</li>
+{more}<li><b>Habit games and enemies:</b> which games your habit shows up in, and your top 5 enemies.</li>
 <li><b>Unlimited counter builds:</b> free accounts get {int(cfg["premium"].get("free_draft_uses_per_day", 3))} a day.</li>
 </ul>
 {price}</div>{cta}</div>

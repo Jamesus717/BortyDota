@@ -78,7 +78,7 @@
 .gp-cat.vs > p { color: var(--bone); }
 
 .gp-weeks { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 0.85rem; }
-.gp-weeks th, .gp-weeks td { padding: 8px 8px 8px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+.gp-weeks th, .gp-weeks td { padding: 8px 8px 8px 0; border: 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
 .gp-weeks thead th { border-top: 0; color: var(--dusk); font-weight: 600; }
 .gp-weeks tbody th { color: var(--bone); font-weight: 600; }
 .gp-change { white-space: nowrap; color: var(--haze); }
