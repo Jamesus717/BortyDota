@@ -31,15 +31,15 @@ export interface HeroBuildFile {
   patch: string;
   rank: string;
   positions: Record<string, PositionGuide>;
-  draft: Record<string, [number, number, number?]>;   // item -> [ΔW tenths on this hero, buys, buy share]
+  draft: Record<string, number[]>;   // item -> this hero's draft.json row [ΔW tenths, buys, raw, win rate, W, minute]
+  roles?: Record<string, { g: number; i: Record<string, [number, number]> }>;   // draft-roles.json, this hero
+  all?: { g: number; i: Record<string, number> } | null;
   vs: Record<string, Record<string, [number, number]>>; // item -> enemy id -> [ΔW tenths adjustment, buys]
   heroes: Record<string, string>;                      // hero id -> display name
 }
 
 export const POSITIONS = ["all", "1", "2", "3", "4", "5"] as const;
 export const MAX_ENEMIES = 5;
-export const VS_TOP = 6;
-export const VS_MIN_BUYS = 100;   // draft.js SOLID_BUYS
 export const SITE = DOMAIN;   // the live host (site_config.json base_url)
 export const VS_NOTE =
   "Enemy effects are each item's ΔW against these heroes across all heroes in our data (per-hero enemy data isn't ready yet).";
@@ -72,22 +72,18 @@ export function parseVs(raw: string | null, hero: number): Parsed<number[]> | nu
   return { ok: true, value: ids };
 }
 
-export interface VsRow { key: string; base: number; n: number; score: number }
+export interface VsRow { key: string; base: number; n: number; score: number; fallback: boolean }
+export interface VsGroups { core: VsRow[]; best: VsRow[]; rare: VsRow[] }
 
-/** The counter build tool's maths (site/static/draft.js scoreDraft): ΔW on this hero plus each item's ΔW against
- *  each enemy, in tenths. Only items with VS_MIN_BUYS+ buys on the hero that the page
- *  would list (draft.js itemTier). Best first; ties by key, so it's stable. */
-export function scoreVs(file: HeroBuildFile, enemies: number[]): VsRow[] {
-  return Object.entries(file.draft)
-    .filter(([, row]) => row[1] >= VS_MIN_BUYS)
-    .map(([key, row]) => {
-      const adj = enemies.reduce((s, id) => s + ((file.vs[key] || {})[String(id)]?.[0] ?? 0), 0);
-      return { key, base: row[0], n: row[1], score: row[0] + adj, listed: draft.itemTier(key, row[2] ?? null, adj) !== null };
-    })
-    .filter((r) => r.listed)
-    .map(({ listed: _, ...r }) => r)
-    .sort((a, b) => b.score - a.score || (a.key < b.key ? -1 : 1));
+/** The counter build page's own lists for this hero, role and lineup (site/static/draft.js scoreDraft + groupRows).
+ *  pos "all" is the page without a role. */
+export function vsGroups(file: HeroBuildFile, pos: string, enemies: number[]): VsGroups {
+  const items = Object.fromEntries(Object.keys(file.draft).map((k) => [k, true]));
+  const data = { hero: { [file.id]: file.draft }, items, vs: file.vs, roles: { [file.id]: file.roles ?? {} }, all: { [file.id]: file.all } };
+  return draft.groupRows(draft.scoreDraft(data, file.id, enemies, pos === "all" ? undefined : pos));
 }
+
+const flat = (l: VsGroups) => [...l.core, ...l.best, ...l.rare];
 
 /** KeyValues strings can't hold a double quote; keep them to one line too. */
 export function kv(s: string): string {
@@ -115,48 +111,38 @@ function role(file: HeroBuildFile, pos: string): string {
   return Number(p) >= 4 ? "#DOTA_HeroGuide_Role_Support" : "#DOTA_HeroGuide_Role_Core";
 }
 
-/** The guide's categories, in shop order. vs: the lineup scores for the founder variant, null for the standard one. */
-function guideCats(g: PositionGuide, vs: VsRow[] | null, names: string[]) {
-  const cats: [string, string[]][] = [];
-  if (g.start.length) cats.push(["#DOTA_Item_Build_Starting_Items", g.start]);
-  let picks: string[] = [];
-  if (vs) {   // the best adds (score above 0) that these enemies raise; items the core order and boots hold aren't repeated
-    const held = new Set([...g.core, ...(g.boots ? [g.boots] : [])]);
-    picks = vs.filter((r) => !held.has(r.key) && r.score > r.base && r.score > 0).slice(0, VS_TOP).map((r) => r.key);
-    if (picks.length) cats.push([`Vs ${names.join(", ")}`, picks]);
-  }
-  const early = g.early.concat(g.boots ? [g.boots] : []);
-  if (early.length) cats.push(["Early (best ΔW)", early]);
-  if (g.core.length) cats.push([g.core_from === "path" ? "Core order (best ΔW path)" : "Core items (best ΔW)", g.core]);
-  let situational = g.situational;
-  if (vs) {   // drop what the Vs list already shows, then reorder by the score; items without a draft row go last
-    situational = situational.filter((k) => !picks.includes(k));
-    const rank = new Map(vs.map((r, i) => [r.key, i]));
-    situational = [...situational].sort((a, b) => (rank.get(a) ?? 1e9) - (rank.get(b) ?? 1e9));
-  }
-  if (situational.length) cats.push([vs ? "Situational (best vs this lineup first)" : "Situational", situational]);
-  cats.push([SITE, []]);   // an empty category: the site's name shows in the shop's guide panel
-  return { cats, picks, situational };
+/** The guide's categories, in shop order. vs: the page's lists for the founder variant, null for the standard one. */
+function guideCats(file: HeroBuildFile, g: PositionGuide, vs: VsGroups | null, names: string[]) {
+  const shown = new Set(vs ? flat(vs).map((r) => r.key) : []);
+  const early = g.early.concat(g.boots ? [g.boots] : []).filter((k) => !shown.has(k));
+  const keys = (rows: VsRow[]) => rows.map((r) => r.key);
+  const cats: [string, string[]][] = [
+    ["#DOTA_Item_Build_Starting_Items", g.start],
+    ["Early (best ΔW)", early],
+    ...(vs
+      ? [[`Core on ${file.name}`, keys(vs.core)], [`Vs ${names.join(", ")}`, keys(vs.best)],
+         ["Situational, few players buy it", keys(vs.rare)]] as [string, string[]][]
+      : [[g.core_from === "path" ? "Core order (best ΔW path)" : "Core items (best ΔW)", g.core],
+         ["Situational", g.situational]] as [string, string[]][]),
+  ];
+  // an empty category last: the site's name shows in the shop's guide panel
+  return [...cats.filter(([, k]) => k.length), [SITE, []] as [string, string[]]];
 }
 
 export interface Preview { count: number; item: string | null; dir: "up" | "down" | null }
 
-/** The free preview: what these enemies change in the founder guide. Every item in the Vs list counts (up), since
- *  only the enemies put it there, plus items reordered within Situational compared with no enemies.
+/** The free preview: what these enemies change in the founder guide, against the same guide with no enemies.
+ *  Counts items only the enemies put in the lists (up) and items in both that changed places.
  *  "item" is the moved one with the largest enemy effect that points the way it moved. */
 export function previewMoves(file: HeroBuildFile, pos: string, enemies: number[]): Preview {
-  const g = file.positions[pos];
-  const rows = scoreVs(file, enemies);
-  const before = guideCats(g, scoreVs(file, []), []);
-  const after = guideCats(g, rows, []);
+  const rows = flat(vsGroups(file, pos, enemies));
+  const before = flat(vsGroups(file, pos, [])).map((r) => r.key);
+  const after = rows.map((r) => r.key);
   const move = (item: string, up: boolean) => ({ item, dir: up ? "up" as const : "down" as const });
-  const reordered = (a: string[], b: string[]) => {   // same list, with and without enemies
-    const was = a.filter((k) => b.includes(k));
-    return b.filter((k) => a.includes(k)).flatMap((k, i) => (was[i] === k ? [] : [move(k, was.indexOf(k) > i)]));
-  };
+  const was = before.filter((k) => after.includes(k));
   const moves = [
-    ...after.picks.map((k) => move(k, true)),
-    ...reordered(before.situational, after.situational),
+    ...after.filter((k) => !before.includes(k)).map((k) => move(k, true)),
+    ...after.filter((k) => before.includes(k)).flatMap((k, i) => (was[i] === k ? [] : [move(k, was.indexOf(k) > i)])),
   ];
   const effect = new Map(rows.map((r) => [r.key, r.score - r.base]));
   const by = (m: { item: string; dir: "up" | "down" }) => (effect.get(m.item) ?? 0) * (m.dir === "up" ? 1 : -1);
@@ -168,10 +154,10 @@ export function previewMoves(file: HeroBuildFile, pos: string, enemies: number[]
 export function guideText(file: HeroBuildFile, pos: string, now: number, enemies?: number[]): string {
   const g = file.positions[pos];
   if (!g) throw new Error(`no ${pos} build for hero ${file.id}`);
-  const vs = enemies?.length ? scoreVs(file, enemies) : null;
+  const vs = enemies?.length ? vsGroups(file, pos, enemies) : null;
   const names = (enemies ?? []).map((id) => file.heroes[String(id)] || `hero ${id}`);
 
-  const { cats, picks } = guideCats(g, vs, names);
+  const cats = guideCats(file, g, vs, names);
 
   const games = g.games.toLocaleString("en-GB");
   const overview = [
@@ -184,7 +170,7 @@ export function guideText(file: HeroBuildFile, pos: string, now: number, enemies
 
   const tips: string[] = [];
   const seen = new Set<string>();
-  const vsByKey = new Map((vs ?? []).map((r) => [r.key, r]));
+  const vsByKey = new Map((vs ? flat(vs) : []).map((r) => [r.key, r]));
   for (const [, keys] of cats) {
     for (const k of keys) {
       if (seen.has(k)) continue;
@@ -192,7 +178,7 @@ export function guideText(file: HeroBuildFile, pos: string, now: number, enemies
       const t = g.tips[k], v = vsByKey.get(k);
       const parts: string[] = [];
       if (t) parts.push(`${POS_LABEL[pos]}: ΔW ${signed(t[0])} · ~${t[1]} min · ${buys(t[2])}`);
-      if (v) parts.push(`vs this lineup ${signed(v.score / 10)} = ${signed(v.base / 10)} on ${file.name} (all roles) + enemy effects · ${buys(v.n)}`);
+      if (v) parts.push(`vs this lineup ${signed(v.score / 10)} = ${signed(v.base / 10)} on ${file.name} (${v.fallback || !file.roles?.[pos] ? "all roles" : POS_LABEL[pos]}) + enemy effects · ${buys(v.n)}`);
       if (parts.length) tips.push(`\t\t\t${kv(`item_${k}`)}\t\t${kv(parts.join(" · "))}`);
     }
   }
@@ -200,7 +186,7 @@ export function guideText(file: HeroBuildFile, pos: string, now: number, enemies
   const L: string[] = [
     `"guidedata"`, "{",
     `\t"Hero"\t\t${kv(`npc_dota_hero_${file.hero}`)}`,
-    `\t"Title"\t\t${kv(guideTitle(file, pos, picks.length > 0))}`,
+    `\t"Title"\t\t${kv(guideTitle(file, pos, !!vs))}`,
     `\t"Role"\t\t${kv(role(file, pos))}`,
     `\t"GameplayVersion"\t\t${kv(file.patch)}`,
     `\t"Overview"\t\t${kv(overview)}`,

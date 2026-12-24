@@ -90,3 +90,14 @@ def test_every_item_in_every_real_guide_is_a_game_item():
                 assert k in raw["items"], (hid, k)
         assert all(k in raw["items"] for k in d["draft"])
     assert made > 100
+
+
+def test_guide_data_carries_the_rows_the_counter_build_page_reads():
+    draft = {"hero": {"68": {"bfury": [10, 30, 0, 0, 0, 14], "skadi": [5, 29, 0, 0, 0, 20]}}, "vs": {}}
+    hero = {"positions": {"all": block(), "1": block(games=400)}}
+    for b in hero["positions"].values():
+        b["items"].append({"key": "bfury", "dw5": 1.2, "n": 200})
+    d = gd.guide_data("68", hero, CONST, draft, {})
+    assert d["draft"] == {"bfury": [10, 30, 0, 0, 0, 14]}                  # 30+ buys, the whole row
+    assert d["roles"] == {"1": {"g": 400, "i": {"bfury": [12, 200]}}}
+    assert d["all"] == {"g": 1000, "i": {"bfury": 200}}

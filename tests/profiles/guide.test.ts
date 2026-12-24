@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { fileName, guideText, kv, parseHero, parsePos, parseVs, previewMoves, scoreVs, type HeroBuildFile } from "../../functions/_lib/guide";
+import { fileName, guideText, kv, parseHero, parsePos, parseVs, previewMoves, vsGroups, type HeroBuildFile } from "../../functions/_lib/guide";
+// @ts-ignore: the counter build page's plain script
+import draft from "../../site/static/draft.js";
 import { onRequestGet as build } from "../../functions/api/build";
 import { makeSession } from "../../functions/_lib/session";
 import { DEV_STEAM_ID } from "../../functions/_lib/dev";
@@ -52,29 +54,11 @@ describe("the guide file", () => {
     const items = [...t.matchAll(/"item"\t\t"(item_\w+)"/g)].map((m) => m[1]);
     expect(new Set(items).size).toBe(items.length);
   });
-  it("lists what the counter build page lists: no rare item without an enemy bonus, no rare Travel", () => {
-    const file = { ...FILE, draft: { pipe_x: [50, 500, 0.02], travel_boots: [90, 500, 0.3], core_x: [1, 500, 0.9] }, vs: { pipe_x: { 1: [5, 100] } } } as unknown as HeroBuildFile;
-    expect(scoreVs(file, []).map((r) => r.key)).toEqual(["core_x"]);
-    expect(scoreVs(file, [1]).map((r) => r.key)).toEqual(["pipe_x", "core_x"]);
-  });
-
-  it("vs scoring is the draft tool's: base + each enemy's adjustment, 100+ buys only", () => {
-    const rows = scoreVs(FILE, [1, 14, 26]);
-    expect(rows.map((r) => r.key)).not.toContain("blink");                    // 26 buys
-    expect(rows.find((r) => r.key === "black_king_bar")?.score).toBe(11 + 3 + 20 + 12);
-    expect(rows.find((r) => r.key === "skadi")?.score).toBe(2 - 40);
-    expect(rows[0].key).toBe("black_king_bar");
-  });
   it("labels the vs data as across all heroes, and names the enemies", () => {
     const t = guideText(FILE, "1", NOW, [1, 14, 26]);
     expect(t).toContain('"Vs Anti-Mage, Pudge, Lion"');
     expect(t).toContain("across all heroes in our data (per-hero enemy data isn't ready yet)");
     expect(t).toContain('"Title"\t\t"BortyDota Juggernaut pos 1 vs lineup"');
-  });
-  it("leaves 'vs lineup' out of the title when the Vs list is empty", () => {
-    const t = guideText(FILE, "1", NOW, [999]);   // no enemy data, so nothing moves up
-    expect(t).not.toContain('"Vs ');
-    expect(t).toContain('"Title"\t\t"BortyDota Juggernaut pos 1"');
   });
   it("marks a thin role and uses the support role for pos 4-5", () => {
     const t = guideText(FILE, "3", NOW);
@@ -91,11 +75,42 @@ describe("the guide file", () => {
   });
 });
 
-/** The item keys in a guide's Vs category ([] when it has none). */
-function vsList(text: string): string[] {
-  const block = /\t\t\t"Vs [^"]*"\n\t\t\t\{\n([\s\S]*?)\n\t\t\t\}/.exec(text)?.[1] ?? "";
+/** The item keys in the guide category whose name starts with `name` ([] when it has none). */
+function cat(text: string, name: string): string[] {
+  const block = new RegExp(`\t\t\t"${name}[^\n]*"\n\t\t\t\\{\n([\\s\\S]*?)\n\t\t\t\\}`).exec(text)?.[1] ?? "";
   return [...block.matchAll(/"item_(\w+)"/g)].map((m) => m[1]);
 }
+const lineupKeys = (text: string) => [...cat(text, "Core on "), ...cat(text, "Vs "), ...cat(text, "Situational")];
+
+describe("the lineup guide lists what the counter build page lists", () => {
+  // 30 items of every kind: core and not, rare with and without an enemy bonus, thin, Travel, early signs
+  const keys = [...Array.from({ length: 29 }, (_, i) => `item_${i}`), "travel_boots"];
+  const row = (h: number, i: number) => [((i * 7 + h) % 23) - 8, [20, 45, 99, 150, 900][(i + h) % 5], 0, 0, 0, 10 + ((i * 11 + h) % 30)];
+  const share = (h: number, i: number) => [0.02, 0.08, 0.2, 0.4, 0.55, 0.7, 0.9][(i * 3 + h) % 7];
+  const heroes = [2, 8];
+  const D = {
+    items: Object.fromEntries(keys.map((k) => [k, [k]])),
+    hero: Object.fromEntries(heroes.map((h) => [h, Object.fromEntries(keys.map((k, i) => [k, row(h, i)]))])),
+    vs: Object.fromEntries(keys.map((k, i) => [k, { 1: [(i % 9) - 3, 200], 14: [(i % 5) * 2 - 2, 80] }])),
+    all: Object.fromEntries(heroes.map((h) => [h, { g: 1000, i: Object.fromEntries(keys.map((k, i) => [k, Math.round(share(h, i) * 1000)])) }])),
+    roles: Object.fromEntries(heroes.map((h) => [h, Object.fromEntries([1, 3].map((p) => [p, { g: p === 1 ? 800 : 200,
+      i: Object.fromEntries(keys.flatMap((k, i) => ((i + p) % 4 ? [[k, [((i * 5 + p) % 19) - 6, Math.round(share(h, i + p) * (p === 1 ? 800 : 200))]]] : []))) }]))])),
+  };
+  it.each([[2, "all", [1]], [2, "1", [1, 14]], [2, "3", [14]], [8, "all", [1, 14]], [8, "1", [14]], [8, "3", [1]]] as const)(
+    "hero %i, pos %s, against %j", (h, pos, enemies) => {
+      // the file as site/guide_data.py writes it
+      const file = { ...FILE, id: h, positions: { [pos]: FILE.positions["1"] }, vs: D.vs, roles: D.roles[h], all: D.all[h],
+        draft: Object.fromEntries(Object.entries(D.hero[h]).filter(([, r]) => r[1] >= 30)) } as unknown as HeroBuildFile;
+      const page = draft.groupRows(draft.scoreDraft(D, h, [...enemies], pos === "all" ? undefined : pos));
+      const names = (rows: { key: string }[]) => rows.map((r) => r.key);
+      const text = guideText(file, pos, NOW, [...enemies]);
+      expect(cat(text, "Core on ")).toEqual(names(page.core));
+      expect(cat(text, "Vs ")).toEqual(names(page.best));
+      expect(cat(text, "Situational")).toEqual(names(page.rare));
+      expect([page.core.length > 0, page.best.length]).toEqual([true, 10]);
+      expect(previewMoves(file, pos, [...enemies]).count).toBeLessThanOrEqual(lineupKeys(text).length);
+    });
+});
 
 /** A fake D1 whose users row says `plan` (null: no row). */
 function fakeDb(plan: string | null) {
@@ -179,25 +194,14 @@ describe("GET /api/build preview=1 (free lineup preview)", () => {
   it("counts what the enemies change, and names the biggest effect that matches its direction", () => {
     const p = previewMoves(FILE, "1", [1, 14, 26]);
     expect(p).toMatchObject({ item: "black_king_bar", dir: "up" });
-    expect(p.count).toBeGreaterThanOrEqual(vsList(guideText(FILE, "1", NOW, [1, 14, 26])).length);
+    expect(p.count).toBeGreaterThan(0);
   });
-  it("puts an item in the Vs list only if these enemies raise it, and drops an empty list", () => {
-    for (const enemies of [[1], [14], [26], [1, 14, 26], [86]]) {
-      const effect = new Map(scoreVs(FILE, enemies).map((r) => [r.key, r.score - r.base]));
-      const list = vsList(guideText(FILE, "1", NOW, enemies));
-      for (const k of list) expect(effect.get(k), `${k} vs ${enemies}`).toBeGreaterThan(0);
-      expect(previewMoves(FILE, "1", enemies).count).toBeGreaterThanOrEqual(list.length);   // the preview counts them all
-    }
-    const t = guideText(FILE, "1", NOW, [86]);
-    expect(t).not.toMatch(/\t\t\t"Vs /);
-    expect(t).not.toMatch(/\t\t\t"Situational[^\n]*\n\t\t\t\{\n\t\t\t\}/);
+  it("counts an item only these enemies put in the guide", () => {
+    const file = { ...FILE, all: { g: 1000, i: { pipe: 20 } }, draft: { pipe: [1, 200] }, vs: { pipe: { "1": [6, 200] } } };
+    expect(previewMoves(file as unknown as HeroBuildFile, "1", [1])).toEqual({ count: 1, item: "pipe", dir: "up" });
   });
-  it("counts differently for different lineups", () => {
-    expect(previewMoves(FILE, "1", [1]).count).toBe(1);
-    expect(previewMoves(FILE, "1", [26]).count).toBe(2);
-  });
-  it("counts a reordered situational list", () => {
-    const file = { ...FILE, draft: { abyssal_blade: [-1, 200], black_king_bar: [-2, 200] }, vs: { black_king_bar: { "1": [2, 200] } } };
+  it("counts a reordered list", () => {
+    const file = { ...FILE, all: null, draft: { abyssal_blade: [-1, 200], black_king_bar: [-2, 200] }, vs: { black_king_bar: { "1": [2, 200] } } };
     expect(previewMoves(file as unknown as HeroBuildFile, "1", [1])).toEqual({ count: 2, item: "black_king_bar", dir: "up" });
   });
   it("says 0 with no enemy data, or an enemy with no effect", () => {
