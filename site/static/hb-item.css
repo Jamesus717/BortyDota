@@ -57,3 +57,52 @@
 .itop .iclear .dwchip { vertical-align: middle; }
 .itop .ians p { margin: 0 0 6px; }
 .itop .iclear .hcell, .itop .ians > div > .sub a { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* Item page layout: the answer and its best heroes first, detail below. Scoped to item pages. */
+main:has(.itop) > section { padding-block: 28px; }
+main:has(.itop) > section:first-of-type { padding-top: 20px; }
+main:has(.itop) .item-head { grid-template-columns: 64px minmax(0, 1fr); gap: 14px; }
+main:has(.itop) .item-head img { width: 64px; border-radius: 6px; }
+main:has(.itop) .item-head .answer { font-size: 1rem; margin-block: 6px; }
+main:has(.itop) .item-head .answer ~ .faint { font-size: 0.875rem; margin: 0; }
+main:has(.itop) .item-head h1 { font-size: clamp(1.5rem, 3.4vw, 2.5rem); line-height: 1.08; margin: 4px 0 0; text-wrap: balance; }
+.itop { margin-top: 14px; }
+.itop .iv b { font-size: clamp(2.8rem, 9vw, 4.4rem); line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.itop .iv.v-helps b { color: var(--helps-text); }
+.itop .iv.v-hurts b { color: var(--hurts-text); }
+.itop .iv .v { font-size: 1.05rem; font-weight: 600; color: var(--bone); }
+.itop .iv-sub { font-size: 0.9rem; }
+.itop .ians > div { padding: 14px 16px; border-radius: 6px; }
+.itop .ians > div:first-child { border-left: 4px solid var(--gold); }
+.itop .iclear { gap: 0; }
+.itop .iclear li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 4px 0 8px; border-bottom: 1px solid var(--line); }
+.itop .iclear .sub { grid-column: 1 / -1; margin-top: -6px; padding-left: 56px; font-size: 0.8125rem; }
+.itop .iclear .hcell { font-weight: 600; }
+.itop .inext { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 12px; border: 1px solid var(--gold); border-radius: 6px; color: var(--gold-text); font-weight: 600; text-align: center; text-decoration: none; }
+.itop .inext:hover { background: var(--line); }
+.itop .istate-h { margin-top: 20px; }
+.itop .istate { gap: 8px; margin-bottom: 0; }
+.itop .istate li { border-radius: 6px; padding: 8px 12px; }
+.itop .istate-v, .itop .istate .sub { font-size: 0.875rem; }
+.itop .iv-eg { font-size: 0.9rem; color: var(--haze); margin: 14px 0; }
+@media (min-width: 1100px) {
+  .itop { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; column-gap: 32px; align-items: start; }
+  .itop > * { grid-column: 1 / -1; }
+  .itop > .iv, .itop > .iv-sub, .itop > .ilate { grid-column: 1; }
+  .itop .ians { display: contents; }
+  .itop .ians > div:first-child { grid-column: 2; grid-row: 1 / span 4; }
+  .itop .ians > div:nth-child(2) { grid-column: 1; margin-top: 16px; }
+}
+/* enemy heroes: a tight list, not twelve boxes */
+.mpeek.iagainst { column-gap: 28px; }
+.mpeek.iagainst ol { gap: 0; }
+.mpeek.iagainst li { padding: 6px 0; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+.mpeek.iagainst li a { display: inline-block; padding-block: 2px; }
+@media (max-width: 599px) { .mpeek.iagainst { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 599px) {
+  main:has(.itop) .item-head { grid-template-columns: 48px minmax(0, 1fr); gap: 12px; }
+  main:has(.itop) .item-head img { width: 48px; }
+}
+/* closed sections read as one list of places to go next */
+main:has(.itop) .ifold > summary { font-family: var(--display); font-weight: 700; color: var(--bone); padding-block: 16px; min-height: 44px; cursor: pointer; }
+main:has(.itop) .ifold > summary::marker { color: var(--gold); }

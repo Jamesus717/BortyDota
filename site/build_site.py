@@ -1726,7 +1726,7 @@ def item_against_section(key: str, name: str) -> str:
     return (f'<section><div class="wrap"><div class="head" id="against"><h2>Who it does better and worse against</h2>'
             f"<p>Enemy heroes {name} did better or worse than usual against, in points of win chance added. "
             "All buyers together: linked in past games, not proof of cause.</p></div>"
-            f'<div class="mpeek">{col("Did better than usual", better, "helps")}{col("Did worse than usual", worse, "hurts")}</div>'
+            f'<div class="mpeek iagainst">{col("Did better than usual", better, "helps")}{col("Did worse than usual", worse, "hurts")}</div>'
             "</div></section>")
 
 

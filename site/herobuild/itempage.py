@@ -145,7 +145,8 @@ def _best_on(stats: Stats, item: dict, key: str, anchor: str) -> str:
             '<p>No hero clearly stands out yet.</p>')
     return (f'<div><h2>Heroes it clearly helps</h2>{body}'
             f'<p class="sub">The all-heroes number is not true of every hero. '
-            f'<a href="{anchor}">{"All heroes" if anchor == "#by-hero" else "Best and worst heroes"}</a></p></div>')
+            f'<a href="{anchor}">{"All heroes" if anchor == "#by-hero" else "Best and worst heroes"}</a></p>'
+            '<a class="inext" href="/draft/">Facing a draft? Open counter build</a></div>')
 
 
 def _best_when(item: dict) -> str:
@@ -181,10 +182,10 @@ def top_block(stats: Stats, key: str, heroes_anchor: str = "#by-hero") -> str:
                if item.get("end_lo") is not None and item.get("end_hi") is not None else "")
         late = (f'<p class="ilate"><span class="latebadge">Pays off late</span> Counted until the game ends it adds '
                 f'{data.dwp(item["dw_end_adj"])}{rng}, more than its first 5 minutes show.</p>')
-    answers = _best_when(item) + _best_on(stats, item, key, heroes_anchor)
+    answers = _best_on(stats, item, key, heroes_anchor) + _best_when(item)
     ctx = item.get("context") or []
     split = _state_split(ctx, level=2) if _clear_split(ctx) else ""
     return (f'<div class="itop"><p class="iv v-{v}"><b class="num">{data.dwp(item["dw5"])}</b> <span>win chance added (ΔW)</span> '
             f'<span class="v {v}">{data.VERDICT_LABEL[v]}</span></p>'
             f'<p class="iv-sub num">{nums}. All heroes, any time in the game, 5 minutes after the buy.</p>{late}'
-            f'<div class="ians">{answers}</div>{eg}{split}</div>')
+            f'<div class="ians">{answers}</div>{split}{eg}</div>')
