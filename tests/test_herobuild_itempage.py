@@ -222,3 +222,15 @@ def test_item_without_share_data_says_its_lists_are_not_filtered(tmp_path):
     page = itempage.render(st, "blink")
     assert data.NO_RATE in page and "include heroes who rarely buy it" not in page
     assert "Only heroes who buy it" not in page
+
+
+def test_best_worst_heroes_show_clear_rows_and_group_the_rest():
+    def hero(h, dw, lo, hi):
+        return {"hero": h, "n": 500, "dw5": dw, "lo": lo, "hi": hi}
+    best = [hero("1", 3.0, 1.0, 5.0), hero("2", 2.0, -1.0, 5.0)]
+    worst = [hero("3", -0.5, -2.0, 1.0)]
+    html = itempage.render(FakeStats({"blink": item(heroes={"best": best, "worst": worst})}), "blink")
+    shown, grouped = html.split("Too close to call (2)")
+    assert "Anti-Mage" in shown and "Hero 2" not in shown and "Hero 3" not in shown
+    assert "No other hero has a clear result yet." in shown
+    assert grouped.index("Hero 2") < grouped.index("Hero 3") and "Anti-Mage" not in grouped

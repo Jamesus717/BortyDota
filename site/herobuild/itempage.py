@@ -119,7 +119,13 @@ def render(stats: Stats, key: str, split: bool = True) -> str:
         order = ""
     heroes = item.get("heroes") or {}
     best, worst = heroes.get("best") or [], heroes.get("worst") or []
-    note, empty = "", "Not enough games yet."
+    rows = data.common_rows([r for r in stats.item_heroes(key)
+                             if (r.get("n") or 0) >= data.SOLID and r.get("dw5") is not None])[0] or best + worst
+    best, worst, close = data.split_clear(sorted(rows, key=lambda r: -(r.get("dw5") or 0)), 5,
+                                          lambda r: data.verdict(r) in ("helps", "hurts"))
+    close.sort(key=lambda r: (stats.hero_meta(str(r.get("hero"))) or {}).get("name") or "")
+    note = ""
+    empty = f"No {'other ' if best or worst else ''}hero has a clear result yet." if rows else "Not enough games yet."
     if item.get("heroes_rare"):
         note = (f"No hero with {data.SOLID}+ buys gets this in {data.LIST_MIN_RATE:.0f}% of games or more, "
                 "so these lists include heroes who rarely buy it.")
@@ -127,10 +133,12 @@ def render(stats: Stats, key: str, split: bool = True) -> str:
         note = data.NO_RATE
     elif any(r.get("buy_rate") is not None for r in best):
         note = f"Only heroes who buy it in {data.LIST_MIN_RATE:.0f}% of games or more."
-        empty = "No other hero buys it that often."
     note = f'<p class="sub">{note}</p>' if note else ""
-    tables = (f'{note}<div class="iheroes">{_hero_table(stats, "Heroes where it helps most", best, "ΔW (win chance added)")}'
+    tables = (f'{note}<div class="iheroes">{_hero_table(stats, "Heroes where it helps most", best, "ΔW (win chance added)", empty)}'
               f'{_hero_table(stats, "Heroes where it helps least", worst, empty=empty)}</div>')
+    if close:
+        tables += data.close_group(len(close), "None of these has a clear result yet. Listed A to Z.",
+                                   f'<div class="iheroes">{_hero_table(stats, "Heroes", close)}</div>')
     return f'<section class="hbitem" id="when">{head}{timing_html}{tables}{order}</section>'
 
 

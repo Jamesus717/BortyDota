@@ -132,7 +132,9 @@ def test_item_page_takes_one_answer_from_the_7_42a_file(out):
     page = (out / "items" / "black-king-bar" / "index.html").read_text(encoding="utf-8")
     assert 'id="when"' in page and 'id="top-heroes"' not in page and 'id="orders"' not in page
     assert 'id="order-2"' not in page and 'Every buy, at any time in the game' in page
-    top = bs.hero_pairs_now(key)[0]
+    solid = [r for r in bs.HB.item_heroes(key) if r["n"] >= bs.hb.SOLID and r.get("dw5") is not None]
+    often = {r["hero"] for r in bs.hb.common_rows(solid)[0]}  # the list's own buy-rate filter
+    top = next(p for p in bs.hero_pairs_now(key) if str(p[0]["id"]) in often)
     assert bs.HB.item_file(key)['heroes']['best'][0]['dw5'] == top[1]['dw']
     card = page.split('id="report-card"')[1].split("</section>")[0]
     assert f"{f['buys']:,} buys, range" in card

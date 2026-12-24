@@ -104,3 +104,14 @@ def test_role_pages_show_items_table_with_ranges(out):
 def test_role_items_thin_role_says_not_sure_yet(monkeypatch):
     monkeypatch.setattr(bs, "pool_role_items", lambda role: [])
     assert "Not sure yet" in bs.role_items_section("Carry")
+
+
+def test_role_items_show_clear_rows_and_group_the_rest(monkeypatch):
+    keys = sorted(bs.S["items"])[:3]
+    rows = [{"key": k, "n": 900, "dw": dw, "lo": lo, "hi": hi, "wr": 50.0, "wlo": 47.0, "whi": 53.0}
+            for k, dw, lo, hi in zip(keys, (3.0, 1.0, -0.5), (1.0, -1.0, -2.0), (5.0, 3.0, 1.0))]
+    monkeypatch.setattr(bs, "pool_role_items", lambda role: rows)
+    shown, grouped = bs.role_items_section("Carry").split("Too close to call (2)")
+    assert bs.item_url(keys[0]) in shown and bs.item_url(keys[1]) not in shown and "Not sure yet" not in shown
+    assert bs.item_url(keys[1]) in grouped and bs.item_url(keys[2]) in grouped
+    assert "No other item has a clear result yet." in shown

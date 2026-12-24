@@ -970,18 +970,23 @@ def pool_item_heroes(key: str) -> list[dict]:
     return sorted(out, key=lambda r: (-r["dw"], r["hero"]))
 
 
+CLOSE_WHY = "The likely range for each of these includes zero. Listed A to Z."
+
+
 def item_heroes_section(key: str) -> str:
     """Top and bottom heroes for an item, any core slot, with buys and ranges. Plain tables, no JS needed."""
     heroes = {h["id"]: h for h in S["heroes"]}
     found = [r for r in pool_item_heroes(key) if str(r["hero"]) in heroes]
-    top, bottom = split_top_bottom(found)
-    if not top:
+    top, bottom, close = hb.split_clear(found, HERO_LIST, lambda r: verdict(r) in ("helps", "hurts"))
+    close.sort(key=lambda r: heroes[str(r["hero"])]["name"])
+    if not found:
         return (f'<section><div class="wrap"><div class="head" id="top-heroes"><h2>Heroes it suits most and least</h2>'
                 f'<p class="faint">Not sure yet: no hero has {MIN}+ buys of this item.</p></div></div></section>')
 
     def block(title: str, rows: list[dict]) -> str:
         if not rows:
-            return ""
+            other = "other " if top or bottom else ""
+            return f'<h3>{title}</h3><p class="faint">No {other}hero has a clear result yet.</p>'
         body = "".join(
             f'<tr><th scope="row" class="col-item"><a class="name" href="/heroes/{heroes[str(r["hero"])]["slug"]}/">'
             f'{e(heroes[str(r["hero"])]["name"])}</a></th>'
@@ -994,8 +999,8 @@ def item_heroes_section(key: str) -> str:
                 f'<th scope="col" class="r">Buys</th></tr></thead><tbody>{body}</tbody></table></div>')
     return (f'<section><div class="wrap"><div class="head" id="top-heroes"><h2>Heroes it suits most and least</h2>'
             f'<p>As any core item ({core_rule_text()}), 5 minutes after the buy. Only heroes with {MIN}+ buys. '
-            f'Ranges are 95%. {len(found)} {"hero qualifies" if len(found) == 1 else "heroes qualify"}. Not sure yet means the range crosses zero.</p></div>{block("Biggest win chance added", top)}{block("Smallest win chance added", bottom)}'
-            f'</div></section>')
+            f'Ranges are 95%. {len(found)} {"hero qualifies" if len(found) == 1 else "heroes qualify"}. Only results with the whole range above or below zero are ranked.</p></div>{block("Biggest win chance added", top)}{block("Smallest win chance added", bottom)}'
+            f'{hb.close_group(len(close), CLOSE_WHY, block("Heroes", close) if close else "")}</div></section>')
 
 
 def card_facts_new(key: str) -> dict | None:
@@ -1165,10 +1170,8 @@ def matchups_body(h: dict) -> str:
     parts = "".join(
         f"<h3>{title}</h3>" + (matchup_table(side, scale) if side else f'<p class="faint">No enemy is clearly a {word} matchup for {name} yet.</p>')
         for title, side, word in (("Best against", good, "good"), ("Worst against", bad, "bad")))
-    if close:
-        parts += (f'<details class="xp"><summary>Too close to call ({len(close)})</summary>'
-                  f'<p class="faint">The likely range for each of these includes {name}&#8217;s usual win rate. Listed A to Z.</p>'
-                  f'{matchup_table(close, scale)}</details>')
+    parts += hb.close_group(len(close), f"The likely range for each of these includes {name}&#8217;s usual win rate. Listed A to Z.",
+                            matchup_table(close, scale) if close else "")
     return f"""{parts}<p class="faint">{name} wins <strong>{base:.1f}%</strong> of games overall. This is how that changes when one enemy hero is on the other team.
 Only enemies met {MIN}+ times are counted ({len(rows)} of them), and a matchup is only called good or bad when the whole likely range of the edge is above or below zero.
 It&#8217;s win rate, not ΔW: player skill and the rest of the draft are mixed in, so treat it as a hint, not a rule.</p>
@@ -1658,11 +1661,13 @@ def role_items_section(role: str) -> str:
             f'Only items with {MIN}+ buys. Ranges are 95%.</p></div>')
     if not rows:
         return f'<section><div class="wrap">{head}<p class="faint">Not sure yet: too few games for {e(role)} heroes.</p></div></section>'
-    top, bottom = split_top_bottom(rows, ROLE_ITEM_ROWS)
+    top, bottom, close = hb.split_clear(rows, ROLE_ITEM_ROWS, lambda r: verdict(r) in ("helps", "hurts"))
+    close.sort(key=lambda r: S["items"][r["key"]]["name"])
 
     def block(title: str, part: list[dict]) -> str:
         if not part:
-            return ""
+            other = "other " if top or bottom else ""
+            return f'<h3>{title}</h3><p class="faint">No {other}item has a clear result yet.</p>'
         body = "".join(
             f'<tr><th scope="row" class="col-item"><a class="name" href="{item_url(r["key"])}">{e(S["items"][r["key"]]["name"])}</a>'
             f'{vtag(verdict(r))}</th>'
@@ -1674,7 +1679,8 @@ def role_items_section(role: str) -> str:
                 f'<th scope="col" class="r">{DW5}</th><th scope="col" class="r col-wr">Win rate (95% range)</th>'
                 f'<th scope="col" class="r">Buys</th></tr></thead><tbody>{body}</tbody></table></div>')
     return (f'<section><div class="wrap">{head}{block("Biggest win chance added", top)}'
-            f'{block("Smallest win chance added", bottom)}</div></section>')
+            f'{block("Smallest win chance added", bottom)}'
+            f'{hb.close_group(len(close), CLOSE_WHY, block("Items", close) if close else "")}</div></section>')
 
 
 def hb_has_positions() -> bool:
