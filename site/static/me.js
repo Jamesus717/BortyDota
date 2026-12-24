@@ -149,6 +149,13 @@
     } catch {
       show("out");
       note("Sign-in isn't working right now. Try again later.");
+      $(".me-signin").hidden = true;   // signing in would fail too: retrying is the one thing to do
+      const again = document.createElement("button");
+      again.type = "button";
+      again.className = "btn primary me-retry";
+      again.textContent = "Try again";
+      again.addEventListener("click", () => location.reload());
+      err.after(again);
       return;
     }
     try { sessionStorage.removeItem("dotawpa-me"); } catch { /* storage off */ }
