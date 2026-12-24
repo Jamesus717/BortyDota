@@ -524,8 +524,30 @@ def test_hero_page_lists_best_and_worst_matchups_with_verdicts_and_sizes(out, mo
     assert "Clearly bad" in section and "Clearly good" in section and "Not sure yet" in section
     assert "Dazzle" not in section and ids["Dazzle"]
     assert ">400<" in section and "overall" in section
-    # phone cards label the count "games" (not "buys"), and both tables share the "mu" column widths
-    assert section.count('<div class="table-wrap games"><table class="mu">') == 2
+    # phone cards label the count "games" (not "buys"), and all three tables share the "mu" column widths
+    assert section.count('<div class="table-wrap games"><table class="mu">') == 3
+
+
+def test_no_hero_lists_an_unsure_enemy_as_best_or_worst(monkeypatch):
+    """Every hero: Best / Worst hold clear rows only, and each enemy in the top lists stays on the page exactly once."""
+    ids = [h["id"] for h in bs.S["heroes"]]
+    # (win rate, low, high) around a 50% base: clearly good, clearly bad and unsure both ways. Every third hero has no clear row.
+    kinds = [(60.0, 55.0, 65.0), (40.0, 35.0, 45.0), (58.0, 48.0, 68.0), (42.0, 32.0, 52.0)]
+    fake = {hid: {"all": [1000, 50.0], "vs": {eid: [400, *kinds[(k if i % 3 else 2 + k % 2) % 4]]
+                                              for k, eid in enumerate(x for x in ids if x != hid)}}
+            for i, hid in enumerate(ids)}
+    monkeypatch.setattr(bs, "MATCHUPS", {"hero": fake})
+    for h in bs.S["heroes"]:
+        rows = bs.matchup_rows(h["id"])
+        html = bs.matchups_body(h)
+        ranked, _, close = html.partition('<details class="xp">')
+        assert 'class="unsure"' not in ranked, h["slug"]
+        assert "<details open" not in html and "<tbody></tbody>" not in html
+        shown = re.findall(r'<a class="name" href="/heroes/([^/"]+)/">', ranked + close.partition("</details>")[0])
+        before = sorted((r for r in rows if r["edge"] > 0), key=lambda r: -r["edge"])[:bs.MATCHUP_ROWS]
+        before += sorted((r for r in rows if r["edge"] < 0), key=lambda r: r["edge"])[:bs.MATCHUP_ROWS]
+        assert len(shown) == len(set(shown)), h["slug"]
+        assert {r["enemy"]["slug"] for r in before} <= set(shown), h["slug"]
 
 
 def test_hero_page_says_so_when_no_matchup_has_enough_games(out, monkeypatch):

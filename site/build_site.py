@@ -1157,13 +1157,20 @@ def matchups_body(h: dict) -> str:
     if not rows:
         return f"<p>Not enough games against any single enemy hero yet. A matchup needs {MIN} or more games before we show it.</p>"
     base = rows[0]["base"]
-    good = sorted((r for r in rows if r["edge"] > 0), key=lambda r: -r["edge"])[:MATCHUP_ROWS]
-    bad = sorted((r for r in rows if r["edge"] < 0), key=lambda r: r["edge"])[:MATCHUP_ROWS]
-    scale = max([10.0] + [max(abs(r["lo"] - base), abs(r["hi"] - base)) for r in good + bad])
-    parts = (f"<h3>Best against</h3>{matchup_table(good, scale)}" if good else "")
-    parts += (f"<h3>Worst against</h3>{matchup_table(bad, scale)}" if bad else "")
+    top = sorted((r for r in rows if r["edge"] > 0), key=lambda r: -r["edge"])[:MATCHUP_ROWS]
+    top += sorted((r for r in rows if r["edge"] < 0), key=lambda r: r["edge"])[:MATCHUP_ROWS]
+    good, bad = matchup_peek(rows, MATCHUP_ROWS)
+    close = sorted((r for r in top if r["v"] == "unsure"), key=lambda r: r["enemy"]["name"])
+    scale = max([10.0] + [max(abs(r["lo"] - base), abs(r["hi"] - base)) for r in good + bad + close])
+    parts = "".join(
+        f"<h3>{title}</h3>" + (matchup_table(side, scale) if side else f'<p class="faint">No enemy is clearly a {word} matchup for {name} yet.</p>')
+        for title, side, word in (("Best against", good, "good"), ("Worst against", bad, "bad")))
+    if close:
+        parts += (f'<details class="xp"><summary>Too close to call ({len(close)})</summary>'
+                  f'<p class="faint">The likely range for each of these includes {name}&#8217;s usual win rate. Listed A to Z.</p>'
+                  f'{matchup_table(close, scale)}</details>')
     return f"""{parts}<p class="faint">{name} wins <strong>{base:.1f}%</strong> of games overall. This is how that changes when one enemy hero is on the other team.
-Only enemies met {MIN}+ times are listed ({len(rows)} of them), and a matchup is only called good or bad when the whole likely range of the edge is above or below zero.
+Only enemies met {MIN}+ times are counted ({len(rows)} of them), and a matchup is only called good or bad when the whole likely range of the edge is above or below zero.
 It&#8217;s win rate, not ΔW: player skill and the rest of the draft are mixed in, so treat it as a hint, not a rule.</p>
 {compare_links(h)}"""
 
