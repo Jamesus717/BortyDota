@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { onRequestPost as checkout, onRequestGet as sessionStatus } from "../../functions/api/checkout";
 import { onRequestGet as membership, onRequestPost as change } from "../../functions/api/subscription";
 import { onRequestPost as webhook } from "../../functions/api/stripe-webhook";
-import { FOUNDER_PRICE, OLD_FOUNDER_PRICES } from "../../functions/_lib/billing";
+import { FOUNDER_PRICE, OLD_FOUNDER_PRICES, STRIPE_TIMEOUT_MS } from "../../functions/_lib/billing";
 import { makeSession } from "../../functions/_lib/session";
 import { signStripePayload } from "../../functions/_lib/stripe";
 
@@ -368,5 +368,79 @@ describe("paying only once", () => {
   it("a delayed payment that succeeds later unlocks premium", async () => {
     stripe([], { cus_new: [sub()] });
     expect((await hook(free, "checkout.session.async_payment_succeeded")).writes).toEqual([[ID, "cus_new", "premium"]]);
+  });
+});
+
+describe("a hung Stripe", () => {
+  // Every limit is cut to 20 ms; `limits` keeps what the code asked for. A hung call only ends when its signal fires.
+  function hung(hangs: (c: Call) => boolean, answer: (c: Call) => unknown = () => ({ data: [] })) {
+    const limits: number[] = [], calls: Call[] = [];
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, "timeout").mockImplementation(ms => { limits.push(ms); return real(20); });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      const c = { method: init.method!, url: new URL(url), body: new URLSearchParams(String(init.body ?? "")), headers: init.headers as Record<string, string> };
+      calls.push(c);
+      if (!hangs(c)) return new Response(JSON.stringify(answer(c)));
+      return new Promise<Response>((_, reject) => init.signal?.addEventListener("abort", () => reject(init.signal!.reason)));
+    });
+    return { limits, calls };
+  }
+  const buy = async (row: Row) => run(checkout, await req("/api/checkout", { method: "POST" }), env(row));
+  const created = (calls: Call[]) => calls.filter(c => c.method === "POST" && c.url.pathname === "/v1/checkout/sessions");
+  const customer: Row = { plan: "free", stripe_customer_id: "cus_1" };
+
+  it("checkout: a hung founder check is a 502 and opens no payment form", async () => {
+    const { calls, limits } = hung(c => c.url.pathname === "/v1/subscriptions");
+    const r = await buy(customer);
+    expect([r.status, await r.json()]).toEqual([502, { error: "payment form unavailable" }]);
+    expect(limits).toEqual([STRIPE_TIMEOUT_MS]);
+    expect(created(calls)).toHaveLength(0);
+  });
+  it("checkout: a hung create is a 502", async () => {
+    const { limits } = hung(c => c.method === "POST");
+    expect((await buy(free)).status).toBe(502);
+    expect(limits.at(-1)).toBe(STRIPE_TIMEOUT_MS);
+  });
+  it("checkout: the checks on earlier sessions share one time limit", async () => {
+    let now = 1_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    const done = (customer: string) => ({ id: "cs_" + customer, status: "complete", client_reference_id: ID, customer });
+    const { calls, limits } = hung(() => false, c => {
+      if (c.url.pathname === "/v1/checkout/sessions") return { data: [done("cus_a"), done("cus_b")], client_secret: "x" };
+      now += 6000;
+      return { data: [] };
+    });
+    await buy(free);
+    expect(limits.slice(1, 3)).toEqual([STRIPE_TIMEOUT_MS, STRIPE_TIMEOUT_MS - 6000]);
+    expect(created(calls)).toHaveLength(1);
+  });
+  it("checkout: session status is a 502", async () => {
+    hung(() => true);
+    expect((await run(sessionStatus, await req("/api/checkout?session_id=cs_1"), env(free))).status).toBe(502);
+  });
+  it("subscription: lookup and cancel are a 502 and change nothing", async () => {
+    const { calls } = hung(() => true);
+    const { db, writes } = fakeDb(founder);
+    const e = env(founder, { DB: db });
+    expect((await run(membership, await req("/api/subscription"), e)).status).toBe(502);
+    expect((await run(change, await req("/api/subscription", { method: "POST", body: { action: "cancel" } }), e)).status).toBe(502);
+    expect(calls.map(c => c.method)).toEqual(["GET", "GET"]);
+    expect(writes).toEqual([]);
+  });
+  it("webhook: a hung lookup is a 500 (Stripe retries) and leaves the plan alone", async () => {
+    hung(() => true);
+    for (const [type, object] of [
+      ["customer.subscription.deleted", { customer: "cus_1" }],
+      ["checkout.session.completed", { customer: "cus_1", client_reference_id: ID, payment_status: "paid" }],
+    ] as const) {
+      const { db, writes } = fakeDb(founder);
+      const body = JSON.stringify({ type, data: { object } });
+      const request = new Request("https://x.test/api/stripe-webhook",
+        { method: "POST", body, headers: { "stripe-signature": await signStripePayload(body, "whsec_test") } });
+      const r = await run(webhook, request, env(founder, { DB: db, STRIPE_WEBHOOK_SECRET: "whsec_test" }));
+      expect(r.status).toBe(500);
+      expect(writes).toEqual([]);
+    }
   });
 });

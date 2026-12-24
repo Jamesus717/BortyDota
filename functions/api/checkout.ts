@@ -1,4 +1,4 @@
-import { FOUNDER_LIMIT, founderPrice, founderSubs, logStripeError, requireMember, stripeApi, StripeError, type Member } from "../_lib/billing";
+import { FOUNDER_LIMIT, founderPrice, founderSubs, logStripeError, requireMember, stripeApi, StripeError, STRIPE_TIMEOUT_MS, type Member } from "../_lib/billing";
 import { json, sameOrigin, type Env, type Handler } from "../_lib/env";
 
 // POST /api/checkout → { client_secret } for Stripe's embedded checkout form on our own page (static/founders.js).
@@ -25,11 +25,13 @@ async function paidElsewhere(env: Env, me: Member): Promise<boolean> {
   } catch (err) {
     logStripeError("session list, selling without the double-pay check", err);
   }
+  const until = Date.now() + STRIPE_TIMEOUT_MS;   // one limit for the whole loop, not one per session
+  const left = (max: number) => Math.max(1, Math.min(max, until - Date.now()));
   for (const s of sessions.filter(s => s.client_reference_id === me.steamId)) {
     if (s.status === "open") {
-      await stripeApi(env, "POST", `/checkout/sessions/${s.id}/expire`, {}, CHECK_MS)
+      await stripeApi(env, "POST", `/checkout/sessions/${s.id}/expire`, {}, left(CHECK_MS))
         .catch(err => logStripeError("closing another payment form", err));
-    } else if (s.status === "complete" && s.customer && s.customer !== me.customer && (await founderSubs(env, s.customer)).length) return true;
+    } else if (s.status === "complete" && s.customer && s.customer !== me.customer && (await founderSubs(env, s.customer, left(STRIPE_TIMEOUT_MS))).length) return true;
   }
   return false;
 }
