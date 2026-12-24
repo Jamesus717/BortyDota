@@ -55,4 +55,5 @@ def test_a_role_page_links_once_to_playing_now_with_its_role(tmp_path, monkeypat
     page, path, _ = build_axe_like(tmp_path, monkeypatch, has_block, 5000)
     slug = path.split("/")[2]
     assert page.count(f'href="/draft/?hero={slug}') == 1
-    assert f'href="/draft/?hero={slug}&amp;pos=5">Playing ' in page
+    button = f'href="/draft/?hero={slug}&amp;pos=5">Facing 5 enemies? Build against them</a>'
+    assert page.index(button) < re.search(r'<h2 id="[^"]*-q">', page).start()  # before the build details

@@ -262,9 +262,22 @@ def hb_relink(html: str, base: str, sub: str, has_items_anchor: bool) -> str:
 
 
 def playing_link(h: dict, pos: str = "") -> str:
-    """The quiet way from a hero's build to /draft/'s "Playing now" panel. Opening it spends no free use."""
+    """The button from a hero's build to /draft/'s "Playing now" panel. Opening it spends no free use."""
     role = f"&amp;pos={pos}" if pos else ""
-    return f'<a href="/draft/?hero={h["slug"]}{role}">Playing {e(h["name"])} now? See what to buy next</a>'
+    return (f'<a class="btn primary hbdraft" href="/draft/?hero={h["slug"]}{role}">'
+            "Facing 5 enemies? Build against them</a>")
+
+
+def with_draft(answer: str, h: dict, pos: str = "") -> str:
+    """The answer card with the draft button under its "Build next" item; on its own when there is no card."""
+    link = playing_link(h, pos)
+    ends = ['</div><ol class="rail']  # the end of the card's first column
+    if 'class="thinbox"' in answer:  # the thin-data note pushes it down: go above the long "why" text
+        ends.insert(0, '<p class="ans-why">')
+    for end in ends:
+        if end in answer:
+            return answer.replace(end, link + end, 1)
+    return f'{answer}<div class="wrap">{link}</div>'
 
 
 def article(word: str) -> str:

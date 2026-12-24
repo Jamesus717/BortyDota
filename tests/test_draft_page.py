@@ -62,8 +62,8 @@ def test_ingame_file_holds_all_roles_and_only_the_usable_role_cells():
                                     "1": {"bkb": [2.1, {"behind": [100, 0.4]}]}}
 
 
-def test_playing_link_names_the_hero_and_carries_the_role():
+def test_playing_link_carries_the_hero_and_role():
     h = {"name": "Nature's Prophet", "slug": "natures-prophet"}
-    assert bs.playing_link(h) == ('<a href="/draft/?hero=natures-prophet">'
-                                  'Playing Nature&#x27;s Prophet now? See what to buy next</a>')
+    assert bs.playing_link(h) == ('<a class="btn primary hbdraft" href="/draft/?hero=natures-prophet">'
+                                  'Facing 5 enemies? Build against them</a>')
     assert 'href="/draft/?hero=natures-prophet&amp;pos=4"' in bs.playing_link(h, "4")
