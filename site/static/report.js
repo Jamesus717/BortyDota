@@ -291,7 +291,14 @@
     })).filter(w => !w.cut && w.games);
   }
 
-  if (typeof module !== "undefined") module.exports = { enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText };
+  /* A box redrawn from the longer history takes the old one's place, open state and id (the jump link's target). */
+  function swap(box, next) {
+    next.id = box.id;
+    next.open = box.open;
+    box.replaceWith(next);
+  }
+
+  if (typeof module !== "undefined") module.exports = { swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText };
   if (typeof window === "undefined") return;
   window.dotawpaDate = date;   // reportcard.js, loaded after this file
   window.addEventListener("hashchange", () => openGame(document, location.hash));
@@ -680,7 +687,7 @@
       kept?.then(r => (r.ok ? r.clone().json() : null)).then(h => {
         if (!(h?.games?.length > data.games.length)) return;
         const next = weekBox(h.games);
-        if (next) { next.open = week.open; week.replaceWith(next); }
+        if (next) swap(week, next);
       }).catch(() => {});
     }
     root.querySelector(".rg-enemies")?.remove();
@@ -691,7 +698,7 @@
         if (!(h?.games?.length > data.games.length)) return;
         const next = enemyBox(h.games);
         if (!next) return;
-        if (enemies) { next.open = enemies.open; enemies.replaceWith(next); }
+        if (enemies) swap(enemies, next);
         else (games.querySelector(".rg-habit") || games.lastElementChild).before(next);
         enemies = next;
       }).catch(() => {});

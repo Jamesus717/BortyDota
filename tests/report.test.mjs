@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { enemyLines, openGame, counterLink, playingLink, coreBuys, compareGame, summarize, buildsByHero, paceText, timelineMarks, meta } = createRequire(import.meta.url)("../site/static/report.js");
+const { enemyLines, openGame, counterLink, playingLink, coreBuys, compareGame, summarize, buildsByHero, paceText, timelineMarks, meta, swap } = createRequire(import.meta.url)("../site/static/report.js");
 
 // draft.json shape: item = [name, img, cost]; hero row = [base, buys, raw, wr, w0, typical minute].
 const D = {
@@ -223,4 +223,14 @@ test("enemy lines: best recent hero from the pair table, none when the pair is m
   const url = new URL(pudge.href, "https://x.test");
   const picks = parsePicks(url.searchParams, new Map(H.heroes.map((h) => [h[2], h[0]])));
   assert.deepEqual([picks.mine, picks.enemies, picks.pos], [26, [14], null]);   // no role: /draft/ draws nothing by itself
+});
+
+test("a box redrawn from the longer history keeps its id and open state, so its jump link still lands", () => {
+  let put;
+  const old = { id: "me-week", open: true, replaceWith: x => { put = x; } };
+  const next = { id: "", open: false };
+  swap(old, next);
+  assert.equal(put, next);
+  assert.equal(next.id, "me-week");
+  assert.equal(next.open, true);
 });

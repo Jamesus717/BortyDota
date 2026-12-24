@@ -168,11 +168,12 @@
         el("p", "faint hpc-note", `The goal is the typical time others buy it. ${ABOUT}`));
       const fact = targetFact(data.target, goal);
       if (fact) {
-        parts.splice(-1, 0, el("p", "goal-result", fact));
+        // The pool panel goes; its note saying what "usual" and "late" mean moves here with the fact.
+        parts.splice(-1, 0, el("p", "goal-result", fact), pool?.querySelector(".hpc-note"));
         if (pool) pool.hidden = true;
       }
     }
-    box.replaceChildren(...parts, locked);
+    box.replaceChildren(...parts.filter(Boolean), locked);
   }
 
   function founder(n, D, R, box, state) {
