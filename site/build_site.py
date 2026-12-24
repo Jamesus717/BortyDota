@@ -2367,10 +2367,13 @@ def build_items() -> None:
     five = bool(now or order_rows("1"))
     count = len(now or order_rows("1")) or len(rows)
     kind = "items" if now else "first core items"
-    body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">{"Every item" if now else "Every first core item"}</h1>
+    new, myths = new_items_section(), myth_lists(fold=True)
+    below = [("why", "Why not win rate?")] + [(a, t) for a, t, part in (("new-h", "New items", new), ("myths", "Where win rate lies", myths)) if part]
+    body = f"""<section><div class="wrap items-page"><div class="head"><h1 class="page-title">{"Every item" if now else "Every first core item"}</h1>
 <p>All heroes together, ranked by the win chance each item added{"" if now else " as a first core item"}. Compare it with the win rate:
 the two disagree more often than you'd think.</p></div>
-{explainer(five)}{new_items_section()}{myth_lists(fold=True)}<div class="spacer"></div><div class="items-list">{item_list_views(rows)}</div></div></section>{premium()}{ad('items-bottom')}"""
+{jump_links(below)}<div class="spacer"></div><div class="items-list">{item_list_views(rows)}</div>
+<div id="why">{explainer(five)}</div>{new}<div id="myths">{myths}</div></div></section>{premium()}{ad('items-bottom')}"""
     page("/items/", f"Dota 2 {kind} ranked by win chance added, patch {S['scope']['patch']} | {NAME}",
          f"{count} Dota 2 items ranked by the win chance they add, next to their win rate. Ranked {S['scope']['rank']}.",
          body, active="items", extra_head=hb_css(["hb-base.css"]) if new_items() else "")

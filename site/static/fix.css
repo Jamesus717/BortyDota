@@ -151,24 +151,23 @@
 .ifold > summary:hover { color: var(--bone); }
 .ipage { display: block; width: fit-content; min-height: 24px; font-size: 0.8125rem; }
 
-/* Items list on phones: one short row per item (icon, name, verdict, win chance added), the whole row a link to the
-   item page, which has win rate, range and buys. Sorting by win rate or buys brings that number back into the row. */
+/* Items list on phones: one short row per item (icon, name, verdict, win chance added, buys), the whole row a link to
+   the item page, which has win rate and range. Sorting by win rate brings that number back into the row. */
 @media (max-width: 640px) {
   .js .items-list thead { display: none !important; } /* the Sort menu above does the same job */
-  .items-list .table-wrap tbody tr { position: relative; grid-template-areas: "item dw"; align-items: center; gap: 0 10px; padding: 4px 10px; margin-bottom: 4px; line-height: 1.25; }
-  .items-list .table-wrap :is(.col-bar, .col-wr, .col-n, .ib, .col-dw br, .col-dw .range) { display: none; }
+  .items-list .table-wrap tbody tr { position: relative; grid-template-areas: "item dw" "item n"; align-items: center; gap: 0 10px; padding: 4px 10px; margin-bottom: 4px; line-height: 1.25; }
+  .items-list .table-wrap :is(.col-bar, .col-wr, .ib, .col-dw br, .col-dw .range) { display: none; }
+  .items-list .table-wrap .col-n { text-align: right; }
   .items-list .table-wrap .item { align-items: center; }
   .items-list .table-wrap .item .name { min-height: 0; padding: 0; }
   .items-list .table-wrap .item .name::after { content: ""; position: absolute; inset: 0; }
   .items-list .table-wrap .gchip { position: relative; z-index: 1; margin-block: -3px; } /* 24px box, 18px row */
   .items-list .table-wrap .gchip::after { inset: -10px; } /* still a 44px target */
   .items-list .table-wrap .v { line-height: 18px; }
-  .items-list .tools:has(option[value^="wr"]:checked) ~ .table-wrap .col-wr,
-  .items-list .tools:has(option[value^="n"]:checked) ~ .table-wrap .col-n { display: block; grid-area: auto; grid-column: 1 / -1; text-align: right; }
-  /* One game state picked: each row also gives its likely range and buys. */
+  .items-list .tools:has(option[value^="wr"]:checked) ~ .table-wrap .col-wr { display: block; grid-area: auto; grid-column: 1 / -1; text-align: right; }
+  /* One game state picked: each row also gives its likely range. */
   .items-list tbody[data-state]:not([data-state=""]) .col-dw { text-align: right; }
   .items-list tbody[data-state]:not([data-state=""]) .col-dw :is(br, .range) { display: inline; }
-  .items-list tbody[data-state]:not([data-state=""]) .col-n { display: block; grid-area: auto; grid-column: 1 / -1; text-align: right; }
 }
 
 /* Item art comes 88x64 or 81x64: fit it inside whatever box a list gives it, never stretch or crop it. */
@@ -178,18 +177,16 @@ span.dwchip > b.num { color: inherit; }
 /* Phones: nothing that says something is under 12px. */
 @media (max-width: 600px) { .gp-strip li span.faint, .tm-hint, .tl-a, .hbmul, .tl-axis span, .latebadge { font-size: 0.75rem; } }
 
-/* Tier lists on phones: one short row per hero (portrait, rank and name, win rate), the whole row a link. The likely range
-   and games stay in the page for screen readers and show when sorted by them. Without JS nothing can sort, so the cards stay. */
+/* Tier lists on phones: one short row per hero (portrait, rank and name, games; win rate and likely range), the whole row
+   a link. Without JS the cards stay. */
 @media (max-width: 640px) {
-  .js .tiers-list tbody tr { position: relative; grid-template-areas: "item dw"; align-items: center; gap: 0 10px; min-height: 44px; padding: 3px 10px; margin-bottom: 1px; line-height: 1.25; }
-  .js .tiers-list :is(.col-bar, .col-dw br) { display: none; }
-  .js .tiers-list :is(.col-n, .col-dw .range) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .js .tiers-list tbody tr { position: relative; grid-template-areas: "item dw" "n dw"; align-items: center; gap: 0 10px; min-height: 44px; padding: 3px 10px; margin-bottom: 1px; line-height: 1.25; }
+  .js .tiers-list .col-bar { display: none; }
+  .js .tiers-list .col-n { padding-left: 54px; text-align: left; } /* lines up with the name, past the portrait */
   .js .tiers-list .item { align-items: center; }
   .js .tiers-list .item img { margin-top: 0; }
   .js .tiers-list .item .name { min-height: 0; padding: 0; }
   .js .tiers-list .item .name::after { content: ""; position: absolute; inset: 0; }
-  .js .tiers-list table:has(th:nth-child(3)[aria-sort]) .col-dw .range { position: static; display: block; width: auto; height: auto; clip-path: none; }
-  .js .tiers-list table:has(th:nth-child(4)[aria-sort]) .col-n { position: static; grid-column: 1 / -1; width: auto; height: auto; clip-path: none; text-align: right; }
 }
 /* The rest of a tier page on phones, tightened: filters on one swipeable row each, sort chips on one row, less padding. */
 @media (max-width: 640px) {
