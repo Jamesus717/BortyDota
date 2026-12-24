@@ -1,0 +1,11 @@
+/* "Am I improving?" on /me/ (site/static/progress.js). The card itself is .hpc (heropool.css); colours from site.css tokens. */
+.prog-head { margin: 0 0 10px; font-weight: 700; }
+.prog-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 0.9rem; }
+.prog-filter select { min-height: 44px; max-width: 100%; font: inherit; color: var(--bone); background: var(--abyss); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; }
+.prog-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.prog-table caption { text-align: left; padding: 4px 0; }
+.prog-table th, .prog-table td { text-align: left; vertical-align: top; padding: 8px 6px 8px 0; border-top: 1px solid var(--line); }
+.prog-change, .prog-of { display: block; white-space: nowrap; font-size: 0.8rem; }
+.prog-change.better { color: var(--helps-text); }
+.prog-change.worse { color: var(--hurts-text); }
+.prog-change.same { color: var(--haze); }
