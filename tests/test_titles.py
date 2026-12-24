@@ -18,3 +18,11 @@ def test_item_titles():
             for against in (True, False):
                 t = bs.item_title(name, "7.42a", when, against)
                 assert len(t) <= 60 and t.startswith(f"{name} Dota 2") and t.count("Dota 2") == 1
+
+
+def test_compare_titles():
+    names = ("Io", "Lion", "Abaddon", "Keeper of the Light", "Nature's Prophet", "Ancient Apparition", "Treant Protector")
+    titles = [bs.compare_title(a, b, "7.42a") for a in names for b in names if a != b]
+    assert len(set(titles)) == len(titles)
+    for t, (a, b) in zip(titles, [(a, b) for a in names for b in names if a != b]):
+        assert len(t) <= 60 and t.startswith(f"{a} vs {b} Dota 2") and t.count("Dota 2") == 1

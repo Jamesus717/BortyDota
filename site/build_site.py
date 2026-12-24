@@ -2994,7 +2994,7 @@ def build_draft() -> None:
 adjusted for each enemy.</p></div>
 <noscript><p>Counter build needs JavaScript. Without it, each <a href="/heroes/">hero page</a> has its own build, all items and matchups.</p>
 <style>#draft {{ display: none; }}</style></noscript>
-<div class="draft-lay"><script>if (location.search) document.currentScript.parentNode.classList.add("loading")</script><div class="draft" id="draft" data-free="{free}" data-founders="{FOUNDERS_PATH if founders_cfg()["enabled"] else "/premium/"}">
+<div class="draft-lay"><script>if (location.search) document.currentScript.parentNode.classList.add("loading"); if (["hero", "pos", "vs"].every(k => new URLSearchParams(location.search).get(k))) document.currentScript.parentNode.classList.add("full")</script><div class="draft" id="draft" data-free="{free}" data-founders="{FOUNDERS_PATH if founders_cfg()["enabled"] else "/premium/"}">
 <div class="pick"><h3>Your hero</h3><div id="mine" class="chips"></div>
 <div class="search" id="mine-box"><label class="sr-only" for="q-mine">Search your hero</label>
 <input id="q-mine" type="search" placeholder="Like Sniper" autocomplete="off"><ul id="r-mine"></ul></div>{draft_try(d)}</div>
@@ -3372,6 +3372,11 @@ def compare_index_answer(pairs: list[tuple[dict, dict, int]]) -> str:
                         f"No pair has {MIN}+ games head to head yet.")
 
 
+def compare_title(a: str, b: str, patch: str) -> str:
+    """A matchup page's <title>: both names whole, then as much of the rest as fits."""
+    return fit_title(f"{a} vs {b} Dota 2", ": win rate and items", f", patch {patch}", f" | {NAME}")
+
+
 def build_compare(heroes: list[dict]) -> list[str]:
     """/compare/ plus pre-built pages for the most-played pairs. The picker needs JS for any other pair;
     without JS the page lists the popular pairs and every hero. Returns the paths built."""
@@ -3401,7 +3406,7 @@ def build_compare(heroes: list[dict]) -> list[str]:
 <p>Win rates are from {site_matches():,} ranked games ({scope}), each with a 95% {gl("wilson-range", "likely range")}. Player skill and the draft are mixed into win rate.
 The items below are the most bought, not the best: the ΔW next to each says how it did. {dw_line()}</p>
 <p class="faint"><a href="{COMPARE_PATH}">Compare another pair</a> or see the <a href="{TIERS_PATH}">tier list</a>.</p></div></section>"""
-        page(compare_path(a, b), f"{a['name']} vs {b['name']}: win rate, items and matchup, patch {S['scope']['patch']} | {NAME}",
+        page(compare_path(a, b), compare_title(a["name"], b["name"], S["scope"]["patch"]),
              f"{a['name']} against {b['name']} in Dota 2: win rates with 95% ranges, sample sizes, top core items and head to head. Patch {S['scope']['patch']}.",
              body, active="compare")
         for hero, other in ((a, b), (b, a)):

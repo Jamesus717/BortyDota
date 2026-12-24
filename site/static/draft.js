@@ -222,6 +222,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   }
 
   const ready = () => root.parentNode.classList.remove("loading");   // a linked lineup stays unseen until drawn, so nothing jumps
+  const unreserve = () => root.parentNode.classList.remove("full");   // gives back the room held for a full link's answer
   quota.textContent = "Loading draft data…";
   let D;
   try {
@@ -232,6 +233,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     D.roles = await fetch("/data/draft-roles.json").then(r => (r.ok ? r.json() : null)).then(j => (j && j.roles) || {}).catch(() => ({}));
   } catch {
     quota.textContent = "";
+    unreserve();
     ready();
     out.append(el("p", "muted", "The draft data didn't load. Refresh the page to try again."));
     return;
@@ -593,12 +595,13 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     // phones: the answer is below the fold. Only from the top of a fresh visit, so nothing moves under the reader.
     if (nav === "navigate" && !scrollY && matchMedia("(max-width: 639px)").matches) out.scrollIntoView({ behavior: "instant", block: "start" });
   }
-  if (!signedIn) openLink();   // before the picks are unhidden: one paint
+  if (!signedIn) { openLink(); unreserve(); }   // before the picks are unhidden: one paint
   ready();
   if (!mine && matchMedia("(pointer: fine)").matches) $("#q-mine").focus({ preventScroll: true });   // not on touch: the keyboard would cover the page
   planCheck.then(() => {
     if (premium) { limit.hidden = true; drawQuota(); }
     if (signedIn) openLink();   // a founder's plan has to be known first
+    unreserve();
     if (mine && pos && !out.childElementCount && canRestore(loadGame(savedGame(), picksKey()), lastPicks(), premium)) showBuild();
   });
 })();
