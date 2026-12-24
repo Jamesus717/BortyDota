@@ -54,7 +54,7 @@
     let best = null;
     for (const r of scores.values()) {
       const price = D.items[r.key][2] || 0;
-      if (owned.has(r.key) || R.roles[r.key] !== role) continue;
+      if (r.tier === null || owned.has(r.key) || R.roles[r.key] !== role) continue;   // never one the counter build wouldn't list
       if ((R.parts[r.key] || []).includes(buy.key)) continue;   // an upgrade of it isn't a swap
       if (price < cost * COST_RANGE[0] || price > cost * COST_RANGE[1]) continue;
       if (Math.abs(r.minute - buy.minute) > MINUTE_RANGE) continue;
@@ -842,6 +842,7 @@
       }
       if (!d.ok || !r.ok) throw new Error("data");
       const D = await d.json();
+      D.all = await fetch("/data/draft-roles.json").then(x => x.json()).then(j => j.all).catch(() => null);   // buy shares
       draw(D, await r.json(), root, data);
       if (seen) showSince(root, D, data, seen.prev, now);
       // Only a fresh report with games counts as seen, so a saved or empty one doesn't use up the new games.

@@ -1,22 +1,234 @@
 {
-  "id": 8, "hero": "juggernaut", "name": "Juggernaut", "patch": "7.42a", "rank": "Ancient 2+",
-  "positions": {
-    "all": {"games": 15213, "start": ["branches", "quelling_blade", "tango"], "start_n": 1209,
-            "early": ["magic_wand", "wraith_band"], "core": ["bfury", "manta"], "core_from": "path", "core_n": 1573,
-            "boots": "phase_boots", "situational": ["abyssal_blade", "black_king_bar", "silver_edge"],
-            "tips": {"magic_wand": [0.6, 4, 10233], "bfury": [6.9, 14, 1573], "manta": [0.5, 21, 1573],
-                     "phase_boots": [0.9, 7, 6901], "black_king_bar": [-0.4, 24, 2704]}},
-    "1": {"games": 14755, "start": ["branches", "quelling_blade", "tango"], "start_n": 1197,
-          "early": ["magic_wand"], "core": ["bfury", "manta"], "core_from": "path", "core_n": 1565,
-          "boots": "phase_boots", "situational": ["abyssal_blade", "black_king_bar", "silver_edge"],
-          "tips": {"magic_wand": [0.6, 4, 9913], "bfury": [7.1, 14, 1565], "black_king_bar": [-0.4, 24, 2600]}},
-    "3": {"games": 120, "start": [], "start_n": 0, "early": [], "core": ["bfury"], "core_from": "items", "core_n": 0,
-          "boots": null, "situational": [], "tips": {}}
+ "id": 8,
+ "hero": "juggernaut",
+ "name": "Juggernaut",
+ "patch": "7.42a",
+ "rank": "Ancient 2+",
+ "positions": {
+  "all": {
+   "games": 15213,
+   "start": [
+    "branches",
+    "quelling_blade",
+    "tango"
+   ],
+   "start_n": 1209,
+   "early": [
+    "magic_wand",
+    "wraith_band"
+   ],
+   "core": [
+    "bfury",
+    "manta"
+   ],
+   "core_from": "path",
+   "core_n": 1573,
+   "boots": "phase_boots",
+   "situational": [
+    "abyssal_blade",
+    "black_king_bar",
+    "silver_edge"
+   ],
+   "tips": {
+    "magic_wand": [
+     0.6,
+     4,
+     10233
+    ],
+    "bfury": [
+     6.9,
+     14,
+     1573
+    ],
+    "manta": [
+     0.5,
+     21,
+     1573
+    ],
+    "phase_boots": [
+     0.9,
+     7,
+     6901
+    ],
+    "black_king_bar": [
+     -0.4,
+     24,
+     2704
+    ]
+   }
   },
-  "draft": {"bfury": [10, 10487], "manta": [5, 5000], "black_king_bar": [11, 2704], "silver_edge": [8, 400],
-            "abyssal_blade": [21, 3952], "basher": [16, 5291], "blink": [5, 26], "skadi": [2, 800]},
-  "vs": {"black_king_bar": {"1": [3, 900], "14": [20, 600], "26": [12, 500]},
-         "silver_edge": {"14": [-5, 300], "26": [30, 200]},
-         "skadi": {"1": [-40, 300]}},
-  "heroes": {"1": "Anti-Mage", "8": "Juggernaut", "14": "Pudge", "26": "Lion", "74": "Invoker", "86": "Rubick"}
+  "1": {
+   "games": 14755,
+   "start": [
+    "branches",
+    "quelling_blade",
+    "tango"
+   ],
+   "start_n": 1197,
+   "early": [
+    "magic_wand"
+   ],
+   "core": [
+    "bfury",
+    "manta"
+   ],
+   "core_from": "path",
+   "core_n": 1565,
+   "boots": "phase_boots",
+   "situational": [
+    "abyssal_blade",
+    "black_king_bar",
+    "silver_edge"
+   ],
+   "tips": {
+    "magic_wand": [
+     0.6,
+     4,
+     9913
+    ],
+    "bfury": [
+     7.1,
+     14,
+     1565
+    ],
+    "black_king_bar": [
+     -0.4,
+     24,
+     2600
+    ]
+   }
+  },
+  "3": {
+   "games": 120,
+   "start": [],
+   "start_n": 0,
+   "early": [],
+   "core": [
+    "bfury"
+   ],
+   "core_from": "items",
+   "core_n": 0,
+   "boots": null,
+   "situational": [],
+   "tips": {}
+  }
+ },
+ "draft": {
+  "bfury": [
+   10,
+   10487,
+   0,
+   0,
+   0,
+   14
+  ],
+  "manta": [
+   5,
+   5000,
+   0,
+   0,
+   0,
+   22
+  ],
+  "black_king_bar": [
+   11,
+   2704,
+   0,
+   0,
+   0,
+   24
+  ],
+  "silver_edge": [
+   8,
+   400,
+   0,
+   0,
+   0,
+   20
+  ],
+  "abyssal_blade": [
+   21,
+   3952,
+   0,
+   0,
+   0,
+   35
+  ],
+  "basher": [
+   16,
+   5291,
+   0,
+   0,
+   0,
+   18
+  ],
+  "blink": [
+   5,
+   26,
+   0,
+   0,
+   0,
+   15
+  ],
+  "skadi": [
+   2,
+   800,
+   0,
+   0,
+   0,
+   30
+  ]
+ },
+ "vs": {
+  "black_king_bar": {
+   "1": [
+    3,
+    900
+   ],
+   "14": [
+    20,
+    600
+   ],
+   "26": [
+    12,
+    500
+   ]
+  },
+  "silver_edge": {
+   "14": [
+    -5,
+    300
+   ],
+   "26": [
+    30,
+    200
+   ]
+  },
+  "skadi": {
+   "1": [
+    -40,
+    300
+   ]
+  }
+ },
+ "heroes": {
+  "1": "Anti-Mage",
+  "8": "Juggernaut",
+  "14": "Pudge",
+  "26": "Lion",
+  "74": "Invoker",
+  "86": "Rubick"
+ },
+ "all": {
+  "g": 14755,
+  "i": {
+   "bfury": 10487,
+   "manta": 8000,
+   "black_king_bar": 2704,
+   "silver_edge": 400,
+   "abyssal_blade": 3952,
+   "basher": 5291,
+   "skadi": 800
+  }
+ }
 }

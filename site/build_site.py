@@ -2274,14 +2274,14 @@ def build_glossary() -> None:
          f"Plain-English meanings of ΔW, win rate, Wilson range, sample size, core item, tier and not sure yet on {NAME}.", body, active="glossary")
 
 
-def draft_example(d: dict, roles: dict) -> str:
-    """The top three for the example lineup, in the same markup draft.js draws. Empty if the data can't answer it."""
+def draft_example(d: dict, roles: dict, d_all: dict) -> str:
+    """The first three of the example lineup's list (core first), in the same markup draft.js draws. Empty if the data can't answer it."""
     ids = {h[1]: h[0] for h in d["heroes"]}
     heroes = {h[0]: h for h in d["heroes"]}
     hero, pos, vs = DRAFT_EXAMPLE
     if hero not in ids or any(v not in ids for v in vs):
         return ""
-    query = {"D": {**d, "roles": roles}, "hero": ids[hero], "enemies": [ids[v] for v in vs], "pos": pos}
+    query = {"D": {**d, "roles": roles, "all": d_all}, "hero": ids[hero], "enemies": [ids[v] for v in vs], "pos": pos}
     rows = json.loads(subprocess.run(["node", "-e", DRAFT_TOP_JS, str(SITE / "static" / "draft.js")],
                                      input=json.dumps(query), capture_output=True, text=True, check=True).stdout)
     if not rows:
@@ -2295,6 +2295,8 @@ def draft_example(d: dict, roles: dict) -> str:
             f'<img src="{e(heroes[a["id"]][3])}" alt="{e(heroes[a["id"]][1])}" width="28" height="16" loading="lazy">{a["v"]}</span>'
             for a in r["adj"])
         when = f'<span class="when">bought ~{r["minute"]} min</span>' if r["minute"] else ""
+        if r["share"]:
+            when += f'<span class="when">in {r["share"]}% of games</span>'
         lis += (f'<li class="rec"><span class="rk">{i}</span><img src="{e(img)}" alt="" width="44" height="32" loading="lazy">'
                 f'<div class="rn"><span class="rnm"><b>{e(name)}</b>{when}</span>'
                 f'<span class="conf {level}">{DRAFT_CONF[level]} · {r["buys"]} buys{" · all roles" if r["fallback"] else ""}</span></div>'
@@ -2302,7 +2304,7 @@ def draft_example(d: dict, roles: dict) -> str:
                 f'<span>usually {r["usual"]}</span></div><div class="adj">{chips}</div></li>')
     return (f'<aside class="draft-eg" aria-labelledby="draft-eg-h"><p class="eg-tag">Example from real games</p>'
             f'<h2 id="draft-eg-h">{e(hero)}, Pos {pos} {e(dict(DRAFT_ROLES)[pos])}, against {" and ".join(e(v) for v in vs)}</h2>'
-            f'<ol class="recs">{lis}</ol>'
+            + (f'<h3>Core on {e(hero)}</h3>' if rows[0]["share"] else "") + f'<ol class="recs">{lis}</ol>'
             '<p class="faint">The big number is the win chance the item adds against these enemies, in points. '
             'The hero tags show who pushes it up or down. The bars show how many games back it: '
             'three for plenty, two for a fair sample, one for an early sign.</p></aside>')
@@ -2317,10 +2319,11 @@ def build_draft() -> None:
     for key, item in d["items"].items():
         item[0] = hb.level_name(key, item[0])
     (OUT / "data" / "draft.json").write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
-    roles = {}
+    roles, d_all = {}, {}
     if HB and not HB.mock:   # per-role item numbers for the role picker; without them the page falls back to all-role numbers
         data = draft_roles.draft_roles(d, HB.hero)
         roles = data["roles"]
+        d_all = data["all"]
         (OUT / "data" / "draft-roles.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
         (OUT / "data" / "ingame").mkdir(exist_ok=True)
         for hero_id in d["hero"]:   # one small file per hero, fetched only when the panel's state switch is used
@@ -2347,7 +2350,7 @@ adjusted for each enemy.</p></div>
 <div class="go-row"><button id="go" class="btn primary" type="button" disabled>Recommend items</button><button id="clear" class="btn line" type="button" hidden>Clear</button><span class="faint" id="quota"></span></div>
 <p class="go-row" id="share-row" hidden><button id="share" class="btn line" type="button">Copy link</button><span class="faint" id="share-status" role="status"></span><input id="share-url" type="text" readonly aria-label="Link to this lineup" hidden></p>
 <p class="faint draft-from">Numbers come from {d['totals']['buys']:,} core-item buys in {d['totals']['matches']:,} ranked games with a scored buy, a slightly different sample from the rest of the site.</p>
-</div>{draft_example(d, roles)}</div>
+</div>{draft_example(d, roles, d_all)}</div>
 <div id="out" class="out" aria-live="polite"></div>
 <div id="limit" class="premium" hidden><div><h2>That's today's free counter builds</h2>
 <p>You get {free} free counter builds a day. {FOUNDER_BADGE} gives unlimited counter builds, your full games report and no ads, ever. {e(price_line())}.</p></div>
