@@ -119,17 +119,17 @@ test("copyLink copies the link, or shows it selected when the clipboard is block
 });
 
 // "Playing now": {item: [dW, {state: [buys, dW]}]} in points; scores are tenths
-const { applyState, stateWhy, groupByMinute, stepMinute, loadGame, canRestore } = createRequire(import.meta.url)("../site/static/draft.js");
+const { applyState, stateWhy, otherEnemies, groupByMinute, stepMinute, loadGame, canRestore } = createRequire(import.meta.url)("../site/static/draft.js");
 const ING = { bkb: [1, { behind: [540, 2], ahead: [99, 9] }], blink: [2, { behind: [100, 1] }] };
 const rows = () => scoreDraft(D, 1, []);   // blink 20, bkb 10, gone 5
 
 test("state moves a score by the shrunk difference and says who climbed", () => {
   const after = applyState(rows(), ING, "behind");
   assert.deepEqual(after.map(r => r.key), ["bkb", "blink", "gone"]);
-  assert.equal(after[0].score, 10 + 10 * 540 / 600);
-  assert.equal(after[1].score, 20 - 10 * 100 / 160);
-  assert.equal(stateWhy(after[0], "behind"), "Up 1: does better than usual when behind (+0.9%)");
-  assert.equal(stateWhy(after[1], "behind"), "Does worse than usual when behind (−0.6%)");
+  assert.equal(after[0].score, 10 + 9);
+  assert.equal(after[1].score, 20 - 6);
+  assert.equal(stateWhy(after[0], "behind"), "Up 1: does better than usual when behind (+0.9%, 540 buys)");
+  assert.equal(stateWhy(after[1], "behind"), "Does worse than usual when behind (−0.6%, 100 buys)");
   assert.deepEqual(applyState(rows(), ING, null), rows());
   assert.deepEqual(applyState(rows(), null, "behind"), rows());
 });
@@ -159,4 +159,13 @@ test("a saved game survives a reload for the same lineup only, and never costs a
   assert.equal(canRestore(game, "1,8", false), false);   // would cost a use: wait for the button
   assert.equal(canRestore(game, null, true), true);      // founder
   assert.equal(canRestore(loadGame(null, "1,7"), "1,7", false), false);
+});
+
+test("with a state chosen, usual + enemy tags + other enemies + state add up to the score", () => {
+  const parts = scoreDraft({ ...D, vs: { bkb: { 7: [15, 200], 8: [2, 300], 9: [1, 90] } } }, 1, [7, 8, 9]);
+  const bkb = applyState(parts, ING, "behind").find(r => r.key === "bkb");
+  const tags = bkb.adj.filter(a => Math.abs(a.v) >= 3).reduce((s, a) => s + a.v, 0);
+  assert.equal(otherEnemies(bkb), 3);
+  assert.equal(bkb.base + tags + otherEnemies(bkb) + bkb.shift, bkb.score);
+  assert.equal(otherEnemies(parts.find(r => r.key === "bkb")), 0);   // helper not used: no extra tag
 });

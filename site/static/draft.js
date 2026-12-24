@@ -88,8 +88,8 @@ function applyState(rows, ing, state) {
   const before = places(rows);
   const moved = rows.map(r => {
     const item = ing[r.key], s = item && item[1][state], thin = !s || s[0] < SOLID_BUYS;
-    const shift = thin ? 0 : (s[1] - item[0]) * 10 * s[0] / (s[0] + K_ROLE);
-    return { ...r, score: r.score + shift, shift, thin };
+    const shift = thin ? 0 : Math.round((s[1] - item[0]) * 10 * s[0] / (s[0] + K_ROLE));   // whole tenths, so the shown parts add up
+    return { ...r, score: r.score + shift, shift, thin, stateN: s ? s[0] : 0 };
   }).sort((a, b) => b.score - a.score);
   const after = places(moved);
   return moved.map(r => ({ ...r, up: Math.max(0, before.get(r.key) - after.get(r.key)) }));
@@ -98,13 +98,15 @@ function applyState(rows, ing, state) {
 /** One plain line on what the state did to a row, or "". */
 function stateWhy(r, state) {
   if (!state || r.shift === undefined) return "";
-  const size = Math.round(Math.abs(r.shift));   // tenths; under half a tenth isn't worth a line
   const why = r.thin ? `not enough games when ${state}`
-    : size ? `does ${r.shift > 0 ? "better" : "worse"} than usual when ${state} (${signedTenths(r.shift)})`
+    : r.shift ? `does ${r.shift > 0 ? "better" : "worse"} than usual when ${state} (${signedTenths(r.shift)}, ${r.stateN.toLocaleString("en-GB")} buys)`
     : r.up ? `items that were above it drop when ${state}` : "";
   const line = r.up ? `Up ${r.up}: ${why}` : why;
   return line.charAt(0).toUpperCase() + line.slice(1);
 }
+
+/** With a state chosen, the enemy effects too small for their own tag, so the parts add up to the score. Else 0. */
+const otherEnemies = r => (r.shift === undefined ? 0 : r.adj.filter(a => Math.abs(a.v) < SHOWN_ADJUST).reduce((s, a) => s + a.v, 0));
 
 /** Rows under headings by their usual buy minute. No minute chosen: one unnamed group. Scores don't change. */
 function groupByMinute(rows, minute) {
@@ -137,7 +139,7 @@ const gameUsed = g => !!(g.bought.length || g.state || g.minute != null);
 const canRestore = (game, lastPaid, premium) => gameUsed(game) && (premium || game.picks === lastPaid);
 
 if (typeof module !== "undefined") module.exports = { scoreDraft, splitRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, POS_NAME,
-  applyState, stateWhy, groupByMinute, stepMinute, loadGame, canRestore };
+  applyState, stateWhy, otherEnemies, groupByMinute, stepMinute, loadGame, canRestore };
 
 if (typeof document !== "undefined" && document.getElementById("draft")) (async () => {   // /me/ loads this file for scoreDraft only
   const root = document.getElementById("draft");
@@ -314,7 +316,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       if (why) name.append(el("span", "why", why));
       const sc = el("div", `rs ${r.score > 0 ? "helps" : r.score < 0 ? "hurts" : ""}`);
       sc.append(el("b", null, signedTenths(r.score)));
-      if (enemies.length || Math.round(r.shift || 0)) sc.append(el("span", null, `usually ${signedTenths(r.base)}`));
+      if (enemies.length || r.shift) sc.append(el("span", null, `usually ${signedTenths(r.base)}`));
       const chips = el("div", "adj");
       r.adj.filter(a => Math.abs(a.v) >= SHOWN_ADJUST).forEach(a => {
         const hero = H.get(Number(a.id));
@@ -323,6 +325,8 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
         ch.append(heroImg(hero, 28), signedTenths(a.v));
         chips.append(ch);
       });
+      const rest = otherEnemies(r);
+      if (rest) chips.append(el("span", `ac ${rest > 0 ? "helps" : "hurts"}`, `other enemies ${signedTenths(rest)}`));
       li.append(el("span", "rk", String(start + i)), img, name, sc, chips);
       ol.append(li);
     });
