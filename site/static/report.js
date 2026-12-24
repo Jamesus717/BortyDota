@@ -173,15 +173,15 @@
 
   /* The compact minute timeline on each game card: where each buy sits (0–100 % of the game), its pace against
      the usual minute on the hero ("late" LATE_MINUTES+ later, "ok", or "na" when not compared), and a lane so
-     buys close together stack instead of overlapping. gap is in % of the track. */
-  const TL_LANES = 3;
-  function timelineMarks(game, buys, gap = 7) {
+     buys close together stack instead of overlapping (as many lanes as it takes). gap is in % of the track: 10% of
+     the narrowest one (about 550px) is wider than the widest label. */
+  function timelineMarks(game, buys, gap = 10) {
     const end = Math.max(game.duration / 60, ...buys.map(b => b.minute), 1);
     const lanes = [];
     return buys.map(b => {
       const x = Math.min(100, (b.minute / end) * 100);
       let lane = lanes.findIndex(last => x - last >= gap);
-      if (lane < 0) lane = lanes.length < TL_LANES ? lanes.length : lanes.indexOf(Math.min(...lanes));
+      if (lane < 0) lane = lanes.length;
       lanes[lane] = x;
       const diff = b.compared ? Math.round(b.minute) - Math.round(b.typical) : null;   // as shown, in whole minutes
       return { key: b.key, minute: b.minute, x, lane, diff, pace: diff == null ? "na" : diff >= LATE_MINUTES ? "late" : "ok" };
@@ -540,6 +540,10 @@
       fold.append(...[...card.children].filter(c => c !== head && c !== note));
       card.append(fold);
     });
+    // Phones: the latest game comes first. Moved in the DOM, not by CSS, so keyboard and screen reader order match.
+    if (games.firstElementChild && window.matchMedia("(max-width: 600px)").matches) {
+      games.firstElementChild.after(...root.querySelectorAll(".rg-habit, [data-rc-season]"));
+    }
   }
 
   function statusText(data) {
