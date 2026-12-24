@@ -35,6 +35,8 @@ def test_few_buys_are_not_sure_and_never_ranked(tmp_path, monkeypatch):
     monkeypatch.setattr(bs, "SHARE_IMAGES", False)
     monkeypatch.setattr(bs, "HB", Stats())
     assert bs.build_new_items() == ["/items/new/"]
+    monkeypatch.setattr(bs, "home_pages", lambda: set())
+    assert ["New items in 7.42", "/items/new/", "Page"] in bs.search_index([])
     page = (tmp_path / "items" / "new" / "index.html").read_text(encoding="utf-8")
     good, maybe, few = (page.index(f'<section id="{k}"') for k in ("good", "maybe", "few"))
     assert good < maybe < few   # by buys, although "few" has the biggest number
@@ -50,3 +52,5 @@ def test_few_buys_are_not_sure_and_never_ranked(tmp_path, monkeypatch):
 def test_no_new_items_no_page(monkeypatch):
     monkeypatch.setattr(bs, "HB", None)
     assert bs.build_new_items() == [] and bs.new_items_link("good") == ""
+    monkeypatch.setattr(bs, "home_pages", lambda: set())
+    assert "/items/new/" not in {r[1] for r in bs.search_index([])}
