@@ -5,6 +5,8 @@ import { PAID_STATUSES, verifyStripeSignature } from "../_lib/stripe";
 // POST /api/stripe-webhook: Stripe tells us about founder payments. Sets users.plan to 'premium' or 'free'.
 //  - checkout.session.completed: client_reference_id is the buyer's SteamID64 (me.js adds it to the payment link).
 //    Upserts the user (they may pay before their first sign-in finishes) and stores the Stripe customer ID.
+//    checkout.session.async_payment_succeeded (delayed methods, e.g. bank debit) is handled the same way.
+//    These can be late or resent too, so with STRIPE_SECRET_KEY the plan follows what is running now.
 //  - customer.subscription.updated / .deleted: no Steam ID in these, so match on the stored customer ID.
 //    Events can arrive late, twice or out of order, and a customer can have two subscriptions, so with
 //    STRIPE_SECRET_KEY set we ask Stripe what is running now. If that fails: 500 and no change, Stripe sends it again
@@ -31,7 +33,7 @@ export const onRequestPost: Handler = async ({ request, env }) => {
   try { event = JSON.parse(body); } catch { return json({ error: "bad json" }, 400); }
   const o = event.data?.object ?? {};
 
-  if (event.type === "checkout.session.completed") {
+  if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
     const steamId = str(o.client_reference_id);
     const paid = o.payment_status === "paid" || o.payment_status === "no_payment_required";
     if (!steamId || !STEAM_ID.test(steamId)) {
@@ -39,11 +41,30 @@ export const onRequestPost: Handler = async ({ request, env }) => {
       return json({ ok: true, matched: false });
     }
     if (!paid) return json({ ok: true, matched: false, reason: "not paid" });
+    let cust = customerId(o);
+    let plan = "premium";
+    if (cust && env.STRIPE_SECRET_KEY) {
+      try {
+        const stored = (await env.DB.prepare("SELECT stripe_customer_id FROM users WHERE steam_id = ?1")
+          .bind(steamId).first<{ stripe_customer_id: string | null }>())?.stripe_customer_id;
+        const here = (await runningSubs(env, cust)).length > 0;
+        const there = !!stored && stored !== cust && (await runningSubs(env, stored)).length > 0;
+        // Paying twice: we can only store one customer, so say which two. Cancelling or refunding is done by hand.
+        if (here && there) console.error("stripe-webhook: two running subscriptions for one buyer, check by hand", stored, cust, event.id);
+        if (!here) {
+          if (there) cust = stored!;   // an old event: keep the customer who is paying now
+          else plan = "free";
+        }
+      } catch (err) {
+        logStripeError("webhook lookup", err);
+        return json({ error: "could not ask Stripe" }, 500);
+      }
+    }
     await env.DB.prepare(
-      `INSERT INTO users (steam_id, plan, stripe_customer_id) VALUES (?1, 'premium', ?2)
-       ON CONFLICT(steam_id) DO UPDATE SET plan = 'premium', stripe_customer_id = COALESCE(?2, stripe_customer_id)`,
-    ).bind(steamId, customerId(o)).run();
-    return json({ ok: true, matched: true, plan: "premium" });
+      `INSERT INTO users (steam_id, plan, stripe_customer_id) VALUES (?1, ?3, ?2)
+       ON CONFLICT(steam_id) DO UPDATE SET plan = ?3, stripe_customer_id = COALESCE(?2, stripe_customer_id)`,
+    ).bind(steamId, cust, plan).run();
+    return json({ ok: true, matched: true, plan });
   }
 
   if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {

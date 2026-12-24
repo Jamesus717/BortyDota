@@ -1,5 +1,5 @@
-import { FOUNDER_LIMIT, founderPrice, founderSubs, logStripeError, requireMember, stripeApi, StripeError } from "../_lib/billing";
-import { json, sameOrigin, type Handler } from "../_lib/env";
+import { FOUNDER_LIMIT, founderPrice, founderSubs, logStripeError, requireMember, stripeApi, StripeError, type Member } from "../_lib/billing";
+import { json, sameOrigin, type Env, type Handler } from "../_lib/env";
 
 // POST /api/checkout → { client_secret } for Stripe's embedded checkout form on our own page (static/founders.js).
 //   409 { error: "already" | "full" }, 401 signed out, 503 no key (the page then uses the payment link).
@@ -9,7 +9,30 @@ import { json, sameOrigin, type Handler } from "../_lib/env";
 //
 // GET /api/checkout?session_id=cs_... → { status: "open" | "complete" | "expired" }, for your own session only.
 
+const CHECK_MS = 3000;          // longest the buyer waits on each call of the double-pay check
 const SESSION_MINUTES = 31;   // Stripe's minimum is 30: short, so an old open form can't be paid long after the spots filled
+
+type Session = { id: string; status: string; client_reference_id: string | null; customer: string | null };
+
+/** A first-time buyer has no stored customer until the webhook lands, so look at Stripe's latest checkout sessions:
+    close this buyer's still-open forms (another tab), and report a paid one whose subscription is running.
+    ponytail: only the newest 100 sessions of the account; page through them if sales ever outrun that. */
+async function paidElsewhere(env: Env, me: Member): Promise<boolean> {
+  // The check must never stop a sale: if listing or closing fails or is slow, log it and carry on.
+  let sessions: Session[] = [];
+  try {
+    sessions = (await stripeApi<{ data: Session[] }>(env, "GET", "/checkout/sessions", { limit: "100" }, CHECK_MS)).data;
+  } catch (err) {
+    logStripeError("session list, selling without the double-pay check", err);
+  }
+  for (const s of sessions.filter(s => s.client_reference_id === me.steamId)) {
+    if (s.status === "open") {
+      await stripeApi(env, "POST", `/checkout/sessions/${s.id}/expire`, {}, CHECK_MS)
+        .catch(err => logStripeError("closing another payment form", err));
+    } else if (s.status === "complete" && s.customer && s.customer !== me.customer && (await founderSubs(env, s.customer)).length) return true;
+  }
+  return false;
+}
 
 export const onRequestPost: Handler = async ({ request, env }) => {
   if (!sameOrigin(request)) return json({ error: "wrong origin" }, 403);
@@ -22,6 +45,7 @@ export const onRequestPost: Handler = async ({ request, env }) => {
   try {
     // Paid but the webhook hasn't landed yet: don't sell a second subscription.
     if (me.customer && (await founderSubs(env, me.customer)).length) return json({ error: "already" }, 409);
+    if (await paidElsewhere(env, me)) return json({ error: "already" }, 409);
     const origin = new URL(request.url).origin;
     const params: Record<string, string> = {
       mode: "subscription",
