@@ -371,6 +371,116 @@ describe("paying only once", () => {
   });
 });
 
+describe("same-moment clicks and a lost webhook", () => {
+  const WHSEC = "whsec_test_" + "a".repeat(24);
+  const buy = async (e: unknown) => run(checkout, await req("/api/checkout", { method: "POST" }), e);
+  const back = async (e: unknown) => run(sessionStatus, await req("/api/checkout?session_id=cs_1"), e);
+
+  /** A users table that keeps what is written. */
+  function store(start: Row = free) {
+    const row = { ...start! };
+    const db = { prepare: (sql: string) => ({ bind: (...p: unknown[]) => ({
+      first: async () => (/COUNT/.test(sql) ? { n: 2 } : { ...row }),
+      run: async () => { row.stripe_customer_id = p[1] as string; row.plan = p[2] as string; return { meta: { changes: 1 } }; },
+    }) }) };
+    return { row, e: env(free, { DB: db, STRIPE_WEBHOOK_SECRET: WHSEC }) };
+  }
+
+  /** Stripe's session create with idempotency keys: same key = same answer, same key with other parameters = 400. */
+  function idempotent() {
+    const made: { id: string; status: string; client_reference_id: string; customer: null }[] = [];
+    const keys = new Map<string, { body: string; secret: string }>();
+    fakeStripe(c => {
+      if (c.url.pathname.endsWith("/expire")) { made.find(s => c.url.pathname.includes(`/${s.id}/`))!.status = "expired"; return [200, {}]; }
+      if (c.method === "GET") return [200, { data: made.map(s => ({ ...s })) }];
+      const key = c.headers["idempotency-key"], body = String(c.body), old = keys.get(key);
+      if (old) return old.body === body ? [200, { client_secret: old.secret }] : [400, { error: { type: "idempotency_error" } }];
+      const id = `cs_${made.length + 1}`;
+      made.push({ id, status: "open", client_reference_id: ID, customer: null });
+      keys.set(key, { body, secret: id });
+      return [200, { client_secret: id }];
+    });
+    return { made, keys };
+  }
+
+  it("two same-moment POSTs get one session", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+    const { made } = idempotent();
+    const [a, b] = await Promise.all([buy(env(free)), buy(env(free))]);
+    expect([await a.json(), await b.json()]).toEqual([{ client_secret: "cs_1" }, { client_secret: "cs_1" }]);
+    expect(made).toHaveLength(1);
+  });
+  it("a retry after the form expired or was closed gets a new one, even in the same minute", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+    const { made } = idempotent();
+    await buy(env(free));
+    made[0].status = "expired";
+    expect(await (await buy(env(free))).json()).toEqual({ client_secret: "cs_2" });
+    // cs_2 is still open: it is closed, and the next try doesn't get it back.
+    expect(await (await buy(env(free))).json()).toEqual({ client_secret: "cs_3" });
+    expect(made.map(s => s.status)).toEqual(["expired", "expired", "open"]);
+  });
+  it("the key changes when the parameters do", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+    const { keys } = idempotent();
+    await Promise.all([buy(env(free)), buy(env(free, { STRIPE_FOUNDER_PRICE_ID: "price_test" }))]);
+    expect(keys.size).toBe(2);
+  });
+  it("waits for a twin that Stripe is still making", async () => {
+    let posts = 0;
+    fakeStripe(c => {
+      if (c.method === "GET") return [200, { data: [] }];
+      return ++posts === 1 ? [409, { error: { type: "idempotency_error" } }] : [200, { client_secret: "cs_1" }];
+    });
+    expect(await (await buy(env(free))).json()).toEqual({ client_secret: "cs_1" });
+    expect(posts).toBe(2);
+  });
+
+  const paid = { status: "complete", payment_status: "paid", client_reference_id: ID, customer: "cus_new", subscription: "sub_1" };
+  const stripe = (session: object, subs: unknown[] = [sub()]) =>
+    fakeStripe(c => [200, c.url.pathname === "/v1/subscriptions" ? { data: subs } : session]);
+  const hook = async (e: unknown, object: object) => {
+    const body = JSON.stringify({ id: "evt", type: "checkout.session.completed", data: { object } });
+    return run(webhook, new Request("https://x.test/api/stripe-webhook",
+      { method: "POST", body, headers: { "stripe-signature": await signStripePayload(body, WHSEC) } }), e);
+  };
+
+  it("webhook lost: coming back from Stripe turns Premium on", async () => {
+    const { row, e } = store();
+    stripe(paid);
+    expect(await (await back(e)).json()).toEqual({ status: "complete" });
+    expect(row).toEqual({ plan: "premium", stripe_customer_id: "cus_new" });
+  });
+  it("webhook and GET together end the same as either alone", async () => {
+    const { row, e } = store();
+    stripe(paid);
+    await Promise.all([hook(e, paid), back(e)]);
+    await hook(e, paid);
+    expect(row).toEqual({ plan: "premium", stripe_customer_id: "cus_new" });
+  });
+  it.each([
+    ["someone else's session", { ...paid, client_reference_id: "7656119" + "8999999999" }, [sub()]],
+    ["unpaid", { ...paid, payment_status: "unpaid" }, [sub()]],
+    ["still open", { ...paid, status: "open" }, [sub()]],
+    ["a cancelled member's old session", paid, []],
+    ["an old session, with a newer subscription on the customer", paid, [sub({ id: "sub_2" })]],
+    ["another price", paid, [sub({}, "price_other")]],
+  ])("GET never grants: %s", async (_name, session, subs) => {
+    const { row, e } = store();
+    stripe(session, subs);
+    await back(e);
+    expect(row).toEqual(free);
+  });
+  it("a checkout for another price or a one-off payment changes nothing", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { row, e } = store({ plan: "free", stripe_customer_id: "cus_past" });
+    stripe(paid, [sub({}, "price_other")]);
+    expect(await (await hook(e, paid)).json()).toMatchObject({ matched: false });
+    await hook(e, { ...paid, mode: "payment" });
+    expect(row).toEqual({ plan: "free", stripe_customer_id: "cus_past" });
+  });
+});
+
 describe("a hung Stripe", () => {
   // Every limit is cut to 20 ms; `limits` keeps what the code asked for. A hung call only ends when its signal fires.
   function hung(hangs: (c: Call) => boolean, answer: (c: Call) => unknown = () => ({ data: [] })) {
