@@ -117,8 +117,8 @@ export async function grantCheckout(env: Env, steamId: string, customer: string 
     }
     const stays = stored && stored !== cust ? await runningSubs(env, stored) : [];
     const there = founderOnly(env, stays).length > 0;
-    // Paying twice: we can only store one customer, so say which two. Cancelling or refunding is done by hand.
-    if (here && there) console.error("stripe: two running subscriptions for one buyer, check by hand", stored, cust, ref);
+    // Paying twice: we can only store one customer, so flag it. Cancelling or refunding is done by hand.
+    if (here && there) console.error("stripe: two running subscriptions for one buyer, check by hand", ref);
     if (!here) {
       if (there) cust = stored!;   // an old event: keep the customer who is paying now
       else if (stays.length) return null;   // only something else runs there: leave the plan as it is
