@@ -27,7 +27,8 @@ if [ "$MODE" = full ]; then RUN=$DATA/run CHUNKS=$DATA/full CAP="-p MemoryMax=5G
 else RUN=$DATA/run-slice$N CHUNKS=$RUN/chunks CAP="-p MemoryMax=3G -p CPUQuota=200%"; fi
 
 if [ -z "${FULL_RUN_WRAPPED:-}" ]; then
-  flock -n "$HOME/overnight/heavy.lock" true || die "another heavy job holds ~/overnight/heavy.lock"
+  # A slice just waits its turn (heavy does that); the full run must not queue for hours unnoticed.
+  [ "$MODE" = slice ] || flock -n "$HOME/overnight/heavy.lock" true || die "another heavy job holds ~/overnight/heavy.lock"
   # shellcheck disable=SC2086
   FULL_RUN_WRAPPED=1 exec "$HOME/overnight/bin/heavy" systemd-run --user --scope -q $CAP bash "$REPO/scripts/full_run.sh" \
     $([ "$MODE" = full ] && echo --full || echo "--slice $N") ${HQ:+--hq-retrain}
