@@ -670,7 +670,7 @@ document.addEventListener("click", e => {
 function tagFounderLinks(user) {
   if (!user || !user.steam_id) return;
   document.querySelectorAll("a[data-founder-link]").forEach(a => {
-    try { const url = new URL(a.href); url.searchParams.set("client_reference_id", user.steam_id); a.href = url.toString(); } catch { /* leave it */ }
+    try { const url = new URL(a.dataset.founderUrl); url.searchParams.set("client_reference_id", user.steam_id); a.href = url.toString(); } catch { /* leave it */ }
   });
 }
 

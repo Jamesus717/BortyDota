@@ -34,7 +34,7 @@ def test_founders_button_uses_the_configured_payment_link(out, monkeypatch):
     bs.build_me()
     for path in ("founders", "me"):
         page = (out / path / "index.html").read_text(encoding="utf-8")
-        assert 'href="https://buy.example.com/abc"' in page and "data-founder-link" in page
+        assert 'href="/me/?founder=signin" data-founder-url="https://buy.example.com/abc"' in page and "data-founder-link" in page
 
 
 def test_founders_off_hides_it(out, monkeypatch):
@@ -95,7 +95,7 @@ def test_with_a_publishable_key_the_form_opens_on_our_pages(out, monkeypatch):
     for path in ("founders", "me"):
         page = (out / path / "index.html").read_text(encoding="utf-8")
         assert 'data-pk="pk_test_example"' in page and "/assets/founders.js?v=" in page
-        assert 'href="https://buy.example.com/abc" rel="noopener" data-founder-link' in page  # still the fallback
+        assert 'data-founder-url="https://buy.example.com/abc" rel="noopener" data-founder-link' in page  # still the fallback
     page = (out / "founders" / "index.html").read_text(encoding="utf-8")
     assert "billing.example.com" not in page and "Manage or cancel on your profile" in page
 

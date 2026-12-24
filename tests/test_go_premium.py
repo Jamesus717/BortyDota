@@ -28,7 +28,7 @@ def test_page_shows_the_three_features_and_the_founder_button(out):
     for title in ("Match report card", "Hero pool coach", "Build to Dota 2"):
         assert title in page
     # the existing pay button, twice (top and bottom), tagged so site.js adds the Steam ID
-    assert page.count('href="https://buy.example.com/abc"') == 2
+    assert page.count('href="/me/?founder=signin" data-founder-url="https://buy.example.com/abc"') == 2
     assert page.count("data-founder-link") == 2
     assert 'data-where="go-premium"' in page
     assert "/assets/gopremium.css" in page
