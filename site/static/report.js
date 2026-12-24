@@ -591,7 +591,8 @@
   /* "Since your last visit". The browser keeps { at, newest, prev } per Steam id: this visit's time and the start
      of the newest game it showed, and the same pair from the visit before. `prev.newest` decides what is new (so a
      game that reaches the report late still counts, once); `prev.at` only names the day. Within 6 hours it is still
-     the same visit, so a reload keeps the line. */
+     the same visit, so a reload keeps the line.
+     Known limit: a late game that started before the newest one already shown is not counted. */
   function visit(raw, now) {
     let saved;
     try { saved = JSON.parse(raw); } catch { /* junk: start again */ }
