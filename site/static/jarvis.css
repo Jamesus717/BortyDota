@@ -407,11 +407,32 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
 .draft #go:disabled { opacity: 1; color: var(--haze); background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
 .draft #quota { flex-basis: 100%; }
 .draft-from { margin: 0; max-width: 60ch; font-size: var(--fs-sm); }
-.draft-eg, .draft-lay + .out .rec, .draft-lay + .out > p { border-radius: 6px; }
+.draft-eg, .draft-lay + .out .rec, .draft-lay + .out > p, .build > p { border-radius: 6px; }
 /* the answer: the first item is the biggest thing in the result */
-.draft-lay + .out h2 + .recs .rec:first-child { border: 2px solid var(--gold-text); padding-block: 16px; }
-.draft-lay + .out h2 + .recs .rec:first-child .rnm b { font: 600 1.25rem/1.2 var(--display); }
-.draft-lay + .out h2 + .recs .rec:first-child .rs b { font-size: 1.75rem; }
+.draft-lay + .out .rec.next { border: 2px solid var(--gold-text); padding-block: 16px; }
+.draft-lay + .out .rec.next .rnm b { font: 600 1.25rem/1.2 var(--display); }
+.draft-lay + .out .rec.next .rs b { font-size: 1.75rem; }
+.draft-lay + .out .rec.next > img { width: 64px; height: 46px; }
+.draft-lay + .out .rec.next { grid-template-columns: 26px 64px minmax(0, 1fr) auto; }
+/* Playing now: one-thumb controls, and the whole row marks an item bought */
+.play { display: grid; gap: 10px; margin-bottom: 14px; max-width: 640px; }
+.play > * { margin: 0; }
+.play [hidden] { display: none; }
+.play .states { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.play .states button { display: grid; min-height: 52px; padding: 6px 4px; border-radius: 6px; }
+.clock { display: flex; align-items: center; gap: 8px; }
+.clock span { min-width: 7.5em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.clock .btn { min-width: 52px; min-height: 48px; justify-content: center; border-radius: 6px; }
+.clock .btn[aria-disabled="true"] { opacity: 0.45; }
+.have { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.owned { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 10px 4px 6px; font: inherit; font-size: var(--fs-sm); color: var(--bone); background: var(--slate); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.owned img { border-radius: 4px; }
+.build .rec { position: relative; cursor: pointer; }
+.build .got { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+.build .got::after { content: ""; position: absolute; inset: 0; border-radius: 6px; }
+.build .got:focus-visible { outline: none; }
+.build .got:focus-visible::after { outline: 2px solid var(--gold-text); outline-offset: 2px; }
+.build .why { font-size: var(--fs-sm); color: var(--haze); }
 @media (max-width: 640px) {
   /* once hero and role are set, Recommend stays in reach without scrolling */
   .draft .go-row:has(#go:not(:disabled)) { position: sticky; bottom: 0; z-index: 4; padding: 8px 0; background: var(--abyss); }
@@ -419,8 +440,10 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
   .draft .go-row:has(#go:not(:disabled)) #quota { font-size: var(--fs-sm); }
   .draft-lay + .out .rec { grid-template-columns: 18px 40px minmax(0, 1fr) auto; gap: 6px 8px; padding-inline: 10px; }
   .draft-lay + .out .rec > img { width: 40px; height: 29px; }
-  .draft-lay + .out h2 + .recs .rec:first-child .rnm b { font: 700 1.125rem/1.25 var(--body); }
-  .draft-lay + .out h2 + .recs .rec:first-child .rs b { font-size: 1.5rem; }
+  .draft-lay + .out .rec.next { grid-template-columns: 18px 56px minmax(0, 1fr) auto; }
+  .draft-lay + .out .rec.next > img { width: 56px; height: 40px; }
+  .draft-lay + .out .rec.next .rnm b { font: 700 1.125rem/1.25 var(--body); }
+  .draft-lay + .out .rec.next .rs b { font-size: 1.5rem; }
   .draft-lay + .out { scroll-margin-top: 72px; }
   .draft #roles button:last-child { grid-column: span 2; }
   .draft input { scroll-margin-bottom: 120px; }

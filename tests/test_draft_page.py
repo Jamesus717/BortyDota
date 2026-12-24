@@ -47,3 +47,10 @@ def test_build_without_node_stops_with_one_clear_line(monkeypatch):
     with pytest.raises(SystemExit, match="needs Node.js") as stop:
         bs.main()
     assert "\n" not in str(stop.value.code)
+
+
+def test_ingame_file_holds_only_each_items_number_and_its_state_numbers():
+    hero = {"positions": {"all": {"items": [
+        {"key": "bkb", "n": 500, "dw5": 1.87, "median_min": 20, "context": [{"state": "behind", "n": 502, "dw5": 0.29, "lo": -1, "hi": 1}]},
+        {"key": "blink", "dw5": 0.5}, {"key": "none", "dw5": None}]}}}
+    assert bs.ingame_slim(hero) == {"bkb": [1.87, {"behind": [502, 0.29]}], "blink": [0.5, {}]}
