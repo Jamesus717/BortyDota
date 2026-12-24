@@ -40,9 +40,20 @@ async function paidElsewhere(env: Env, me: Member): Promise<string[] | null> {
   return mine.map(s => s.id).sort();
 }
 
+/** Two requests either side of a bucket edge get two keys, so two forms: look again and leave only the newest open
+    (Stripe lists newest first). Failing here never stops a sale. */
+async function closeOlderForms(env: Env, me: Member): Promise<void> {
+  try {
+    const { data } = await stripeApi<{ data: Session[] }>(env, "GET", "/checkout/sessions", { limit: "100" }, CHECK_MS);
+    for (const s of data.filter(s => s.client_reference_id === me.steamId && s.status === "open").slice(1))
+      await stripeApi(env, "POST", `/checkout/sessions/${s.id}/expire`, {}, CHECK_MS);
+  } catch (err) {
+    logStripeError("closing an older payment form", err);
+  }
+}
+
 /** Stripe's Idempotency-Key. It covers every parameter (Stripe errors on the same key with other ones) and the buyer's
-    earlier sessions, so once one has been closed or has expired the next try gets a new form, not the old one.
-    ponytail: two requests either side of a bucket edge get two keys; the webhook logs it if both forms get paid. */
+    earlier sessions, so once one has been closed or has expired the next try gets a new form, not the old one. */
 async function idempotencyKey(params: Record<string, string>, seen: string[]): Promise<string> {
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([params, seen])));
   return "checkout-" + Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join("");
@@ -100,6 +111,7 @@ export const onRequestPost: Handler = async ({ request, env }) => {
       session = await create({});
     }
     if (!session.client_secret) throw new Error("no client_secret");
+    await closeOlderForms(env, me);
     return json({ client_secret: session.client_secret });
   } catch (err) {
     logStripeError("checkout", err);

@@ -71,7 +71,7 @@ describe("POST /api/checkout", () => {
     const r = await post(env(free), { origin: "https://x.test", body: { client_reference_id: "7656119" + "8999999999" } });
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ client_secret: "cs_secret_abc" });
-    expect(calls.map(c => c.method)).toEqual(["GET", "POST"]);
+    expect(calls.map(c => c.method)).toEqual(["GET", "POST", "GET"]);
     calls.shift();
     expect(calls[0].url.pathname).toBe("/v1/checkout/sessions");
     expect(calls[0].headers.authorization).toBe(`Bearer ${KEY}`);
@@ -105,7 +105,7 @@ describe("POST /api/checkout", () => {
   it("test mode can swap the price", async () => {
     const calls = fakeStripe(c => [200, c.method === "GET" ? { data: [] } : { client_secret: "x" }]);
     await post(env(free, { STRIPE_FOUNDER_PRICE_ID: "price_test" }));
-    expect(calls.at(-1)!.body.get("line_items[0][price]")).toBe("price_test");
+    expect(calls.find(c => c.method === "POST")!.body.get("line_items[0][price]")).toBe("price_test");
   });
   it("refuses without touching Stripe: no key 503, signed out 401, other origin 403, founder or full 409", async () => {
     const calls = fakeStripe(c => [200, c.method === "GET" ? { data: [] } : { client_secret: "x" }]);
@@ -392,23 +392,56 @@ describe("same-moment clicks and a lost webhook", () => {
     const keys = new Map<string, { body: string; secret: string }>();
     fakeStripe(c => {
       if (c.url.pathname.endsWith("/expire")) { made.find(s => c.url.pathname.includes(`/${s.id}/`))!.status = "expired"; return [200, {}]; }
-      if (c.method === "GET") return [200, { data: made.map(s => ({ ...s })) }];
-      const key = c.headers["idempotency-key"], body = String(c.body), old = keys.get(key);
+      if (c.method === "GET") return [200, { data: made.map(s => ({ ...s })).reverse() }];   // Stripe lists newest first
+      const key = c.headers["idempotency-key"], body = String(c.body), old = key ? keys.get(key) : undefined;
       if (old) return old.body === body ? [200, { client_secret: old.secret }] : [400, { error: { type: "idempotency_error" } }];
       const id = `cs_${made.length + 1}`;
       made.push({ id, status: "open", client_reference_id: ID, customer: null });
-      keys.set(key, { body, secret: id });
+      if (key) keys.set(key, { body, secret: id });
       return [200, { client_secret: id }];
     });
     return { made, keys };
   }
 
+  /** Holds back the Stripe calls that `hold` picks until release(). The fake answers at once, so a held list is already stale. */
+  function delay(hold: (method: string) => boolean) {
+    const inner = globalThis.fetch;
+    let release = () => {};
+    const gate = new Promise<void>(res => { release = res; });
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      const held = hold(init.method!), answer = await inner(url, init);
+      if (held) await gate;
+      return answer;
+    });
+    return () => release();
+  }
+
   it("two same-moment POSTs get one session", async () => {
     vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
     const { made } = idempotent();
+    // Both look for earlier sessions before either makes one.
+    let lists = 0;
+    const release = delay(method => {
+      if (method !== "GET") return false;
+      if (++lists === 2) release();
+      return lists <= 2;
+    });
     const [a, b] = await Promise.all([buy(env(free)), buy(env(free))]);
     expect([await a.json(), await b.json()]).toEqual([{ client_secret: "cs_1" }, { client_secret: "cs_1" }]);
     expect(made).toHaveLength(1);
+  });
+  it("two POSTs either side of a minute edge leave only one form open", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+    const { made } = idempotent();
+    let lists = 0;
+    const release = delay(method => method === "GET" && ++lists === 1);
+    const slow = buy(env(free));
+    await vi.waitFor(() => expect(lists).toBe(1));
+    await buy(env(free));
+    now.mockReturnValue(1_800_000_060_000);
+    release();
+    await slow;
+    expect(made.map(s => s.status)).toEqual(["expired", "open"]);
   });
   it("a retry after the form expired or was closed gets a new one, even in the same minute", async () => {
     vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
