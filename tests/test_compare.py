@@ -2,6 +2,7 @@
 
 import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -108,3 +109,11 @@ def test_matchups_link_only_built_compare_pages(out, monkeypatch):
         assert links and set(links) <= set(paths) and all((out / p.strip("/") / "index.html").exists() for p in links)
         assert f'>{bs.e(other["name"])}</a>' in bs.compare_links(h)
     assert bs.compare_links(c) == ""          # no pair page: no empty box
+
+
+def test_hidden_picker_only_takes_space_when_scripts_run():
+    """The picker needs JavaScript, so CSS may only override [hidden] inside a scripting query."""
+    css = (Path(__file__).resolve().parents[1] / "site/static/site.css").read_text(encoding="utf-8")
+    rules = [line for line in css.splitlines() if "form[data-compare][hidden]" in line]
+    assert rules
+    assert all("(scripting: enabled)" in line for line in rules)

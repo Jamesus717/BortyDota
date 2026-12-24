@@ -439,8 +439,9 @@ th .name { display: inline-block; padding: 13px 0; min-width: 44px; color: var(-
 [data-compare-result] > .qa + .table-wrap { margin-bottom: 20px; }
 /* keep the picker's space while its data loads, so the popular matchups below don't jump */
 @media (scripting: enabled) { form[data-compare][hidden] { display: flex !important; visibility: hidden; } }
+@media (scripting: enabled) and (max-width: 600px) { form[data-compare][hidden] { display: grid !important; } }
 @media (max-width: 600px) {
-  form[data-compare], form[data-compare][hidden] { display: grid !important; }
+  form[data-compare]:not([hidden]) { display: grid !important; }
   form[data-compare] .tool-sort { display: grid; grid-template-columns: 4em minmax(0, 1fr); }
   form[data-compare] select { width: 100%; font-size: 1rem; }
 }
