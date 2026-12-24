@@ -8,12 +8,14 @@
 .hbg-how li { margin: 4px 0; }
 .hbg-how code, .dg code { overflow-wrap: anywhere; }
 .hbg-how p { margin: 6px 0 0; }
-.dg { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--slate); }
-.dg h3 { margin: 0 0 6px; }
-.dg summary { padding: 10px 0; cursor: pointer; }   /* list-item keeps the fold arrow */
+.dg { padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--slate); }
+.dg h3 { margin: 0 0 4px; }
+.dg summary { padding: 11px 0; min-height: 44px; cursor: pointer; }   /* list-item keeps the fold arrow */
 .dg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0; }
 .dg select { font: inherit; color: inherit; background: var(--abyss); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; max-width: 100%; }
 .dg-lock { border-style: dashed; }
-.dg-preview { margin: 6px 0; min-height: 3em; line-height: 1.5; }
-@media (max-width: 520px) { .dg-preview { min-height: 4.5em; } }
-.dg-note { margin: 6px 0; min-height: 1.2em; }
+.dg-btns { margin: 4px 0; }
+.dg-btns .btn { flex: 1 1 9em; display: flex; align-items: center; justify-content: center; gap: 0.3em; min-height: 44px; text-align: center; line-height: 1.25; }
+.dg-preview, .dg-note { margin: 4px 0; font-size: var(--fs-sm); line-height: 1.4; }
+.dg-preview { min-height: 2.8em; }
+.dg-note { min-height: 1.2em; }

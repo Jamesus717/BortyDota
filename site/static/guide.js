@@ -52,6 +52,7 @@ function guidePreviewText(d, enemyCount, itemName) {
 }
 
 const previewCache = new Map();   // url -> answer, so the same lineup is asked once per page
+let howOpen = false;   // the fold stays as the player left it when a new build redraws the box
 
 if (typeof module !== "undefined") module.exports = { guideUrl, guideFileName, guideFailMessage, guideRoles, guidePreviewText };
 
@@ -89,7 +90,7 @@ if (typeof window !== "undefined") window.dotawpaGuide = async ({ hero, enemies,
   if (pos && roles.some(r => r.pos === pos)) select.value = pos;   // the role picked on the page
   row.append(label, select);
 
-  const buttons = el("div", "dg-row");
+  const buttons = el("div", "dg-row dg-btns");
   const note = el("p", "faint dg-note");
   note.setAttribute("role", "status");
   const posGap = pos && !roles.some(r => r.pos === pos)
@@ -215,5 +216,7 @@ if (typeof window !== "undefined") window.dotawpaGuide = async ({ hero, enemies,
   how.append(link, ". Enemy effects are each item's ΔW against those heroes, compared with items in general, across all heroes in our data (per-hero enemy data isn't ready yet).");
   const more = el("details");   // folded, so the box stays short between the item lists
   more.append(el("summary", null, "Role and how to install"), row, how);
+  more.open = howOpen;
+  more.addEventListener("toggle", () => { howOpen = more.open; });
   box.append(more);
 };

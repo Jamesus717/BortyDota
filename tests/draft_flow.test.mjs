@@ -27,7 +27,7 @@ class Node {
   append(...k) { for (const x of k) this.kids.push(this.adopt(x)); }
   prepend(k) { this.kids.unshift(this.adopt(k)); }
   before(k) { k = this.parentNode.adopt(k); this.parentNode.kids.splice(this.parentNode.kids.indexOf(this), 0, k); }
-  remove() { const p = this.parentNode; if (p) p.kids.splice(p.kids.indexOf(this), 1); this.parentNode = null; }
+  remove() { if (this.contains(Node.active)) Node.active = null; const p = this.parentNode; if (p) p.kids.splice(p.kids.indexOf(this), 1); this.parentNode = null; }
   replaceChildren(...k) { for (const x of [...this.kids]) x.remove(); this.text = ""; this.append(...k); }
   set innerHTML(v) { this.replaceChildren(); }
   set textContent(v) { this.replaceChildren(); this.text = String(v); }
@@ -38,7 +38,8 @@ class Node {
   setAttribute(k, v) { this.attrs[k] = v; }
   addEventListener(type, f) { (this.on[type] ||= []).push(f); }
   async click() { for (const f of this.on.click || []) await f({ detail: 1 }); if (this.onclick) this.onclick({ detail: 1 }); }
-  closest() { return null; } focus() {} select() {} scrollIntoView() { this.scrolled = true; }
+  contains(n) { return !!n && (n === this || this.all().includes(n)); }
+  closest() { return null; } focus() { Node.active = this; } select() {} scrollIntoView() { this.scrolled = true; }
   getBoundingClientRect() { return { bottom: 0 }; }
   all() { return this.kids.flatMap(k => [k, ...k.all()]); }
   matches(sel) { return sel[0] === "#" ? this.id === sel.slice(1) : sel[0] === "." ? this.className.split(" ").includes(sel.slice(1)) : this.tag === sel; }
@@ -87,7 +88,7 @@ async function open(search, { store = {}, blocked = false, session = {} } = {}) 
     console, URLSearchParams, AbortSignal, setTimeout, navigator: {}, location: url,
     history: { replaceState: (_, __, to) => { url.search = to.startsWith("?") ? to : ""; } },
     document: { referrer: "", cookie: "", body, visibilityState: "visible", getElementById: id => body.querySelector(`#${id}`),
-      querySelector: s => body.querySelector(s), querySelectorAll: s => body.querySelectorAll(s), createElement: t => new Node(t), addEventListener() {} },
+      querySelector: s => body.querySelector(s), querySelectorAll: s => body.querySelectorAll(s), createElement: t => new Node(t), addEventListener() {}, get activeElement() { return Node.active; } },
     localStorage: blocked ? { getItem: locked, setItem: locked, removeItem: locked } : storage(store),
     sessionStorage: storage(session),
     performance: { getEntriesByType: () => [{ type: "navigate" }] },
@@ -170,8 +171,51 @@ test("the guide box sits under the first list and three redraws leave one", asyn
   const p = await open("?hero=juggernaut&pos=1&vs=axe");
   assert.equal(p.built(), true);
   const kids = () => p.$(".build").kids.map(k => k.className);
-  for (let i = 0; i < 3; i++) await p.$(".clock").kids.at(-1).click();
+  assert.equal(p.$(".build").kids[0].textContent, "Core on Juggernaut");
+  assert.equal(kids().indexOf("dg-slot"), 2);
+  const inBox = new Node("summary");
+  p.$(".dg").append(inBox);
+  for (let i = 0; i < 3; i++) {
+    inBox.focus();
+    await p.$(".clock").kids.at(-1).click();
+    assert.equal(Node.active, inBox);
+  }
   assert.equal(p.$("#out").querySelectorAll(".dg").length, 1);
   assert.equal(p.guides.length, 1);
   assert.equal(kids().indexOf("dg-slot"), kids().indexOf("recs") + 1);
+});
+
+const GUIDE = readFileSync(new URL("../site/static/guide.js", import.meta.url), "utf8");
+
+/** guide.js drawing one box into the fake DOM. */
+function guideBox(premium) {
+  const ctx = {
+    URLSearchParams, setTimeout, clearTimeout,
+    document: { getElementById: () => null, createElement: t => new Node(t), body: new Node("body") },
+    fetch: async () => ({ ok: true, json: async () => ({ positions: { all: { games: 900 } } }) }),
+  };
+  ctx.window = ctx;
+  vm.runInNewContext(GUIDE, ctx);
+  return async () => {
+    const out = new Node("div");
+    await ctx.dotawpaGuide({ hero: { id: 8, name: "Juggernaut", slug: "juggernaut" }, enemies: [{ id: 2, name: "Axe" }], premium, out });
+    return out;
+  };
+}
+
+test("guide box: founders download the lineup build, free players get the founders link", async () => {
+  const free = await guideBox(false)(), founder = await guideBox(true)();
+  assert.equal(free.querySelector(".dg-lock").href, "/premium/");
+  assert.match(free.querySelector(".dg-note").textContent, /Founders also get/);
+  assert.equal(founder.querySelector(".dg-lock"), null);
+  assert.match(founder.querySelector("button").textContent, /^Download this build vs this enemy$/);
+  assert.equal(founder.querySelector(".dg-note").textContent, "");
+});
+
+test("guide box: how to install starts closed and stays open across a new build", async () => {
+  const draw = guideBox(false), first = (await draw()).querySelector("details");
+  assert.equal(first.open, false);
+  first.open = true;
+  for (const f of first.on.toggle) f();
+  assert.equal((await draw()).querySelector("details").open, true);
 });
