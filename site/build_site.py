@@ -1188,7 +1188,7 @@ def matchups_answer(h: dict) -> str:
     """Top of the matchups page: worst and best 3 with games, then the counter build with this enemy loaded."""
     rows = matchup_rows(h["id"])
     usual = (f'<p class="faint">Edge is against {e(h["name"])}&#8217;s usual {rows[0]["base"]:.1f}% win rate. '
-             f'Win rate, not ΔW: a hint, not a rule.</p>') if rows else ""
+             f'{OWN_USUAL} Win rate, not ΔW: a hint, not a rule.</p>') if rows else ""
     return (f'<div class="mu-answer">{matchup_peek_html(h, "#matchups", worst_first=True)}{usual}'
             f'<a class="btn primary" href="/draft/?vs={h["slug"]}">Counter build against {e(h["name"])}</a></div>')
 
@@ -1907,6 +1907,14 @@ def new_item_block(r: dict, ip) -> str:
             f'<p class="more"><a href="{item_url(key)}">{e(name)} item page</a></p></article>')
 
 
+def next_step(href: str, text: str) -> str:
+    """The one button that leads on from a search page."""
+    return f'<p class="hp-go"><a class="btn primary" href="{href}">{text}</a></p>'
+
+
+OWN_USUAL = "Each hero is compared with its own usual win rate, so the two sides of a matchup can show different numbers."
+
+
 def build_new_items() -> list[str]:
     """/items/new/: every new item of the patch on one page, most bought first (never ranked by result)."""
     rows, ip = new_items(), hb_mod("itempage")
@@ -1926,7 +1934,8 @@ def build_new_items() -> list[str]:
 <p>Patch {e(patch)}, games up to {e(until)}, {e(rank)}. Win chance added (ΔW) is the change in the buyer's chance to win
 in the 5 minutes after the buy. It is not win rate. Listed most bought first.</p>
 <p class="faint">{e(new_sample().get("note", ""))} Treat these numbers as early: the sample is small.
-{heroes_note} {hb.NO_RATE}</p></div></div></section>
+{heroes_note} {hb.NO_RATE}</p>
+{next_step("/grade/", "Grade your last game")}</div></div></section>
 <section class="tight"><div class="wrap"><div class="newgrid">{"".join(blocks)}</div>
 <p class="more"><a href="/items/">All item rankings</a></p></div></section>
 <section><div class="wrap">{explainer()}</div></section>"""
@@ -2681,6 +2690,7 @@ def build_pos_tiers() -> list[str]:
         body = f"""<section><div class="wrap"><div class="head tiers-head"><h1 class="page-title">Dota 2 {label.lower()} tier list, patch {e(patch)}</h1>
 <p>Heroes at position {pos} in ranked games ({e(rank)}), patch {e(patch)}, games up to {e(until)}. Ranked by the low end of each
 hero's 95% likely range, a cautious number, so a high win rate from few games does not jump to the top.</p>
+{next_step(f"/draft/?pos={pos}", f"Playing {label.lower()}? Get a counter build")}
 <p>This is win rate in the position, not win chance added (ΔW). Player skill and the draft are mixed into it.
 Only heroes that play {POS_SHARE}% or more of their games here are listed. <a href="{tier_path()}">All heroes tier list</a></p>
 {pos_tier_nav(pos)}</div></div></section>
@@ -2916,10 +2926,11 @@ def build_counter(heroes: list[dict]) -> list[str]:
     tops = [r for r in top_counters() if r["id"] in by_id and r["enemy"] in by_id]
     answer = quick_answer("Clearest one-on-one counters right now", [counter_line(r, by_id) for r in tops],
                           f"Edge = how many points more often the hero wins against that enemy than it usually does. "
-                          f"Named only with {MIN}+ games and the whole range above 0. {dw_line(EDGE_NOT_DW)}",
+                          f"Named only with {MIN}+ games and the whole range above 0. {OWN_USUAL} {dw_line(EDGE_NOT_DW)}",
                           f"No hero has a clear one-on-one edge with {MIN}+ games yet.")
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Counter picks</h1>
 {answer}
+{next_step("/draft/", "Pick your hero and their 5: get your items")}
 <p>Pick up to {COUNTER_MAX} enemy heroes. We list the heroes that do best against them all together, best first. Ranked games, {scope}.</p></div>
 <form class="tools" data-counter hidden>{sels}
 <button class="btn primary" type="submit">Find counters</button></form>
