@@ -25,6 +25,9 @@ class FakeStats:
     def item_file(self, key):
         return self.files.get(key)
 
+    def item_heroes(self, key):
+        return []
+
     def item_name(self, key):
         return key.replace("_", " ").title() + " <b>"
 
