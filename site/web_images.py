@@ -5,9 +5,9 @@ from __future__ import annotations
 import io
 import re
 import shutil
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.request import urlopen
 
 CDN = "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/"
 URL_RX = re.compile(re.escape(CDN) + r"(heroes|items)/([a-z0-9_]+)\.png")
@@ -27,7 +27,7 @@ def _make(kind: str, name: str, local: Path, cache: Path) -> bool:
         if override.exists():
             raw = override.read_bytes()
         else:
-            with urllib.request.urlopen(f"{CDN}{kind}/{name}.png", timeout=10) as reply:
+            with urlopen(f"{CDN}{kind}/{name}.png", timeout=10) as reply:
                 raw = reply.read()
         img = Image.open(io.BytesIO(raw)).convert("RGBA")
         img.thumbnail((MAX_WIDTH[kind], img.height))

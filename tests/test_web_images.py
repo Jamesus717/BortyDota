@@ -19,7 +19,7 @@ def test_webp_is_made_and_pages_point_only_at_files_that_exist(tmp_path, monkeyp
             raise OSError("404")
         return io.BytesIO(png.getvalue())
 
-    monkeypatch.setattr(web_images.urllib.request, "urlopen", fetch)
+    monkeypatch.setattr(web_images, "urlopen", fetch)
     out, cdn = tmp_path / "out", web_images.CDN
     out.mkdir()
     og = '<meta property="og:image" content="https://example.test/share-card.png">'
