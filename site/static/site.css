@@ -807,11 +807,14 @@ main section.lead { padding: clamp(20px, 3vw, 34px) 0 clamp(28px, 4vw, 44px); }
 .pg-home .nh-band b { font-size: 1rem; }
 /* the picker: search, then the most played heroes as plain links */
 .pick { margin-top: 22px; }
+.pg-home .pick { align-content: start; }
 .pick-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .pick-head h2 { font-size: 1.4rem; }
 .pick-head a { font-weight: 600; white-space: nowrap; min-height: 44px; display: inline-flex; align-items: center; }
-.pick .home-search { max-width: none; margin-top: 2px; }
-.pick .hs-row .btn.line { min-width: 96px; }
+/* the search is the first screen's main action: taller, gold edged */
+.hl-main .home-search { max-width: 620px; margin-top: 16px; }
+.hl-main .hs-row input { min-height: 56px; border-color: var(--gold-dim); }
+.hl-main .hs-row .btn { min-height: 56px; min-width: 96px; border-color: var(--gold-dim); }
 .pick-grid { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .pk { display: flex; flex-direction: column; height: 100%; border: 1px solid var(--line); border-radius: 8px; background: var(--slate);
   color: var(--bone); text-decoration: none; overflow: hidden; }
@@ -824,8 +827,8 @@ main section.lead { padding: clamp(20px, 3vw, 34px) 0 clamp(28px, 4vw, 44px); }
 .pick-note { margin: 10px 0 0; color: var(--dusk); font-size: 0.8125rem; }
 @media (max-width: 599px) { .pick-grid li:nth-child(n+7) { display: none; } }
 @media (min-width: 600px) { .pick-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-/* what to build next: only where it fits beside the tiles */
-.hp.hud { display: none; }
+/* what to build next: the example answer, on every screen */
+.hp.hud { display: block; max-width: 620px; padding: 14px 16px 16px; background: var(--slate); border: 1px solid var(--line); border-radius: 6px; }
 .hp-hint { margin: 0 0 10px; color: var(--dusk); font-size: 0.8125rem; }
 .hp-k { margin: 0; color: var(--gold-text); font-size: 0.875rem; font-weight: 600; }
 .hp-h { margin: 2px 0 12px; font-size: 1.6rem; line-height: 1.15; }
@@ -836,8 +839,13 @@ main section.lead { padding: clamp(20px, 3vw, 34px) 0 clamp(28px, 4vw, 44px); }
 .hp .rail li, .hp .rail li + li { display: grid; grid-template-columns: 6.6em minmax(0, 1fr) auto; align-items: center; gap: 4px 12px;
   padding: 8px 0; border-bottom: 1px solid var(--line); }
 .hp .rail li + li::before { display: none; }
-.hp .rail .r-icons { grid-column: 2 / -1; }
-.hp .rail .r-late .r-n { grid-column: 2 / -1; color: var(--haze); font-size: 0.8125rem; font-weight: 400; }
+/* one line per step on phones too: jarvis.css puts everything under the label there */
+.hp .rail li > :not(.r-k) { grid-column: auto; }
+.hp .rail li > .r-icons { grid-column: 2 / -1; }
+.hp .rail li > .dwchip { justify-self: end; }
+@media (max-width: 480px) { .hp .rail li, .hp .rail li + li { grid-template-columns: 4.6em minmax(0, 1fr) auto; column-gap: 8px; } .hp .rail .r-k { white-space: normal; } }
+@media (max-width: 359px) { .hp .rail li > .dwchip { grid-column: 2; justify-self: start; } }
+.hp .rail .r-late > .r-n { grid-column: 2 / -1; color: var(--haze); font-size: 0.8125rem; font-weight: 400; }
 .hp .rail .dwchip { align-self: center; }
 .hp .ev { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin-top: 12px; }
 .hp .ev > div { padding: 0; border: 0; }
@@ -845,12 +853,14 @@ main section.lead { padding: clamp(20px, 3vw, 34px) 0 clamp(28px, 4vw, 44px); }
 .hp-go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 16px 0 0; }
 .hp-go span { flex: 1 1 180px; color: var(--haze); font-size: 0.8125rem; }
 .hp-go span a { color: var(--haze); }
-@media (hover: none) { .hp-hint { display: none; } }
+@media (hover: none), (max-width: 1199px) { .hp-hint { display: none; } }
 @media (min-width: 1200px) {
-  .home-lead.has-hp { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); column-gap: clamp(28px, 3vw, 48px); }
-  .hp.hud { display: block; padding: 16px 22px 18px; background: var(--slate); border: 1px solid var(--line); border-radius: 6px; }
+  .home-lead.has-hp { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); grid-template-rows: auto 1fr; grid-template-areas: "head hp" "pick hp"; column-gap: clamp(28px, 3vw, 48px); }
+  .has-hp .hl-main { grid-area: head; } .has-hp .pick { grid-area: pick; } .has-hp .hp { grid-area: hp; }
+  .hp.hud { max-width: none; padding: 16px 22px 18px; }
   .has-hp .pk.on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
 }
+@media (max-width: 1199px) { .has-hp .pick { order: 1; } }
 /* 6 a row where the tiles have the width to themselves; 4 beside the preview until the screen is very wide */
 @media (min-width: 900px) { .pick-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @media (min-width: 1200px) and (max-width: 1599px) { .has-hp .pick-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -967,3 +977,10 @@ main section.tight { padding: 0 0 clamp(28px, 4vw, 48px); border-top: 0; }
 @media (max-width: 480px) { .scope-home span:nth-child(3) { display: none; } }
 /* Home board: long item names (Helm of the Dominator) wrap instead of cutting off. */
 .board-list .bn a { white-space: normal; overflow: visible; text-overflow: clip; }
+/* Home look: one corner radius with the hero pages, tighter gaps, a quieter "start here" row */
+.pg-home .hook, .pg-home .board, .pg-home .myth, .pg-home .hsteps li, .pg-home .paths a { border-radius: 6px; }
+.pg-home main section:not(.lead, .tight, .nh-band) { padding-block: clamp(28px, 3.5vw, 44px); }
+.pg-home main section.nh-band { padding: 0 0 clamp(20px, 2.5vw, 28px); border-top: 0; }
+.pg-home .paths a { border-left-width: 1px; padding: 12px 14px; }
+.pg-home .why-text h2, .pg-home .duo h2, .pg-home .trust-how h2 { font-size: clamp(1.45rem, 2.4vw, 1.9rem); line-height: 1.15; }
+@media (max-width: 599px) { .home-lead h1 { font-size: clamp(2.3rem, 11.5vw, 3.2rem); } }
