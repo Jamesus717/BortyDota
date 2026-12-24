@@ -78,18 +78,20 @@ async function copyLink(url, clipboard, field, say) {
   }
 }
 
-/* "Playing now". ing is /data/ingame/<hero id>.json: {item: [dW, {behind|even|ahead: [buys, dW]}]}, in points.
+/* "Playing now". ing is /data/ingame/<hero id>.json: {all|"1".."5": {item: [dW, {behind|even|ahead: [buys, dW]}]}}, in points.
    The state moves a score by (state dW - item dW), shrunk by buys/(buys + K_ROLE); under 100 buys it moves nothing.
+   With a role picked (pos), that role's cell and item dW are used; no 100+ role cell means all roles (role: null).
    up = places climbed within its own list (solid or early). */
 const STATES = { behind: "3k+ behind", even: "within 3k", ahead: "3k+ ahead" };
-function applyState(rows, ing, state) {
+function applyState(rows, ing, state, pos) {
   if (!state || !ing) return rows;
   const places = list => new Map([true, false].flatMap(solid => list.filter(r => (r.n >= SOLID_BUYS) === solid).map((r, i) => [r.key, i])));
   const before = places(rows);
   const moved = rows.map(r => {
-    const item = ing[r.key], s = item && item[1][state], thin = !s || s[0] < SOLID_BUYS;
+    const own = ing[pos]?.[r.key], role = own?.[1][state]?.[0] >= SOLID_BUYS;
+    const item = role ? own : ing.all[r.key], s = item && item[1][state], thin = !s || s[0] < SOLID_BUYS;
     const shift = thin ? 0 : Math.round((s[1] - item[0]) * 10 * s[0] / (s[0] + K_ROLE));   // whole tenths, so the shown parts add up
-    return { ...r, score: r.score + shift, shift, thin, stateN: s ? s[0] : 0 };
+    return { ...r, score: r.score + shift, shift, thin, stateN: s ? s[0] : 0, ...(pos && { role: role ? pos : null }) };
   }).sort((a, b) => b.score - a.score);
   const after = places(moved);
   return moved.map(r => ({ ...r, up: Math.max(0, before.get(r.key) - after.get(r.key)) }));
@@ -98,9 +100,12 @@ function applyState(rows, ing, state) {
 /** One plain line on what the state did to a row, or "". */
 function stateWhy(r, state) {
   if (!state || r.shift === undefined) return "";
+  const as = r.role ? ` as ${POS_NAME[r.role]}` : "", all = r.role === null && !r.thin;   // whose numbers these are
+  const buys = () => `${r.stateN.toLocaleString("en-GB")} buys${all ? ", all roles" : ""}`;
   const why = r.thin ? `not enough games when ${state}`
-    : r.shift ? `does ${r.shift > 0 ? "better" : "worse"} than usual when ${state} (${signedTenths(r.shift)}, ${r.stateN.toLocaleString("en-GB")} buys)`
-    : r.up ? `items that were above it drop when ${state}` : "";
+    : r.shift ? `does ${r.shift > 0 ? "better" : "worse"} than usual${as} when ${state} (${signedTenths(r.shift)}, ${buys()})`
+    : r.up ? `items that were above it drop when ${state}${all ? " (all roles)" : ""}`
+    : all ? `same as usual when ${state} (${buys()})` : "";
   const line = r.up ? `Up ${r.up}: ${why}` : why;
   return line.charAt(0).toUpperCase() + line.slice(1);
 }
@@ -440,7 +445,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
         return b;
       }));
 
-      const rows = applyState(scored.filter(r => !game.bought.includes(r.key)), ing, game.state);
+      const rows = applyState(scored.filter(r => !game.bought.includes(r.key)), ing, game.state, pos);
       const { main, early } = splitRows(rows);
       list.replaceChildren();
       let n = 1;
@@ -453,7 +458,8 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       if (!rows.length) list.append(el("p", "muted", "You have every item we can rank here."));
       list.append(el("p", "muted", hint(enemies.length, " The bars show how many games back it: three for plenty, two for a fair sample, one for an early sign.")));   // the answer first, how to read it after
       list.append(el("p", "faint", "Behind, even and ahead compare how an item did when bought at that team net worth lead with how it did overall, "
-        + "on this hero, all roles together. Only 100+ games move a score. The minute only groups by usual buy time. Not cause and effect."));
+        + `on this hero as ${POS_NAME[pos]}. Where that role has under 100 buys, the row uses all roles together and says so. `
+        + "Only 100+ games move a score. The minute only groups by usual buy time. Not cause and effect."));
       if (early.length) {
         list.append(el("h3", null, `Early signs: under ${SOLID_BUYS} buys on ${mine.name}`));
         list.append(recs(early, n, game));
