@@ -259,8 +259,9 @@
   function show(D, R, box, results, source) {
     const groups = poolGroups(R, results);
     box.replaceChildren(el("h3", "hpc-title", "Your hero pool"), el("p", "faint hpc-lead", LEAD),
-      el("p", "faint hpc-source", source), rowsView(D, R, groups), el("p", "faint hpc-note", NOTE),
-      ...(groups.some(g => g.targets.length) ? [el("p", "faint hpc-note", USUAL)] : []));
+      el("p", "faint hpc-source", source), rowsView(D, R, groups),
+      el("details", "hpc-targets", el("summary", null, "How the coach decides"), el("p", "faint hpc-note", NOTE),
+        groups.some(g => g.targets.length) ? el("p", "faint hpc-note", USUAL) : null));
     box.hidden = !groups.length;
   }
 

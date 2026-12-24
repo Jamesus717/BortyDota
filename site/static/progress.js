@@ -45,14 +45,15 @@
 
   const day = t => new Date(t * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   const weekName = w => (w.i === 0 ? "This week" : w.i === 1 ? "Week before" : `${day(w.from)} to ${day(w.to)}`);
-  const inWeek = w => (w.i === 0 ? "this week" : w.i === 1 ? "the week before this one" : `the week of ${day(w.from)} to ${day(w.to)}`);
+  const inWeek = w => (w.i === 0 ? "this week" : w.i === 1 ? "last week" : `the week of ${day(w.from)} to ${day(w.to)}`);
+  const WENT = { better: "went up", same: "held steady", worse: "went down" };
 
   /* The one sentence on top: the newest week that could be compared. */
   function headline(weeks) {
     const w = weeks.find(x => x.change);
-    if (!w) return `Not enough games yet: this needs two weeks with ${MIN_GRADED} or more graded games each.`;
-    const how = w.change === "same" ? "about the same as in" : `${w.change} than in`;
-    return `Your item grades ${inWeek(w)} were ${how} ${inWeek(w.than)}.`;
+    if (!w) return `Not enough games to compare yet. Two weeks need ${MIN_GRADED} graded games each.`;
+    const when = w.i > 1 ? `in ${inWeek(w)}` : inWeek(w);
+    return `Your item grades ${WENT[w.change]} ${when}, compared with ${inWeek(w.than)}.`;
   }
 
   if (typeof module !== "undefined") module.exports = { progressWeeks, topHeroes, headline };
@@ -110,8 +111,8 @@
       el("div", "prog-filter", label, hero),
       el("table", "prog-table", el("caption", "faint", "Week by week, newest first"), el("thead", null, head),
         el("tbody", null, ...weeks.map(row))),
-      el("p", "faint hpc-note", `The grade is about your items and their timing, not how well you played. A week needs ${MIN_GRADED} graded games for an average, and better or worse means it moved by at least half a grade. Late items are core items bought 3 or more minutes after the usual time.`),
-      el("p", "faint hpc-note", "Only games since the current patch, and since this site started keeping them for you. Weeks are 7 days counted back from today."));
+      el("details", "hpc-targets", el("summary", null, "How weeks and grades are counted"), el("p", "faint hpc-note", `The grade is about your items and their timing, not how well you played. A week needs ${MIN_GRADED} graded games for an average, and better or worse means it moved by at least half a grade. Late items are core items bought 3 or more minutes after the usual time.`),
+      el("p", "faint hpc-note", "Only games since the current patch, and since this site started keeping them for you. Weeks are 7 days counted back from today.")));
   }
 
   function panel(root) {

@@ -12,14 +12,14 @@ class El {
   addEventListener(k, f) { this.on[k] = f; }
   get all() { return [this, ...this.kids.flatMap(k => (k instanceof El ? k.all : []))]; }
   get text() { return this.kids.map(k => (k instanceof El ? k.text : String(k))).join(""); }
-  querySelector() { return null; }
+  querySelector(s) { return this.all.find(x => x !== this && x.className?.split(" ").includes(s.slice(1))) ?? null; }
   contains() { return false; }
 }
 globalThis.window = {};
-globalThis.document = { createElement: tag => new El(tag), activeElement: null };
+globalThis.document = { createElement: tag => new El(tag), getElementById: () => null, querySelector: () => null, activeElement: null };
 
 const require = createRequire(import.meta.url);
-const { loadGoals, saveGoals, tally, goalWeeks, streak, heroItems, freeGoal, judge } = require("../site/static/goals.js");
+const { loadGoals, saveGoals, tally, goalWeeks, streak, heroItems, freeGoal, judge, targetFact } = require("../site/static/goals.js");
 
 const DAY = 86400, AT = 1_800_000_000;
 const goal = { hero: 8, key: "bfury", minute: 16 };
@@ -125,4 +125,30 @@ test("founder: saved goals with a streak and a labelled form; blocked storage st
   assert.match(off.text, /couldn't be saved on this device/);
   off.all.find(x => x.tag === "form").on.submit({ preventDefault() {} });
   assert.match(off.text, /Battle Fury on Juggernaut by 16 min/);
+});
+
+test("free: the timing target about the goal's item is said by the goal, so it shows once; another item's isn't", () => {
+  const target = { hero: 8, pos: 1, key: "bfury", usual: 15, you: 19, games: 7, late: true };
+  assert.equal(targetFact(target, { hero: 8, key: "bfury" }),
+    "Over your 7 games at pos 1: others usually buy it at 15 min, your middle minute is 19 (late).");
+  assert.equal(targetFact(target, { hero: 8, key: "manta" }), null);
+  assert.equal(targetFact(target, { hero: 14, key: "bfury" }), null);
+  assert.equal(targetFact(undefined, { hero: 8, key: "bfury" }), null);
+  assert.equal(targetFact(target, null), null);
+});
+
+test("free: hiding the timing target panel keeps its three definitions on the page, once", () => {
+  require("../site/static/heropool.js");
+  const boxes = { "[data-pool]": new El("div"), "[data-goals]": new El("div") };
+  const D = { heroes: [[8, "Juggernaut"]], items: { bfury: ["Battle Fury"] } };
+  const R = { pos_minutes: { "8:1:bfury": [15.7, 900] } };
+  const args = { results: [{ game: game(1), buys: [{ key: "bfury", minute: 15 }] }], D, R, compareGame: null, kept: null,
+    root: { querySelector: s => boxes[s] },
+    data: { plan: "free", week: { at: AT }, target: { hero: 8, pos: 1, key: "bfury", usual: 15, you: 19, games: 7, late: true } } };
+  window.dotawpaPool(args);
+  window.dotawpaGoals(args);
+  const shown = Object.values(boxes).filter(b => !b.hidden).map(b => b.text).join("");
+  for (const words of ["not a proven best time", "Late: your middle minute is 3+ min after it", "Items need 3+ of your games"]) {
+    assert.equal(shown.split(words).length - 1, 1, words);
+  }
 });

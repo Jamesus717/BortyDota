@@ -784,6 +784,12 @@ img[tabindex="0"]:focus-visible { outline: 2px solid var(--gold); outline-offset
 .dw.hurts { color: var(--hurts-text); }
 .rg-small { display: inline-block; padding: 0 7px; border: 1px dashed var(--dusk); border-radius: 999px; color: var(--haze); font-size: 0.72rem; font-weight: 600; white-space: nowrap; }
 .rg-more { margin-top: 12px; }
+/* /me/ order and jump links (report.js arrange) */
+.rg-jump { margin: 0 0 14px; }
+.report [id^="me-"] { scroll-margin-top: 64px; }
+.rg-list.rg-more { margin-top: 0; padding-block: 4px; }
+.rg-list.rg-more:not([open]) { background: none; padding-inline: 0; }
+.rg-earlier, .rg-season, .rg-patterns { margin-bottom: 14px; }
 .rg-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--gold-text); }
 .rg-more summary::before { content: "▸"; }
 .rg-more[open] summary::before { content: "▾"; }
