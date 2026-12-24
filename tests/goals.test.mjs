@@ -65,10 +65,6 @@ test("free: one game judged late, made or not bought", () => {
   assert.equal(freeGoal(R, undefined, played([["bfury", 10], ["manta", 20]])), null);
   assert.equal(freeGoal(R, { ...target, hero: 14 }, played([["bfury", 15]])), null);
   assert.equal(freeGoal(R, { ...target, late: false }, played([["bfury", 15]])), null);
-  // a habit not in this game: all on time, so the one closest to late
-  const other = { key: "hook", late: 3, of: 4 };
-  assert.equal(freeGoal(R, undefined, played([["bfury", 10], ["manta", 20 + 20 / 60]]), other).key, "manta");
-  assert.equal(freeGoal(R, undefined, played([["hook", 5]]), other), null);
 });
 
 const memory = text => { let v = text; return { getItem: () => v, setItem: (_, x) => { v = x; } }; };
@@ -193,7 +189,7 @@ test("free: the habit item when this game or the target shows it late, with the 
   const got = freeGoal(PICK_R, undefined, late, HABIT);
   assert.deepEqual([got.key, got.why], ["bfury", "You were late on this in 4 of 5 games"]);
   const onTime = pickGame([["bfury", 14], ["manta", 35]]);
-  assert.equal(freeGoal(PICK_R, undefined, onTime, HABIT).why, undefined);
+  assert.equal(freeGoal(PICK_R, undefined, onTime, HABIT), null);
   assert.equal(freeGoal(PICK_R, undefined, late), null);
 });
 
@@ -214,10 +210,19 @@ test("free, no habit: an item on time in all games is never suggested", () => {
   assert.equal(freeAfter(3, 14), null);
 });
 
-test("free with nothing to suggest: the card has no goal and no reason line", async () => {
+test("free with a habit not late in this game: no one-game pick, the 3+ games target still counts", () => {
+  const g = pickGame([["abyssal", 29], ["bfury", 14], ["manta", 35]]);
+  assert.equal(freeGoal(PICK_R, undefined, g, HABIT), null);
+  const target = { hero: 8, pos: 1, key: "manta", usual: 21, late: true };
+  assert.equal(freeGoal(PICK_R, target, g, HABIT).key, "manta");
+  assert.equal(freeGoal(PICK_R, { ...target, late: false }, g, HABIT), null);
+});
+
+test("free with nothing to suggest: the card says so, with no goal and no reason line", async () => {
   const box = new El("div");
   await window.dotawpaGoals({ results: [{ game: game(1), buys: [{ key: "bfury", minute: 20 }] }], R: PICK_R, compareGame: null, kept: null,
     D: { heroes: [[8, "Juggernaut"]], items: { bfury: ["Battle Fury"] } }, root: { querySelector: () => box }, data: { plan: "free", week: { at: AT } } });
+  assert.match(box.text, /No timing goal to suggest for the game in your free report\./);
   assert.match(box.text, /Founders pick up to 3 goals/);
-  assert.doesNotMatch(box.text, /Battle Fury|suggested|late/);
+  assert.doesNotMatch(box.text, /Battle Fury|A suggested goal|late/);
 });

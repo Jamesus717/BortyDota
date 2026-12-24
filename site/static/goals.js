@@ -128,11 +128,9 @@
   }
 
   /* The free card: one goal judged on one game. The repeat habit item when this game or data.target shows it late on
-     this hero and position; else data.target's item (3+ games) when it is late there (it may be missing from this game).
-     With no habit that is all: one game is too few to pick from. With a habit, else this game's core item furthest past
-     its typical minute, which is the one closest to late when all were on time. null: no suggestion. */
+     this hero and position; else data.target's item (3+ games) when it is late there (it may be missing from this
+     game). null otherwise: one game is too few to pick an item from. */
   function freeGoal(R, target, game, habit) {
-    const items = heroItems(R, [game], game.hero);
     const at = key => {
       const buy = game.buys.find(b => b.key === key);
       return buy ? buy.minute : null;
@@ -145,13 +143,8 @@
       [key, minute, reason] = [habit.key, Math.round(row ? row[0] : target.usual), why(habit)];
     } else if (aimed) {
       [key, minute] = [target.key, Math.round(target.usual)];
-    } else if (!habit) {
-      return null;
     } else {
-      const past = k => at(k) - items[k];
-      key = game.buys.map(b => b.key).filter(k => k in items).sort((a, b) => past(b) - past(a))[0];
-      if (!key) return null;
-      minute = items[key];
+      return null;
     }
     return { hero: game.hero, key, minute, bought: at(key), ...(reason && { why: reason }) };
   }
@@ -220,6 +213,8 @@
         parts.splice(-1, 0, el("p", "goal-result", fact), pool?.querySelector(".hpc-note"));
         if (pool) pool.hidden = true;
       }
+    } else {
+      parts.push(el("p", "faint hpc-lead", "No timing goal to suggest for the game in your free report."));
     }
     box.replaceChildren(...parts.filter(Boolean), locked);
   }
