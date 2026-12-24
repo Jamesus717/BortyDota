@@ -314,7 +314,7 @@ def test_quick_guide_order_words_and_links():
     both = parts(pages={"bf", "bkb"})
     out, top = both["quick"], both["answer"]  # the build details, and the rail above them
     assert out.index("Start") < out.index("Core 1") < out.index("Core 2") < out.index("Late: pick one")
-    assert "~13 min" in top and "Clearly helps" in top and "likely +1.0% to +2.0%" in out and "150 games" in out
+    assert "~13 min" in top and "Clearly helps" in top and '<span class="hbq-likely">likely </span>+1.0% to +2.0%' in out and "150 games" in out
     assert 'href="/items/bf/?from=juggernaut/all"' in out
     assert 'href="/items/abyss/' not in out  # no item page: no dead link
     assert "win chance for this core" not in out
