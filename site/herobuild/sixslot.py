@@ -130,7 +130,6 @@ def render(stats: Stats, build: dict, name: str, items_href: str | None) -> tupl
             f'<span class="sub num">bought in {_rate(build, r):.0f}% of games</span></li>')
     link = f' <a href="{items_href}">See every item</a>.' if items_href else ""
     has_boots = any(_is_boots(build, r) for r in six)
-    full = len(six) - (1 if has_boots else 0)
     thin = any(r.get("n", 0) < data.SOLID for r in six)
     buys = (f"{data.SOLID}+ buys where we have them; fewer are marked" if thin else f"{data.SOLID}+ buys each")
     why = (f'<p class="six-why">Why these: full items bought in at least {MIN_RATE:g}% of {e(name)} games ({buys}). '
