@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 
-const { scoreDraft, splitRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, mayAutoBuild, buyFirst } = createRequire(import.meta.url)("../site/static/draft.js");
+const { scoreDraft, itemTier, groupRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, mayAutoBuild, buyFirst } = createRequire(import.meta.url)("../site/static/draft.js");
 
 // draft.json row: [base, buys, raw dW, win rate, W at buy, minute]
 const D = {
@@ -39,12 +39,6 @@ test("unknown hero gives no rows", () => {
 test("rows under 30 buys or without an item name are hidden", () => {
   const keys = scoreDraft(D, 1, []).map(r => r.key);
   assert.ok(!keys.includes("thin") && !keys.includes("unknown"));
-});
-
-test("splitRows separates solid from early signs", () => {
-  const { main, early } = splitRows(scoreDraft(D, 1, []));
-  assert.deepEqual(main.map(r => r.key), ["blink", "bkb"]);
-  assert.deepEqual(early.map(r => r.key), ["gone"]);
 });
 
 test("signedTenths shows one decimal and a true minus", () => {
@@ -266,7 +260,48 @@ test("usually bought first: the earliest shown item by usual minute, only when i
 
 test("usually bought first: from the main list without owned items, hidden once a game minute is set, as text", () => {
   const src = readFileSync(new URL("../site/static/draft.js", import.meta.url), "utf8");
-  assert.match(src, /applyState\(scored\.filter\(r => !game\.bought\.includes\(r\.key\)\)[^;]*;\s*const \{ main, early \} = splitRows\(rows\)/);
-  assert.match(src, /game\.minute == null && buyFirst\(main\)/);
+  assert.match(src, /applyState\(scored\.filter\(r => !game\.bought\.includes\(r\.key\)\)[^;]*;\s*const \{ core, best, rare \} = groupRows\(rows\)/);
+  assert.match(src, /game\.minute == null && !core\.length && buyFirst\(best\)/);
   assert.match(src, /el\("p", "muted", `Usually bought first: /);
+});
+
+// Axe pos 3 shaped data: share = buys / games of the same numbers
+const AXE = {
+  items: Object.fromEntries(["blink", "blade_mail", "crimson", "pipe", "travel_boots", "travel_boots_2", "a", "b", "c", "d"].map(k => [k, [k, `${k}.png`]])),
+  hero: { 2: { blink: [11, 13000, 0, 0, 0, 16], blade_mail: [7, 11000, 0, 0, 0, 12], crimson: [20, 3000, 0, 0, 0, 30],
+               pipe: [60, 250, 0, 0, 0, 25], travel_boots: [80, 200, 0, 0, 0, 40], travel_boots_2: [90, 120, 0, 0, 0, 50] } },
+  vs: { pipe: { 7: [4, 500], 8: [1, 500] }, travel_boots: { 7: [30, 500] } },
+  roles: { 2: { 3: { g: 12000, i: { blink: [12, 11900], blade_mail: [6, 10900], crimson: [21, 2800], pipe: [60, 240], travel_boots: [80, 180], travel_boots_2: [90, 100] } } } },
+  all: { 2: { g: 13600, i: { blink: 13360, blade_mail: 11900, crimson: 3000, pipe: 250, travel_boots: 200, travel_boots_2: 120 } } },
+};
+const keys = g => Object.fromEntries(Object.entries(g).map(([k, v]) => [k, v.map(r => r.key)]));
+
+test("core items lead in buying order; rare and Travel items don't, with no or five enemies", () => {
+  const none = keys(groupRows(scoreDraft(AXE, 2, [], "3")));
+  assert.deepEqual(none, { core: ["blade_mail", "blink"], best: ["crimson"], rare: [] });
+  const five = keys(groupRows(scoreDraft(AXE, 2, [7, 8, 9, 10, 11], "3")));   // Pipe +0.5 now; Travel still out
+  assert.deepEqual(five, { core: ["blade_mail", "blink"], best: ["crimson"], rare: ["pipe"] });
+  assert.deepEqual(keys(groupRows(scoreDraft(AXE, 2, [7], "3"))).rare, []);   // +0.4 is not enough
+});
+
+test("the share comes from the same games as the score", () => {
+  const role = scoreDraft(AXE, 2, [], "3").find(r => r.key === "blink"), all = scoreDraft(AXE, 2, []).find(r => r.key === "blink");
+  assert.deepEqual([role.share, all.share], [11900 / 12000, 13360 / 13600]);
+});
+
+test("a role with few games on the hero falls back to all-role shares; a big role never makes a fallback item core", () => {
+  const roles = g => ({ ...AXE, roles: { 2: { 3: { g, i: {} } } } });
+  assert.deepEqual(keys(groupRows(scoreDraft(roles(40), 2, [], "3"))).core, ["blade_mail", "blink"]);
+  assert.deepEqual(keys(groupRows(scoreDraft(roles(5000), 2, [], "3"))).core, []);
+});
+
+test("Travel only when most games buy it; an unknown share is an ordinary item", () => {
+  assert.equal(itemTier("travel_boots", 0.6, 0), "core");
+  assert.equal(itemTier("travel_boots_2", 0.3, 50), null);
+  assert.equal(itemTier("pipe", null, 0), "best");
+});
+
+test("core holds five at most, the most bought; the rest join the other list", () => {
+  const rows = [1, 2, 3, 4, 5, 6].map(i => ({ key: `i${i}`, tier: "core", share: 1 - i / 100, n: 500, minute: 30 - i }));
+  assert.deepEqual(keys(groupRows(rows)), { core: ["i5", "i4", "i3", "i2", "i1"], best: ["i6"], rare: [] });
 });

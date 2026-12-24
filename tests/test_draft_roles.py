@@ -21,4 +21,4 @@ def test_tenths_games_and_filters():
 
 
 def test_hero_without_a_file_is_skipped():
-    assert dr.draft_roles(DRAFT, lambda h: None) == {"roles": {}}
+    assert dr.draft_roles(DRAFT, lambda h: None) == {"roles": {}, "all": {}}
