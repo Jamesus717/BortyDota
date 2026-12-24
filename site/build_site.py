@@ -2944,6 +2944,12 @@ def draft_try(d: dict) -> str:
             f'{" and ".join(e(v) for v in vs)}</a></p>')
 
 
+def ingame_slim(hero: dict) -> dict:
+    """All /draft/'s "Playing now" panel needs: {item: [dW, {state: [buys, dW]}]}, all roles together, in points."""
+    return {i["key"]: [i["dw5"], {c["state"]: [c["n"], c["dw5"]] for c in i.get("context") or [] if c["dw5"] is not None}]
+            for i in hero["positions"]["all"]["items"] if i.get("dw5") is not None}
+
+
 def build_draft() -> None:
     if not DRAFT.exists():
         print("No draft.json (run src/export_draft.py); skipping the draft page")
@@ -2958,6 +2964,11 @@ def build_draft() -> None:
         data = draft_roles.draft_roles(d, HB.hero)
         roles = data["roles"]
         (OUT / "data" / "draft-roles.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+        (OUT / "data" / "ingame").mkdir(exist_ok=True)
+        for hero_id in d["hero"]:   # one small file per hero, fetched only when the panel's state switch is used
+            hero = HB.hero(hero_id)
+            if hero:
+                (OUT / "data" / "ingame" / f"{hero_id}.json").write_text(json.dumps(ingame_slim(hero), separators=(",", ":")), encoding="utf-8")
     free = int(cfg["premium"].get("free_draft_uses_per_day", 3))
     role_buttons = "".join(f'<button type="button" data-pos="{p}" aria-pressed="false">Pos {p} {e(n)}</button>' for p, n in DRAFT_ROLES)
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Counter build</h1>

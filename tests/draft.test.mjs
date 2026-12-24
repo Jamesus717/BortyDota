@@ -117,3 +117,55 @@ test("copyLink copies the link, or shows it selected when the clipboard is block
     assert.deepEqual([said, field.hidden, field.value, field.selected], [["Copy the link below"], false, "https://x.test/draft/?hero=axe", true]);
   }
 });
+
+// "Playing now": {item: [dW, {state: [buys, dW]}]} in points; scores are tenths
+const { applyState, stateWhy, otherEnemies, groupByMinute, stepMinute, loadGame, canRestore } = createRequire(import.meta.url)("../site/static/draft.js");
+const ING = { bkb: [1, { behind: [540, 2], ahead: [99, 9] }], blink: [2, { behind: [100, 1] }] };
+const rows = () => scoreDraft(D, 1, []);   // blink 20, bkb 10, gone 5
+
+test("state moves a score by the shrunk difference and says who climbed", () => {
+  const after = applyState(rows(), ING, "behind");
+  assert.deepEqual(after.map(r => r.key), ["bkb", "blink", "gone"]);
+  assert.equal(after[0].score, 10 + 9);
+  assert.equal(after[1].score, 20 - 6);
+  assert.equal(stateWhy(after[0], "behind"), "Up 1: does better than usual when behind (+0.9%, 540 buys)");
+  assert.equal(stateWhy(after[1], "behind"), "Does worse than usual when behind (−0.6%, 100 buys)");
+  assert.deepEqual(applyState(rows(), ING, null), rows());
+  assert.deepEqual(applyState(rows(), null, "behind"), rows());
+});
+
+test("under 100 buys, or no row at all, changes nothing and says so", () => {
+  const after = applyState(rows(), ING, "ahead");
+  assert.deepEqual(after.map(r => [r.key, r.score]), [["blink", 20], ["bkb", 10], ["gone", 5]]);
+  assert.ok(after.every(r => stateWhy(r, "ahead") === "Not enough games when ahead"));
+});
+
+test("the minute only groups by usual buy time", () => {
+  const list = [["a", 14.6], ["b", 30], ["c", 31], ["d", 15], ["e", 0]].map(([key, minute]) => ({ key, minute }));
+  assert.deepEqual(groupByMinute(list, 20).map(([h, g]) => [h, g.map(r => r.key).join("")]),
+    [["Around now", "abd"], ["Later", "c"], ["No usual buy time", "e"]]);
+  assert.deepEqual(groupByMinute(list, 40).map(g => g[0]), ["Usually bought earlier", "No usual buy time"]);
+  assert.deepEqual(groupByMinute(list, null), [["", list]]);
+  assert.deepEqual([stepMinute(null, 1), stepMinute(10, 1), stepMinute(5, -1), stepMinute(90, 1), stepMinute(null, -1)], [10, 15, null, 90, null]);
+});
+
+test("a saved game survives a reload for the same lineup only, and never costs a free use", () => {
+  const saved = JSON.stringify({ picks: "1,7", bought: ["bkb"], state: "behind", minute: 20 });
+  const game = loadGame(saved, "1,7");
+  assert.deepEqual([game.bought, game.state, game.minute], [["bkb"], "behind", 20]);
+  assert.deepEqual(loadGame(saved, "1,8"), { picks: "1,8", bought: [], state: null, minute: null });
+  assert.deepEqual(loadGame("junk", "1,7").bought, []);
+  assert.equal(canRestore(game, "1,7", false), true);    // already paid for today
+  assert.equal(canRestore(game, "1,8", false), false);   // would cost a use: wait for the button
+  assert.equal(canRestore(game, null, true), true);      // founder
+  assert.equal(canRestore(loadGame(null, "1,7"), "1,7", false), false);
+});
+
+test("with a state chosen, usual + enemy tags + other enemies + state add up to the score", () => {
+  const parts = scoreDraft({ ...D, vs: { bkb: { 7: [15, 200], 8: [2, 300], 9: [1, 90] } } }, 1, [7, 8, 9]);
+  const bkb = applyState(parts, ING, "behind").find(r => r.key === "bkb");
+  const tags = bkb.adj.filter(a => Math.abs(a.v) >= 3).reduce((s, a) => s + a.v, 0);
+  assert.equal(otherEnemies(bkb), 3);
+  assert.equal(bkb.base + tags + otherEnemies(bkb) + bkb.shift, bkb.score);
+  assert.equal(otherEnemies(parts.find(r => r.key === "bkb")), 0);   // helper not used: no extra tag
+});

@@ -78,13 +78,77 @@ async function copyLink(url, clipboard, field, say) {
   }
 }
 
-if (typeof module !== "undefined") module.exports = { scoreDraft, splitRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, POS_NAME };
+/* "Playing now". ing is /data/ingame/<hero id>.json: {item: [dW, {behind|even|ahead: [buys, dW]}]}, in points.
+   The state moves a score by (state dW - item dW), shrunk by buys/(buys + K_ROLE); under 100 buys it moves nothing.
+   up = places climbed within its own list (solid or early). */
+const STATES = { behind: "3k+ behind", even: "within 3k", ahead: "3k+ ahead" };
+function applyState(rows, ing, state) {
+  if (!state || !ing) return rows;
+  const places = list => new Map([true, false].flatMap(solid => list.filter(r => (r.n >= SOLID_BUYS) === solid).map((r, i) => [r.key, i])));
+  const before = places(rows);
+  const moved = rows.map(r => {
+    const item = ing[r.key], s = item && item[1][state], thin = !s || s[0] < SOLID_BUYS;
+    const shift = thin ? 0 : Math.round((s[1] - item[0]) * 10 * s[0] / (s[0] + K_ROLE));   // whole tenths, so the shown parts add up
+    return { ...r, score: r.score + shift, shift, thin, stateN: s ? s[0] : 0 };
+  }).sort((a, b) => b.score - a.score);
+  const after = places(moved);
+  return moved.map(r => ({ ...r, up: Math.max(0, before.get(r.key) - after.get(r.key)) }));
+}
+
+/** One plain line on what the state did to a row, or "". */
+function stateWhy(r, state) {
+  if (!state || r.shift === undefined) return "";
+  const why = r.thin ? `not enough games when ${state}`
+    : r.shift ? `does ${r.shift > 0 ? "better" : "worse"} than usual when ${state} (${signedTenths(r.shift)}, ${r.stateN.toLocaleString("en-GB")} buys)`
+    : r.up ? `items that were above it drop when ${state}` : "";
+  const line = r.up ? `Up ${r.up}: ${why}` : why;
+  return line.charAt(0).toUpperCase() + line.slice(1);
+}
+
+/** With a state chosen, the enemy effects too small for their own tag, so the parts add up to the score. Else 0. */
+const otherEnemies = r => (r.shift === undefined ? 0 : r.adj.filter(a => Math.abs(a.v) < SHOWN_ADJUST).reduce((s, a) => s + a.v, 0));
+
+/** Rows under headings by their usual buy minute. No minute chosen: one unnamed group. Scores don't change. */
+function groupByMinute(rows, minute) {
+  if (minute == null) return [["", rows]];
+  const known = r => Number.isFinite(r.minute) && r.minute > 0, at = r => Math.round(r.minute);
+  return [["Around now", rows.filter(r => known(r) && at(r) >= minute - 5 && at(r) <= minute + 10)],
+          ["Later", rows.filter(r => known(r) && at(r) > minute + 10)],
+          ["Usually bought earlier", rows.filter(r => known(r) && at(r) < minute - 5)],
+          ["No usual buy time", rows.filter(r => !known(r))]].filter(g => g[1].length);
+}
+
+/** +/- on the minute: steps of 5 up to 90, below 5 is "no minute". */
+function stepMinute(minute, dir) {
+  if (minute == null) return dir > 0 ? 10 : null;
+  const next = Math.min(90, minute + 5 * dir);
+  return next < 5 ? null : next;
+}
+
+/** The saved game for this lineup, or a fresh one (a new lineup starts over). */
+function loadGame(raw, picks) {
+  try {
+    const g = JSON.parse(raw);
+    if (g && g.picks === picks && Array.isArray(g.bought))
+      return { picks, bought: g.bought, state: Object.hasOwn(STATES, g.state) ? g.state : null, minute: Number.isFinite(g.minute) ? g.minute : null };
+  } catch { /* nothing saved, or junk */ }
+  return { picks, bought: [], state: null, minute: null };
+}
+const gameUsed = g => !!(g.bought.length || g.state || g.minute != null);
+// A reload may redraw the build by itself only when that costs nothing: a founder, or the lineup already paid for today.
+const canRestore = (game, lastPaid, premium) => gameUsed(game) && (premium || game.picks === lastPaid);
+
+if (typeof module !== "undefined") module.exports = { scoreDraft, splitRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, POS_NAME,
+  applyState, stateWhy, otherEnemies, groupByMinute, stepMinute, loadGame, canRestore };
 
 if (typeof document !== "undefined" && document.getElementById("draft")) (async () => {   // /me/ loads this file for scoreDraft only
   const root = document.getElementById("draft");
   const FREE = Number(root.dataset.free), KEY = "dwpa-draft-uses";
   const $ = s => document.querySelector(s);
   const go = $("#go"), out = $("#out"), quota = $("#quota"), limit = $("#limit");
+  const GAME = "dwpa-draft-game";
+  const savedGame = () => { try { return sessionStorage.getItem(GAME); } catch { return null; } };
+  const picksKey = () => [mine && mine.id, ...enemies.map(h => h.id).sort((a, b) => a - b)].join(",");
 
   const today = () => new Date().toISOString().slice(0, 10);
   function uses() { try { const u = JSON.parse(localStorage.getItem(KEY) || "{}"); return u.d === today() ? u.n : 0; } catch { return 0; } }
@@ -157,7 +221,10 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     c.append(x);
     return c;
   }
-  function changed() { out.innerHTML = ""; limit.hidden = true; if (!posManual) pos = mine ? defaultRole(D, mine.id) : null; drawPicks(); }
+  function changed() {
+    out.innerHTML = ""; limit.hidden = true; if (!posManual) pos = mine ? defaultRole(D, mine.id) : null; drawPicks();
+    if (!gameUsed(loadGame(savedGame(), picksKey()))) { try { sessionStorage.removeItem(GAME); } catch { /* private window */ } }
+  }
   function roleGames() { const r = mine && pos && D.roles[mine.id] && D.roles[mine.id][pos]; return r ? r.g : 0; }
   function drawRoles() {
     document.querySelectorAll("#roles button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.pos === pos)));
@@ -228,7 +295,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   function confidence(n) {
     return n >= 300 ? ["solid", "Plenty of games"] : n >= SOLID_BUYS ? ["fair", "Fair sample"] : ["early", "Early sign"];
   }
-  function recs(rows, start) {
+  function recs(rows, start, game) {
     const ol = el("ol", "recs");
     ol.start = start;
     rows.forEach((r, i) => {
@@ -238,13 +305,18 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       const img = el("img");
       img.src = it[1]; img.alt = ""; img.width = 44; img.height = 32; img.loading = "lazy";
       const name = el("div", "rn"), top = el("span", "rnm");
-      top.append(el("b", null, it[0]));   // when players buy it, so a ranked list still answers "buy it when?"
+      const buy = el("button", "got");   // stretched over the row by CSS: tap the item = bought
+      buy.type = "button"; buy.dataset.key = r.key;
+      buy.append(el("b", null, it[0]), el("span", "sr-only", ": mark as bought"));
+      top.append(buy);   // when players buy it, so a ranked list still answers "buy it when?"
       if (Number.isFinite(r.minute) && r.minute > 0) top.append(el("span", "when", `bought ~${Math.round(r.minute)} min`));
       name.append(top, el("span", `conf ${level}`,
         `${label} · ${r.n.toLocaleString("en-GB")} buys${r.fallback ? " · all roles" : ""}`));
+      const why = stateWhy(r, game.state);
+      if (why) name.append(el("span", "why", why));
       const sc = el("div", `rs ${r.score > 0 ? "helps" : r.score < 0 ? "hurts" : ""}`);
       sc.append(el("b", null, signedTenths(r.score)));
-      if (enemies.length) sc.append(el("span", null, `usually ${signedTenths(r.base)}`));
+      if (enemies.length || r.shift) sc.append(el("span", null, `usually ${signedTenths(r.base)}`));
       const chips = el("div", "adj");
       r.adj.filter(a => Math.abs(a.v) >= SHOWN_ADJUST).forEach(a => {
         const hero = H.get(Number(a.id));
@@ -253,6 +325,8 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
         ch.append(heroImg(hero, 28), signedTenths(a.v));
         chips.append(ch);
       });
+      const rest = otherEnemies(r);
+      if (rest) chips.append(el("span", `ac rest ${rest > 0 ? "helps" : "hurts"}`, `other enemies ${signedTenths(rest)}`));
       li.append(el("span", "rk", String(start + i)), img, name, sc, chips);
       ol.append(li);
     });
@@ -262,35 +336,159 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   go.addEventListener("click", async () => {
     await planCheck;
     out.innerHTML = "";
-    const picks = [mine.id, ...enemies.map(h => h.id).sort((a, b) => a - b)].join(",");
+    const picks = picksKey();
     const repeat = !premium && picks === lastPicks();
     limit.hidden = repeat || left() > 0;
     if (!repeat && left() <= 0) { limit.scrollIntoView({ block: "nearest" }); return; }
-    const scored = scoreDraft(D, mine.id, enemies.map(h => h.id), pos);
-    if (!scored.length) { out.append(el("p", "muted", `Not enough games on ${mine.name} yet. More data is on the way.`)); return; }
+    if (!showBuild()) return;
     if (!premium && !repeat) spend(picks);
     drawQuota();
-    const as = `${mine.name}, ${POS_NAME[pos]}`;
-    out.append(el("h2", null, enemies.length ? `${as}, against ${enemies.map(h => h.name).join(", ")}` : `${as}: best items (add enemies to adjust)`));
-    const { main, early } = splitRows(scored);
-    if (main.length) out.append(recs(main, 1));
-    const how = el("p", "muted", (enemies.length
-      ? "The big number is the win chance the item adds against these enemies, in points. The small hero tags show who pushes it up or down."
-      : "The big number is the win chance the item adds, in points: +2.0 turns a 50% game into 52%.")
-      + " The bars show how many games back it: three for plenty, two for a fair sample, one for an early sign.");
-    out.append(how);   // the answer first, how to read it after
-    if (early.length) {
-      out.append(el("h3", null, `Early signs: under ${SOLID_BUYS} buys on ${mine.name}`));
-      out.append(recs(early, main.length + 1));
-    }
-    out.append(el("p", "faint", "Score = win chance the item adds in the 5 minutes after buying it, on this hero in this role (items with few games in the role use the all-role number, tagged all roles), plus how it does against each enemy (faded = under 100 buys). Small samples are pulled toward zero, so thin numbers stay modest. Not cause and effect."));
-    if (typeof window !== "undefined") window.dotawpaGuide?.({ hero: mine, enemies: [...enemies], pos, premium, out, items: D.items });   // guide.js: the Dota 2 build download
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     out.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
   });
 
+  const hint = (on, text) => (on
+    ? "The big number is the win chance the item adds against these enemies, in points. The small hero tags show who pushes it up or down."
+    : "The big number is the win chance the item adds, in points: +2.0 turns a 50% game into 52%.") + text;
+
+  // Draws the answer for the current picks. Never spends a free use: only the Recommend button does.
+  function showBuild() {
+    out.innerHTML = "";
+    const scored = scoreDraft(D, mine.id, enemies.map(h => h.id), pos);
+    if (!scored.length) { out.append(el("p", "muted", `Not enough games on ${mine.name} yet. More data is on the way.`)); return false; }
+    const as = `${mine.name}, ${POS_NAME[pos]}`;
+    out.append(el("h2", null, enemies.length ? `${as}, against ${enemies.map(h => h.name).join(", ")}` : `${as}: best items (add enemies to adjust)`));
+    playingNow(scored);
+    out.append(el("p", "faint", "Score = win chance the item adds in the 5 minutes after buying it, on this hero in this role (items with few games in the role use the all-role number, tagged all roles), plus how it does against each enemy (faded = under 100 buys). Small samples are pulled toward zero, so thin numbers stay modest. Not cause and effect."));
+    if (typeof window !== "undefined") window.dotawpaGuide?.({ hero: mine, enemies: [...enemies], pos, premium, out, items: D.items });   // guide.js: the Dota 2 build download
+    return true;
+  }
+
+  function button(cls, text, onClick) {
+    const b = el("button", cls, text);
+    b.type = "button"; b.addEventListener("click", onClick);
+    return b;
+  }
+
+  function playingNow(scored) {
+    const heroId = mine.id, game = loadGame(savedGame(), picksKey());
+    let ing = null, load = "";   // load: "", "loading" or "failed"
+    const panel = el("section", "play"), list = el("div", "build"), say = el("p", "sr-only"), note = el("p", "faint load");
+    panel.setAttribute("aria-labelledby", "play-h");
+    const title = el("h3", null, "Playing now");
+    title.id = "play-h";
+    say.setAttribute("role", "status");
+    list.setAttribute("aria-live", "off");   // #out is live: only `say` speaks when the list is redrawn
+
+    const states = el("div", "tool-chips states");
+    states.setAttribute("role", "group"); states.setAttribute("aria-label", "Your team's net worth against theirs");
+    for (const [state, lead] of Object.entries(STATES)) {
+      const b = button("", null, () => {
+        game.state = game.state === state && load !== "failed" ? null : state;
+        if (game.state && !ing) fetchState(); else update();
+      });
+      b.dataset.state = state;
+      b.append(el("b", null, state[0].toUpperCase() + state.slice(1)), el("span", null, lead));
+      states.append(b);
+    }
+    const retry = button("btn line", "Try again", () => { states.querySelector(`[data-state="${game.state}"]`).focus(); fetchState(); });
+
+    const clock = el("div", "clock"), at = el("span");
+    clock.setAttribute("role", "group"); clock.setAttribute("aria-label", "Game minute");
+    const [less, more] = [["−", -1, "5 minutes earlier"], ["+", 1, "5 minutes later"]].map(([sign, dir, label]) => {
+      const b = button("btn line", sign, () => { game.minute = stepMinute(game.minute, dir); update(); });
+      b.setAttribute("aria-label", label);
+      return b;
+    });
+    clock.append(less, at, more);
+    const have = el("div", "have");
+    panel.append(title, el("p", "muted", "Tap an item when you buy it."), states, note, retry, clock, have, say);
+    out.append(panel, list);
+
+    async function fetchState() {
+      load = "loading"; update();
+      try {
+        const r = await fetch(`/data/ingame/${heroId}.json`, { signal: AbortSignal.timeout(8000) });
+        if (!r.ok) throw new Error(String(r.status));
+        ing = await r.json(); load = "";
+      } catch { load = "failed"; }
+      if (panel.isConnected) update();
+    }
+
+    function draw() {
+      const shown = load === "failed" ? null : game.state;
+      states.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.state === shown)));
+      note.textContent = load === "loading" ? "Loading numbers for this hero…"
+        : load === "failed" ? "The behind, even and ahead numbers didn't load. The list below doesn't use them." : "";
+      note.hidden = !load;
+      retry.hidden = load !== "failed";
+      at.textContent = game.minute == null ? "Any minute" : `Minute ${game.minute}`;
+      less.setAttribute("aria-disabled", String(game.minute == null));
+      more.setAttribute("aria-disabled", String(game.minute === 90));
+
+      const owned = scored.filter(r => game.bought.includes(r.key));
+      have.hidden = !owned.length;
+      have.replaceChildren(el("b", null, "You have"), ...owned.map(r => {
+        const b = button("owned", null, () => {
+          game.bought = game.bought.filter(k => k !== r.key);
+          update();
+          focusItem(r.key);
+        });
+        const img = el("img");
+        img.src = D.items[r.key][1]; img.alt = ""; img.width = 33; img.height = 24;
+        b.append(img, D.items[r.key][0], el("span", "sr-only", ": put back"));
+        return b;
+      }));
+
+      const rows = applyState(scored.filter(r => !game.bought.includes(r.key)), ing, game.state);
+      const { main, early } = splitRows(rows);
+      list.replaceChildren();
+      let n = 1;
+      for (const [head, group] of groupByMinute(main, game.minute)) {
+        if (!group.length) continue;
+        if (head) list.append(el("h3", null, head));
+        list.append(recs(group, n, game));
+        n += group.length;
+      }
+      if (!rows.length) list.append(el("p", "muted", "You have every item we can rank here."));
+      list.append(el("p", "muted", hint(enemies.length, " The bars show how many games back it: three for plenty, two for a fair sample, one for an early sign.")));   // the answer first, how to read it after
+      list.append(el("p", "faint", "Behind, even and ahead compare how an item did when bought at that team net worth lead with how it did overall, "
+        + "on this hero, all roles together. Only 100+ games move a score. The minute only groups by usual buy time. Not cause and effect."));
+      if (early.length) {
+        list.append(el("h3", null, `Early signs: under ${SOLID_BUYS} buys on ${mine.name}`));
+        list.append(recs(early, n, game));
+      }
+      list.querySelector(".rec")?.classList.add("next");
+      list.querySelectorAll(".got").forEach(b => b.addEventListener("click", () => {
+        game.bought.push(b.dataset.key);
+        update();
+        focusItem();
+      }));
+    }
+
+    function focusItem(key) {
+      ((key && list.querySelector(`.got[data-key="${key}"]`)) || list.querySelector(".got") || have.querySelector("button"))?.focus();
+    }
+
+    function update() {
+      try {
+        if (gameUsed(game)) sessionStorage.setItem(GAME, JSON.stringify(game));
+        else sessionStorage.removeItem(GAME);
+      } catch { /* private window */ }
+      draw();
+      const next = list.querySelector(".next b");
+      say.textContent = next ? `Next: ${next.textContent}` : "Nothing left to buy.";
+    }
+
+    draw();
+    if (game.state) fetchState();
+  }
+
   drawPicks();
   ready();
   if (!mine && matchMedia("(pointer: fine)").matches) $("#q-mine").focus({ preventScroll: true });   // not on touch: the keyboard would cover the page
-  planCheck.then(() => { if (premium) { limit.hidden = true; drawQuota(); } });
+  planCheck.then(() => {
+    if (premium) { limit.hidden = true; drawQuota(); }
+    if (mine && pos && !out.childElementCount && canRestore(loadGame(savedGame(), picksKey()), lastPicks(), premium)) showBuild();
+  });
 })();
