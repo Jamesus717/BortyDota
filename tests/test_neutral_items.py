@@ -1,5 +1,8 @@
 """Neutral item page: the win rate gap inside one hero, position and tier, the unsure rule, and the cut lists."""
 
+import re
+from pathlib import Path
+
 import pytest
 
 import build_site as bs
@@ -64,6 +67,14 @@ def test_groups_cut_share_and_page(stats):
                  f'/heroes/{h["slug"]}/items/#neutrals', "Too few games (20)", "no tier 5", "BreadcrumbList"):
         assert text in page
     assert "+70" not in page and "+40" not in page.split("Not sure yet")[1]   # a 20-game gap is never shown
+
+
+def test_page_names_the_tier_minutes_the_export_uses(stats):
+    source = (Path(__file__).parents[1] / "src" / "export_v2.py").read_text(encoding="utf-8")
+    two, three, four = re.search(r"NEUTRAL_TIER_MINUTES = \((\d+), (\d+), (\d+)", source).groups()
+    bs.build_neutral_items()
+    page = (stats[1] / "items" / "neutral" / "index.html").read_text(encoding="utf-8")
+    assert f"tier 1 before {two}:00, tier 2 from {two}:00, tier 3 from {three}:00, tier 4 from {four}:00" in page
 
 
 def test_regalia_is_never_ranked(stats, monkeypatch):

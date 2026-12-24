@@ -2740,7 +2740,7 @@ This stops strong heroes from making their items look good. It is win rate, not 
 <p><strong>The data is cut.</strong> It keeps only each hero's 5 most picked items per position and tier. Picks ranked sixth or lower are missing,
 so counts and shares are minimums and rarely picked items may not show at all. A game can count under two items of one tier.</p>
 {regalia}
-<p class="faint">Tiers are set by the minute an item is usually picked up.{no5} <a href="/items/">All items</a></p>
+<p class="faint">An item's tier is the minute it is usually picked up: tier 1 before 15:00, tier 2 from 15:00, tier 3 from 25:00, tier 4 from 35:00.{no5} <a href="/items/">All items</a></p>
 {jump_links([(f"tier-{t}", f"Tier {t}") for t in sorted(tiers)])}</div></div></section>
 {''.join(sections)}"""
     everything = [r for rows in tiers.values() for r in rows]
