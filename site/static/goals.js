@@ -127,7 +127,9 @@
     const parts = [el("h3", "hpc-title", "Timing goal")];
     if (goal) {
       const week = goalWeeks(goal, games, at)[0];
-      parts.push(el("p", "faint hpc-lead", "A suggested goal: the typical time for an item you tend to get late on your most played hero."),
+      parts.push(el("p", "faint hpc-lead", data.target.late
+          ? "A suggested goal: the typical time for an item you tend to get late on your most played hero."
+          : "A suggested goal on your most played hero: keep this item at its typical time."),
         goalTitle(n, goal), el("ul", "goal-weeks", weekLine(week)),
         el("p", "faint hpc-note", `Counted from the games shown in your free report only. ${ABOUT}`));
     }
