@@ -415,6 +415,15 @@ describe("a hung Stripe", () => {
     expect(limits.slice(1, 3)).toEqual([STRIPE_TIMEOUT_MS, STRIPE_TIMEOUT_MS - 6000]);
     expect(created(calls)).toHaveLength(1);
   });
+  it.each(["cancel", "resume"])("%s: a hung change is a 502, and every call shares one time limit", async action => {
+    let now = 1_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    const s = sub(action === "resume" ? { cancel_at_period_end: true, cancel_at: END } : {});
+    const { limits } = hung(c => c.method === "POST", () => { now += 6000; return { data: [s] }; });
+    const r = await run(change, await req("/api/subscription", { method: "POST", body: { action } }), env(founder));
+    expect([r.status, await r.json()]).toEqual([502, { error: "unavailable" }]);
+    expect(limits).toEqual([STRIPE_TIMEOUT_MS, STRIPE_TIMEOUT_MS - 6000]);
+  });
   it("checkout: session status is a 502", async () => {
     hung(() => true);
     expect((await run(sessionStatus, await req("/api/checkout?session_id=cs_1"), env(free))).status).toBe(502);

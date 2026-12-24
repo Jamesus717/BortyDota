@@ -178,7 +178,8 @@ const habitLine = (h, name, usual) =>
     The browser drops the lock on a hidden tab, so it is asked for again on return. store: () => localStorage. */
 function screenLock(wakeLock, doc, isOpen, store, refused) {
   const KEY = "dwpa-keep-screen-on";
-  let on = false, lock = null, asking = false;
+  let on = false, lock = null, asking = false, hides = 0;
+  const save = () => { try { store().setItem(KEY, on ? "1" : "0"); } catch { /* private window */ } };
   try { on = store().getItem(KEY) === "1"; } catch { /* private window */ }
   const wanted = () => on && isOpen() && doc.visibilityState === "visible";
   async function sync() {
@@ -186,21 +187,23 @@ function screenLock(wakeLock, doc, isOpen, store, refused) {
     if (!wanted()) { const held = lock; lock = null; held?.release().catch(() => {}); return; }
     if (lock || asking) return;
     asking = true;
+    const before = hides;
     try {
       const got = await wakeLock.request("screen");
       if (!wanted()) got.release().catch(() => {});
       else { lock = got; got.addEventListener("release", () => { if (lock === got) { lock = null; sync(); } }); }
     } catch {
-      if (wanted()) { on = false; refused(); }   // low battery and the like; the saved choice stays
+      if (hides !== before) { asking = false; return sync(); }   // the tab was hidden meanwhile: not a refusal
+      if (wanted()) { on = false; save(); refused(); }   // low battery and the like; don't ask again on reload
     }
     asking = false;
   }
-  doc.addEventListener("visibilitychange", sync);
+  doc.addEventListener("visibilitychange", () => { if (doc.visibilityState !== "visible") hides++; sync(); });
   return {
     supported: !!wakeLock, sync, get on() { return on; },
     set(value) {
       on = value;
-      try { store().setItem(KEY, value ? "1" : "0"); } catch { /* private window */ }
+      save();
       return sync();
     },
   };

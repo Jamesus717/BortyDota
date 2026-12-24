@@ -44,10 +44,31 @@ test("hidden tab drops the lock, coming back asks again", async () => {
   assert.deepEqual([s.held, s.asked], [1, 2]);
 });
 
-test("a refused request turns the switch off and says so once, keeping the saved choice", async () => {
+test("a refused request turns the switch off, says so once, and a reload doesn't ask again", async () => {
   const { s, wake } = setup({ refuse: true, saved: "1" });
   await wake.sync();
-  assert.deepEqual([wake.on, s.refused, s.asked, s.stored], [false, 1, 1, "1"]);
+  assert.deepEqual([wake.on, s.refused, s.asked, s.stored], [false, 1, 1, "0"]);
+  const reload = setup({ refuse: true, saved: s.stored });
+  await reload.wake.sync();
+  assert.deepEqual([reload.wake.on, reload.s.asked, reload.s.refused], [false, 0, 0]);
+});
+
+test("a request that fails because the tab was hidden keeps the choice", async () => {
+  for (const backFirst of [false, true]) {
+    const s = { asked: 0, refused: 0, stored: "1" };
+    const doc = Object.assign(new EventTarget(), { visibilityState: "visible" });
+    let fail;
+    const api = { request: () => (++s.asked === 1 ? new Promise((_, no) => { fail = no; }) : Promise.resolve(new EventTarget())) };
+    const wake = screenLock(api, doc, () => true, () => ({ getItem: () => s.stored, setItem: (k, v) => { s.stored = v; } }), () => s.refused++);
+    const show = state => { doc.visibilityState = state; doc.dispatchEvent(new Event("visibilitychange")); };
+    const pending = wake.sync();
+    show("hidden");
+    if (backFirst) show("visible");
+    fail(new Error("NotAllowedError"));
+    await pending;
+    if (!backFirst) { show("visible"); await null; }
+    assert.deepEqual([wake.on, s.stored, s.refused, s.asked], [true, "1", 0, 2]);
+  }
 });
 
 test("no wake lock in this browser: unsupported and nothing breaks", async () => {
