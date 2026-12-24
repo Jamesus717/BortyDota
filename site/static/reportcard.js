@@ -78,6 +78,7 @@
     const item = key => (D.items[key] || [key])[0];
     const heroBuys = key => ((D.hero[r.game.hero] || {})[key] || [0, 0])[1];
     const lines = [];
+    const vs = r.game.enemies.length ? " against these heroes" : "";   // /grade/ can be filled in without enemies
     const m = misses[0];
     if (m) {
       const u = m.usual;
@@ -92,7 +93,7 @@
       const w = r.worst;
       lines.push({ kind: "swap", small: w.small || w.swap.small,
         head: `${item(w.swap.key)} over ${item(w.key)}`,
-        text: `You bought ${item(w.key)} at ${min(w.minute)}, linked to ${draft.signedTenths(w.score)} against these heroes` +
+        text: `You bought ${item(w.key)} at ${min(w.minute)}, linked to ${draft.signedTenths(w.score)}${vs}` +
           ` (${n(w.n)} buys on ${hero}). ${item(w.swap.key)} does the same job and was linked to ${draft.signedTenths(w.swap.score)}` +
           ` (${n(heroBuys(w.swap.key))} buys).` });
     }
@@ -100,9 +101,9 @@
       const b = r.best;
       lines.push({ kind: "best", small: b.small,
         head: `Strongest buy: ${item(b.key)}`,
-        text: `At ${min(b.minute)}, linked to ${draft.signedTenths(b.score)} against these heroes (${n(b.n)} buys on ${hero}).` });
+        text: `At ${min(b.minute)}, linked to ${draft.signedTenths(b.score)}${vs} (${n(b.n)} buys on ${hero}).` });
     }
-    return { grade, average, compared: r.compared.length, late, misses, lines: lines.slice(0, 3) };
+    return { grade, average, compared: r.compared.length, late, misses, vs, lines: lines.slice(0, 3) };
   }
 
   /* The Season card numbers over the graded games: the average grade by letter points (A 4 … F 0). */
@@ -127,8 +128,9 @@
 
   const posText = g => (g.position ? `Pos ${g.position}` : "Any role");
   const date = typeof window === "undefined" ? require("./report.js").date : window.dotawpaDate;
-  /* The share card's top line. A missing or junk start time drops out, separator and all. */
-  const kicker = g => [g.won ? "Won" : "Lost", posText(g), date(g.start)].filter(Boolean).join(" · ");
+  /* The share card's top line. A missing or junk start time drops out, separator and all; so does the result
+     of a game typed in on /grade/. */
+  const kicker = g => [g.won == null ? null : g.won ? "Won" : "Lost", posText(g), date(g.start)].filter(Boolean).join(" · ");
 
   if (typeof module !== "undefined") module.exports = { letter, usual, timingMiss, gradeCard, season, kicker, SUBTITLE };
   if (typeof window === "undefined") return;
@@ -147,7 +149,7 @@
   function badge(card) {
     const b = el("span", gradeClass(card.grade), card.grade || "–");
     b.title = card.grade
-      ? `Grade ${card.grade}: ${card.compared} item buys compared, average ${draft.signedTenths(Math.round(card.average))} ΔW against these heroes`
+      ? `Grade ${card.grade}: ${card.compared} item buys compared, average ${draft.signedTenths(Math.round(card.average))} ΔW${card.vs}`
         + (card.late >= DROP_LATE ? `, one letter lower for ${card.late} late buys` : "")
       : "Not enough data: fewer than 2 item buys in this game could be compared";
     b.setAttribute("aria-label", card.grade ? `Item grade ${card.grade}` : "No item grade: not enough data");
@@ -314,7 +316,8 @@
       grade: card.grade,
       kicker: kicker(g),
       title: hero,
-      meta: `${Math.round(g.duration / 60)} min · ${g.kda.join("/")} · vs ${enemies}`,
+      meta: [g.duration && `${Math.round(g.duration / 60)} min`, g.kda && g.kda.join("/"), enemies && `vs ${enemies}`]
+        .filter(Boolean).join(" · ") || "Items typed in by hand",
       lines: card.lines.length ? card.lines : [{ kind: "best", head: "No clear misses", text: "No timing miss or same-job swap stood out in this game." }],
       foot: `${SUBTITLE} ${card.compared} buys compared.`,
       key: dwKey(D),

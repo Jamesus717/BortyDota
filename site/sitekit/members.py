@@ -91,6 +91,7 @@ def _founders_foot() -> str:
 
 
 ME_PATH = "/me/"
+GRADE_PATH = "/grade/"
 STEAM_SVG = ('<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-9.96 '
              '9.04l5.35 2.21a2.8 2.8 0 0 1 1.6-.5l2.39-3.46v-.05a3.78 3.78 0 1 1 3.78 3.78h-.09l-3.4 2.43a2.83 2.83 0 0 1-5.62.48L2.3 '
              '14.4A10 10 0 1 0 12 2Zm-4.23 15.18-1.23-.5a2.12 2.12 0 1 0 1.16-2.9l1.27.52a1.56 1.56 0 1 1-1.2 2.88Zm9.5-7.4a2.52 2.52 0 '
@@ -180,7 +181,7 @@ def item_tier(r: dict) -> str:
 # site/static files copied into /assets/. A script a page asks for must be listed, or it 404s.
 STATIC_ASSETS = ["site.css", "site.js", "draft.js", "usual.js", "report.js", "reportcard.js", "reportcard.css", "heropool.js", "heropool.css",
                  "me.js", "founders.js", "tiermaker.js", "itemtip.js", "intro.js", "intro.css",
-                 "item-tips.json", "secretleague.png", "bortydota-wordmark.svg", "bortydota-wordmark-light.svg", "fix.css", "jarvis.css", "sort.js", "sort.css", "guide.js", "guide.css", "gopremium.css",
+                 "item-tips.json", "secretleague.png", "bortydota-wordmark.svg", "bortydota-wordmark-light.svg", "fix.css", "jarvis.css", "sort.js", "sort.css", "guide.js", "guide.css", "gopremium.css", "grade.js", "grade.css",
                  "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"]
 
 
