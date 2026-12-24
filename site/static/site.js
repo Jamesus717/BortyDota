@@ -104,6 +104,7 @@ function nothingFound(box, text, input) {
     input.dispatchEvent(new Event("input"));
     input.focus();
   });
+  box.style.overflowWrap = "anywhere";   // one long word must not widen the page
   box.textContent = `Nothing found for “${text}”. `;
   box.append(button);
 }
@@ -118,6 +119,8 @@ function listAddress(href, view) {
   }
   return url.href;
 }
+// The search text an address may bring in: 50 characters, longer than any item name.
+const listQuery = params => (params.get("q") || "").slice(0, 50);
 /* end list address */
 
 /* Filter chips, name search and sort for a table the build marked data-tools. */
@@ -175,7 +178,7 @@ function tableTools(tools) {
   }
   // Puts the controls back the way the address says.
   function restore() {
-    text.value = want.get("q") || "";
+    text.value = listQuery(want);
     const chip = chips.find(c => c.dataset.v === want.get("show") && !c.hidden);
     if (chip) chip.click();
     const asked = want.get("sort") || "";
@@ -351,12 +354,19 @@ document.querySelectorAll("[data-site-search]").forEach(form => {
 });
 document.querySelectorAll("[data-tools]").forEach(tableTools);
 
-/* tier search: find a hero on the tier list by name or nickname. Sections with no match are hidden.
+/* tier search: find a hero on the tier list by name or nickname. Sections with no match, and their jump links,
+   are hidden; the counts follow the matches.
    (tests/search.test.mjs runs this block) */
 function tierSearch(box) {
   const input = box.querySelector("input"), count = box.querySelector("[data-count]");
   const rows = [...document.querySelectorAll("main [data-name]")];
   const groups = [...document.querySelectorAll("#above, #avg, #below, #thin")].map(h => h.closest("section"));
+  // Each section's count, on its heading and its jump link, with the number to put back when the filter clears.
+  const tallies = groups.map(g => {
+    const id = g.querySelector(".head").id, link = document.querySelector(`.jump a[href="#${id}"]`);
+    const spots = [link, g.querySelector("h2 span")].map(el => ({ el, all: el.textContent }));
+    return { g, link, spots };
+  });
   const none = document.createElement("p");
   none.setAttribute("aria-live", "polite");
   box.after(none);
@@ -368,7 +378,12 @@ function tierSearch(box) {
       row.hidden = !show;
       seen += show;
     });
-    groups.forEach(g => { g.hidden = !!term && !rows.some(r => !r.hidden && g.contains(r)); });
+    tallies.forEach(({ g, link, spots }) => {
+      const n = rows.filter(r => !r.hidden && g.contains(r)).length;
+      g.hidden = link.hidden = !!term && !n;
+      spots.forEach(({ el, all }) => { el.textContent = term ? all.replace(/\(\d+\)/, `(${n})`) : all; });
+    });
+    tallies[0].link.parentElement.hidden = !!term && !seen;
     count.textContent = `${seen} of ${rows.length}`;
     if (term && !seen) nothingFound(none, input.value.trim(), input);
     else none.textContent = "";
