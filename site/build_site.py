@@ -3204,8 +3204,10 @@ def report_block() -> str:
 <div class="hpc" data-pool hidden></div>
 <details class="yb-wrap xp" data-report-builds hidden><summary>Your builds vs ΔW <span class="faint" data-report-builds-n></span></summary><div data-report-builds-body></div></details>
 <div class="rg-note faint" data-report-note hidden>
-<p><strong>How to read this.</strong> ΔW is how much the buyer's win chance moved in the 5 minutes after buying an item, averaged over other players' games on your hero, then adjusted for each enemy hero. It is not what happened in your game, and it is not proof an item caused anything: skill, farm and the state of the game still mix in. A swap is only suggested between items bought for a similar job, at a similar price, that players on your hero usually buy around that minute. Check it still fits your build.</p>
+<details><summary>How to read this</summary>
+<p>ΔW is how much the buyer's win chance moved in the 5 minutes after buying an item, averaged over other players' games on your hero, then adjusted for each enemy hero. It is not what happened in your game, and it is not proof an item caused anything: skill, farm and the state of the game still mix in. A swap is only suggested between items bought for a similar job, at a similar price, that players on your hero usually buy around that minute. Check it still fits your build.</p>
 <p>The numbers come from ranked games at {e(S['scope']['rank'])}. An item is compared only with {report_data.MIN_ITEM_BUYS:,}+ buys overall and {report_data.MIN_HERO_BUYS}+ on your hero; under {report_data.SMALL_HERO_BUYS} on your hero is marked "smaller sample". STRATZ doesn't report the items new in 7.42, so those don't show up. See <a href="{METHOD_PATH}">How ΔW works</a>.</p>
+</details>
 </div>
 </div>"""
 

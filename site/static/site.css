@@ -804,6 +804,7 @@ img[tabindex="0"]:focus-visible { outline: 2px solid var(--gold); outline-offset
 .rg-locked { margin-bottom: 14px; }
 .rg-locked h3 { margin: 0; }
 .rg-note { max-width: 72ch; margin-top: 14px; }
+.rg-note summary { cursor: pointer; min-height: 44px; box-sizing: border-box; padding: 12px 0; font-weight: 700; }
 .yb { margin: 4px 0 18px; }
 .yb-lead { max-width: 72ch; margin: 0 0 12px; }
 .yb-hero { margin-bottom: 12px; padding: 16px; border-radius: 14px; background: var(--slate); }
