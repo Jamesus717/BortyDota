@@ -91,7 +91,7 @@ describe("the lineup guide lists what the counter build page lists", () => {
   const D = {
     items: Object.fromEntries(keys.map((k) => [k, [k]])),
     hero: Object.fromEntries(heroes.map((h) => [h, Object.fromEntries(keys.map((k, i) => [k, row(h, i)]))])),
-    vs: Object.fromEntries(keys.map((k, i) => [k, { 1: [(i % 9) - 3, 200], 14: [(i % 5) * 2 - 2, 80] }])),
+    vs: Object.fromEntries(keys.map((k, i) => [k, { 1: [(i % 9) - 3, 200], 14: [(i % 5) * 2 - 2, 80] }]).concat([["elsewhere", { 1: [40, 9000], 14: [-30, 9000] }]])),
     all: Object.fromEntries(heroes.map((h) => [h, { g: 1000, i: Object.fromEntries(keys.map((k, i) => [k, Math.round(share(h, i) * 1000)])) }])),
     roles: Object.fromEntries(heroes.map((h) => [h, Object.fromEntries([1, 3].map((p) => [p, { g: p === 1 ? 800 : 200,
       i: Object.fromEntries(keys.flatMap((k, i) => ((i + p) % 4 ? [[k, [((i * 5 + p) % 19) - 6, Math.round(share(h, i + p) * (p === 1 ? 800 : 200))]]] : []))) }]))])),
@@ -99,7 +99,8 @@ describe("the lineup guide lists what the counter build page lists", () => {
   it.each([[2, "all", [1]], [2, "1", [1, 14]], [2, "3", [14]], [8, "all", [1, 14]], [8, "1", [14]], [8, "3", [1]]] as const)(
     "hero %i, pos %s, against %j", (h, pos, enemies) => {
       // the file as site/guide_data.py writes it
-      const file = { ...FILE, id: h, positions: { [pos]: FILE.positions["1"] }, vs: D.vs, roles: D.roles[h], all: D.all[h],
+      const { elsewhere, ...vs } = D.vs;   // the file carries its own items' rows only, so the average comes with it
+      const file = { ...FILE, id: h, positions: { [pos]: FILE.positions["1"] }, vs, vsAvg: draft.vsAverages(D.vs), roles: D.roles[h], all: D.all[h],
         draft: Object.fromEntries(Object.entries(D.hero[h]).filter(([, r]) => r[1] >= 30)) } as unknown as HeroBuildFile;
       const page = draft.groupRows(draft.scoreDraft(D, h, [...enemies], pos === "all" ? undefined : pos));
       const names = (rows: { key: string }[]) => rows.map((r) => r.key);
