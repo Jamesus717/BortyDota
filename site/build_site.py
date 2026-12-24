@@ -1938,7 +1938,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
 {top}
 {ad('hero-top')}
 <div class="wrap hbl"><div class="hbmain">{main}{extra}</div></div>
-<section><div class="wrap">{why}<p class="more"><a href="/how-it-works/">How it works</a> · <a href="{METHOD_PATH}">How ΔW works</a> · <a href="/draft/?hero={slug}">Counter build with {e(name)}</a></p></div></section>
+<section><div class="wrap">{why}<p class="more"><a href="/draft/?hero={slug}">Counter build with {e(name)}</a></p></div></section>
 {ad('hero-bottom')}"""
             body = hb_relink(body, base, sub, has_items_anchor)
             trail = [("Heroes", "/heroes/"), (name, f"/heroes/{slug}/")]

@@ -223,6 +223,12 @@ details.hbfold[open] > summary { margin-bottom: 14px; }
   .hbq-alt li + li { display: none; }  /* phones and tablets: one runner-up per slot */
 }
 
+/* steps under the rail: text only, so a step is a few short lines */
+.hbq-names { margin: 0; font-size: 0.9rem; line-height: 1.7; }
+.hbq-names a { color: var(--bone); text-underline-offset: 3px; text-decoration-color: var(--fog); }
+.hbq-slim .hbq-name { font-size: 0.95rem; }
+.hbq-slim .hbq-late li > .dwchip { margin-left: auto; }
+@media (max-width: 1199px) { .hbq-slim .hbq-step > .hbq-k { flex: 0 0 auto; margin: 0; } }
 .hbq .hbhow summary { font-size: 0.9rem; }
 .hbq .hbhow p, .hbq .hbthin, .hbq .hbtoggle button, .hbq .hblabel { font-size: 0.875rem; }
 
