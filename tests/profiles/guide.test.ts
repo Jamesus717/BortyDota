@@ -54,6 +54,11 @@ describe("the guide file", () => {
     const items = [...t.matchAll(/"item"\t\t"(item_\w+)"/g)].map((m) => m[1]);
     expect(new Set(items).size).toBe(items.length);
   });
+  it("never writes a signed zero: no enemy effect is said in words", () => {
+    const t = guideText(FILE, "1", NOW, [1, 14, 26]);
+    expect(t).not.toMatch(/[+-]0\.0(?!\d)/);
+    expect(t).toContain("no change from these enemies");
+  });
   it("labels the vs data as across all heroes, and names the enemies", () => {
     const t = guideText(FILE, "1", NOW, [1, 14, 26]);
     expect(t).toContain('"Vs Anti-Mage, Pudge, Lion"');

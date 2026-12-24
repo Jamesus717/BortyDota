@@ -103,3 +103,10 @@ test("hero 76 is found by the game's name, the old name and od, in the search bo
     assert.equal(searchMatches([{ name, aliases: aliases[name].join(" ").split(" ") }], q).length, 1, q);
   }
 });
+
+test("counter list: clear rows first, unsure after, order and rows unchanged", () => {
+  const src = read("../site/static/site.js").split("/* clear first */")[1].split("/* end clear first */")[0];
+  const clearFirst = new Function(`${src}; return clearFirst;`)();
+  const rows = [{ id: 1, v: "unsure" }, { id: 2, v: "helps" }, { id: 3, v: "unsure" }, { id: 4, v: "hurts" }];
+  assert.deepEqual(clearFirst(rows).map(part => part.map(r => r.id)), [[2, 4], [1, 3]]);
+});

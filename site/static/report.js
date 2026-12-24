@@ -407,12 +407,11 @@
       const late = marks.filter(m => m.pace === "late").length;
       const key = el("p", "tl-key faint", el("span", "tl-sw ok"), " within 3 min of the usual time ",
         el("span", "tl-sw late"), " 3+ min later (+min) ", el("span", "tl-sw na"), " too few games to compare");
-      const scroller = el("div", "tl-scroll", el("div", "tl-in", track, ticks));
-      scroller.tabIndex = 0;   // it scrolls sideways on phones: keyboard users need to reach it
-      scroller.setAttribute("role", "group");
-      scroller.setAttribute("aria-label", `Buy timeline, ${name}`);
+      const line = el("div", "tl-in", track, ticks);
+      line.setAttribute("role", "group");
+      line.setAttribute("aria-label", `Buy timeline, ${name}`);
       return el("div", "tl", el("p", "tl-h", el("b", null, "Buy timeline"), ` · ${late ? `${late} of ${marks.length} buys` : "no buys"} 3+ min later than usual, minutes into the game`),
-        scroller, key);
+        line, key);
     }
 
     function gameCard(r, open, i) {

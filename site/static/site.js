@@ -491,6 +491,11 @@ document.querySelectorAll("[data-compare]").forEach(form => {
   }).catch(() => {});
 });
 
+/* clear first */
+// Clear rows (helps or hurts, the site's rule) apart from unsure ones, each kept in the given order.
+const clearFirst = rows => [rows.filter(r => r.v !== "unsure"), rows.filter(r => r.v === "unsure")];
+/* end clear first */
+
 /* Counter picks: up to 5 enemy heroes, best combined matchups from /assets/compare-data.json (aggregates only).
    Same rule as counter_scores() in build_site.py: average the per-enemy edges, need data on at least half the picks. */
 document.querySelectorAll("[data-counter]").forEach(form => {
@@ -531,21 +536,26 @@ document.querySelectorAll("[data-counter]").forEach(form => {
     }
     box.append(list, el("p", good.length ? "Edge = points more often the hero wins against these enemies than usual. Win rate, not ΔW." : "These are the closest, but every range still includes 0.", "qa-note"));
     out.append(box);
+    const [clear, unsure] = clearFirst(res);
+    if (clear.length) out.append(resultTable(clear, enemies.length));
+    if (unsure.length) out.append(el("h3", "Too close to call"), resultTable(unsure, enemies.length));
+  }
+  function resultTable(rows, picked) {
     const table = el("table"), head = el("tr"), body = el("tbody");
     ["Hero", "Combined edge (likely range)", "Enemies counted", "Verdict"].forEach(t => { const th = el("th", t); th.scope = "col"; head.append(th); });
     const thead = el("thead"); thead.append(head);
-    for (const r of res) {
-      const tr = el("tr", null, r.v), a = el("a", r.name, "name"), td = el("td"), verdict = el("td"), tag = el("span", r.v === "helps" ? "Clearly good" : "Not sure yet", `v ${r.v === "helps" ? "helps" : "unsure"}`);
+    for (const r of rows) {
+      const tr = el("tr", null, r.v), a = el("a", r.name, "name"), td = el("td"), verdict = el("td"), tag = el("span", { helps: "Clearly good", hurts: "Clearly bad", unsure: "Not sure yet" }[r.v], `v ${r.v}`);
       a.href = `/heroes/${r.slug}/matchups/`;
       td.append(a);
       verdict.append(tag);
-      tr.append(td, el("td", `${sg(r.edge)} (${sg(r.lo)} to ${sg(r.hi)})`, "r"), el("td", `${r.k} of ${enemies.length}`, "r"), verdict);
+      tr.append(td, el("td", `${sg(r.edge)} (${sg(r.lo)} to ${sg(r.hi)})`, "r"), el("td", `${r.k} of ${picked}`, "r"), verdict);
       ["Hero", "Combined edge (likely range)", "Enemies counted", "Verdict"].forEach((l, i) => { tr.children[i].dataset.l = l; });
       body.append(tr);
     }
     table.append(thead, body);
     const wrap = el("div", null, "table-wrap pair"); wrap.append(table);
-    out.append(wrap);
+    return wrap;
   }
   fetch("/assets/compare-data.json", FRESH).then(r => r.json()).then(d => {
     data = d;

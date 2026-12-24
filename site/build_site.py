@@ -1690,10 +1690,10 @@ def role_items_section(role: str) -> str:
         body = "".join(
             f'<tr><th scope="row" class="col-item"><a class="name" href="{item_url(r["key"])}">{e(S["items"][r["key"]]["name"])}</a>'
             f'{vtag(verdict(r))}</th>'
-            f'<td class="r"><span class="dw">{hb.dwp(r["dw"])}</span><br><span class="range">{hb.dw_range(r["lo"], r["hi"])}</span>'
+            f'<td class="r col-dw"><span class="dw">{hb.dwp(r["dw"])}</span><br><span class="range">{hb.dw_range(r["lo"], r["hi"])}</span>'
             f'{unsure_tag(r)}</td>'
             f'<td class="r col-wr">{r["wr"]:.1f}%<br><span class="range">{r["wlo"]:.0f}% to {r["whi"]:.0f}%</span></td>'
-            f'<td class="r">{r["n"]:,}</td></tr>' for r in part)
+            f'<td class="r col-n">{r["n"]:,}</td></tr>' for r in part)
         return (f'<div class="table-wrap"><table><caption>{title}</caption><thead><tr><th scope="col">Item</th>'
                 f'<th scope="col" class="r">{DW5}</th><th scope="col" class="r col-wr">Win rate (95% range)</th>'
                 f'<th scope="col" class="r">Buys</th></tr></thead><tbody>{body}</tbody></table></div>')
