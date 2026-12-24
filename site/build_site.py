@@ -644,7 +644,7 @@ def home_trust(games: int, buys: int, acc: float) -> str:
 
 
 def home_founders() -> str:
-    """The founder offer beside the proof: price, what stays free, the three founder features (Live or Coming soon in
+    """The founder offer beside the proof: price, what stays free, the founder features (Live or Coming soon in
     words, each linking to its section on /go-premium/). Links only: nothing on the home charges."""
     f = founders_cfg()
     if not f["enabled"]:
@@ -656,7 +656,7 @@ def home_founders() -> str:
     return (f'<div class="fnd"><h2>Founders: {e(f["price"])}, first {f["limit"]}</h2>'
             f'<p>Every site page stays free. Founders get their full games report, no ads, and the price locked.</p>'
             f'<ul class="fnd-list">{feats}</ul>'
-            f'<p class="more"><a href="{FOUNDERS_PATH}">What founders get</a> · <a href="{go_premium.PATH}">See all three up close</a></p></div>')
+            f'<p class="more"><a href="{FOUNDERS_PATH}">What founders get</a> · <a href="{go_premium.PATH}">See all {len(go_premium.FEATURES)} up close</a></p></div>')
 
 
 def home_why(hook: str) -> str:
@@ -3062,7 +3062,7 @@ def build_premium() -> None:
             + (f' <a href="{go_premium.PATH}#{anchor}">See an example</a>' if on else "") + '</span>', e(free), e(founder))
         for fid, name, ex, free, founder, anchor in go_premium.FEATURES)
     # the founder features, easy to find: a left rail on desktop, pills on phones, each linking to its section on /go-premium/
-    fnav = go_premium.feature_nav(live, base=go_premium.PATH, foot=f'<a href="{go_premium.PATH}">See all three up close</a>') if on else ""
+    fnav = go_premium.feature_nav(live, base=go_premium.PATH, foot=f'<a href="{go_premium.PATH}">See all {len(go_premium.FEATURES)} up close</a>') if on else ""
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">{"Free vs Founder" if on else "Premium"}</h1>
 <p>{e(p['pitch'])} {e(price_line())}.{tail}</p></div>
 <div class="pl-body{" pl-nav" if fnav else ""}">{fnav}<div class="pl-main">
@@ -3123,7 +3123,7 @@ and the summary. Cancel any time.</p>
 
 
 def build_go_premium() -> None:
-    """/go-premium/: the 3 founder features with example previews (site/go_premium.py) and the founder button."""
+    """/go-premium/: the founder features with example previews (site/go_premium.py) and the founder button."""
     f = founders_cfg()
     panel = pay_panel()
     if panel:   # the same "already a founder" line as /founders/
@@ -3134,7 +3134,7 @@ def build_go_premium() -> None:
                            me_path=ME_PATH, draft_path="/draft/", founders_path=FOUNDERS_PATH,
                            free_drafts=int(cfg["premium"].get("free_draft_uses_per_day", 3)), manage=f"{manage} {cancel_how()}")
     page(go_premium.PATH, f"Go premium: your games graded | {NAME}",
-         f"What {NAME} founders get: a grade for every game, a hero pool coach and builds inside Dota 2. {price_line()}.",
+         f"What {NAME} founders get: game grades, a hero pool coach, timing goals and in-game builds. {price_line()}.",
          body + panel, active="premium", extra_head=go_premium.CSS + (PAY_SCRIPT if panel else ""), body_class="pg-wide")
 
 
@@ -3179,6 +3179,9 @@ def report_block() -> str:
     cta = founder_cta("report") if f["enabled"] else '<a class="btn" href="/premium/">See Premium</a>'
     price = f'<p class="rg-price">{e(price_line())}.</p>' if f["enabled"] else ""
     patch = e(S["scope"]["patch"])
+    live = go_premium.live_features(SITE / "static")
+    more = "".join(f"<li><b>{e(name)}:</b> {e(founder)}.</li>\n"   # the card and hero pool have their own lines below
+                   for fid, name, _ex, _free, founder, _a in go_premium.FEATURES if fid in live - {"card", "pool"})
     return f"""<div class="report" data-report data-min-item="{report_data.MIN_ITEM_BUYS}" data-min-hero="{report_data.MIN_HERO_BUYS}">
 <div class="head gap"><h2>Your games report</h2>
 <p class="faint">Your item buys in up to 20 of your latest analysed ranked All Pick games on patch {patch}, next to what the data links those items to against the same enemy heroes.</p></div>
@@ -3193,6 +3196,8 @@ def report_block() -> str:
 <li><b>Season card:</b> your average grade and how many buys came late, across those games.</li>
 <li><b>Patterns:</b> your strongest buys, the swaps that keep coming up and your timings.</li>
 <li><b>Hero pool coach:</b> which heroes and roles to keep and which builds to fix, from up to 200 games this patch.</li>
+{more}<li><b>Habit games and enemies:</b> which games your habit shows up in, and your top 5 enemies.</li>
+<li><b>Unlimited counter builds:</b> free accounts get {int(cfg["premium"].get("free_draft_uses_per_day", 3))} a day.</li>
 </ul>
 {price}</div>{cta}</div>
 </div>
@@ -3268,7 +3273,8 @@ def build_me() -> None:
 def build_grade() -> str:
     """/grade/: one typed-in game, the /me/ report card, no sign-in (site/static/grade.js). Returns the path for the sitemap."""
     paid = "founders" if founders_cfg()["enabled"] else "Premium members"
-    signin = (f'<p class="g-next muted">Sign in with Steam and your games are graded without typing: your latest one free, up to 20 for {paid}. '
+    offer = go_premium.PATH if founders_cfg()["enabled"] else "/premium/"
+    signin = (f'<p class="g-next muted">Sign in with Steam and your games are graded without typing: your latest one free, up to 20 for <a href="{offer}">{paid}</a>. '
               f'<a href="{ME_PATH}">Sign in on your profile</a></p>') if GAMES_REPORT_LIVE else ""
     roles = "".join(f'<button type="button" data-pos="{p}" aria-pressed="false">Pos {p} {e(n)}</button>' for p, n in DRAFT_ROLES)
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Grade a game</h1>
