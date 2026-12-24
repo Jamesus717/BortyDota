@@ -163,7 +163,9 @@ function tableTools(tools) {
   }
   function save() {
     if (!keep) return;
-    const ths = [...head.rows[0].cells], col = ths.findIndex(th => th.hasAttribute("aria-sort"));
+    const ths = [...head.rows[0].cells];
+    // The menu shows nothing while a column header sorts (sort.js blanks it), and wins as soon as it shows a choice.
+    const col = sort.selectedIndex < 0 ? ths.findIndex(th => th.hasAttribute("aria-sort")) : -1;
     const next = listAddress(location.href, {
       show: verdict === "all" ? "" : verdict,
       q: text.value.trim(),
@@ -211,6 +213,7 @@ function tableTools(tools) {
   if (keep) {
     // DOMContentLoaded: sort.js has made the column headers clickable by then.
     document.addEventListener("DOMContentLoaded", restore);
+    head.addEventListener("click", save);   // column header sorts (sort.js), after its own handler
     // Back within the page changes only the game state; the filters stay as they are on screen.
     window.addEventListener("popstate", save);
   }
