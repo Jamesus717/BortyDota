@@ -666,7 +666,13 @@ main section > .wrap > .head:has(> h2) > p:first-of-type { color: var(--haze); f
 .me-confirm { flex-basis: 100%; border-top: 1px solid var(--line); padding-top: 14px; }
 .me-confirm p { margin: 6px 0 12px; color: var(--haze); }
 .me-confirm div { display: flex; flex-wrap: wrap; gap: 10px; }
-.me-sub[hidden], .me-sub .btn[hidden], .me-confirm[hidden] { display: none; }
+.me-sub[hidden], .me-sub .btn[hidden], .me-confirm[hidden], .me-signin[hidden] { display: none; }
+.me-retry { min-height: 48px; margin-bottom: 14px; cursor: pointer; }
+.me-eg h2 { margin: 36px 0 14px; font-size: 1.25rem; }
+.me-eg-how { max-width: 70ch; margin: 14px 0 0; color: var(--haze); }
+.report > .head { margin-top: 28px; margin-bottom: 14px; }
+.report > .head p { font-size: 0.875rem; }
+@media (max-width: 1023px) { .rg[id] { scroll-margin-top: 64px; } }   /* a linked game clears the sticky bar */
 
 /* Founder checkout panel (founders.js): a side panel on wide screens, a bottom sheet on phones */
 .pay { position: fixed; inset: 0; z-index: 1100; display: flex; justify-content: flex-end; }
@@ -697,7 +703,12 @@ html.pay-open { overflow: hidden; }
 .me-empty { padding: 14px 16px; border: 1px dashed var(--fog); border-radius: 10px; max-width: 68ch; }
 @media (max-width: 600px) {
   .me-card { padding: 16px; }
-  .me-card form, .me-card form .btn { width: 100%; }
+  /* one row, so the report starts on the first screen */
+  .me-card { flex-wrap: nowrap; gap: 12px; padding: 12px; }
+  .me-avatar { width: 48px; height: 48px; }
+  .me-who { min-width: 0; }
+  .me-who h2 { font-size: 1.15rem; }
+  .me-card .btn.line { padding-inline: 12px; white-space: nowrap; }
   .me-signin .btn { width: 100%; justify-content: center; text-align: center; }
 }
 

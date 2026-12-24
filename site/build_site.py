@@ -3942,7 +3942,7 @@ def report_block() -> str:
     patch = e(S["scope"]["patch"])
     return f"""<div class="report" data-report data-min-item="{report_data.MIN_ITEM_BUYS}" data-min-hero="{report_data.MIN_HERO_BUYS}">
 <div class="head gap"><h2>Your games report</h2>
-<p>Your item buys in up to 20 of your latest analysed ranked All Pick games on patch {patch}, next to what the data links those items to against the same enemy heroes.</p></div>
+<p class="faint">Your item buys in up to 20 of your latest analysed ranked All Pick games on patch {patch}, next to what the data links those items to against the same enemy heroes.</p></div>
 <p class="muted" data-report-status role="status"></p>
 <p class="rg-key" data-report-key hidden><b>Reading ΔW:</b> how much win chance moved in the 5 minutes after a buy, in other players' games on your hero against the same enemies. <b class="num">+2.0%</b> means about 2 points more. A link, not proof.</p>
 <div data-report-games></div>
@@ -3971,10 +3971,10 @@ def me_example() -> str:
     The same made-up season strip and game card as /go-premium/, each tagged as made up. Only while the report is live."""
     if not GAMES_REPORT_LIVE:
         return ""
-    return f"""<div class="me-eg" role="region" aria-labelledby="me-eg-h"><div class="head gap"><h2 id="me-eg-h">Example report: what you get when you sign in</h2>
-<p>Your latest ranked games, each graded A to F on item choices, with up to 3 plain lines: an item bought past its best time, a swap the data prefers against
-those enemies, and your strongest buy. Free: your latest game. {"Founders" if founders_cfg()["enabled"] else "Premium"}: every game, plus a season card.</p></div>
-<div class="me-eg-row">{go_premium.card_preview()}{go_premium.season_strip()}</div></div>"""
+    return f"""<div class="me-eg" role="region" aria-labelledby="me-eg-h"><h2 id="me-eg-h">Example report: what you get when you sign in</h2>
+<div class="me-eg-row">{go_premium.card_preview()}{go_premium.season_strip()}</div>
+<p class="me-eg-how">Your latest ranked games, each graded A to F on item choices, with up to 3 plain lines: an item bought past its best time, a swap the data prefers against
+those enemies, and your strongest buy. Free: your latest game. {"Founders" if founders_cfg()["enabled"] else "Premium"}: every game, plus a season card.</p></div>"""
 
 
 def build_me() -> None:
@@ -3987,7 +3987,7 @@ def build_me() -> None:
 <div class="head"><h1 class="page-title">Your profile</h1>
 <p data-me-intro>{intro}</p></div>
 <p class="me-note" role="alert" data-me-error hidden></p>
-<div class="me-panel" data-me-state="loading"><p class="muted">Checking if you're signed in…</p></div>
+<div class="me-panel" data-me-state="loading"><p class="muted">Checking if you're signed in… your report or the sign-in button appears here.</p></div>
 <noscript><p class="muted">Turn on JavaScript to sign in.</p></noscript>
 <div class="me-panel" data-me-state="out" hidden>
 <div class="me-signin">

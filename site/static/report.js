@@ -207,9 +207,19 @@
   };
   const meta = (start, ...rest) => [date(start), ...rest].filter(Boolean).join(" · ");
 
-  if (typeof module !== "undefined") module.exports = { counterLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES };
+  // A link or address that points at a game opens its fold and brings it into view. Any other hash does nothing.
+  function openGame(doc, hash) {
+    const card = /^#game-\d+$/.test(hash) && doc.querySelector(hash);
+    if (!card) return;
+    const fold = card.querySelector(":scope > .rg-fold");
+    if (fold) fold.open = true;
+    card.scrollIntoView();
+  }
+
+  if (typeof module !== "undefined") module.exports = { openGame, counterLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES };
   if (typeof window === "undefined") return;
   window.dotawpaDate = date;   // reportcard.js, loaded after this file
+  window.addEventListener("hashchange", () => openGame(document, location.hash));
 
   /* ---- drawing ---- */
   function el(tag, cls, ...kids) {
@@ -396,6 +406,7 @@
         box.append(el("ul", "rg-habit-games", ...results.filter(r => h.ids.includes(r.game.id)).map(r => {
           const a = el("a", "rg-counter", [hero(r.game.hero).name, date(r.game.start)].filter(Boolean).join(", "));
           a.href = `#game-${r.game.id}`;
+          a.addEventListener("click", () => openGame(document, a.hash));   // also when the hash is already this one
           return el("li", null, a);
         })));
       } else {
@@ -520,6 +531,15 @@
     // Match report card (reportcard.js). An add-on: if it ever throws, the report above still counts as loaded.
     try { window.dotawpaCard?.(results, D, R, data); } catch (e) { console.error("[report card]", e); }
     window.dotawpaPool?.({ results, D, R, data, root, compareGame });   // hero pool coach (heropool.js)
+    // Only the newest game is open; older ones fold under their result and grade note, so 20 games stay scannable.
+    [...games.children].slice(1).forEach((card, i) => {
+      const head = card.querySelector(".rg-head"), note = card.querySelector(".rc-sub");
+      if (note) head.after(note);
+      const n = results[i + 1].buys.length;
+      const fold = el("details", "rg-more rg-fold", el("summary", null, `Takeaways, timeline and ${n} item ${n === 1 ? "buy" : "buys"}`));
+      fold.append(...[...card.children].filter(c => c !== head && c !== note));
+      card.append(fold);
+    });
   }
 
   function statusText(data) {
@@ -536,16 +556,20 @@
 
   /* No game to show (none yet, private, or the load failed): a retry button if trying again can help, and the
      made-up example from the signed-out page, so the held room isn't left blank. */
-  function noGames(root, status, retry) {
+  function noGames(root, status, retry, signedOut, premium) {
     status.classList.add("me-empty");
     const example = document.querySelector(".me-eg-row");
-    let button = null;
+    const main = premium ? "btn primary" : "btn line";   // free already has the founder button below
+    let button;
     if (retry) {
-      button = el("button", "btn line", "Try again");
+      button = el("button", "btn primary", "Try again");
       button.type = "button";
       button.addEventListener("click", retry);
-      status.after(button);
+    } else {
+      button = el("a", signedOut ? "btn primary" : main, signedOut ? "Sign in with Steam" : "Open Counter build");
+      button.href = signedOut ? "/auth/steam/login" : "/draft/";
     }
+    status.after(button);
     let box = null;
     if (example) {
       const row = example.cloneNode(true);
@@ -556,7 +580,7 @@
       box.setAttribute("aria-label", title);
       root.append(box);
     }
-    return () => { status.classList.remove("me-empty"); button?.remove(); box?.remove(); };
+    return () => { status.classList.remove("me-empty"); button.remove(); box?.remove(); };
   }
 
   window.dotawpaReport = async user => {
@@ -569,15 +593,16 @@
     locked.hidden = true;
     root.classList.add("rg-loading");
     root.rgClear?.();   // a retry takes the last attempt's extras away
-    let canRetry = true;
-    status.textContent = "Loading your games…";
+    let canRetry = true, signedOut = false;
+    status.textContent = "Loading your games… your report appears here.";
     try {
       const [d, r, g] = await Promise.all([
         fetch("/data/draft.json"), fetch("/data/report.json"), fetch("/api/games", { credentials: "same-origin", signal: AbortSignal.timeout(60000) }),
       ]);
       const data = await g.json();
       if (!g.ok) {
-        canRetry = g.status !== 401;
+        signedOut = g.status === 401;
+        canRetry = !signedOut;
         status.textContent = g.status === 401
           ? "You've been signed out. Refresh the page and sign in with Steam again."
           : data.error === "busy"
@@ -595,8 +620,9 @@
     } catch {
       status.textContent = "Your games report didn't load. Try again.";
     } finally {
-      if (!root.querySelector("[data-report-games] > *")) root.rgClear = noGames(root, status, canRetry && (() => window.dotawpaReport(user)));
+      if (!root.querySelector("[data-report-games] > *")) root.rgClear = noGames(root, status, canRetry && (() => window.dotawpaReport(user)), signedOut, premium);
       root.classList.remove("rg-loading");
+      openGame(document, location.hash);   // the games weren't there when the browser looked for the anchor
       if (locked.hidden && !premium && !root.querySelector("[data-report-games] > *")) locked.hidden = false;
     }
   };

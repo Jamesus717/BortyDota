@@ -60,6 +60,14 @@
 .tl-m { position: relative; padding: 0 2px; border-radius: 3px; background: var(--slate); font-size: 0.75rem; line-height: 1.2; color: var(--haze); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tl-m b { color: var(--hurts-text); font-weight: 700; }
 .tl-axis { position: relative; height: 20px; }
+/* phones: the buys wrap in the order bought, each with its minute, so nothing scrolls sideways */
+@media (max-width: 600px) {
+  .tl-scroll { -webkit-mask-image: none; mask-image: none; }
+  .tl-in { min-width: 0; padding: 4px 2px 0; }
+  .tl-track { display: flex; flex-wrap: wrap; gap: 10px 12px; height: auto; }
+  .tl .tl-track .tl-buy { position: static; transform: none; animation: none; }
+  .tl-track .tl-buy::after, .tl-axis { display: none; }
+}
 .tl-axis span { position: absolute; top: 3px; left: calc(var(--x) * 1%); transform: translateX(-50%); font-size: 0.72rem; color: var(--dusk);
   font-variant-numeric: tabular-nums; }
 .tl-key { margin: 4px 0 0; font-size: 0.8125rem; }
