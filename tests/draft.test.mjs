@@ -230,3 +230,25 @@ test("a shared full link builds on load: a use once, free again, never past the 
   assert.ok(!mayAutoBuild("navigate", false, false, 0));   // none left: the button and its message, as before
   assert.ok(mayAutoBuild("navigate", true, false, Infinity));
 });
+
+test("phones: Recommend does not stick over the enemy picker, even with no enemies chosen", () => {
+  const src = readFileSync(new URL("../site/static/draft.js", import.meta.url), "utf8");
+  const code = src.slice(src.indexOf("function pin()"), src.indexOf('addEventListener("scroll", pin'));
+  const unpinned = pickerBottom => {
+    let on;
+    const go = { parentNode: { offsetHeight: 115, classList: { toggle: (_c, v) => { on = v; } } } };
+    // an empty #enemies is display:none, so its own box is all zeros
+    const enemies = { getBoundingClientRect: () => ({ bottom: 0 }), parentNode: { getBoundingClientRect: () => ({ bottom: pickerBottom }) } };
+    new Function("go", "$", "innerHeight", `${code} pin();`)(go, () => enemies, 800);
+    return on;
+  };
+  assert.equal(unpinned(793), true);    // hero-only link at 375: the search box would be covered
+  assert.equal(unpinned(600), false);
+});
+
+test("a shared link with no free uses left, or no JavaScript, says why there is no build", () => {
+  const src = readFileSync(new URL("../site/static/draft.js", import.meta.url), "utf8");
+  assert.match(src, /left\(\) > 0 \? [^:]+: "No free counter builds left today"/);
+  const py = readFileSync(new URL("../site/build_site.py", import.meta.url), "utf8");
+  assert.match(py, /<noscript><p>Counter build needs JavaScript\./);
+});
