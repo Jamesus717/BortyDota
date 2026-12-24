@@ -33,7 +33,7 @@ scripts/full_run.sh --full --hq-retrain  # HQ only, after judging the win model:
 | cross-fit (HQ) | 3-6 h (guess) | ~3.7 GB fit; scoring unknown | 1 GiB |
 | aggregate (HQ) | 15-20 min (guess) | 1-4 GB (guess) | 0.6 GiB |
 | flatten + pack (HQ) | 5 min | under 1 GB (guess) | 0.7 + 1.9 GiB |
-| export (HQ) | 30-40 min, more if swapping (guess) | **6-6.5 GB: does not fit in 6 GB** | under 1 GiB |
+| export (HQ) | about 100 min (slice x 76), more if swapping; an older estimate said 30-40 min | **6-6.5 GB: does not fit in 6 GB** | under 1 GiB |
 
 Basis: times and disk are the 3k slice of 24 Dec (snapshots 6.6 s, matrix 5 s, actions 3 s, requests 6 s, rows 5 s, cross-fit 160 s, aggregate 13 s, flatten 3 s, export 77 s) times 76; nothing was measured at full size. Cross-fit and export RAM come from `docs/rust-port.md`. Preparation is about 35 min, the HQ part about 4-7 h. If the export fails on the server, take `kirbyon-export-inputs.tar` from the run folder to Kirbyon (stage 5).
 
@@ -94,7 +94,7 @@ mkdir ../retrain
 tar -xf ../kirbyon-export-inputs.tar -C ../retrain
 python src/export_v2.py --out ../retrain/export --data ../retrain --tables ../retrain/tables
 ```
-If Kirbyon is off, the server can try it with the standard `MemoryMax=5G` wrap, which pushes the excess into swap (check `free -m` for at least 3 GB free swap). That is untested at full size and could be far slower than the estimated ~30-40 min:
+If Kirbyon is off, the server can try it with the standard `MemoryMax=5G` wrap, which pushes the excess into swap (check `free -m` for at least 3 GB free swap). That is untested at full size and could be far slower than the estimate in the "One command" table:
 ```bash
 $PY src/export_v2.py --out $DATA_DIR/export --data $DATA_DIR --tables $DATA_DIR/tables
 ```
