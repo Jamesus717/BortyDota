@@ -21,6 +21,8 @@ VERDICT_LABEL = {"helps": "Clearly helps", "hurts": "Clearly hurts", "unsure": "
 VERDICT_MARK = {"helps": "✓", "hurts": "✗", "unsure": "~", "thin": "·"}  # colour is never the only signal
 SOLID = 100   # verdicts need this many buys
 HEADLINE_BUYS = 500  # a "best" pick needs this many: the top of a list of small samples is mostly luck
+LIST_MIN_RATE = 10.0  # "helps most / least" hero lists: only heroes who buy the item in this % of games
+NO_RATE = "No reliable buy rate for this item yet, so heroes who rarely buy it are not filtered out."
 SHOWN = 30    # rows under this are hidden; a choice still listed with fewer games shows no win rate
 FEW = '<span class="sub toofew">few games</span>'
 NEW_SMALL = "New, small sample"  # not a buy rate: a new item's export rate divides by games that never report it
@@ -86,20 +88,24 @@ class Stats:
         if not p.exists():
             return None
         item = read_json(p)
-        rows = [r for r in self.item_heroes(key) if r["n"] >= SOLID and r.get("dw5") is not None]
+        rows, item["heroes_rare"] = common_rows([r for r in self.item_heroes(key)
+                                                 if r["n"] >= SOLID and r.get("dw5") is not None])
         if rows:
             rows.sort(key=lambda r: -r["dw5"])
             item["heroes"] = {"best": rows[:5], "worst": rows[5:][::-1][:5]}
         return item
 
     def item_heroes(self, key: str) -> list[dict]:
-        """Every hero's row for one item, all positions: {hero, n, dw5, lo, hi, wr, w0}."""
+        """Every hero's row for one item, all positions: {hero, n, dw5, lo, hi, wr, w0, buy_rate}.
+        A new item has no buy_rate: its export rate divides by games that never report it."""
         if self._item_heroes is None:
             self._item_heroes = {}
             for p in sorted((self.folder / "heroes").glob("*.json")):
                 block = ((self.hero(p.stem) or {}).get("positions") or {}).get("all") or {}
                 for r in block.get("items") or []:
-                    row = {k: r.get(k) for k in ("n", "dw5", "lo", "hi", "wr", "w0")}
+                    row = {k: r.get(k) for k in ("n", "dw5", "lo", "hi", "wr", "w0", "buy_rate")}
+                    if self.is_new(r.get("key")):
+                        row["buy_rate"] = None
                     row.update(hero=p.stem, n=r.get("n") or 0)
                     self._item_heroes.setdefault(r.get("key"), []).append(row)
         return self._item_heroes.get(key, [])
@@ -132,6 +138,16 @@ def read_json(path: Path):
 def load() -> Stats | None:
     d = stats_dir()
     return Stats(d) if d else None
+
+
+def common_rows(rows: list[dict]) -> tuple[list[dict], bool]:
+    """(rows from heroes who buy the item in LIST_MIN_RATE% of games, False). A niche item no such hero has SOLID
+    buys of keeps all its rows: (rows, True). Without any buy rate there is nothing to filter on."""
+    if all(r.get("buy_rate") is None for r in rows):
+        return rows, False
+    common = [r for r in rows if (r.get("buy_rate") or 0) >= LIST_MIN_RATE and (r.get("n") or 0) >= SOLID
+              and r.get("dw5") is not None]
+    return (common, False) if common else (rows, True)
 
 
 # --- verdicts and formatting -------------------------------------------------

@@ -110,3 +110,15 @@ def test_matchup_card_takes_the_clear_rows_the_page_shows():
 def test_matchup_card_needs_a_clear_row_on_both_sides():
     assert bs.matchup_card_rows([matchup(1, 5.0, "helps"), matchup(2, -5.0, "unsure")]) == ([], [])
     assert bs.matchup_card_rows([]) == ([], [])
+
+
+def test_peek_leaves_out_unsure_rows():
+    good, bad = bs.matchup_peek([mrow(1, 9.0, v="unsure"), mrow(2, 2.0), mrow(3, -9.0, v="unsure")])
+    assert [r["edge"] for r in good] == [2.0] and bad == []
+
+
+def test_peek_html_says_so_when_nothing_is_clear(monkeypatch):
+    me, other = bs.S["heroes"][:2]
+    monkeypatch.setattr(bs, "MATCHUPS", {"hero": {me["id"]: {"all": [5000, 50.0], "vs": {other["id"]: [bs.MIN, 51.0, 45.0, 57.0]}}}})
+    html = bs.matchup_peek_html(me, "/x/")
+    assert "No matchup is clearly good or bad yet." in html and "mpeek" not in html
