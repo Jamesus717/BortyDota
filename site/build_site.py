@@ -328,7 +328,7 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
 <main id="main">{body}</main>
 <footer><div class="wrap">
 <span><span translate="no">{e(NAME)}</span> ranks Dota 2 items by the win chance they add. Ranked All Pick, {e(S['scope']['rank'])}, patch {e(S['scope']['patch'])}.</span>
-<span><a href="/how-it-works/">How it works</a> · <a href="/how-dw-works/">How ΔW works</a> · <a href="/tiers/">Hero tiers</a> · <a href="/compare/">Compare heroes</a> · <a href="/compare-items/">Compare items</a> · <a href="/counter/">Counter picks</a> · <a href="/glossary/">Glossary</a>{f' · <a href="{insights.PATH}">Insights</a>' if stories() else ""} · <a href="/draft/">Counter build</a> · <a href="/premium/">{"Free vs Founder" if founders_cfg()["enabled"] else "Premium"}</a>{_founders_foot()} · <a href="/privacy/">Privacy</a></span>
+<span><a href="/how-it-works/">How it works</a> · <a href="/how-dw-works/">How ΔW works</a> · <a href="/tiers/">Hero tiers</a> · <a href="/compare/">Compare heroes</a> · <a href="/compare-items/">Compare items</a> · <a href="/counter/">Counter picks</a> · <a href="/glossary/">Glossary</a>{f' · <a href="{insights.PATH}">Insights</a>' if stories() else ""} · <a href="/draft/">Counter build</a> · <a href="{GRADE_PATH}">Grade a game</a> · <a href="/premium/">{"Free vs Founder" if founders_cfg()["enabled"] else "Premium"}</a>{_founders_foot()} · <a href="/privacy/">Privacy</a></span>
 <span class="credit">Powered by <a href="https://stratz.com/" rel="noopener">STRATZ</a> and <a href="https://www.opendota.com/" rel="noopener">OpenDota</a>. Dota 2 and its art belong to Valve. Not affiliated with Valve.</span>
 </div></footer>
 </div>
@@ -1898,12 +1898,13 @@ def new_item_block(r: dict, ip) -> str:
     if v == "thin" or f.get("dw5") is None:
         answer = '<p><strong>Not sure yet.</strong> Too few buys to say what it does.</p>'
     else:
-        heroes = ip.hero_list(HB, f, key) or "<p>No hero clearly stands out yet.</p>"
+        heroes = ip.hero_list(HB, f, key)
         answer = (f'<p>Win chance added: {hb.dw_chip(row)} <span class="faint num">likely {hb.dw_range(f["lo"], f["hi"])}</span> '
-                  f'{vtag(v)}</p><h3>Heroes it clearly helps</h3>{heroes}')
-    return (f'<section id="{e(key)}"><div class="wrap"><div class="hp item-head">'
+                  f'{vtag(v)}</p>' + (f'<h3>Heroes it clearly helps</h3>{heroes}' if heroes else ""))
+    return (f'<article id="{e(key)}"><div class="hp item-head">'
             f'<img src="{e(HB.item(key).get("img", ""))}" alt="" width="88" height="64" loading="lazy">'
-            f'<div><h2><a href="{item_url(key)}">{e(name)}</a></h2><p class="faint num">{facts}</p></div></div>{answer}</div></section>')
+            f'<div><h2><a href="{item_url(key)}">{e(name)}</a></h2><p class="faint num">{facts}</p></div></div>{answer}'
+            f'<p class="more"><a href="{item_url(key)}">{e(name)} item page</a></p></article>')
 
 
 def build_new_items() -> list[str]:
@@ -1913,14 +1914,21 @@ def build_new_items() -> list[str]:
         return []
     patch, rank = HB.meta["patch"], HB.meta["rank_floor"]
     until = str(HB.meta.get("window", {}).get("to", ""))[:10]
-    blocks = "".join(new_item_block(r, ip) for r in rows)
+    blocks = [new_item_block(r, ip) for r in rows]
+    # One note for the whole page about missing heroes. A "Not sure yet" item never had a hero list to miss.
+    listed = sum("<h3>Heroes" in b for b in blocks)
+    missing = any("<h3>Heroes" not in b and "Not sure yet" not in b for b in blocks)
+    heroes_note = ("Heroes are listed only where the item clearly helps." if not missing else
+                   "Heroes are listed only where the item clearly helps; for the others, none stands out yet." if listed else
+                   "No hero clearly stands out on any of these items yet.")
     body = f"""<section><div class="wrap"><div class="head"><p class="crumbs"><a href="/items/">Items</a> / New in 7.42</p>
 <h1 class="page-title">Dota 2 new items in 7.42</h1>
 <p>Patch {e(patch)}, games up to {e(until)}, {e(rank)}. Win chance added (ΔW) is the change in the buyer's chance to win
 in the 5 minutes after the buy. It is not win rate. Listed most bought first.</p>
 <p class="faint">{e(new_sample().get("note", ""))} Treat these numbers as early: the sample is small.
-Heroes are listed only where the item clearly helps. {hb.NO_RATE}</p></div></div></section>
-{blocks}
+{heroes_note} {hb.NO_RATE}</p></div></div></section>
+<section class="tight"><div class="wrap"><div class="newgrid">{"".join(blocks)}</div>
+<p class="more"><a href="/items/">All item rankings</a></p></div></section>
 <section><div class="wrap">{explainer()}</div></section>"""
     image = ""
     if SHARE_IMAGES and share_card.available(FONTS):
@@ -3294,7 +3302,7 @@ def build_grade() -> str:
          '<script src="/assets/draft.js" defer></script><script src="/assets/usual.js" defer></script>'
          '<script src="/assets/report.js" defer></script><script src="/assets/reportcard.js" defer></script>'
          '<script src="/assets/grade.js" defer></script>'
-         '<link rel="stylesheet" href="/assets/reportcard.css"><link rel="stylesheet" href="/assets/grade.css">')
+         '<link rel="stylesheet" href="/assets/reportcard.css"><link rel="stylesheet" href="/assets/grade.css">', active="grade")
     return path
 
 

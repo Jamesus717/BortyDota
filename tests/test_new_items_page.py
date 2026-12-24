@@ -38,9 +38,9 @@ def test_few_buys_are_not_sure_and_never_ranked(tmp_path, monkeypatch):
     monkeypatch.setattr(bs, "home_pages", lambda: set())
     assert ["New items in 7.42", "/items/new/", "Page"] in bs.search_index([])
     page = (tmp_path / "items" / "new" / "index.html").read_text(encoding="utf-8")
-    good, maybe, few = (page.index(f'<section id="{k}"') for k in ("good", "maybe", "few"))
+    good, maybe, few = (page.index(f'<article id="{k}"') for k in ("good", "maybe", "few"))
     assert good < maybe < few   # by buys, although "few" has the biggest number
-    block = page[few:page.index("</section>", few)]
+    block = page[few:page.index("</article>", few)]
     assert "Not sure yet" in block and "12 buys" in block
     assert "9.9" not in block and "Fakehero" not in block
     assert "Fakehero" in page[good:maybe]
@@ -54,3 +54,31 @@ def test_no_new_items_no_page(monkeypatch):
     assert bs.build_new_items() == [] and bs.new_items_link("good") == ""
     monkeypatch.setattr(bs, "home_pages", lambda: set())
     assert "/items/new/" not in {r[1] for r in bs.search_index([])}
+
+
+def build(tmp_path, monkeypatch, heroes) -> str:
+    monkeypatch.setattr(bs, "OUT", tmp_path)
+    monkeypatch.setattr(bs, "SHARE_IMAGES", False)
+    stats = Stats()
+    stats.item_heroes = lambda key: heroes
+    monkeypatch.setattr(bs, "HB", stats)
+    bs.build_new_items()
+    return (tmp_path / "items" / "new" / "index.html").read_text(encoding="utf-8")
+
+
+def test_no_clear_hero_gives_one_note_and_no_empty_headings(tmp_path, monkeypatch):
+    none = build(tmp_path, monkeypatch, [])
+    assert none.count("No hero clearly stands out") == 1
+    assert "Heroes it clearly helps" not in none
+    assert 'href="/items/"' in none and 'href="/items/good/"' in none
+    some = build(tmp_path, monkeypatch, Stats().item_heroes("good"))
+    assert "No hero clearly stands out" not in some and "none stands out yet" not in some
+    assert some.count("<h3>Heroes it clearly helps</h3>") == 2   # not on the "Not sure yet" item
+
+
+def test_grade_a_game_is_linked_from_menu_footer_and_home(tmp_path, monkeypatch):
+    page = build(tmp_path, monkeypatch, [])
+    menu = page[page.index('<nav aria-label="Main">'):]
+    assert '<a href="/grade/">Grade a game</a>' in menu[:menu.index("</nav>")]
+    assert '<a href="/grade/">Grade a game</a>' in page[page.index("<footer>"):]
+    assert 'href="/grade/"' in bs.home_paths()
