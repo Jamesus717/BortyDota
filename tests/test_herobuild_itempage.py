@@ -135,6 +135,9 @@ def test_top_block_heroes_timing_and_split_with_buys():
     assert "between <b class=\"num\">10 and 15 min</b>" in html and "300 buys</span> in that window" in html
     assert "Behind, even or ahead" in html
     assert '<a href="#by-hero">All heroes</a>' in html
+    many = itempage.top_block(TopStats(item(), [row()]), "blink", total=119)
+    assert 'href="#by-hero" data-find="item-table">Not your hero? Search all 119</a>' in many and "All heroes</a>" not in many
+    assert '<a href="#by-hero">All heroes</a>' in itempage.top_block(TopStats(item(), [row()]), "blink", total=8)
     new = itempage.top_block(TopStats(item(), [row()]), "blink", heroes_anchor="#when")
     assert '<a href="#when">Best and worst heroes</a>' in new
     assert "Behind, even or ahead" not in itempage.render(FakeStats({"blink": item(context=ctx)}), "blink", split=False)

@@ -137,15 +137,18 @@ def _likely(r: dict) -> str:
     return f"likely {data.dw_range(r['lo'], r['hi'])}"
 
 
-def _best_on(stats: Stats, item: dict, key: str, anchor: str) -> str:
+def _best_on(stats: Stats, item: dict, key: str, anchor: str, total: int) -> str:
     rows = "".join(
         f'<li>{_hero_cell(stats, r.get("hero"))} {dw_chip(r)}'
         f'<span class="sub num">{_likely(r)}, {(r.get("n") or 0):,} buys</span></li>' for r in clear_heroes(stats, item, key))
     body = (f'<ul class="iclear">{rows}</ul>' if rows else
             '<p>No hero clearly stands out yet.</p>')
+    if anchor == "#by-hero" and total > 8:  # over 8 rows the table has a filter box (build_site.py)
+        more = f'</p><a class="inext" href="{anchor}" data-find="item-table">Not your hero? Search all {total}</a>'
+    else:
+        more = f' <a href="{anchor}">{"All heroes" if anchor == "#by-hero" else "Best and worst heroes"}</a></p>'
     return (f'<div><h2>Heroes it clearly helps</h2>{body}'
-            f'<p class="sub">The all-heroes number is not true of every hero. '
-            f'<a href="{anchor}">{"All heroes" if anchor == "#by-hero" else "Best and worst heroes"}</a></p>'
+            f'<p class="sub">The all-heroes number is not true of every hero.{more}'
             '<a class="inext" href="/draft/">Facing a draft? Open counter build</a></div>')
 
 
@@ -160,7 +163,7 @@ def _best_when(item: dict) -> str:
             '<p class="sub">A pattern in past games, not a minute to aim for. <a href="#when">Chart and numbers</a></p></div>')
 
 
-def top_block(stats: Stats, key: str, heroes_anchor: str = "#by-hero") -> str:
+def top_block(stats: Stats, key: str, heroes_anchor: str = "#by-hero", total: int = 0) -> str:
     """The answer first: verdict, ΔW explained with this item's own numbers, then heroes, timing and
     behind / even / ahead, each only when the data supports it. "" without an item file."""
     item = stats.item_file(key)
@@ -183,7 +186,7 @@ def top_block(stats: Stats, key: str, heroes_anchor: str = "#by-hero") -> str:
                if item.get("end_lo") is not None and item.get("end_hi") is not None else "")
         late = (f'<p class="ilate"><span class="latebadge">Pays off late</span> Counted until the game ends it adds '
                 f'{data.dwp(item["dw_end_adj"])}{rng}, more than its first 5 minutes show.</p>')
-    answers = _best_on(stats, item, key, heroes_anchor) + _best_when(item)
+    answers = _best_on(stats, item, key, heroes_anchor, total) + _best_when(item)
     ctx = item.get("context") or []
     split = _state_split(ctx, level=2) if _clear_split(ctx) else ""
     return (f'<div class="itop"><p class="iv v-{v}"><b class="num">{data.dwp(item["dw5"])}</b> <span>win chance added (ΔW)</span> '

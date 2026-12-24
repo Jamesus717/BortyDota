@@ -545,7 +545,7 @@ h2 .newbadge { margin: 0 6px 0 0; }
 
 @media (max-width: 1023px) {
   .side { position: sticky; inset: auto; top: 0; width: auto; height: auto; flex-direction: column; border-right: 0;
-    border-bottom: 1px solid var(--line); background: var(--glass); backdrop-filter: blur(10px); }
+    border-bottom: 1px solid var(--line); background: var(--abyss); backdrop-filter: blur(10px); }
   .side-bar { padding: 8px var(--gutter); }
   .mark { font-size: 1.05rem; } .logo { width: 34px; height: 34px; }
   .menu { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; font: 600 0.92rem var(--body);
