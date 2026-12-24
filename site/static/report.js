@@ -207,8 +207,9 @@
   };
   const meta = (start, ...rest) => [date(start), ...rest].filter(Boolean).join(" · ");
 
-  if (typeof module !== "undefined") module.exports = { counterLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, meta, LATE_MINUTES };
+  if (typeof module !== "undefined") module.exports = { counterLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES };
   if (typeof window === "undefined") return;
+  window.dotawpaDate = date;   // reportcard.js, loaded after this file
 
   /* ---- drawing ---- */
   function el(tag, cls, ...kids) {
@@ -549,7 +550,10 @@
     if (example) {
       const row = example.cloneNode(true);
       row.querySelectorAll("[id], [aria-labelledby]").forEach(n => { n.removeAttribute("id"); n.removeAttribute("aria-labelledby"); });
-      box = el("div", "me-eg rg-eg", el("h3", null, "What a report looks like"), row);
+      const title = "Example report, not your games";
+      box = el("div", "me-eg rg-eg", el("h3", null, title), row);
+      box.setAttribute("role", "region");
+      box.setAttribute("aria-label", title);
       root.append(box);
     }
     return () => { status.classList.remove("me-empty"); button?.remove(); box?.remove(); };

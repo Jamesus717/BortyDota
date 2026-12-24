@@ -277,8 +277,7 @@ def _why(row: dict, item: dict | None, in_order: bool, n: int) -> str:
         return f"Too few games to say if it helps yet ({row.get('n', 0) or 0:,})."
     rng = f'likely {data.dw_range(row["lo"], row["hi"])}'
     lead = {"helps": "Clearly helps:", "unsure": "Not sure yet:", "hurts": "Clearly hurts:"}[v]
-    text = (f'<b>{lead}</b> linked to <b class="num">{e(data.dwp(row.get("dw5")))}</b> win chance in the 5 minutes '
-            f'after the buy ({e(rng)}), {e(where)}.')
+    text = f'<b>{lead}</b> linked to <b class="num">{e(data.dwp(row.get("dw5")))}</b> win chance in the next 5 minutes.'
     if v == "unsure":
         text += " The range crosses zero, so treat it as a common choice, not a proven one."
     if v == "hurts":
@@ -286,7 +285,7 @@ def _why(row: dict, item: dict | None, in_order: bool, n: int) -> str:
     win = _window_text(item)
     if win:
         text += f" {e(win)}"
-    return text
+    return f'{text}<span class="ans-basis num">{e(rng[0].upper() + rng[1:])}, {e(where)}.</span>'
 
 
 def _window_text(item: dict | None) -> str:
@@ -402,7 +401,10 @@ def answer_bar(stats: Stats, build: dict, pos: str, back: str, pages: set | None
     conf, cls = _confidence(rows, path)
     order = "best-supported order" if most and most["path"] != path["path"] else "most played order"
     ev = _evidence([(f"Games, {order}", f"{path.get('n', 0):,} of {games:,}", ""), ("Role", role, ""),
-                    ("Patch", patch, ""), ("Rank", rank, ""), ("Confidence", conf, cls)])
+                    ("Patch", patch, ""), ("Rank", rank, ""), ("Confidence", conf, cls)]
+                   # the order's record, only with enough games, and never without why it runs high
+                   + ([("Won with this order", f"{data.pct(path.get('wr'), 1)} (runs high: winning games finish builds more)",
+                        "long")] if path.get("n", 0) >= THIN and path.get("wr") is not None else []))
     side = _states(item)
     return (f'<section class="ans-wrap" aria-labelledby="ans-h"><div class="wrap"><div class="ans hud">'
             f'<div><p class="ans-k" id="ans-h"><b>Build next</b>, after your starting items</p>{thin_note}'
@@ -410,8 +412,8 @@ def answer_bar(stats: Stats, build: dict, pos: str, back: str, pages: set | None
             f'<p class="ans-item"><a href="{e(href)}">{e(stats.item_name(key))}</a>{when}</p></div>'
             f'<p class="ans-why">{data.dw_chip(row, big=True)} {_why(row, item, in_order, path.get("n", 0))}</p>'
             f'</div>'
-            f'<div class="ans-side">{side}</div>'
-            f'{_rail(stats, build, path, back, pages)}{ev}'
+            f'{_rail(stats, build, path, back, pages)}'
+            f'<div class="ans-side">{side}</div>{ev}'
             f'<p class="ans-more">ΔW = win chance gained in the 5 minutes after a buy, compared with where you already were. '
             f'It shows what tends to go with winning, not a guarantee. <a href="/how-dw-works/">How ΔW works</a></p>'
             f'</div></div></section>')
@@ -787,7 +789,8 @@ def _alts(title: str, lis: list[str]) -> str:
     return f'<div class="hbq-alt"><p class="hbq-altk">{e(title)}</p><ul>{"".join(lis)}</ul></div>'
 
 
-def _qstart(stats: Stats, build: dict, back: str, pages: set | None) -> str:
+def _qstart(stats: Stats, build: dict, back: str, pages: set | None, slim: bool = False) -> str:
+    """slim: the rail above already shows the start's icons, so name the items (still linked) instead."""
     sets = (build.get("starting_items") or {}).get("sets") or []
     if not sets:
         return ""
@@ -795,8 +798,13 @@ def _qstart(stats: Stats, build: dict, back: str, pages: set | None) -> str:
     names = ", ".join(stats.item_name(k) + (f" ×{c}" if c > 1 else "") for k, c in _collapse(s.get("items", [])))
     others = [f'<li>{_start_icons(stats, o, 32, back, pages)}<p class="hbq-n num">{e(_start_meta(o))}</p></li>'
               for o in sets[1:1 + ALT_MAX] if o.get("items")]
-    return (f'<li class="hbq-step hbq-start"><p class="hbq-k">Start</p>{_start_icons(stats, s, 40, back, pages)}'
-            f'<p class="hbq-n">{e(names)}</p>'
+    if slim:
+        links = ", ".join((f'<a href="{e(item_href(k, back))}">{e(stats.item_name(k))}</a>' if pages is None or k in pages
+                           else e(stats.item_name(k))) + (f" ×{c}" if c > 1 else "") for k, c in _collapse(s.get("items", [])))
+        shown = f'<p class="hbq-names">{links}</p>'
+    else:
+        shown = f'{_start_icons(stats, s, 40, back, pages)}<p class="hbq-n">{e(names)}</p>'
+    return (f'<li class="hbq-step hbq-start"><p class="hbq-k">Start</p>{shown}'
             f'<p class="hbq-n num">Most common start · {e(_start_meta(s))}</p>{_alts("Other starts", others)}</li>')
 
 
@@ -835,10 +843,17 @@ def _core_rows(build: dict, p: dict) -> list[tuple[str, dict, dict | None, bool]
     return out
 
 
+def _qname(stats: Stats, build: dict, key: str, back: str, pages: set | None) -> str:
+    """The item's linked name alone, for a step whose icon the rail already shows."""
+    href = item_href(key, back) if pages is None or key in pages else _link(build, key)
+    return f'<a class="hbq-item" href="{e(href)}"><span class="hbq-name">{e(stats.item_name(key))}</span></a>'
+
+
 def _qpath(stats: Stats, build: dict, p: dict, back: str, pages: set | None,
-           shown: set | None = None) -> tuple[str, str]:
+           shown: set | None = None, slim: bool = False) -> tuple[str, str]:
     """(core steps, note line) for one core order. `shown`: items already on the strip (the late picks), so the
-    runners-up under each step never repeat an item."""
+    runners-up under each step never repeat an item.
+    slim: this order is the rail above (icon, minute, chip and record are there), so none of them are said again."""
     in_order = p.get("n", 0) >= data.SOLID
     seen = set(p["path"]) | (shown or set())
     steps = []
@@ -846,13 +861,16 @@ def _qpath(stats: Stats, build: dict, p: dict, back: str, pages: set | None,
         alts = slot_alts(build, i + 1, seen)
         seen |= {r["key"] for r in alts}
         alt = _alts("Also bought here", [_alt_li(stats, build, r, back, pages) for r in alts])
-        steps.append(f'<li class="hbq-step">{_kicker(f"Core {i + 1}", _at(p.get("avg_min"), i))}'
-                     f'{_qicon(stats, build, key, 52, back, pages)}{_verdict_line(row)}'
-                     f'{_range(row, "games" if own else "buys")}{_window(item)}{alt}</li>')
+        top = (_kicker(f"Core {i + 1}", None) + _qname(stats, build, key, back, pages) if slim else
+               _kicker(f"Core {i + 1}", _at(p.get("avg_min"), i)) + _qicon(stats, build, key, 52, back, pages) + _verdict_line(row))
+        steps.append(f'<li class="hbq-step">{top}'                     # under the rail, the first step's window is already in the "why" sentence
+                     f'{_range(row, "games" if own else "buys")}{"" if slim and i == 0 and _window_text(item) else _window(item)}{alt}</li>')
     # one plain sentence, with the reason the win rate runs high (games that go well get to finish the build)
     n = p.get("n", 0)
     note = (f'<b>{n:,}</b> games ({e(data.pct(data.path_share(build, p)))} of games) used this exact order and won '
             f'<b>{e(data.pct(p.get("wr"), 1))}</b>. Games that go well are more likely to finish the build, so that win rate runs high.')
+    if slim and n >= THIN and p.get("wr") is not None:  # the count and record are in the evidence under the rail
+        note = f'<b>{e(data.pct(data.path_share(build, p)))}</b> of games used this exact order.'
     note += "" if in_order else " That's too few to read the order on its own, so each item shows its own numbers."
     thin = ' <span class="hbthin">Thin data</span>' if n < THIN else ""
     return "".join(steps), f'<p class="hbq-note num">{note}{thin}</p>'
@@ -867,12 +885,12 @@ def _qlate(stats: Stats, build: dict, rows: list[dict], back: str, pages: set | 
         m = r.get("avg_min")
         return m if m is not None and (after is None or m >= after) else None
     lis = "".join(f'<li>{_kicker("", when(r))}{_qicon(stats, build, r["key"], 40, back, pages)}'
-                  f'{_verdict_line(r)}{_range(r, "buys")}</li>' for r in rows)
+                  f'{data.dw_chip(r)}{_range(r, "buys")}</li>' for r in rows)
     return f'<li class="hbq-step hbq-late"><p class="hbq-k">Late: pick one</p><ul>{lis}</ul></li>'
 
 
-def _example(stats: Stats, build: dict, path: dict | None) -> str:
-    """ΔW once, with a number that is on screen above it."""
+def _example(stats: Stats, build: dict, path: dict | None, defined: bool = False) -> str:
+    """ΔW once, with a number that is on screen above it. defined: the rail above already says what ΔW is."""
     ex = ""
     rows = [(k, r) for k, r, _i, _o in _core_rows(build, path)] if path else []
     rows += [(r["key"], r) for r in then_rows(stats, build, path)] if path else []
@@ -882,6 +900,8 @@ def _example(stats: Stats, build: dict, path: dict | None) -> str:
             ex = (f' Example: {e(stats.item_name(key))} shows <b class="num">{e(data.dwp(shown))}</b>, '
                   f'so a game you had a 50% chance to win becomes about <b class="num">{50 + shown:.1f}%</b>.')
             break
+    if defined:
+        return f'<p class="hbq-dw">{ex.strip()}</p>' if ex else ""
     return (f'<p class="hbq-dw"><b>ΔW</b> = win chance gained in the 5 minutes after you buy an item.{ex} '
             f'<a href="/how-dw-works/">How ΔW works</a></p>')
 
@@ -893,23 +913,26 @@ def quick(stats: Stats, build: dict, uid: str, back: str, pages: set | None = No
     thin_role: never name an order, only list what is bought."""
     best, most = data.best_path(build), data.most_played_path(build)
     start = _qstart(stats, build, back, pages)
-    h2 = f'<h2 id="{uid}-q">Quick build</h2>' + (f'<p class="hbq-scope">{e(scope)}</p>' if scope else "")
-    if thin_role or not best or (most or best)["n"] < data.SHOWN:  # no order worth naming: say so, list what is bought
+    ordered = not (thin_role or not best or (most or best)["n"] < data.SHOWN)  # then the rail above shows the order
+    h2 = f'<h2 id="{uid}-q">{"Build details" if ordered else "Quick build"}</h2>' + (f'<p class="hbq-scope">{e(scope)}</p>' if scope else "")
+    if not ordered:  # no order worth naming: say so, list what is bought
         core = _too_few_core(stats, build, thin_role) if best or thin_role else ""
         if not start and not core:
             return ""
         lis = f'<ol class="hbq-steps">{start}</ol>' if start else ""
         return (f'<section class="hbq" aria-labelledby="{uid}-q">{h2}{lis}{core}'
                 f'{_example(stats, build, None)}</section>')
+    start = _qstart(stats, build, back, pages, slim=True)
+
     def panel(p: dict, pid: str, hidden: bool) -> str:
         late = then_rows(stats, build, p)
-        steps, note = _qpath(stats, build, p, back, pages, {r["key"] for r in late})
+        steps, note = _qpath(stats, build, p, back, pages, {r["key"] for r in late}, slim=p is best)
         mins = [m for m in (p.get("avg_min") or []) if m is not None]
         extra = _qlate(stats, build, late, back, pages, max(mins) if mins else None)
         h = " hidden" if hidden else ""
         # the ΔW example sits in the panel: it quotes a chip from this panel, so it switches with the toggle
-        return (f'<div id="{pid}"{h}>{note}<ol class="hbq-steps">{start}{steps}{extra}</ol>'
-                f'{_example(stats, build, p)}</div>')
+        return (f'<div id="{pid}"{h}>{note}<ol class="hbq-steps hbq-slim">{start}{steps}{extra}</ol>'
+                f'{_example(stats, build, p, defined=True)}</div>')
 
     two = bool(most) and most["path"] != best["path"]
     if two:

@@ -93,3 +93,20 @@ def test_peek_html_signed_ranges_link_and_no_nan(monkeypatch):
     assert "+" in html and "−" in html and "nan" not in html.lower()
     monkeypatch.setattr(bs, "MATCHUPS", {})
     assert bs.matchup_peek_html(me, "/x/") == ""
+
+
+def matchup(i, edge, v):
+    return {"enemy": enemy(i), "edge": edge, "v": v}
+
+
+def test_matchup_card_takes_the_clear_rows_the_page_shows():
+    rows = [matchup(1, 9.0, "unsure"), matchup(2, 4.0, "helps"), matchup(3, 5.0, "helps"), matchup(4, 3.0, "helps"),
+            matchup(5, 2.0, "helps"), matchup(6, -2.0, "hurts"), matchup(7, -6.0, "hurts"), matchup(8, -1.0, "unsure")]
+    worst, best = bs.matchup_card_rows(rows)
+    assert [r["edge"] for r in worst] == [-6.0, -2.0]
+    assert [r["edge"] for r in best] == [5.0, 4.0, 3.0]
+
+
+def test_matchup_card_needs_a_clear_row_on_both_sides():
+    assert bs.matchup_card_rows([matchup(1, 5.0, "helps"), matchup(2, -5.0, "unsure")]) == ([], [])
+    assert bs.matchup_card_rows([]) == ([], [])

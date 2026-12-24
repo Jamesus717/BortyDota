@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { letter, usual, timingMiss, gradeCard, season, SUBTITLE } = require("../site/static/reportcard.js");
+const { letter, usual, timingMiss, gradeCard, season, kicker, SUBTITLE } = require("../site/static/reportcard.js");
 const { compareGame } = require("../site/static/report.js");
 
 // draft.json shape: item = [name, img, cost]; hero row = [base, buys, raw, wr, w0, typical minute].
@@ -163,4 +163,10 @@ test("through compareGame: a Battle Fury bought at 19 min on Juggernaut pos 1 re
   assert.equal(card.compared, 3);
   assert.equal(card.lines[0].head, "Battle Fury 7 min past its best time");
   assert.ok(card.grade);
+});
+
+test("share card top line leaves out a missing or junk start time", () => {
+  const g = { won: true, position: 1 };
+  assert.match(kicker({ ...g, start: 1766000000 }), /^Won · Pos 1 · \d{1,2} \w+$/);
+  for (const start of [undefined, null, 0, -5, "junk", NaN, 1e20]) assert.equal(kicker({ ...g, start }), "Won · Pos 1");
 });

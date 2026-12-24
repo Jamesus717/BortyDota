@@ -81,6 +81,7 @@ main section.ans-wrap { padding: 14px 0 22px; border-top: 0; }
 .ans-why { margin: 14px 0 0; color: var(--haze); max-width: 62ch; }
 .ans-why b { color: var(--bone); font-weight: 600; }
 .ans-why .dwchip { margin-right: 4px; }
+.ans-basis { display: block; margin-top: 4px; font-size: var(--fs-cap); }
 .ans-side { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .ans-h { margin: 0 0 6px; color: var(--haze); font-size: var(--fs-sm); font-weight: 500; }
 /* game state readout: behind / even / ahead for the next item */
@@ -386,6 +387,46 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
   .draft-eg { margin-top: 4px; }
 }
 
+/* picking: big targets, one corner radius (6px, as on home and hero pages) */
+.draft { gap: 18px; align-content: start; }
+.draft .pick { gap: 8px; }
+.draft .pick h3 { margin: 0; }
+.draft input[type="search"] { min-height: 52px; border-color: var(--gold-text); border-radius: 6px; }
+.draft .chip { flex: 1 0 150px; max-width: 240px; border-radius: 6px; line-height: 1.2; }
+.draft .chip .x { margin-left: auto; min-width: 40px; min-height: 40px; flex: none; }
+.draft #roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; margin: 0; }
+.draft #roles button { min-height: 44px; padding: 6px 8px; border-radius: 6px; }
+.draft #role-note:empty { display: none; }
+.draft-lay.loading { visibility: hidden; animation: draft-show 0s 6s forwards; }   /* shows anyway if draft.js never loads */
+@keyframes draft-show { to { visibility: visible; } }
+.draft-try { margin: 0; color: var(--haze); font-size: var(--fs-sm); }
+.draft-try a { display: inline-block; padding: 6px 0; }
+.draft .go-row { gap: 8px 12px; }
+.draft .go-row .btn { min-height: 48px; border-radius: 6px; }
+.draft #go:disabled { opacity: 1; color: var(--haze); background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.draft #quota { flex-basis: 100%; }
+.draft-from { margin: 0; max-width: 60ch; font-size: var(--fs-sm); }
+.draft-eg, .draft-lay + .out .rec, .draft-lay + .out > p { border-radius: 6px; }
+/* the answer: the first item is the biggest thing in the result */
+.draft-lay + .out h2 + .recs .rec:first-child { border: 2px solid var(--gold-text); padding-block: 16px; }
+.draft-lay + .out h2 + .recs .rec:first-child .rnm b { font: 600 1.25rem/1.2 var(--display); }
+.draft-lay + .out h2 + .recs .rec:first-child .rs b { font-size: 1.75rem; }
+@media (max-width: 640px) {
+  /* once hero and role are set, Recommend stays in reach without scrolling */
+  .draft .go-row:has(#go:not(:disabled)) { position: sticky; bottom: 0; z-index: 4; padding: 8px 0; background: var(--abyss); }
+  .draft .go-row:has(#go:not(:disabled)) #go { flex: 1; }
+  .draft .go-row:has(#go:not(:disabled)) #quota { font-size: var(--fs-sm); }
+  .draft-lay + .out .rec { grid-template-columns: 18px 40px minmax(0, 1fr) auto; gap: 6px 8px; padding-inline: 10px; }
+  .draft-lay + .out .rec > img { width: 40px; height: 29px; }
+  .draft-lay + .out h2 + .recs .rec:first-child .rnm b { font: 700 1.125rem/1.25 var(--body); }
+  .draft-lay + .out h2 + .recs .rec:first-child .rs b { font-size: 1.5rem; }
+  .draft-lay + .out { scroll-margin-top: 72px; }
+  .draft #roles button:last-child { grid-column: span 2; }
+  .draft input { scroll-margin-bottom: 120px; }
+  .draft .go-row:has(#go:not(:disabled)) { box-shadow: 0 -1px 0 var(--line); }
+  .draft .go-row.unpin:has(#go:not(:disabled)) { position: static; box-shadow: none; }
+}
+
 /* ---- /me/ signed out: what the games report looks like (made-up example, tagged) ---- */
 .me-eg { margin-top: 8px; }
 .me-eg .head p { max-width: 70ch; color: var(--haze); }
@@ -412,3 +453,54 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
   .cmp-top .qa { margin: 0; max-width: none; }
   .cmp-why > p:first-child { margin-top: 0; }
 }
+
+/* ======================================================================================
+   Hero pages: the build first. Scoped to pages with the hero section nav or the answer bar.
+   ====================================================================================== */
+.ans .ev dd.long { white-space: normal; max-width: 36ch; }
+/* behind / even / ahead sits beside the next item on wide screens; the build order follows it when stacked */
+@media (min-width: 1101px) { .ans-side { grid-column: 2; grid-row: 1; } }
+/* closed sections read as one list of "more", not four more cards competing with the answer */
+.hbl .hbmain { gap: 10px; }
+main .hbl .hbmain > details.hbfold:not([open]) { padding-top: 12px; padding-bottom: 12px; }
+.hbl .hbmain > details.hbfold:not([open]) .hbwhat { font-size: var(--fs-sm); color: var(--dusk); }
+main:has(.hbnav-wrap) .hbl + section { padding: 14px 0; }
+main:has(.hbnav-wrap) .hbl + section .more { margin: 0; }
+
+@media (max-width: 600px) {
+  main:has(.hbnav-wrap) .hbhead { padding-top: 14px; padding-bottom: 10px; gap: 12px; }
+  /* the one-line build on sub-pages gets the full width, not the column beside the portrait */
+  main:has(.hbnav-wrap) .hbhead-q:has(.hbanswer) { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: 0; }
+  main:has(.hbnav-wrap) .hbhead-q:has(.hbanswer) > div { display: contents; }
+  main:has(.hbnav-wrap) .hbhead-q:has(.hbanswer) h1 { align-self: center; }
+  main:has(.hbnav-wrap) .hbhead-q:has(.hbanswer) > div > * { grid-column: 1 / -1; }
+  main:has(.hbnav-wrap) .hbhead-q:has(.hbanswer) > div > h1 { grid-column: 2; grid-row: 1; }
+  main:has(.hbnav-wrap) .hbhead-q:has(.hbanswer) .hbport { grid-column: 1; grid-row: 1; margin: 0; }
+  /* positions and "on this page": one swipeable row each, so the build starts higher up */
+  main:has(.hbnav-wrap) .hbpos, .hbonpage { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+            mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  main:has(.hbnav-wrap) .hbpos { padding-bottom: 4px; }
+  main:has(.hbnav-wrap) .hbpos a { flex: none; }
+  .hbonpage { margin-top: 2px; padding-right: 28px; }
+  .hbonpage > * { flex: none; white-space: nowrap; }
+  main section.ans-wrap { padding-top: 8px; }
+  .ans .ans-why { margin-top: 10px; font-size: var(--fs-sm); line-height: 1.5; }
+  /* one line per step: when, item, win chance added */
+  .ans .rail { gap: 4px; padding-top: 10px; }
+  .ans .rail li, .ans .rail li + li { flex: none; grid-template-columns: 5.8rem minmax(0, 1fr) auto; gap: 2px 8px; min-height: 40px; }
+  .ans .rail li > :not(.r-k) { grid-column: auto; }
+  .ans .rail li > .r-icons, .ans .rail li > .r-n { grid-column: 2 / -1; }
+  .ans .rail .dwchip { align-self: center; justify-self: end; }
+  .ans .rail .r-late .r-n { font-size: var(--fs-cap); }
+  .ans .rail .r-i { gap: 6px; font-size: 0.875rem; }
+  .ans .rail .r-i .iicon { width: 32px; }
+  .ans .ev { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
+  .ans .ev > div { padding: 2px 0; }
+  .ans .ev dd { white-space: normal; }
+}
+/* the record cell is a sentence: it takes the rest of its row */
+.ans .ev > div:has(dd.long) { flex: 1 1 14rem; }
+.ans .ev dd.long { max-width: none; }
+/* the page's next step is the filled button */
+main:has(.hbnav-wrap) .hbg a.hbg-get { background: var(--gold); border-color: var(--gold); color: var(--on-gold); font-weight: 600; }

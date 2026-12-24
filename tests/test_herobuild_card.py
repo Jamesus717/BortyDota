@@ -311,15 +311,18 @@ def parts(h=None, pos="all", **kw):
 
 
 def test_quick_guide_order_words_and_links():
-    out = parts(pages={"bf", "bkb"})["quick"]
+    both = parts(pages={"bf", "bkb"})
+    out, top = both["quick"], both["answer"]  # the build details, and the rail above them
     assert out.index("Start") < out.index("Core 1") < out.index("Core 2") < out.index("Late: pick one")
-    assert "~13 min" in out and "Clearly helps" in out and "likely +1.0% to +2.0%" in out and "150 games" in out
+    assert "~13 min" in top and "Clearly helps" in top and '<span class="hbq-likely">likely </span>+1.0% to +2.0%' in out and "150 games" in out
     assert 'href="/items/bf/?from=juggernaut/all"' in out
     assert 'href="/items/abyss/' not in out  # no item page: no dead link
     assert "win chance for this core" not in out
-    assert "Best-supported path" in out and "not a combined score" in out and "Most bought" in out and "/how-dw-works/" in out
-    # the coverage line is one sentence and keeps why the win rate runs high
-    assert "used this exact order and won" in out and "so that win rate runs high" in out and " · " not in out.split("hbq-note")[1][:200]
+    assert "Best-supported path" in out and "not a combined score" in out and "Most bought" in out and "/how-dw-works/" in top
+    # said once: the rail has the record and why it runs high, the details only the share
+    best = out.split('id="hbp-1-all-best"')[1].split('id="hbp-1-all-most"')[0]
+    assert "of games used this exact order." in best and "so that win rate runs high" not in best
+    assert "Won with this order" in top and "runs high" in top
 
 
 def test_quick_guide_back_link_keeps_the_role():
@@ -435,14 +438,17 @@ def test_dw_example_sits_in_each_panel_and_quotes_that_panels_chip():
               "dw5_lo": [2.0, 0, 0], "dw5_hi": [4.0, 1, 1]},
              {"path": ["bf", "bkb", "abyss"], "n": 850, "wr": 55.0, "avg_min": [13, 21, 29], "dw5": [3.94, 3.0, 2.0],
               "dw5_lo": [2.0, 2.0, 1.0], "dw5_hi": [5.0, 4.0, 3.0]}]
-    out = parts(hero(core_builds=paths))["quick"]
+    both = parts(hero(core_builds=paths))
+    out, top = both["quick"], both["answer"]
     assert out.count('class="hbq-dw"') == 2
     for pid in ("best", "most"):
         panel = out.split(f'id="hbp-1-all-{pid}"')[1].split('<div id="hbp-1-all-')[0].split("</section>")[0]
         m = re.search(r'Example: (\w+) shows <b class="num">([^<]+)</b>.*?about <b class="num">([^<]+)</b>', panel)
         assert m, pid
         name, val, res = m.groups()
-        chips = re.findall(rf'hbq-name">{name}</span></a><p class="hbq-verdict">.*?<b class="num">([^<]+)</b>', panel)
+        # the best order's chips are in the rail above; the other order's are in its own panel
+        where, cls = (top, "r-n") if pid == "best" else (panel, "hbq-name")
+        chips = re.findall(rf'{cls}">{name}</span></a>.*?<b class="num">([^<]+)</b>', where)
         assert val == chips[0] and res == f"{50 + float(val[1:-1]):.1f}%"
     assert "+3.9%" in out.split('id="hbp-1-all-most"')[0] and "+3.0%" in out.split('id="hbp-1-all-most"')[1]
 

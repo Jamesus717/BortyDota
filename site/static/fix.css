@@ -210,7 +210,7 @@ span.dwchip > b.num { color: inherit; }
   .js .table-wrap.games.tiers-list:not(.pair) > table > thead th { flex: none; padding: 0 8px; }
 }
 /* Jump links to a tier group: the heading lands below the sticky top bar. */
-@media (max-width: 1023px) { .head[id] { scroll-margin-top: 64px; } }
+@media (max-width: 1023px) { .head[id], .hbfirst[id] { scroll-margin-top: 64px; } }
 @media (max-width: 600px) { .card-heroes a { display: inline-block; min-height: 24px; } } /* "best heroes" names on item pages */
 
 /* Core build paths up to 640px: one compact card per path. Tags, games and win rate on the first line, then one line
@@ -224,7 +224,7 @@ span.dwchip > b.num { color: inherit; }
   .hbt.paths tbody td { display: flex; align-items: baseline; gap: 4px; padding: 0; border: 0; }
   .hbt.paths tbody td::before { content: attr(data-label); color: var(--dusk); font-size: 0.75rem; }
   .hbt.paths tbody td.col-wr { margin-left: auto; }
-  .hbt.paths .badges { margin: 0; }
+  .hbt.paths .badges { margin: 0; flex: 1 0 100%; }  /* own line, so Games and Win % always share one */
   .hbt.paths .psteps { order: 1; flex: 1 0 100%; flex-direction: column; align-items: stretch; gap: 4px; }
   .hbt.paths .parr { display: none; }
   .hbt.paths .pstep { grid-template-columns: 40px minmax(0, 1fr) auto auto; align-items: center; justify-items: start; gap: 8px; }

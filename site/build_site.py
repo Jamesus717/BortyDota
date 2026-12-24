@@ -36,6 +36,7 @@ import math
 import os
 import re
 import shutil
+import subprocess
 from datetime import date
 from pathlib import Path
 
@@ -895,8 +896,8 @@ def pick_tile(h: dict, i: int, preview: bool, on: bool) -> str:
 
 def home_pick(heroes: list[dict], total: int, pages: set[str]) -> tuple[str, str]:
     """(picker, preview): the home's main job, first. Pick a hero (search, or one of the most played) and see what to
-    build next. Wide screens show the build beside the tiles: pointing at or focusing a tile swaps it (site.js); the
-    tiles stay plain links to the hero page. Narrower screens leave the preview out: a tap opens the full build."""
+    build next. Wide screens show the build beside the tiles, narrower ones between the search and the tiles: pointing
+    at or focusing a tile swaps it (site.js); the tiles stay plain links to the hero page."""
     top = heroes[:HOME_PICKS]
     panes = [(h, *home_preview(h, pages)) for h in top]
     panes = [(h, role, html) for h, role, html in panes if html]
@@ -916,7 +917,6 @@ def home_pick(heroes: list[dict], total: int, pages: set[str]) -> tuple[str, str
                    f'<p class="hp-hint">Point at a hero to see their build here.</p>{body}</aside>')
     return (f'<div class="pick" role="group" aria-labelledby="pick-h"><div class="pick-head"><h2 id="pick-h">Pick your hero</h2>'
             f'<a href="/heroes/">All {total} heroes</a></div>'
-            f'{home_search(button="btn line")}'
             f'<ul class="pick-grid" aria-label="Most played heroes">{tiles}</ul>'
             f'<p class="pick-note">Most played first, with the games in our data. More games, sharper answers.</p></div>', preview)
 
@@ -1097,17 +1097,18 @@ def build_home(heroes: list[dict]) -> None:
     by_data = sorted(heroes, key=lambda h: -hero_games(h))
     pages = home_pages()
     pick, preview = home_pick(by_data, len(heroes), pages)
-    body = f"""{new_hero_band()}
-<section class="lead"><div class="wrap home-lead{" has-hp" if preview else ""}">
+    body = f"""<section class="lead"><div class="wrap home-lead{" has-hp" if preview else ""}">
 <div class="hl-main"><h1><s>Win rate</s> lies.</h1>
-<p class="lede">Dota 2 items ranked by the win chance they add after the buy, not by win rate.</p>
-{pick}</div>
+<p class="lede">See what to build next on your hero. Dota 2 items ranked by the win chance they add after the buy, not by win rate.</p>
+{home_search(button="btn line")}</div>
+{pick}
 {preview}
 </div></section>
+{new_hero_band()}
 {home_why(home_hook_card(caption=False))}
-<section class="tight"><div class="wrap">{home_paths()}</div></section>
 {ad('home-top')}
 <section><div class="wrap duo">{home_board(pages)}<div class="duo-myths">{myth_lists(HOME_MIN_BUYS, HOME_SKIP, fold=True)}</div></div></section>
+<section class="tight"><div class="wrap">{home_paths()}</div></section>
 <section class="trust"><div class="wrap proof-duo">{home_trust(games, buys, acc)}{home_founders()}</div></section>
 {ad('home-bottom')}"""
     page("/", f"{NAME}: Dota 2 items ranked by win chance added, patch {S['scope']['patch']}",
@@ -1589,6 +1590,31 @@ def matchup_table(rows: list[dict], scale: float) -> str:
             + "".join(body) + "</tbody></table></div>")
 
 
+def matchup_card_rows(rows: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Worst and best 3 for the share card: only clear rows among those the page's tables show.
+    Both empty unless each side has one, so the page keeps the site card."""
+    good, bad = matchup_peek(rows, MATCHUP_ROWS)
+    good = [r for r in good if r["v"] == "helps"][:PEEK_ROWS]
+    bad = [r for r in bad if r["v"] == "hurts"][:PEEK_ROWS]
+    return (bad, good) if good and bad else ([], [])
+
+
+def matchups_share_image(h: dict) -> tuple[str, str]:
+    """Draw the matchups card next to its page; returns (URL, alt text), or ("", "") without clear rows or Pillow."""
+    worst, best = matchup_card_rows(matchup_rows(h["id"]))
+    if not worst or not SHARE_IMAGES or not share_card.available(FONTS):
+        return "", ""
+    url = f"/heroes/{h['slug']}/matchups/share-card.png"
+    facts = {"name": h["name"], "worst": [(r["enemy"]["name"], r["edge"]) for r in worst],
+             "best": [(r["enemy"]["name"], r["edge"]) for r in best]}
+    scope = f"Patch {HB.meta['patch']} · {HB.meta['rank_floor']}"
+    share_card.cached("matchups", facts, scope, NAME, FONTS, OUT / url.lstrip("/"), CARD_CACHE)
+
+    def words(picks: list) -> str:
+        return ", ".join(f"{n} {hb.dwp(v)}" for n, v in picks)
+    return url, f"{h['name']} matchups. Worst against {words(facts['worst'])}. Best against {words(facts['best'])}."
+
+
 def matchups_body(h: dict) -> str:
     """Best and worst enemy heroes for this hero (no section wrapper). Empty if the matchup file isn't built."""
     if not MATCHUPS:
@@ -1606,7 +1632,13 @@ def matchups_body(h: dict) -> str:
     return f"""<p>{name} wins <strong>{base:.1f}%</strong> of games overall. This is how that changes when one enemy hero is on the other team.
 Only enemies met {MIN}+ times are listed ({len(rows)} of them), and a matchup is only called good or bad when the whole likely range of the edge is above or below zero.
 It&#8217;s win rate, not ΔW: player skill and the rest of the draft are mixed in, so treat it as a hint, not a rule.</p>
-{parts}"""
+{parts}{compare_links(h)}"""
+
+
+def compare_links(h: dict) -> str:
+    """Links to this hero's built /compare/ pages. Empty when it has none."""
+    links = "".join(f'<a href="{path}">{e(other)}</a>' for other, path in COMPARE_LINKS.get(h["id"], ()))
+    return f'<p>Compare {e(h["name"])} with:</p><p class="jump">{links}</p>' if links else ""
 
 
 # "What to buy against" (matchups page): which of draft.json's item-vs-enemy numbers are clear enough to show.
@@ -1623,17 +1655,21 @@ def buy_against_offsets() -> dict[str, float]:
     return {key: sum(adj * (n + k) for adj, n in v.values()) / sum(n for _, n in v.values()) for key, v in DRAFT_VS["vs"].items()}
 
 
+def clear_pair(key: str, adj: int, n: int) -> bool:
+    """One item-vs-enemy number worth showing. adj is shrunk toward zero; the test undoes that and asks for
+    BUY_AGAINST_Z standard errors from the item's usual."""
+    if n < BUY_AGAINST_MIN_BUYS or abs(adj) < BUY_AGAINST_MIN_TENTHS:
+        return False
+    z = (adj * (n + DRAFT_VS["method"]["k_enemy"]) / n - buy_against_offsets()[key]) * math.sqrt(n) / BUY_AGAINST_SD
+    return abs(z) >= BUY_AGAINST_Z and z * adj > 0
+
+
 def buy_against(hero_id: int) -> tuple[list[tuple[str, int, int]], list[tuple[str, int, int]]]:
-    """(better, worse) items against this enemy hero as (key, adj in tenths, buys), strongest first. adj is shrunk
-    toward zero; the test undoes that and asks for BUY_AGAINST_Z standard errors from the item's usual."""
-    k, off = DRAFT_VS["method"]["k_enemy"], buy_against_offsets()
+    """(better, worse) items against this enemy hero as (key, adj in tenths, buys), strongest first."""
     found = []
     for key, v in DRAFT_VS["vs"].items():
         adj, n = v.get(str(hero_id), (0, 0))
-        if n < BUY_AGAINST_MIN_BUYS or abs(adj) < BUY_AGAINST_MIN_TENTHS or key not in DRAFT_VS["items"]:
-            continue
-        z = (adj * (n + k) / n - off[key]) * math.sqrt(n) / BUY_AGAINST_SD
-        if abs(z) >= BUY_AGAINST_Z and z * adj > 0:
+        if key in DRAFT_VS["items"] and clear_pair(key, adj, n):
             found.append((key, adj, n))
     found.sort(key=lambda r: -abs(r[1]))
     return [r for r in found if r[1] > 0][:6], [r for r in found if r[1] < 0][:4]
@@ -1662,6 +1698,52 @@ def buy_against_body(h: dict) -> str:
     found = (f'<div class="mpeek">{col("Did better than usual", better, "helps")}{col("Did worse than usual", worse, "hurts")}</div>'
              if better or worse else f"<p>No item has done clearly better or worse than usual against {name} yet.</p>")
     return f'{found}<p><a class="btn line" href="/draft/?vs={h["slug"]}">Counter build against {name}</a></p>'
+
+
+def item_against(key: str) -> tuple[list[tuple[int, int, int]], list[tuple[int, int, int]]]:
+    """(better, worse) enemy heroes for one item as (hero id, adj in tenths, buys), strongest first."""
+    found = [(int(hid), adj, n) for hid, (adj, n) in DRAFT_VS.get("vs", {}).get(key, {}).items() if clear_pair(key, adj, n)]
+    found.sort(key=lambda r: -abs(r[1]))
+    return [r for r in found if r[1] > 0][:6], [r for r in found if r[1] < 0][:6]
+
+
+def item_against_section(key: str, name: str) -> str:
+    """The item page's enemy-hero block. Empty when no pair is clear: no weak filler."""
+    heroes = {int(h["id"]): h for h in S["heroes"]}
+    better, worse = ([r for r in rows if r[0] in heroes] for rows in item_against(key))
+    if not (better or worse):
+        return ""
+
+    def col(title: str, rows: list, cls: str) -> str:
+        if not rows:
+            return ""
+        lis = "".join(
+            f'<li class="{cls}"><img src="{e(heroes[hid]["img"])}" alt="" width="48" height="27" loading="lazy">'
+            f'<span class="mn"><a class="name" href="{hero_matchups_href(heroes[hid])}">{e(heroes[hid]["name"])}</a>'
+            f'<span class="faint num">{n:,} buys</span></span>'
+            f'<span class="me num"><b class="{cls}">{hb.dwp(adj / 10)}</b></span></li>' for hid, adj, n in rows)
+        return f'<div class="mcol"><h3>{title}</h3><ol>{lis}</ol></div>'
+
+    return (f'<section><div class="wrap"><div class="head" id="against"><h2>Who it does better and worse against</h2>'
+            f"<p>Enemy heroes {name} did better or worse than usual against, in points of win chance added. "
+            "All buyers together: linked in past games, not proof of cause.</p></div>"
+            f'<div class="mpeek iagainst">{col("Did better than usual", better, "helps")}{col("Did worse than usual", worse, "hurts")}</div>'
+            "</div></section>")
+
+
+def item_title(name: str, patch: str, when: bool, against: bool) -> str:
+    """The item page's <title>: the longest wording that fits in 60 characters, with the site name if there is room."""
+    if when and against:
+        options = [f"{name}: when to buy and against whom, by hero, {patch}",
+                   f"{name}: when to buy, against whom, by hero, {patch}", f"{name}: when to buy, against whom, {patch}"]
+    elif when:
+        options = [f"{name}: when to buy, win chance by hero, {patch}", f"{name}: when to buy, by hero, {patch}"]
+    elif against:
+        options = [f"{name}: against whom, win chance by hero, {patch}", f"{name}: against whom, by hero, {patch}"]
+    else:
+        return f"{name} item stats by hero, patch {patch} | {NAME}"
+    title = next((t for t in options if len(t) <= 60), options[-1])
+    return f"{title} | {NAME}" if len(f"{title} | {NAME}") <= 60 else title
 
 
 def matchups_section(h: dict) -> str:
@@ -1837,7 +1919,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
         sample = f"patch {patch}, from {build.get('games') or 0:,} ranked games."
 
         def emit(sub: str, blocks: list[tuple[str, str, str]], title: str, desc: str, extra: str = "",
-                 tabs: bool = True) -> None:
+                 tabs: bool = True, image: str = "", image_alt: str = "") -> None:
             """blocks: (anchor id, nav title, html). The overview (sub == "") opens with the quick guide."""
             cp = card.render_parts(HB, h["id"], pos, sub if tabs else None, updated, item_pages_built,
                                    title=card.SUB_TITLE.get(sub)) if card else {}
@@ -1857,14 +1939,14 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
 {top}
 {ad('hero-top')}
 <div class="wrap hbl"><div class="hbmain">{main}{extra}</div></div>
-<section><div class="wrap">{why}<p class="more"><a href="/how-it-works/">How it works</a> · <a href="{METHOD_PATH}">How ΔW works</a> · <a href="/draft/?hero={slug}">Counter build with {e(name)}</a></p></div></section>
+<section><div class="wrap">{why}<p class="more"><a href="/draft/?hero={slug}">Counter build with {e(name)}</a></p></div></section>
 {ad('hero-bottom')}"""
             body = hb_relink(body, base, sub, has_items_anchor)
             trail = [("Heroes", "/heroes/"), (name, f"/heroes/{slug}/")]
             if sub:
                 trail.append((next(lb for sb, lb, _ in HERO_SUBS if sb == sub), path))
             page(path, title, desc, body, active="heroes",
-                 extra_head=hb_head() + GUIDE_CSS + crumbs_ld(*trail), scope=hb_scope())
+                 extra_head=hb_head() + GUIDE_CSS + crumbs_ld(*trail), image=image, image_alt=image_alt, scope=hb_scope())
             written.append(path)
 
         # Build (overview): the quick guide (in emit), then the rest behind clear section names
@@ -1922,24 +2004,31 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             if buys and any(buy_against(h["id"])):
                 long = len(f"{lead}, and items to buy against {name}. {tail}") > 160  # a long name is said once, not twice
                 lead += f", and items to buy against {'them' if long else name}"
+            image, image_alt = matchups_share_image(h)
             emit("matchups/", blocks, f"{name} counters {patch}: best and worst matchups | {NAME}",
-                 fit(f"{lead}.", tail), tabs=False)
+                 fit(f"{lead}.", tail), tabs=False, image=image, image_alt=image_alt)
         if pos == "all":
             all_base, all_hrefs, all_items_anchor = base, dict(hrefs), has_items_anchor
     if card and all_base:
-        written += build_thin_roles(h, hero, neighbours, mods, all_base, all_hrefs, all_items_anchor)
+        build_thin_roles(h, hero, neighbours, mods, all_base, all_hrefs, all_items_anchor)
     return written
 
 
+def article(word: str) -> str:
+    """"a" or "an" before a hero, item or role name."""
+    return "an" if word[:1].lower() in "aeiou" else "a"
+
+
 def build_thin_roles(h: dict, hero: dict, neighbours: list[dict], mods: dict, all_base: str, all_hrefs: dict,
-                     all_items_anchor: bool) -> list[str]:
+                     all_items_anchor: bool) -> None:
     """One page per role that has games but no export block (fewer than the export's position_min_games): the role's own game
     count, a "numbers are rough" banner, and the all-roles quick build labelled as such. Every other link goes to
-    the all-roles pages: this role has no items, skills or timing pages of its own. Roles with 0 games get nothing."""
+    the all-roles pages: this role has no items, skills or timing pages of its own. Roles with 0 games get nothing.
+    These pages are noindex and not returned for the sitemap. A role with a block again is built by build_hero_v2,
+    so it is indexed again on that build."""
     card = mods["card"]
     name, slug, patch = h["name"], h["slug"], HB.meta["patch"]
     default = hb.default_position(hero)
-    written = []
     for pos, games in hb.missing_roles(HB, h["id"], hero):
         path = hb_path(slug, pos, default, mods)
         tp = card.render_thin(HB, h["id"], pos, games, S["generated"][:10], home_pages())
@@ -1960,12 +2049,12 @@ def build_thin_roles(h: dict, hero: dict, neighbours: list[dict], mods: dict, al
 {ad('hero-bottom')}"""
         body = hb_relink(body, all_base, "", all_items_anchor)
         page(path, f"{name} {role} build {patch}: few games so far | {NAME}",
-             fit(f"{name} as {role} in patch {patch}: only {games:,} ranked games so far, too few for a {role} build.",
+             fit(f"{name} as {role} in patch {patch}: only {games:,} ranked games so far, too few for {article(role)} {role} build.",
                  "Shows the all-roles build."),
-             body, active="heroes", extra_head=hb_head() + crumbs_ld(("Heroes", "/heroes/"), (name, f"/heroes/{slug}/")),
+             body, active="heroes",
+             extra_head='<meta name="robots" content="noindex,follow">' + hb_head()
+             + crumbs_ld(("Heroes", "/heroes/"), (name, f"/heroes/{slug}/")),
              scope=hb_scope())
-        written.append(path)
-    return written
 
 
 def build_hero(h: dict, meta: dict, neighbours: list[dict]) -> None:
@@ -2420,14 +2509,16 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
         orders = f"""<section><div class="wrap"><div class="head" id="orders"><h2>{name} as 1st, 2nd or 3rd item</h2>
 <p>All heroes, 5 minutes after the buy. An item can be strong early in a build and weak later, or the other way round.</p></div>
 {summary}<div id="timing">{curve}</div></div></section>"""
+    against = item_against_section(key, name)
     body = f"""<section><div class="wrap">
 <div class="hp item-head"><img src="{e(it['img'])}" alt="{name}" width="88" height="64">
 <div><p class="ifrom" data-from hidden></p><p class="crumbs"><a href="/items/">Items</a> / {name}</p>
 <h1>{name}: which heroes it helps</h1>
 {'' if top else f'<p class="answer num">{lead}</p>'}
 </div></div>
-{top}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so it is not counted as a core item. The by hero table below uses the old first-item rule (1,900+ gold, or Drum, Vanguard, Veil, Distiller, Mekansm), counted until it is sold or the game ends.</p>' if not_core and not now_rows and key not in EXPORT_ONLY else ''}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so builds don&#8217;t count it as a core item.</p>' if not_core and now_rows else ''}{f'<p class="faint small iblurb">What it does: {e(blurb)}</p>' if blurb else ''}{jump_links([("when", "Timing")] * bool(when) + [("by-hero", "All heroes")] + [("report-card", "Report card")] * bool(facts))}</div></section>
+{top}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so it is not counted as a core item. The by hero table below uses the old first-item rule (1,900+ gold, or Drum, Vanguard, Veil, Distiller, Mekansm), counted until it is sold or the game ends.</p>' if not_core and not now_rows and key not in EXPORT_ONLY else ''}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so builds don&#8217;t count it as a core item.</p>' if not_core and now_rows else ''}{f'<p class="faint small iblurb">What it does: {e(blurb)}</p>' if blurb else ''}{jump_links([("when", "Timing")] * bool(when) + [("against", "Against heroes")] * bool(against) + [("by-hero", "All heroes")] + [("report-card", "Report card")] * bool(facts))}</div></section>
 {ad('item-top')}
+{against}
 {fold(f"Report card: grade {facts['grade']}", report_card(key, image)) if facts else ''}
 {item_heroes_section(key) if five and not when else ''}
 {orders}
@@ -2441,15 +2532,16 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
     shown = new["row"] if new else overall
     helped = [(s["n"] >= HOME_MIN_BUYS, s["dw"], h["name"]) for h, s in solid if verdict(s) == "helps"]  # 500+ buys first
     card = f"Report card {facts['grade']} ({facts['label'].lower()}). " if facts else ""
-    desc = fit(f"{card}{it['name']} item stats: {hb.dwp(shown['dw'])} win chance added from {shown['n']:,} buys.",
-               f"Best on {max(helped)[2]}." if helped else "", f"Patch {S['scope']['patch']}, {S['scope']['rank']}.",
-               "Timing and heroes.")
+    asks = " and ".join(["when to buy"] * bool(when) + ["who it did better or worse against"] * bool(against))
+    desc = fit(f"{card}{it['name']}{': ' + asks if asks else ' item stats'}, patch {S['scope']['patch']}.",
+               f"{hb.dwp(shown['dw'])} win chance added from {shown['n']:,} buys.",
+               f"Best on {max(helped)[2]}." if helped else "", f"{S['scope']['rank']}.")
     if when:  # after the head (title + data sentence), before the report card
         cut = body.find("</section>")
         cut = cut + len("</section>") if cut >= 0 else 0
         body = body[:cut] + fold("When to buy: chart and numbers", f'<div class="wrap">{when}</div>') + body[cut:]
-    page(item_url(key), f"{it['name']} item stats by hero, patch {S['scope']['patch']} | {NAME}", desc, body, active="items",
-         extra_head=(hb_css(ip.head_assets()) if when else "") + crumbs_ld(("Items", "/items/"), (it["name"], item_url(key))), image=image, image_alt=f"{it['name']} report card: grade {facts['grade']}, {facts['label'].lower()}" if facts else "")
+    page(item_url(key), item_title(it["name"], S["scope"]["patch"], bool(when), bool(against)), desc, body, active="items",
+         extra_head=hb_css((ip.head_assets() if when else []) + ["hb-card.css"] * bool(against)) + crumbs_ld(("Items", "/items/"), (it["name"], item_url(key))), image=image, image_alt=f"{it['name']} report card: grade {facts['grade']}, {facts['label'].lower()}" if facts else "")
 
 
 SITE_CARD_PATH = "/share-card.png"
@@ -2750,40 +2842,63 @@ def build_glossary() -> None:
 
 
 DRAFT_ROLES = (("1", "Carry"), ("2", "Mid"), ("3", "Offlane"), ("4", "Support"), ("5", "Hard support"))
-# The empty Counter build page shows what a result looks like. Made-up numbers, labelled as such on the page;
-# real item and hero icons. (item key, score, usual, minute, sample level, buys, [(enemy, adjust)])
-DRAFT_EXAMPLE = (("Juggernaut", "Pos 1 Carry", ("Axe", "Lion")), (
-    ("bfury", 3.1, 1.9, 14, "solid", 4200, (("Axe", 0.4), ("Lion", 0.8))),
-    ("black_king_bar", 2.6, 1.4, 24, "fair", 240, (("Lion", 1.2),)),
-    ("armlet", 0.9, 1.6, 19, "early", 60, (("Axe", -0.7),)),
-))
 DRAFT_CONF = {"solid": "Plenty of games", "fair": "Fair sample", "early": "Early sign"}   # draft.js confidence()
+# The empty Counter build page shows the real answer for one lineup, the same one "Load ..." opens.
+DRAFT_EXAMPLE = ("Juggernaut", "1", ("Axe", "Lion"))   # hero, role, enemies
+# Runs draft.js's own scoring and formatting, so the box can't differ from what the link gives.
+DRAFT_TOP_JS = """
+const d = require(process.argv[1]), q = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const {main, early} = d.splitRows(d.scoreDraft(q.D, q.hero, q.enemies, q.pos));
+console.log(JSON.stringify([...main, ...early].slice(0, 3).map(r => ({
+  key: r.key, n: r.n, fallback: r.fallback, minute: r.minute > 0 ? Math.round(r.minute) : 0,
+  buys: r.n.toLocaleString("en-GB"), up: Math.sign(r.score), score: d.signedTenths(r.score), usual: d.signedTenths(r.base),
+  adj: r.adj.filter(a => Math.abs(a.v) >= 3).map(a => ({id: a.id, n: a.n, up: a.v > 0, v: d.signedTenths(a.v)}))}))));
+"""
 
 
-def draft_example(d: dict) -> str:
-    """A labelled example result beside the empty form, in the same markup draft.js draws (so it can't drift in look)."""
-    heroes = {h[1]: h for h in d["heroes"]}
-    (hero, role, vs), rows = DRAFT_EXAMPLE
-    if hero not in heroes or any(v not in heroes for v in vs) or any(r[0] not in d["items"] for r in rows):
+def draft_example(d: dict, roles: dict) -> str:
+    """The top three for the example lineup, in the same markup draft.js draws. Empty if the data can't answer it."""
+    ids = {h[1]: h[0] for h in d["heroes"]}
+    heroes = {h[0]: h for h in d["heroes"]}
+    hero, pos, vs = DRAFT_EXAMPLE
+    if hero not in ids or any(v not in ids for v in vs):
         return ""
-    sign = lambda v: f"{'+' if v > 0 else '−' if v < 0 else ''}{abs(v):.1f}%"   # noqa: E731  (draft.js signedTenths)
+    query = {"D": {**d, "roles": roles}, "hero": ids[hero], "enemies": [ids[v] for v in vs], "pos": pos}
+    rows = json.loads(subprocess.run(["node", "-e", DRAFT_TOP_JS, str(SITE / "static" / "draft.js")],
+                                     input=json.dumps(query), capture_output=True, text=True, check=True).stdout)
+    if not rows:
+        return ""
     lis = ""
-    for i, (key, score, usual, minute, level, buys, adj) in enumerate(rows, 1):
-        name, img = d["items"][key][0], d["items"][key][1]
+    for i, r in enumerate(rows, 1):
+        name, img = d["items"][r["key"]][0], d["items"][r["key"]][1]
+        level = "solid" if r["n"] >= 300 else "fair" if r["n"] >= 100 else "early"   # draft.js confidence()
         chips = "".join(
-            f'<span class="ac {"helps" if v > 0 else "hurts"}"><img src="{e(heroes[h][3])}" alt="{e(h)}" width="28" height="16" loading="lazy">{sign(v)}</span>'
-            for h, v in adj)
+            f'<span class="ac {"helps" if a["up"] else "hurts"}{" weak" if a["n"] < 100 else ""}">'
+            f'<img src="{e(heroes[a["id"]][3])}" alt="{e(heroes[a["id"]][1])}" width="28" height="16" loading="lazy">{a["v"]}</span>'
+            for a in r["adj"])
+        when = f'<span class="when">bought ~{r["minute"]} min</span>' if r["minute"] else ""
         lis += (f'<li class="rec"><span class="rk">{i}</span><img src="{e(img)}" alt="" width="44" height="32" loading="lazy">'
-                f'<div class="rn"><span class="rnm"><b>{e(name)}</b><span class="when">bought ~{minute} min</span></span>'
-                f'<span class="conf {level}">{DRAFT_CONF[level]} · {buys:,} buys</span></div>'
-                f'<div class="rs {"helps" if score > 0 else "hurts"}"><b>{sign(score)}</b><span>usually {sign(usual)}</span></div>'
-                f'<div class="adj">{chips}</div></li>')
-    return (f'<aside class="draft-eg" aria-labelledby="draft-eg-h"><p class="eg-tag">Example with made-up numbers</p>'
-            f'<h2 id="draft-eg-h">{e(hero)}, {e(role)}, against {" and ".join(e(v) for v in vs)}</h2>'
+                f'<div class="rn"><span class="rnm"><b>{e(name)}</b>{when}</span>'
+                f'<span class="conf {level}">{DRAFT_CONF[level]} · {r["buys"]} buys{" · all roles" if r["fallback"] else ""}</span></div>'
+                f'<div class="rs {"helps" if r["up"] > 0 else "hurts" if r["up"] < 0 else ""}"><b>{r["score"]}</b>'
+                f'<span>usually {r["usual"]}</span></div><div class="adj">{chips}</div></li>')
+    return (f'<aside class="draft-eg" aria-labelledby="draft-eg-h"><p class="eg-tag">Example from real games</p>'
+            f'<h2 id="draft-eg-h">{e(hero)}, Pos {pos} {e(dict(DRAFT_ROLES)[pos])}, against {" and ".join(e(v) for v in vs)}</h2>'
             f'<ol class="recs">{lis}</ol>'
             '<p class="faint">The big number is the win chance the item adds against these enemies, in points. '
             'The hero tags show who pushes it up or down. The bars show how many games back it: '
             'three for plenty, two for a fair sample, one for an early sign.</p></aside>')
+
+
+def draft_try(d: dict) -> str:
+    """One tap to the example lineup with the real numbers: a plain share link, so it fills the picks and nothing else."""
+    slugs = {h[1]: h[2] for h in d["heroes"]}
+    hero, pos, vs = DRAFT_EXAMPLE
+    if hero not in slugs or any(v not in slugs for v in vs):
+        return ""
+    query = f"hero={slugs[hero]}&pos={pos}&vs={','.join(slugs[v] for v in vs)}"
+    return (f'<p class="draft-try" id="try">Just looking? <a href="/draft/?{e(query)}">Load {e(hero)} against '
+            f'{" and ".join(e(v) for v in vs)}</a></p>')
 
 
 def build_draft() -> None:
@@ -2797,28 +2912,31 @@ def build_draft() -> None:
     (OUT / "data" / "draft.json").write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
     # slug -> name, so functions/_middleware.ts can name a shared lineup without reading all of draft.json
     (OUT / "data" / "draft-heroes.json").write_text(json.dumps({h[2]: h[1] for h in d["heroes"]}), encoding="utf-8")
+    roles = {}
     if HB and not HB.mock:   # per-role item numbers for the role picker; without them the page falls back to all-role numbers
-        (OUT / "data" / "draft-roles.json").write_text(
-            json.dumps(draft_roles.draft_roles(d, HB.hero), separators=(",", ":")), encoding="utf-8")
+        data = draft_roles.draft_roles(d, HB.hero)
+        roles = data["roles"]
+        (OUT / "data" / "draft-roles.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
     free = int(cfg["premium"].get("free_draft_uses_per_day", 3))
     role_buttons = "".join(f'<button type="button" data-pos="{p}" aria-pressed="false">Pos {p} {e(n)}</button>' for p, n in DRAFT_ROLES)
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Counter build</h1>
 <p>Pick your hero, your role and up to five enemies. We rank your items by the win chance they add on your hero in that role,
-adjusted for each enemy, from {d['totals']['buys']:,} core-item buys in {d['totals']['matches']:,} ranked games with a scored buy, a slightly different sample from the rest of the site.</p></div>
+adjusted for each enemy.</p></div>
 <noscript><p>Counter build needs JavaScript. Without it, each <a href="/heroes/">hero page</a> has its own build, all items and matchups.</p>
 <style>#draft {{ display: none; }}</style></noscript>
-<div class="draft-lay"><div class="draft" id="draft" data-free="{free}" data-founders="{FOUNDERS_PATH if founders_cfg()["enabled"] else "/premium/"}">
+<div class="draft-lay"><script>if (location.search) document.currentScript.parentNode.classList.add("loading")</script><div class="draft" id="draft" data-free="{free}" data-founders="{FOUNDERS_PATH if founders_cfg()["enabled"] else "/premium/"}">
 <div class="pick"><h3>Your hero</h3><div id="mine" class="chips"></div>
-<div class="search" id="mine-box"><label class="faint" for="q-mine">Search your hero</label>
-<input id="q-mine" type="search" placeholder="Like Sniper" autocomplete="off"><ul id="r-mine"></ul></div></div>
+<div class="search" id="mine-box"><label class="sr-only" for="q-mine">Search your hero</label>
+<input id="q-mine" type="search" placeholder="Like Sniper" autocomplete="off"><ul id="r-mine"></ul></div>{draft_try(d)}</div>
 <div class="pick" id="role-box"><h3>Your role <span class="faint">(needed)</span></h3>
 <div class="tool-chips" id="roles" role="group" aria-label="Your role">{role_buttons}</div>
 <p class="faint" id="role-note" role="status"></p></div>
 <div class="pick"><h3>Enemy heroes <span class="faint" id="ecount">0 of 5</span></h3><div id="enemies" class="chips"></div>
-<div class="search" id="enemy-box"><label class="faint" for="q-enemy">Add an enemy</label>
+<div class="search" id="enemy-box"><label class="sr-only" for="q-enemy">Add an enemy</label>
 <input id="q-enemy" type="search" placeholder="Like Phantom Assassin" autocomplete="off"><ul id="r-enemy"></ul></div></div>
 <div class="go-row"><button id="go" class="btn primary" type="button" disabled>Recommend items</button><button id="clear" class="btn line" type="button" hidden>Clear</button><button id="share" class="btn line" type="button" hidden>Copy link</button><span class="faint" id="shared" role="status"></span><span class="faint" id="quota"></span></div>
-</div>{draft_example(d)}</div>
+<p class="faint draft-from">Numbers come from {d['totals']['buys']:,} core-item buys in {d['totals']['matches']:,} ranked games with a scored buy, a slightly different sample from the rest of the site.</p>
+</div>{draft_example(d, roles)}</div>
 <div id="out" class="out" aria-live="polite"></div>
 <div id="limit" class="premium" hidden><div><h2>That's today's free counter builds</h2>
 <p>You get {free} free counter builds a day. {FOUNDER_BADGE} gives unlimited counter builds, your full games report and no ads, ever. {e(price_line())}.</p></div>
@@ -3035,6 +3153,7 @@ A hero only moves out of "about average" when the whole range is above or below 
 
 
 COMPARE_PATH = "/compare/"
+COMPARE_LINKS: dict[str, list[tuple[str, str]]] = {}  # hero id -> (other hero, pair page); filled by build_compare
 COMPARE_PAIRS = 40   # pre-built pair pages: the pairs with the most head-to-head games
 COMPARE_ITEMS = 3
 
@@ -3174,6 +3293,7 @@ def compare_index_answer(pairs: list[tuple[dict, dict, int]]) -> str:
 def build_compare(heroes: list[dict]) -> list[str]:
     """/compare/ plus pre-built pages for the most-played pairs. The picker needs JS for any other pair;
     without JS the page lists the popular pairs and every hero. Returns the paths built."""
+    COMPARE_LINKS.clear()
     if not MATCHUPS:
         print("No matchups.json (run src/export_matchups.py); skipping hero compare")
         return []
@@ -3202,6 +3322,8 @@ The items below are the most bought, not the best: the ΔW next to each says how
         page(compare_path(a, b), f"{a['name']} vs {b['name']}: win rate, items and matchup, patch {S['scope']['patch']} | {NAME}",
              f"{a['name']} against {b['name']} in Dota 2: win rates with 95% ranges, sample sizes, top core items and head to head. Patch {S['scope']['patch']}.",
              body, active="compare")
+        for hero, other in ((a, b), (b, a)):
+            COMPARE_LINKS.setdefault(hero["id"], []).append((other["name"], compare_path(a, b)))
     by_name = sorted(facts.values(), key=lambda f: f["hero"]["name"])
     opts = "".join(f'<option value="{f["hero"]["id"]}">{e(f["hero"]["name"])}</option>' for f in by_name)
     plain = "".join(f'<li><a href="{compare_path(a, b)}">{e(a["name"])} vs {e(b["name"])}</a> <span class="faint">({n:,} games head to head)</span></li>' for a, b, n in pairs)
@@ -3823,7 +3945,7 @@ def me_example() -> str:
     The same made-up season strip and game card as /go-premium/, each tagged as made up. Only while the report is live."""
     if not GAMES_REPORT_LIVE:
         return ""
-    return f"""<div class="me-eg" aria-labelledby="me-eg-h"><div class="head gap"><h2 id="me-eg-h">What you get when you sign in</h2>
+    return f"""<div class="me-eg" role="region" aria-labelledby="me-eg-h"><div class="head gap"><h2 id="me-eg-h">Example report: what you get when you sign in</h2>
 <p>Your latest ranked games, each graded A to F on item choices, with up to 3 plain lines: an item bought past its best time, a swap the data prefers against
 those enemies, and your strongest buy. Free: your latest game. {"Founders" if founders_cfg()["enabled"] else "Premium"}: every game, plus a season card.</p></div>
 <div class="me-eg-row">{go_premium.card_preview()}{go_premium.season_strip()}</div></div>"""
