@@ -174,7 +174,39 @@ async function recentPlay(signedIn, get) {
 const habitLine = (h, name, usual) =>
   `${name} late in ${h.late} of your last ${h.of}.` + (usual ? ` Usual here: ${usual[0]} min.` : "");
 
-if (typeof module !== "undefined") module.exports = { myHeroes, recentPlay, habitLine, scoreDraft, splitRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, POS_NAME,
+/** "Keep screen on": holds a screen wake lock only while the switch is on, the panel is open and the tab is visible.
+    The browser drops the lock on a hidden tab, so it is asked for again on return. store: () => localStorage. */
+function screenLock(wakeLock, doc, isOpen, store, refused) {
+  const KEY = "dwpa-keep-screen-on";
+  let on = false, lock = null, asking = false;
+  try { on = store().getItem(KEY) === "1"; } catch { /* private window */ }
+  const wanted = () => on && isOpen() && doc.visibilityState === "visible";
+  async function sync() {
+    if (!wakeLock) return;
+    if (!wanted()) { const held = lock; lock = null; held?.release().catch(() => {}); return; }
+    if (lock || asking) return;
+    asking = true;
+    try {
+      const got = await wakeLock.request("screen");
+      if (!wanted()) got.release().catch(() => {});
+      else { lock = got; got.addEventListener("release", () => { if (lock === got) { lock = null; sync(); } }); }
+    } catch {
+      if (wanted()) { on = false; refused(); }   // low battery and the like; the saved choice stays
+    }
+    asking = false;
+  }
+  doc.addEventListener("visibilitychange", sync);
+  return {
+    supported: !!wakeLock, sync, get on() { return on; },
+    set(value) {
+      on = value;
+      try { store().setItem(KEY, value ? "1" : "0"); } catch { /* private window */ }
+      return sync();
+    },
+  };
+}
+
+if (typeof module !== "undefined") module.exports = { screenLock, myHeroes, recentPlay, habitLine, scoreDraft, splitRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, POS_NAME,
   applyState, stateWhy, otherEnemies, groupByMinute, stepMinute, loadGame, canRestore, mayAutoBuild };
 
 if (typeof document !== "undefined" && document.getElementById("draft")) (async () => {   // /me/ loads this file for scoreDraft only
@@ -437,6 +469,10 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     ? "The big number is the win chance the item adds against these enemies, in points. The small hero tags show who pushes it up or down."
     : "The big number is the win chance the item adds, in points: +2.0 turns a 50% game into 52%.") + text;
 
+  let wakeRefused = null;
+  const wake = screenLock(navigator.wakeLock, document, () => !!out.querySelector(".play"), () => localStorage, () => wakeRefused?.());
+  new MutationObserver(() => wake.sync()).observe(out, { childList: true });   // panel drawn or cleared
+
   // Draws the answer for the current picks. Never spends a free use by itself.
   function showBuild() {
     out.innerHTML = "";
@@ -491,6 +527,16 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     const habit = el("p", "habit");
     habit.hidden = true;
     panel.append(title, habit, el("p", "muted", "Tap an item when you buy it."), states, note, retry, clock, have, say);
+    if (wake.supported) {
+      const awake = el("div"), label = el("label", "awake"), box = el("input"), no = el("p", "faint");
+      box.type = "checkbox"; box.checked = wake.on;
+      box.addEventListener("change", () => { no.textContent = ""; wake.set(box.checked); });
+      no.setAttribute("role", "status");
+      wakeRefused = () => { box.checked = false; no.textContent = "Couldn't keep the screen on. Low battery can stop it."; };
+      label.append(box, "Keep screen on");
+      awake.append(label, no);
+      have.before(awake);
+    }
     out.append(panel, list);
 
     async function fetchState() {

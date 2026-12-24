@@ -491,11 +491,17 @@ def website_ld() -> str:
 
 
 def web_manifest() -> str:
-    """/site.webmanifest: the name a phone shows when the site is added to the home screen."""
+    """/site.webmanifest: the name, icons and shortcut a phone uses when the site is added to the home screen."""
+    def icon(file: str, size: int, **more: str) -> dict:
+        return {"src": f"/assets/{file}", "sizes": f"{size}x{size}", "type": "image/png", **more}
     return json.dumps({"name": f"{brand.BRAND_SPACED}: {cfg['tagline']}", "short_name": brand.SHORT_NAME,
-                       "description": cfg["tagline"], "start_url": "/", "display": "browser",
+                       "description": cfg["tagline"], "start_url": "/", "scope": "/", "display": "standalone",
                        "background_color": "#121417", "theme_color": "#121417",
-                       "icons": [{"src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml"}]}, ensure_ascii=False)
+                       "icons": [{"src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml"},
+                                 icon("icon-192.png", 192), icon("icon-512.png", 512),
+                                 icon("icon-maskable-512.png", 512, purpose="maskable")],
+                       "shortcuts": [{"name": "Counter build", "url": "/draft/", "icons": [icon("icon-192.png", 192)]}]},
+                      ensure_ascii=False)
 
 
 def crumbs_ld(*trail: tuple[str, str]) -> str:
@@ -559,6 +565,7 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
 <script>{THEME_BOOT}</script>
 <link rel="preconnect" href="https://cdn.cloudflare.steamstatic.com">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="manifest" href="/site.webmanifest">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <meta name="application-name" content="{e(NAME)}"><meta name="apple-mobile-web-app-title" content="{e(brand.SHORT_NAME)}">
 <link rel="preload" href="/assets/fonts/unbounded-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -4328,7 +4335,8 @@ def build_tier_maker() -> list[str]:
 # site/static files copied into /assets/. A script a page asks for must be listed, or it 404s.
 STATIC_ASSETS = ["site.css", "site.js", "draft.js", "usual.js", "report.js", "reportcard.js", "reportcard.css", "heropool.js", "heropool.css",
                  "me.js", "founders.js", "tiermaker.js", "itemtip.js", "intro.js", "intro.css",
-                 "item-tips.json", "secretleague.png", "bortydota-wordmark.svg", "bortydota-wordmark-light.svg", "fix.css", "jarvis.css", "sort.js", "sort.css", "guide.js", "guide.css", "gopremium.css"]
+                 "item-tips.json", "secretleague.png", "bortydota-wordmark.svg", "bortydota-wordmark-light.svg", "fix.css", "jarvis.css", "sort.js", "sort.css", "guide.js", "guide.css", "gopremium.css",
+                 "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"]
 
 
 # Steam serves a few item icons at 2 MB each. Small copies in site/static/dota_react/items/ replace them everywhere.

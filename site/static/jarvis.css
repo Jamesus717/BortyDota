@@ -441,6 +441,9 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
 .clock span { min-width: 7.5em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 .clock .btn { min-width: 52px; min-height: 48px; justify-content: center; border-radius: 6px; }
 .clock .btn[aria-disabled="true"] { opacity: 0.45; }
+.awake { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.awake input { width: 22px; height: 22px; margin: 0; accent-color: var(--gold-text); }
+.play .awake + p { margin: 0; }
 .have { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .owned { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 10px 4px 6px; font: inherit; font-size: var(--fs-sm); color: var(--bone); background: var(--slate); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
 .owned img { border-radius: 4px; }
