@@ -792,7 +792,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   if (enemies.length) {   // arrived with ?vs=: who you're up against goes first
     const pick = $("#enemies").parentNode;
     pick.classList.add("against");
-    pick.querySelector("h3").firstChild.textContent = "Against: ";
+    pick.querySelector("[data-enemy-title]").firstChild.textContent = "Against: ";
     root.prepend(pick);
   }
   drawPicks();

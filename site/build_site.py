@@ -2564,7 +2564,7 @@ adjusted for each enemy.</p></div>
 <div class="pick" id="role-box"><h2>Your role <span class="faint">(needed)</span></h2>
 <div class="tool-chips" id="roles" role="group" aria-label="Your role">{role_buttons}</div>
 <p class="faint" id="role-note" role="status"></p></div>
-<div class="pick"><h2>Enemy heroes <span class="faint" id="ecount">0 of 5</span></h2><div id="enemies" class="chips"></div>
+<div class="pick"><h2 data-enemy-title>Enemy heroes <span class="faint" id="ecount">0 of 5</span></h2><div id="enemies" class="chips"></div>
 <div class="search" id="enemy-box"><label class="sr-only" for="q-enemy">Add an enemy</label>
 <input id="q-enemy" type="search" placeholder="Like Phantom Assassin" autocomplete="off"><ul id="r-enemy"></ul></div></div>
 <div class="go-row"><button id="go" class="btn primary" type="button" disabled>Recommend items</button><button id="clear" class="btn line" type="button" hidden>Clear</button><span class="faint" id="quota"></span></div>
