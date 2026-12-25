@@ -131,8 +131,8 @@ def stories(heroes: dict, items: dict, item_name: Callable[[str], str]) -> list[
         r = rows[0]
         name, item, dw = heroes[r["id"]]["name"], item_name(r["item"]), signed(r["marks"][0][1])
         add("most-bought-item", rows, question="Does the item everyone buys on your hero help?",
-            answer=f"Often, but not always: on {up} of {seen} heroes the most bought big item is clearly followed by a higher "
-                   f"win chance, and on {len(rows)} by a lower one, with {item} on {name} lowest at {dw}.",
+            answer=f"Not always: after the most bought big item, win chance clearly rises on {up} of {seen} heroes, "
+                   f"falls on {len(rows)}. Lowest: {item} on {name}, {dw}.",
             big=dw, caption=f"Win chance in the 5 minutes after {name} buys {item}, the most bought big item",
             chart="Change in win chance after the most bought big item, with 95% ranges",
             sides=("Lower win chance",), unit="ΔW", sample="buys", ref=0.0,
