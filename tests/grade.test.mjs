@@ -101,7 +101,7 @@ test("a failed data load shows Try again, gives up the held room, and the button
 });
 
 /* Just enough DOM to run the page: elements are made as they're asked for, selectors are #id .class tag [data-x="v"]. */
-function page(search) {
+function page(search, net = { up: true }) {
   let focused = null;
   const node = (tag, id) => ({
     tag, id, className: "", children: [], parentNode: null, attrs: {}, dataset: {}, on: {}, hidden: false, textContent: "",
@@ -131,6 +131,7 @@ function page(search) {
   add(ids.more, "div");
   add(ids.card, "div").dataset["report-games"] = "";
   ids.grade = add(root, "div", "grade");
+  ids.retry.hidden = true;   // as in the built page
   const document = { getElementById: () => ({}), createElement: tag => node(tag),
     querySelector: q => find(root, q) ?? (q === ".gr-lay" ? root : null) };
   const location = { search, pathname: "/grade/", href: "" };
@@ -141,7 +142,7 @@ function page(search) {
   const history = { replaceState: (a, b, url) => { location.search = url.slice(url.indexOf("?")); } };
   runInNewContext(readFileSync(new URL("../site/static/grade.js", import.meta.url), "utf8"), {
     document, window, location, history, URLSearchParams, FRESH: {}, combo() {}, heroRow() {}, copyLink() {},
-    fetch: async url => ({ ok: true, json: async () => (url.includes("roles") ? {} : url.includes("report") ? R : D) }),
+    fetch: async url => ({ ok: net.up, json: async () => (url.includes("roles") ? {} : url.includes("report") ? R : D) }),
   });
   return {
     ids, location, focused: () => focused,
@@ -151,6 +152,17 @@ function page(search) {
     type(input, value) { input.value = value; input.on.input(); input.on.blur?.(); },
   };
 }
+
+test("a retry that works puts focus on the form's first button, not on nothing", async () => {
+  const net = { up: false }, p = page("", net);
+  await p.ready();
+  assert.equal(p.ids.retry.hidden, false);
+  p.ids.retry.focus();
+  net.up = true;
+  await p.ids.retry.onclick();
+  assert.equal(p.ids.retry.hidden, true);
+  assert.ok(p.focused() === p.ids.example);
+});
 
 test("a minute out of range or empty is said by the box and its item isn't graded or shared", async () => {
   const p = page("?hero=juggernaut&items=blink.14,good.16");
