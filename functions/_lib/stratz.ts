@@ -19,6 +19,7 @@ export interface Game {
   kda: [number, number, number];
   enemies: number[];   // enemy hero ids
   buys: [number, number][];  // [item id, game second], first buy of each item, in time order
+  leads?: number[];    // the player's team net worth lead at each buy's minute, same order as buys; absent when STRATZ sent none
 }
 
 export interface History { private: boolean; games: Game[]; full?: boolean }   // full: STRATZ had GAMES or more
@@ -53,7 +54,22 @@ interface RawPlayer {
 interface Side { heroId: number; isRadiant: boolean }
 interface RawMatch {
   id: number; startDateTime: number; durationSeconds: number; didRadiantWin: boolean;
+  radiantNetworthLeads?: (number | null)[] | null;
   players?: RawPlayer[] | null;   // the signed-in player only
+}
+
+/** The player's team lead at each buy's minute (the data's minute rule: before the horn is 0, past the end
+ *  is the last value), or undefined when the array is missing, stops short of the game or has a hole there. */
+function leadsAt(m: RawMatch, radiant: boolean, buys: Game["buys"]): number[] | undefined {
+  const all = m.radiantNetworthLeads;
+  if (!Array.isArray(all) || !all.length || all.length < Math.floor(m.durationSeconds / 60)) return undefined;
+  const out: number[] = [];
+  for (const [, t] of buys) {
+    const v = all[Math.min(Math.max(0, Math.floor(t / 60)), all.length - 1)];
+    if (typeof v !== "number") return undefined;
+    out.push(radiant || v === 0 ? v : -v);
+  }
+  return out;
 }
 
 /** One STRATZ match in our small shape, or null if the player or the enemy team is missing. */
@@ -67,12 +83,15 @@ export function toGame(m: RawMatch, everyone: Side[]): Game | null {
     if (p && !first.has(p.itemId)) first.set(p.itemId, p.time);
   }
   const pos = /^POSITION_([1-5])$/.exec(me.position ?? "");
+  const buys = [...first].map(([id, t]): [number, number] => [id, t]);
+  const leads = leadsAt(m, me.isRadiant, buys);
   return {
     id: m.id, start: m.startDateTime, duration: m.durationSeconds,
     won: m.didRadiantWin === me.isRadiant, hero: me.heroId, position: pos ? Number(pos[1]) : null,
     kda: [me.kills ?? 0, me.deaths ?? 0, me.assists ?? 0],
     enemies,
-    buys: [...first].map(([id, t]): [number, number] => [id, t]),
+    buys,
+    ...(leads && { leads }),
   };
 }
 
