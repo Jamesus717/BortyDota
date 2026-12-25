@@ -5,8 +5,10 @@ A line that can't be read for sure (per-level lists like Dagon's) is left out, n
 """
 from __future__ import annotations
 
+import json
 import re
 from html import escape as e
+from pathlib import Path
 
 from sitekit.chrome import crumbs_ld
 from sitekit.hero import fit_title
@@ -22,8 +24,13 @@ STATS = [("Attack speed", "Attack Speed", False), ("Mana regen", "Mana Regenerat
          ("Agility", "Agility", False), ("Intelligence", "Intelligence", False)]
 ATTRIBUTES = ("Strength", "Agility", "Intelligence")
 LINE = re.compile(r"^\+(\d+(?:\.\d+)?)(%?) ([A-Za-z ]+?)(?: \((Melee Only|Ranged Only|Melee Heroes|Ranged Heroes)\))?$")
-# A consumable that is also a part of another item, so the parts walk below would pick it up.
-CONSUMABLE_PARTS = {"blood_grenade"}
+# The game's own shop list (config/shop_items.json says where it came from).
+SHOP = json.loads((Path(__file__).resolve().parents[1] / "config" / "shop_items.json").read_text(encoding="utf-8"))["items"]
+# Used up, so not something to hold for its stats. Moon Shard is left in on purpose: people carry it for the attack speed.
+CONSUMABLES = {"aghanims_shard", "blood_grenade", "clarity", "dust", "enchanted_mango", "faerie_fire", "flask",
+               "infused_raindrop", "smoke_of_deceit", "tango", "tpscroll", "ward_observer", "ward_sentry"}
+# Bought as an upgrade, so the shop list only names the first level. (Dagon's levels stay out: no line of theirs can be read.)
+UPGRADES = {"travel_boots": "travel_boots_2"}
 NOTE = ("These are the item's flat stats only: what its actives, auras and passives add is not counted. "
         "The most of one stat is not the same as the best buy.")
 CSS = """<style>
@@ -53,28 +60,19 @@ def parse(line: str) -> tuple[float, bool, str, str] | None:
     return float(m[1]), bool(m[2]), label, m[4] or ""
 
 
-def shop_keys(const: dict, pages: set[str]) -> set[str]:
-    """Items in the shop now, by the site's own list: everything with an item page (the export only reports on
-    bought, non-neutral, non-recipe, non-consumable items) plus every part those are built from."""
-    found: set[str] = set()
-    todo = list(pages)
-    while todo:
-        key = todo.pop()
-        it = const.get(key)
-        if it is None or key in found:
-            continue
-        found.add(key)
-        todo += it.get("components") or []
-    return {k for k in found if not (const[k].get("is_neutral") or k.startswith("recipe_") or k in CONSUMABLE_PARTS)
+def shop_keys(const: dict, shop: list[str] = SHOP) -> set[str]:
+    """Items in the shop now that can be held: the shop list, less neutrals, recipes, free items and consumables."""
+    found = set(shop) | {up for base, up in UPGRADES.items() if base in shop}
+    return {k for k in found - CONSUMABLES if k in const and not (const[k].get("is_neutral") or k.startswith("recipe_"))
             and (const[k].get("cost") or 0) > 0}
 
 
-def collect(const: dict, tips: dict, pages: set[str]) -> dict[str, dict]:
+def collect(const: dict, tips: dict, shop: list[str] = SHOP) -> dict[str, dict]:
     """{slug: {"label", "pct", "rows", "other"}} for every stat with MIN_ITEMS or more items.
     rows: ranked in the stat's own unit. other: the other unit, and melee or ranged only values."""
     stats = {label.lower().replace(" ", "-"): {"label": label, "word": word, "pct": pct, "rows": [], "other": []}
              for label, word, pct in STATS}
-    for key in sorted(shop_keys(const, pages)):
+    for key in sorted(shop_keys(const, shop)):
         it = const[key]
         base = (it.get("img") or key).split("/")[-1].split("?")[0].removesuffix(".png") or key  # as make_item_tips.py
         sums: dict[tuple[str, bool, str], float] = {}

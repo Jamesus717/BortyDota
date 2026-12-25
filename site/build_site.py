@@ -1929,7 +1929,7 @@ def stat_rankings() -> dict:
     if not HB:
         return {}
     tips = json.loads((SITE / "static" / "item-tips.json").read_text(encoding="utf-8"))
-    return item_stats.collect(HB.const["items"], tips, home_pages())
+    return item_stats.collect(HB.const["items"], tips)
 
 
 def build_item_stats() -> list[str]:

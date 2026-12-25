@@ -24,24 +24,35 @@ def test_parser_on_real_lines():
     assert item_stats.parse(melee)[2:] == ("Movement Speed", "Melee Heroes")
 
 
-def item(cost, parts=(), neutral=False):
-    return {"cost": cost, "img": "", "components": list(parts), "is_neutral": neutral}
+def item(cost, neutral=False):
+    return {"cost": cost, "img": "", "is_neutral": neutral}
 
 
 def test_neutral_recipe_and_consumable_items_stay_out():
-    const = {"big": item(2000, ["part", "recipe_big", "blood_grenade", "rock"]), "part": item(500), "recipe_big": item(100),
-             "blood_grenade": item(50), "rock": item(100, neutral=True), "unbought": item(900), "free": item(0)}
-    assert item_stats.shop_keys(const, {"big", "free", "rock"}) == {"big", "part"}
+    const = {"big": item(2000), "recipe_big": item(100), "blood_grenade": item(50), "rock": item(100, neutral=True),
+             "unlisted": item(900), "free": item(0), "moon_shard": item(4000), "travel_boots": item(2500),
+             "travel_boots_2": item(4500)}
+    shop = ["big", "recipe_big", "blood_grenade", "rock", "free", "moon_shard", "travel_boots", "not_in_constants"]
+    assert item_stats.shop_keys(const, shop) == {"big", "moon_shard", "travel_boots", "travel_boots_2"}
+
+
+def test_real_shop_list():
+    const = bs.HB.const["items"]
+    assert item_stats.SHOP == sorted(set(item_stats.SHOP)) and set(item_stats.SHOP) <= set(const)
+    stats = item_stats.collect(const, TIPS)
+    assert stats["attack-speed"]["rows"][0]["key"] == "moon_shard"
+    ranked = {r["key"] for s in stats.values() for r in s["rows"] + s["other"]}
+    assert not ranked & {"eternal_shroud", "helm_of_the_overlord", "cornucopia", "angels_demise"}
 
 
 def test_ranking_order_units_and_five_item_floor():
     keys = [f"i{n}" for n in range(5)]
     const = {k: item(1000 + n) for n, k in enumerate(keys)}
     tips = {k: {"s": [f"+{n + 1} All Attributes", "+2 Strength", "+9% Movement Speed", "+1 / 2 Armor"]} for n, k in enumerate(keys)}
-    got = item_stats.collect(const, tips, set(keys))
+    got = item_stats.collect(const, tips, keys)
     assert set(got) == {"strength", "agility", "intelligence"}
     assert [r["amount"] for r in got["strength"]["rows"]] == [7, 6, 5, 4, 3]
-    assert item_stats.collect(const, tips, set(keys[:4])) == {}
+    assert item_stats.collect(const, tips, keys[:4]) == {}
 
 
 def test_built_pages(full_site):
