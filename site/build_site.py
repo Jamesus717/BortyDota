@@ -3687,7 +3687,8 @@ def build_grade() -> str:
 <div class="pick"><h2>Items you bought</h2><p class="faint" id="g-items-none">Pick your hero to see its usual items.</p>
 <div class="g-grid" id="g-items" role="group" aria-label="The hero's usual items"></div>
 <details id="g-more"><summary>More items</summary><div class="g-grid"></div></details>
-<div id="g-bought-box"><p class="faint">Change a minute if you bought it earlier or later than usual.</p><ul class="g-bought" id="g-bought"></ul></div></div>
+<div id="g-bought-box"><p class="faint">Change a minute if you bought it earlier or later than usual.</p>
+<p class="faint">The letter is mostly about which items you bought, so a new minute may not change it. Two or more late buys can lower it.</p><ul class="g-bought" id="g-bought"></ul></div></div>
 <div class="pick"><h2>Enemy heroes <span class="faint">(optional, changes the grade)</span></h2><div id="g-vs" class="chips"></div>
 <div class="search"><label class="sr-only" for="g-vq">Add an enemy</label><input id="g-vq" type="search" placeholder="Like Phantom Assassin…" autocomplete="off" spellcheck="false"><ul id="g-vr"></ul></div></div>
 <a id="g-jump" href="#g-result" hidden>See the grade</a>
