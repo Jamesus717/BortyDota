@@ -5,7 +5,7 @@ Steam sign-in lives on the same domain as the static site. Code came from the ol
 ## Where things are
 - `functions/`: Pages Functions. Cloudflare picks up `functions/` at the repo root next to the `site/dist` build, both with git builds and with `wrangler pages deploy site/dist` run from the repo root.
   - `auth/steam/login.ts` (GET): sends you to Steam.
-  - `auth/steam/callback.ts` (GET): checks the reply with Steam, saves the user, sets the cookie, goes to `/me/`.
+  - `auth/steam/callback.ts` (GET): checks the reply with Steam, saves the user, sets the cookie, goes to `/me/` (or `/founders/` if sign-in started there: `login?return=/founders/`, a fixed allow-list kept in a 10-minute `wpa_return` cookie).
   - `auth/logout.ts` (POST only): clears the cookies.
   - `api/me.ts`, `api/friends.ts` (GET): JSON for `/me/` and the nav.
   - `_lib/`: shared code. It exports no `onRequest`, so it never becomes a route.

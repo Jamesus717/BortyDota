@@ -34,3 +34,4 @@
   .hpc-verdict { grid-column: 2; justify-self: start; }
   .hpc-lock { grid-template-columns: 1fr; }
 }
+.hpc .fold { min-height: 44px; margin-bottom: 8px; }

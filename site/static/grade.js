@@ -93,22 +93,37 @@
     return b;
   }
 
-  (async () => {
-    const status = $("#g-status");
+  let loading = false;
+  async function start() {
+    if (loading) return;
+    loading = true;
+    const status = $("#g-status"), retry = $("#g-retry"), note = $("#g-empty"), lay = $(".gr-lay");
+    const retried = !retry.hidden, ask = retry.dataset.ask || (retry.dataset.ask = note.textContent);
+    if (retried) { note.textContent = "Trying again…"; retry.setAttribute("aria-disabled", "true"); }   // not disabled: it keeps focus
     let D, R;
     try {
       const get = url => fetch(url, FRESH).then(r => { if (!r.ok) throw new Error(url); return r.json(); });
-      [D, R] = await Promise.all([get("/data/draft.json"), get("/data/report.json")]);
-      // the same two extras report.js adds on /me/: buy shares decide which swaps it may suggest
-      const roles = await get("/data/draft-roles.json").catch(() => null);
+      // draft-roles is the same two extras report.js adds on /me/: buy shares decide which swaps it may suggest
+      let roles;
+      [D, R, roles] = await Promise.all([get("/data/draft.json"), get("/data/report.json"), get("/data/draft-roles.json").catch(() => null)]);
       D.all = roles?.all ?? null;
       D.roles = roles?.roles ?? null;
     } catch {
-      status.textContent = "The item data didn't load. Reload the page to try again.";
+      // said in the result box, not on a line above it; the held room goes, so there is no screen of blank under it
+      $("#g-result").style.visibility = "visible";
+      lay.classList.remove("g-loading");
+      note.textContent = "The item data didn't load.";
+      retry.hidden = false;
+      retry.removeAttribute("aria-disabled");
+      retry.onclick = start;
+      loading = false;
       return;
     }
     status.textContent = "";
+    note.textContent = ask;
+    retry.hidden = true;
     $("#grade").hidden = false;
+    lay.classList.remove("g-loading");
     const H = new Map(D.heroes.map(h => [h[0], { id: h[0], name: h[1], img: h[3] }]));
     const item = key => D.items[key];
     let s = parseQuery(location.search, D, R);
@@ -226,5 +241,7 @@
     $("#g-share").addEventListener("click", () => copyLink(location.href, navigator.clipboard, $("#g-url"), text => { $("#g-share-status").textContent = text; }));
     $("#g-more").addEventListener("toggle", () => { allOpen = $("#g-more").open; });
     update();
-  })();
+    if (retried) $("#g-example").focus({ preventScroll: true });   // the button that had focus is gone
+  }
+  start();
 })();

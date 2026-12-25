@@ -1,0 +1,22 @@
+/* Timing goals on /me/ (site/static/goals.js). The card itself is .hpc (heropool.css); colours from site.css tokens. */
+.goals .btn, .goal-form select, .goal-form input { min-height: 44px; }
+.goal-title { display: block; overflow-wrap: anywhere; }
+.goal-list, .goal-weeks { list-style: none; margin: 0; padding: 0; }
+.goal { display: grid; gap: 6px; min-width: 0; padding: 12px 0; border-top: 1px solid var(--line); }
+.goal-streak { font-size: 0.9rem; color: var(--haze); }
+.goal-week { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.goal-mark { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--fog); color: var(--haze); font-size: 0.8rem; font-weight: 700; }
+.goal-mark.hit { color: var(--on-gold); background: var(--gold); border-color: var(--gold); }
+.goal-mark.missed { color: var(--hurts-text); border-color: currentColor; }
+.goal-mark.few { border-style: dashed; }
+.goals .hpc-targets > summary { min-height: 44px; box-sizing: border-box; padding: 12px 0; }
+.goal-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.goal-form { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; padding-top: 12px; border-top: 1px solid var(--line); }
+.goal-field { display: grid; gap: 4px; flex: 1 1 180px; min-width: 0; font-size: 0.9rem; }
+.goal-field select, .goal-field input { width: 100%; box-sizing: border-box; font: inherit; color: var(--bone); background: var(--abyss); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; }
+.goal-typical, .goal-form .goal-why { flex-basis: 100%; margin: 0; font-size: 0.85rem; }
+.goal-result { margin: 6px 0 0; font-variant-numeric: tabular-nums; }
+.goal-locked { margin: 12px 0 0; }
+.goal-locked a { display: inline-block; padding: 12px 0; }
+.goal-add { display: grid; gap: 12px; justify-items: start; }
+.goal-add .goal-form { justify-self: stretch; }

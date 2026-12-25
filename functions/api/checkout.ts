@@ -1,4 +1,4 @@
-import { FOUNDER_LIMIT, founderPrice, founderSubs, grantCheckout, logStripeError, requireMember, stripeApi, StripeError, STRIPE_TIMEOUT_MS, type Member } from "../_lib/billing";
+import { FOUNDER_LIMIT, founderPrice, founderSubs, grantCheckout, logStripeError, PROJECT, requireMember, stripeApi, StripeError, STRIPE_TIMEOUT_MS, type Member } from "../_lib/billing";
 import { json, sameOrigin, type Env, type Handler } from "../_lib/env";
 
 // POST /api/checkout → { client_secret } for Stripe's embedded checkout form on our own page (static/founders.js).
@@ -14,10 +14,35 @@ const CHECK_MS = 3000;          // longest the buyer waits on each call of the d
 const SESSION_MINUTES = 31;   // Stripe's minimum is 30: short, so an old open form can't be paid long after the spots filled
 const BUCKET_SECONDS = 60;    // the same request within one bucket gets the same session back from Stripe
 
-type Session = { id: string; status: string; client_reference_id: string | null; customer: string | null };
+type Session = { id: string; status: string; client_reference_id: string | null; customer: string | null; created: number; metadata?: Record<string, string> | null };
+
+/** A form this site made for this buyer: the only kind we close. */
+const ours = (s: Session, me: Member) => s.client_reference_id === me.steamId && s.metadata?.project === PROJECT;
+
+/** One time limit shared by the calls of a loop: what is left of it, at most `max`. */
+function deadline(): (max: number) => number {
+  const until = Date.now() + STRIPE_TIMEOUT_MS;
+  return max => Math.max(1, Math.min(max, until - Date.now()));
+}
+
+/** Closes a payment form. True if it couldn't be closed because it has been paid. Never throws. */
+async function closeForm(env: Env, id: string, left: (max: number) => number): Promise<boolean> {
+  try {
+    await stripeApi(env, "POST", `/checkout/sessions/${id}/expire`, {}, left(CHECK_MS));
+  } catch (err) {
+    logStripeError("closing another payment form", err);
+    try {
+      return (await stripeApi<Session>(env, "GET", `/checkout/sessions/${id}`, {}, left(CHECK_MS))).status === "complete";
+    } catch (again) {
+      logStripeError("checking a form that didn't close", again);
+    }
+  }
+  return false;
+}
 
 /** A first-time buyer has no stored customer until the webhook lands, so look at Stripe's latest checkout sessions:
-    close this buyer's still-open forms (another tab). Returns null if a paid one has a running subscription, else the
+    close this buyer's still-open forms (another tab). Returns null if one turns out to be paid while closing it or a
+    paid one has a running subscription, else the
     IDs of this buyer's earlier sessions.
     ponytail: only the newest 100 sessions of the account; page through them if sales ever outrun that. */
 async function paidElsewhere(env: Env, me: Member): Promise<string[] | null> {
@@ -28,21 +53,38 @@ async function paidElsewhere(env: Env, me: Member): Promise<string[] | null> {
   } catch (err) {
     logStripeError("session list, selling without the double-pay check", err);
   }
-  const until = Date.now() + STRIPE_TIMEOUT_MS;   // one limit for the whole loop, not one per session
-  const left = (max: number) => Math.max(1, Math.min(max, until - Date.now()));
+  const left = deadline();   // one limit for the whole loop, not one per session
   const mine = sessions.filter(s => s.client_reference_id === me.steamId);
+  let paid = false;
   for (const s of mine) {
     if (s.status === "open") {
-      await stripeApi(env, "POST", `/checkout/sessions/${s.id}/expire`, {}, left(CHECK_MS))
-        .catch(err => logStripeError("closing another payment form", err));
+      if (ours(s, me) && await closeForm(env, s.id, left)) paid = true;
     } else if (s.status === "complete" && s.customer && s.customer !== me.customer && (await founderSubs(env, s.customer, left(STRIPE_TIMEOUT_MS))).length) return null;
   }
-  return mine.map(s => s.id).sort();
+  return paid ? null : mine.map(s => s.id).sort();
+}
+
+/** Two requests either side of a bucket edge get two keys, so two forms: look again and leave only the newest open.
+    Every request orders them the same way (created, then ID), so two of them never close each other.
+    True if an older form turns out to be paid: then the newest is closed too. Failing here never stops a sale. */
+async function closeOlderForms(env: Env, me: Member): Promise<boolean> {
+  let open: Session[] = [];
+  try {
+    const { data } = await stripeApi<{ data: Session[] }>(env, "GET", "/checkout/sessions", { limit: "100" }, CHECK_MS);
+    open = data.filter(s => s.status === "open" && ours(s, me)).sort((a, b) => b.created - a.created || b.id.localeCompare(a.id));
+  } catch (err) {
+    logStripeError("session list, not closing older payment forms", err);
+  }
+  const left = deadline();
+  const [newest, ...older] = open;
+  let paid = false;
+  for (const s of older) if (await closeForm(env, s.id, left)) paid = true;
+  if (paid) await closeForm(env, newest.id, left);
+  return paid;
 }
 
 /** Stripe's Idempotency-Key. It covers every parameter (Stripe errors on the same key with other ones) and the buyer's
-    earlier sessions, so once one has been closed or has expired the next try gets a new form, not the old one.
-    ponytail: two requests either side of a bucket edge get two keys; the webhook logs it if both forms get paid. */
+    earlier sessions, so once one has been closed or has expired the next try gets a new form, not the old one. */
 async function idempotencyKey(params: Record<string, string>, seen: string[]): Promise<string> {
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([params, seen])));
   return "checkout-" + Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join("");
@@ -69,10 +111,10 @@ export const onRequestPost: Handler = async ({ request, env }) => {
       "line_items[0][quantity]": "1",
       "managed_payments[enabled]": "true",
       client_reference_id: me.steamId,
-      "metadata[project]": "dotawpa",
+      "metadata[project]": PROJECT,
       "metadata[tier]": "founder",
       "metadata[steam_id]": me.steamId,
-      "subscription_data[metadata][project]": "dotawpa",
+      "subscription_data[metadata][project]": PROJECT,
       "subscription_data[metadata][steam_id]": me.steamId,
       return_url: `${origin}/me/?founder=1&session_id={CHECKOUT_SESSION_ID}`,
       integration_identifier: "dotawpa_founders",
@@ -100,6 +142,7 @@ export const onRequestPost: Handler = async ({ request, env }) => {
       session = await create({});
     }
     if (!session.client_secret) throw new Error("no client_secret");
+    if (await closeOlderForms(env, me)) return json({ error: "already" }, 409);
     return json({ client_secret: session.client_secret });
   } catch (err) {
     logStripeError("checkout", err);

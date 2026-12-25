@@ -217,7 +217,7 @@ test("a free use is spent in one place: Recommend or a shared link", () => {
   assert.equal(src.match(/\bspend\(/g).length, 2);   // its definition and the one call
   assert.match(src, /function draft\(\)[\s\S]{0,300}\bspend\(picks\)/);
   assert.equal(src.match(/\bdraft\(\)/g).length, 3);   // its definition, the button, openLink()
-  assert.match(src, /const link = posManual && mine && enemies\.length &&/);   // a part link never draws by itself
+  assert.match(src, /const link = !prefilled && posManual && mine && enemies\.length &&/);   // a part link never draws by itself
 });
 
 test("the habit line leaves out the usual minute when the data has none", () => {
@@ -329,4 +329,14 @@ test("each enemy's buy-weighted average over items is taken off", () => {
     const [sum, buys] = Object.entries(vs).reduce(([s, t], [k, row]) => [s + rows.find(r => r.key === k).adj.find(a => a.id === id).v * row[id][1], t + row[id][1]], [0, 0]);
     assert.ok(Math.abs(sum / buys) <= 0.5);   // whole tenths: zero to the nearest tenth
   }
+});
+
+const { savedScroll } = createRequire(import.meta.url)("../site/static/draft.js");
+test("the scroll position comes back only with Back, to the same lineup", () => {
+  const saved = JSON.stringify(["?hero=axe", 900]);
+  assert.equal(savedScroll(saved, "?hero=axe", "back_forward"), 900);
+  assert.equal(savedScroll(saved, "?hero=axe", "navigate"), null);
+  assert.equal(savedScroll(saved, "?hero=lion", "back_forward"), null);
+  assert.equal(savedScroll(null, "?hero=axe", "back_forward"), null);
+  assert.equal(savedScroll("junk", "?hero=axe", "back_forward"), null);
 });

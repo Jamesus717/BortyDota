@@ -58,7 +58,7 @@ describe("routes", () => {
     const user = { steam_id: ID, display_name: "Borty", avatar_url: "https://a/b.jpg", plan: "free" };
     const cookie = `wpa_session=${await makeSession(SECRET, ID)}`;
     const r = await call(me, new Request("https://x.test/api/me", { headers: { cookie } }), envWith(fakeDb([user]).db));
-    expect(await r.json()).toEqual({ signedIn: true, user, member: false });
+    expect(await r.json()).toEqual({ signedIn: true, user, member: false, ended: false });
   });
   it("/api/me says only whether there is a paid membership, never the customer ID", async () => {
     const user = { steam_id: ID, display_name: "Borty", avatar_url: "https://a/b.jpg" };
@@ -66,7 +66,7 @@ describe("routes", () => {
     for (const [plan, stripe_customer_id, member] of [["premium", "cus_1", true], ["premium", null, false], ["free", "cus_1", false]] as const) {
       const db = fakeDb([{ ...user, plan, stripe_customer_id }]).db;
       const r = await call(me, new Request("https://x.test/api/me", { headers: { cookie } }), envWith(db));
-      expect(await r.json()).toEqual({ signedIn: true, user: { ...user, plan }, member });
+      expect(await r.json()).toEqual({ signedIn: true, user: { ...user, plan }, member, ended: plan === "free" && !!stripe_customer_id });
     }
   });
   it("/api/friends needs a session", async () => {
@@ -90,7 +90,7 @@ describe("steam api failures", () => {
     vi.stubGlobal("fetch", async () => new Response("", { status: 403 }));
     const user = { steam_id: ID, display_name: null, avatar_url: null, plan: "free" };
     const r = await call(me, new Request("https://x.test/api/me", { headers: { cookie: await cookie() } }), envWith(fakeDb([user]).db));
-    expect(await r.json()).toEqual({ signedIn: true, member: false, user, steam_error: 403 });
+    expect(await r.json()).toEqual({ signedIn: true, member: false, ended: false, user, steam_error: 403 });
   });
   it("/api/me fills in a missing name/avatar once Steam answers", async () => {
     vi.stubGlobal("fetch", async () => Response.json({ response: { players: [{ steamid: ID, personaname: "Borty", avatarfull: "https://a/x.jpg" }] } }));
@@ -119,5 +119,43 @@ describe("friends lookup", () => {
     const ids = Array.from({ length: 250 }, (_, i) => String(0x110000100000000n + 39734272n + BigInt(i)));
     await signedUp(db, ids);
     expect(calls.map((c) => c.length)).toEqual([100, 100, 50]);
+  });
+});
+
+describe("where sign-in lands", () => {
+  const evil = ["//evil.com", "https://evil.com", "https:", "\\\\evil", "/\\evil.com", "%2F%2Fevil.com", "/founders/../me/", "/founders/?x=1", "/draft/", ""];
+  const ok = () => vi.stubGlobal("fetch", vi.fn(async (u: string) => new Response(String(u).includes("openid") ? "is_valid:true\n" : "{}")));
+  const signIn = (cookie: string) => {
+    const back = "https://x.test/auth/steam/callback";
+    const q = new URLSearchParams({
+      "openid.mode": "id_res", "openid.op_endpoint": "https://steamcommunity.com/openid/login", "openid.return_to": back,
+      "openid.claimed_id": `https://steamcommunity.com/openid/id/${ID}`, "openid.identity": `https://steamcommunity.com/openid/id/${ID}`,
+      "openid.signed": "op_endpoint,claimed_id,identity,return_to,response_nonce", "openid.response_nonce": `${new Date().toISOString().slice(0, 19)}Zabc`,
+    });
+    return call(callback, new Request(`${back}?${q}`, { headers: { cookie } }), envWith());
+  };
+  const loginWith = (query: string) => call(login, new Request(`https://x.test/auth/steam/login${query}`), envWith());
+
+  it("/founders/ is remembered and used after sign-in", async () => {
+    const l = await loginWith("?return=/founders/");
+    expect(l.headers.get("set-cookie")).toContain("wpa_return=/founders/; Path=/auth/steam; HttpOnly");
+    expect(new URL(l.headers.get("location")!).searchParams.get("openid.return_to")).toBe("https://x.test/auth/steam/callback");
+    ok();
+    const r = await signIn("wpa_return=/founders/");
+    expect(r.headers.get("location")).toBe("/founders/");
+    expect(r.headers.get("set-cookie")).toContain("wpa_return=; Path=/auth/steam; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
+  });
+  it("a plain sign-in clears an abandoned return and lands on /me/", async () => {
+    expect((await loginWith("")).headers.get("set-cookie")).toContain("wpa_return=; ");
+    ok();
+    expect((await signIn("")).headers.get("location")).toBe("/me/");
+  });
+  it("anything else falls back to /me/, as a query or a forged cookie", async () => {
+    ok();
+    for (const v of evil) {
+      for (const query of [`?return=${v}`, `?return=${encodeURIComponent(v)}`])
+        expect((await loginWith(query)).headers.get("set-cookie"), v).toContain("wpa_return=; ");
+      expect((await signIn(`wpa_return=${v}`)).headers.get("location"), v).toBe("/me/");
+    }
   });
 });

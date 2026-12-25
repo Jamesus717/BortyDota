@@ -71,7 +71,7 @@ describe("POST /api/checkout", () => {
     const r = await post(env(free), { origin: "https://x.test", body: { client_reference_id: "7656119" + "8999999999" } });
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ client_secret: "cs_secret_abc" });
-    expect(calls.map(c => c.method)).toEqual(["GET", "POST"]);
+    expect(calls.map(c => c.method)).toEqual(["GET", "POST", "GET"]);
     calls.shift();
     expect(calls[0].url.pathname).toBe("/v1/checkout/sessions");
     expect(calls[0].headers.authorization).toBe(`Bearer ${KEY}`);
@@ -105,7 +105,7 @@ describe("POST /api/checkout", () => {
   it("test mode can swap the price", async () => {
     const calls = fakeStripe(c => [200, c.method === "GET" ? { data: [] } : { client_secret: "x" }]);
     await post(env(free, { STRIPE_FOUNDER_PRICE_ID: "price_test" }));
-    expect(calls.at(-1)!.body.get("line_items[0][price]")).toBe("price_test");
+    expect(calls.find(c => c.method === "POST")!.body.get("line_items[0][price]")).toBe("price_test");
   });
   it("refuses without touching Stripe: no key 503, signed out 401, other origin 403, founder or full 409", async () => {
     const calls = fakeStripe(c => [200, c.method === "GET" ? { data: [] } : { client_secret: "x" }]);
@@ -257,9 +257,9 @@ describe("the webhook with the embedded form's events", () => {
     // An old "updated: active" delivered after the cancel must not bring premium back.
     fakeStripe(() => [200, { data: [] }]);
     expect((await send("customer.subscription.updated", sub({ customer: "cus_1" }), key)).writes).toEqual([["cus_1", "free"]]);
-    // A price we don't list still counts, as it does without the key.
+    // Another product still running is not a membership.
     fakeStripe(() => [200, { data: [sub({}, "price_other")] }]);
-    expect((await send("customer.subscription.updated", sub({ customer: "cus_1" }), key)).writes).toEqual([["cus_1", "premium"]]);
+    expect((await send("customer.subscription.deleted", ended, key)).writes).toEqual([["cus_1", "free"]]);
   });
   it("changes nothing and asks Stripe to retry when Stripe can't be asked", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -277,7 +277,7 @@ describe("paying only once", () => {
   const WHSEC = "whsec_test_" + "a".repeat(24);
   const buy = async (e: unknown) => run(checkout, await req("/api/checkout", { method: "POST" }), e);
   const session = (id: string, status: string, extra: Record<string, unknown> = {}) =>
-    ({ id, status, client_reference_id: ID, customer: null, ...extra });
+    ({ id, status, client_reference_id: ID, customer: null, created: 1, metadata: { project: "dotawpa" }, ...extra });
   /** Stripe with these checkout sessions, and these running subscriptions per customer. */
   const stripe = (sessions: unknown[], subs: Record<string, unknown[]> = {}) => fakeStripe(c => {
     if (c.url.pathname === "/v1/subscriptions") return [200, { data: subs[c.url.searchParams.get("customer")!] ?? [] }];
@@ -299,6 +299,58 @@ describe("paying only once", () => {
     expect((await buy(env(free))).status).toBe(200);
     expect(calls.filter(c => c.method === "POST").map(c => c.url.pathname))
       .toEqual(["/v1/checkout/sessions/cs_mine/expire", "/v1/checkout/sessions"]);
+  });
+  /** Open forms at Stripe. The IDs in `stuck` refuse to close and then read as `then`. `blind` fails the first list. */
+  function forms(list: ReturnType<typeof session>[], stuck: string[] = [], then = "expired", blind = false) {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let lists = 0;
+    const closed: string[] = [];
+    const calls = fakeStripe(c => {
+      const [, id, expire] = c.url.pathname.match(/sessions\/([^/]+)(\/expire)?$/) ?? [];
+      if (expire) {
+        if (stuck.includes(id)) return [400, {}];
+        closed.push(id);
+        return [200, {}];
+      }
+      if (id) return [200, session(id, then)];
+      if (c.method === "POST") return [200, { client_secret: "cs_secret" }];
+      return blind && ++lists === 1 ? [500, {}] : [200, { data: list }];
+    });
+    return { calls, closed };
+  }
+  const made = (calls: Call[]) => calls.some(c => c.method === "POST" && c.url.pathname === "/v1/checkout/sessions");
+
+  it("one old form that won't close doesn't leave the next one open", async () => {
+    const { closed } = forms([session("cs_new", "open", { created: 3 }), session("cs_a", "open", { created: 2 }), session("cs_b", "open")], ["cs_a"], "expired", true);
+    expect((await buy(env(free))).status).toBe(200);
+    expect(closed).toEqual(["cs_b"]);
+  });
+  it("an old form paid just as we close it: no new form, and the other one is closed", async () => {
+    const { calls, closed } = forms([session("cs_paid", "open"), session("cs_other", "open")], ["cs_paid"], "complete");
+    const r = await buy(env(free));
+    expect([r.status, await r.json()]).toEqual([409, { error: "already" }]);
+    expect([made(calls), closed]).toEqual([false, ["cs_other"]]);
+  });
+  it("an old form paid after the new one was made: the new one is closed and not handed out", async () => {
+    const { closed } = forms([session("cs_new", "open", { created: 2 }), session("cs_paid", "open")], ["cs_paid"], "complete", true);
+    const r = await buy(env(free));
+    expect([r.status, await r.json()]).toEqual([409, { error: "already" }]);
+    expect(closed).toEqual(["cs_new"]);
+  });
+  it("never closes a form this site didn't make", async () => {
+    const { closed } = forms([session("cs_new", "open", { created: 3 }), session("cs_shop", "open", { metadata: { project: "other" } }),
+      session("cs_bare", "open", { metadata: null })]);
+    expect((await buy(env(free))).status).toBe(200);
+    expect(closed).toEqual(["cs_new"]);   // by the check before the new form; the second look keeps it
+  });
+  it.each([
+    ["created, not list order", [session("cs_a", "open"), session("cs_b", "open", { created: 2 })]],
+    ["the ID on a tie", [session("cs_a", "open"), session("cs_b", "open")]],
+    ["the ID on a tie, listed the other way", [session("cs_b", "open"), session("cs_a", "open")]],
+  ])("the form kept is picked by %s", async (_name, list) => {
+    const { closed } = forms(list, [], "expired", true);
+    expect((await buy(env(free))).status).toBe(200);
+    expect(closed).toEqual(["cs_a"]);
   });
   it("a first-time buyer who paid can't pay again before the webhook lands", async () => {
     const calls = stripe([session("cs_paid", "complete", { customer: "cus_new" })], { cus_new: [sub()] });
@@ -342,13 +394,14 @@ describe("paying only once", () => {
     const later = await hook({ plan: "free", stripe_customer_id: "cus_new" }, "customer.subscription.updated", { status: "active" });
     expect(later.writes).toEqual([["cus_new", "premium"]]);
   });
-  it("a second subscription that gets through is logged with both customers and no Steam ID", async () => {
+  it("a second subscription that gets through is logged with the event and no customer or Steam ID", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const calls = stripe([], { cus_new: [sub()], cus_old: [sub({ id: "sub_old" })] });
     expect((await hook({ plan: "premium", stripe_customer_id: "cus_old" })).writes).toEqual([[ID, "cus_new", "premium"]]);
     const said = JSON.stringify(log.mock.calls);
-    expect(said).toContain("cus_old");
-    expect(said).toContain("cus_new");
+    expect(said).toContain("two running subscriptions");
+    expect(said).toContain("checkout.session.completed evt\"");
+    expect(said).not.toContain("cus_");
     expect(said).not.toContain(ID);
     expect(calls.every(c => c.method === "GET")).toBe(true);
   });
@@ -388,27 +441,60 @@ describe("same-moment clicks and a lost webhook", () => {
 
   /** Stripe's session create with idempotency keys: same key = same answer, same key with other parameters = 400. */
   function idempotent() {
-    const made: { id: string; status: string; client_reference_id: string; customer: null }[] = [];
+    const made: { id: string; status: string; client_reference_id: string; customer: null; created: number; metadata: { project: string } }[] = [];
     const keys = new Map<string, { body: string; secret: string }>();
     fakeStripe(c => {
       if (c.url.pathname.endsWith("/expire")) { made.find(s => c.url.pathname.includes(`/${s.id}/`))!.status = "expired"; return [200, {}]; }
-      if (c.method === "GET") return [200, { data: made.map(s => ({ ...s })) }];
-      const key = c.headers["idempotency-key"], body = String(c.body), old = keys.get(key);
+      if (c.method === "GET") return [200, { data: made.map(s => ({ ...s })).reverse() }];   // Stripe lists newest first
+      const key = c.headers["idempotency-key"], body = String(c.body), old = key ? keys.get(key) : undefined;
       if (old) return old.body === body ? [200, { client_secret: old.secret }] : [400, { error: { type: "idempotency_error" } }];
       const id = `cs_${made.length + 1}`;
-      made.push({ id, status: "open", client_reference_id: ID, customer: null });
-      keys.set(key, { body, secret: id });
+      made.push({ id, status: "open", client_reference_id: ID, customer: null, created: made.length, metadata: { project: "dotawpa" } });
+      if (key) keys.set(key, { body, secret: id });
       return [200, { client_secret: id }];
     });
     return { made, keys };
   }
 
+  /** Holds back the Stripe calls that `hold` picks until release(). The fake answers at once, so a held list is already stale. */
+  function delay(hold: (method: string) => boolean) {
+    const inner = globalThis.fetch;
+    let release = () => {};
+    const gate = new Promise<void>(res => { release = res; });
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      const held = hold(init.method!), answer = await inner(url, init);
+      if (held) await gate;
+      return answer;
+    });
+    return () => release();
+  }
+
   it("two same-moment POSTs get one session", async () => {
     vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
     const { made } = idempotent();
+    // Both look for earlier sessions before either makes one.
+    let lists = 0;
+    const release = delay(method => {
+      if (method !== "GET") return false;
+      if (++lists === 2) release();
+      return lists <= 2;
+    });
     const [a, b] = await Promise.all([buy(env(free)), buy(env(free))]);
     expect([await a.json(), await b.json()]).toEqual([{ client_secret: "cs_1" }, { client_secret: "cs_1" }]);
     expect(made).toHaveLength(1);
+  });
+  it("two POSTs either side of a minute edge leave only one form open", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+    const { made } = idempotent();
+    let lists = 0;
+    const release = delay(method => method === "GET" && ++lists === 1);
+    const slow = buy(env(free));
+    await vi.waitFor(() => expect(lists).toBe(1));
+    await buy(env(free));
+    now.mockReturnValue(1_800_000_060_000);
+    release();
+    await slow;
+    expect(made.map(s => s.status)).toEqual(["expired", "open"]);
   });
   it("a retry after the form expired or was closed gets a new one, even in the same minute", async () => {
     vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);

@@ -21,15 +21,14 @@ scripts/full_run.sh --slice 3000         # rehearsal: every stage on 3k games, ~
 scripts/full_run.sh --full               # all games: stages 1-3 and state rows, then stops
 scripts/full_run.sh --full --hq-retrain  # HQ only, after judging the win model: cross-fit, export, output check
 ```
-`--full` first checks disk, available RAM (3 GB; 5 GB with `--hq-retrain`, plus 3 GB free swap), inputs and game count. It deletes `snapshots.csv` after the matrix and `state_rows` after the cross-fit (not enough disk otherwise); rerun stage 1 before check 6.1. A run directory is tied to the code it started with: after a change in `rust/`, `src/`, `config/` or the script, move it away and start again.
+`--full` first checks disk, available RAM (3 GB; 5 GB with `--hq-retrain`, plus 3 GB free swap), inputs and game count. It needs 27 GiB of disk (free plus what the run folder already holds): a peak of about 24 GiB and 3 GiB margin. The snapshot rows go straight from the builder into the matrix through a pipe, so `snapshots.csv` is never written (rerun stage 1 before check 6.1), and `state_rows` is compressed and deleted after the cross-fit. Snapshots and matrix are one step: stopped there, a re-run builds both again; stopped anywhere else, it restarts at the step that did not finish. A run directory is tied to the code it started with: after a change in `rust/`, `src/`, `config/` or the script, move it away and start again.
 
 | Full-run step | Time | Peak RAM | Disk written |
 |---|---|---|---|
-| snapshots | 8-9 min | ~100 MB | 15 GiB (deleted after matrix) |
-| matrix | 6-7 min | under 10 MB | 18 GiB |
+| snapshots + matrix | 10-16 min | ~100 MB | 18 GiB (the 15 GiB of rows are piped, not written) |
 | item actions | 4 min | under 1 GB (guess) | 0.4 GiB |
 | state requests | 8 min | ~1.5 GB (guess) | under 0.1 GiB |
-| state rows | 7 min | ~100 MB (guess) | 11 GiB (deleted after cross-fit) |
+| state rows | 7 min | ~100 MB (guess) | 1.8 GiB compressed (deleted after cross-fit) |
 | cross-fit (HQ) | 3-6 h (guess) | ~3.7 GB fit; scoring unknown | 1 GiB |
 | aggregate (HQ) | 15-20 min (guess) | 1-4 GB (guess) | 0.6 GiB |
 | flatten + pack (HQ) | 5 min | under 1 GB (guess) | 0.7 + 1.9 GiB |
@@ -112,5 +111,7 @@ export LIVE=$DATA/live && mkdir -p $LIVE/{wpa,model}
 3. **Item sanity** vs the live build: `$PY pipeline/compare_runs.py $LIVE $DATA_DIR --min-buys 500 --out $DATA_DIR/compare.json`. Pass: Pearson of item dW5 >= 0.85 on items with 500+ buys in both, no item with |dW5| > 10 pts, no item beyond 3 SE.
 4. **500+ buys** (where the export is; the Kirbyon one is `../retrain/export`, with `python` for `$PY`): count item files with >= 500 buys (`$PY -c "import json,sys; x=json.load(open(sys.argv[1]))['items']; print(sum(i['buys']>=500 for i in x), 'of', len(x))" $DATA_DIR/export/index.json`; `config/core_items.json` `grades.min_buys`; 111k build had 115 of 119 and the floor is not enforced: Borty's call). Run `$PY site/contract_check.py $DATA_DIR/export` (data contract) and confirm the largest hero file <= 150 KB (the export prints it).
 5. Parity guard: `$PY -m pytest tests/test_rust_parity.py` and `cargo test -j 2 --release --manifest-path rust/Cargo.toml` stay green.
+
+6. **Keep the old published export** (for "what changed"): the new stats replace `web/public/stats/`, so first copy the published ones out of the repo, into a folder named after their own date: `prev=../previous-stats-$($PY -c "import json; print(json.load(open('web/public/stats/draft.json', encoding='utf-8'))['generated'][:10])") && mkdir "$prev" && cp -r web/public/stats/. "$prev"` (if `mkdir` says the folder exists, that data was already copied; nothing is overwritten). Then build with `DOTAWPA_PREVIOUS="$prev" $PY site/build_site.py` to write `data/changes.json`. Pass it on every build until the next data; without it the file is left out.
 
 Do not merge or publish from this runbook; the checks go in the PR for Borty.

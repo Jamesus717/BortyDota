@@ -11,7 +11,8 @@ import { fetchHistory, GAMES, StratzError, type Game, type History, type Source 
 //   { plan, total, games, locked?, private, fetched_at, stale, habit?, target?, since?, week? }
 // week (not when stale): free gets the last two weeks as counts (usual.js weekSummary); premium gets only the clock
 // and coverage, and the page counts from its games.
-// enemies (free only, when one was met 3+ times): { of: games counted, top: [{ id, n }] }, the one most met enemy.
+// enemies (free only, when one was met 3+ times): { of: games counted, top: [{ id, n, won, hero, pos? }] }, the one enemy most lost to
+// (hero, pos: the player's own hero in most of those games, and the role on it).
 // Counted here because locked rows carry no enemies. Founders count from their games on the page.
 // target (free only) is one timing target, picked here (_lib/habit.ts freeTarget): no buys or match ids.
 // ?since=<unix seconds> (the start of the newest game the browser last showed) adds since: { games, won, habit?: { late, of } },
@@ -32,7 +33,7 @@ export const PRIVATE_SECONDS = 30 * 60;  // shorter, so turning on public match 
 export const DAILY_CAP = 300;
 export const RETRY_SECONDS = 60;         // after a try (failed or still running), wait before the next one
 export const KEEP_SECONDS = 30 * 24 * 60 * 60;
-export const CACHE_VERSION = 1;          // bump when the cached shape or the query changes
+export const CACHE_VERSION = 1;          // bump when the cached shape or the query changes (not for Game.leads: optional, no refetch)
 export const HABIT_WAIT_MS = 1500;       // /data/report.json slower than this: answer without the habit
 
 type Row = { data: string | null; fetched_at: number; tried_at: number };
@@ -42,7 +43,7 @@ const since: number = patch.min_start_time;
 let prunedAt = 0;   // when this isolate last pruned game_history
 declare const weekSummary: (games: Game[], at: number, full: boolean, patch: number,
   count?: (list: Game[]) => { late: number; of: number } | undefined) => object;
-declare const enemiesMet: (games: Game[]) => { id: number; n: number; won: number }[];
+declare const enemiesMet: (games: Game[]) => { id: number; n: number; won: number; hero: number; pos?: number }[];
 
 function parse(row: Row | null): Cached | null {
   if (!row?.data) return null;
@@ -125,10 +126,10 @@ async function habitFor(env: Env, request: Request, games: Game[], premium: bool
   }
 }
 
-/** The free plan's one most met enemy: id and count only, nothing about which games. */
+/** The free plan's one most lost to enemy: id, counts and the player's usual hero and role into it, nothing about which games. */
 function freeEnemy(games: Game[]) {
   const [top] = enemiesMet(games);
-  return top ? { of: games.length, top: [{ id: top.id, n: top.n }] } : undefined;
+  return top ? { of: games.length, top: [{ id: top.id, n: top.n, won: top.won, hero: top.hero, pos: top.pos }] } : undefined;
 }
 
 /** The habit and the week, plus the since block when the request asked for it. */

@@ -146,10 +146,10 @@ describe("/api/games", () => {
     for (const row of body.locked) expect(Object.keys(row).sort()).toEqual(["hero", "kda", "start", "won"]);
   });
 
-  it("counts a free account's most met enemy on the server: id and count only", async () => {
+  it("counts a free account's most met enemy on the server: id, counts, own hero and role only", async () => {
     stratz(match(3, 300, []), match(2, 200), match(1, 100));
     const { body } = await call(env(fakeDb("free").db));
-    expect(body.enemies).toEqual({ of: 3, top: [{ id: 14, n: 3 }] });
+    expect(body.enemies).toEqual({ of: 3, top: [{ id: 14, n: 3, won: 3, hero: 8, pos: 1 }] });
     for (const row of body.locked) expect(row).not.toHaveProperty("enemies");
   });
 
@@ -198,6 +198,18 @@ describe("/api/games", () => {
     expect(f).not.toHaveBeenCalled();
     await call(env(fakeDb("premium", { row: cachedRow(7 * 3600) }).db));
     expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it("serves old cached games and an old relay's answer without leads, and doesn't refetch for them", async () => {
+    const f = stratz(match(1, 100));
+    const old = await call(env(fakeDb("premium", { row: cachedRow(3600) }).db));
+    expect(f).not.toHaveBeenCalled();
+    expect("leads" in old.body.games[0]).toBe(false);
+    const e = env(fakeDb("premium").db);
+    await call(e);
+    const again = await call(e);
+    expect(f).toHaveBeenCalledTimes(1);
+    expect("leads" in again.body.games[0]).toBe(false);
   });
 
   it("stops calling STRATZ at the daily cap: saved report, or try later", async () => {
@@ -318,5 +330,35 @@ describe("D1 write error after a good fetch", () => {
     expect(body.games).toHaveLength(1);
     expect(log).toHaveBeenCalledWith("[report] report_cache write failed");
     log.mockRestore();
+  });
+});
+
+describe("lead at each buy", () => {
+  const leads = Array.from({ length: 41 }, (_, i) => i * 100);
+  const at = (buys: [number, number][], extra: object, radiant = true) => {
+    const m = match(1, 100, buys);
+    m.players[0].isRadiant = radiant;
+    const everyone = [...sides, { heroId: 99, isRadiant: !radiant }];
+    return toGame({ ...m, durationSeconds: 2400, ...extra }, everyone)!;
+  };
+  const buys: [number, number][] = [[1, -60], [2, 125], [3, 2400]];
+
+  it("keeps one value per buy, seen from the player's side", () => {
+    expect(at(buys, { radiantNetworthLeads: leads }).leads).toEqual([0, 200, 4000]);
+    expect(at(buys, { radiantNetworthLeads: leads }, false).leads).toEqual([0, -200, -4000]);
+  });
+
+  it("uses the last value for a buy in the final part minute", () => {
+    expect(at(buys, { radiantNetworthLeads: leads.slice(0, 40) }).leads).toEqual([0, 200, 3900]);
+  });
+
+  it("leaves the field out when the array is missing, short or has a hole (old relay)", () => {
+    for (const radiantNetworthLeads of [undefined, null, [], leads.slice(0, 10), leads.map(() => null)]) {
+      expect("leads" in at(buys, { radiantNetworthLeads })).toBe(false);
+    }
+  });
+
+  it("asks STRATZ for it", () => {
+    expect(QUERY).toContain("radiantNetworthLeads");
   });
 });

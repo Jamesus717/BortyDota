@@ -120,7 +120,7 @@ def render(stats: Stats, build: dict, name: str, items_href: str | None) -> tupl
         tiles.append(
             f'<li class="six-i"><span class="six-n" aria-hidden="true">{i}</span>{data.item_icon(stats, k, 56)}'
             f'<span class="six-name">{e(stats.item_name(k))}</span>{data.dw_chip(r)}'
-            f'<span class="sub num">{data.plural(r.get("n", 0), "buys")} · {e(data.minute(r.get("avg_min")))}</span></li>')
+            f'<span class="sub num">{data.plural(r.get("n", 0), "buys")}, any order · {e(data.minute(r.get("avg_min")))}</span></li>')
     link = f' <a href="{items_href}">See every item</a>.' if items_href else ""
     has_boots = any(_is_boots(build, r) for r in six)
     full = len(six) - (1 if has_boots else 0)

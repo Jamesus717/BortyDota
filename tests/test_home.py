@@ -48,7 +48,9 @@ def test_home_page_keeps_search_sign_in_paths_and_page_basics(out):
         assert 'href="/draft/"><span>Try the free counter build' in page and "data-games-cta" not in page
     for href in ("/heroes/", "/items/", bs.ITEM_TIER_LIST_PATH, "/draft/", bs.proof_page.PATH):
         assert f'href="{href}"' in page
-    assert f"{bs.S['totals']['matches']:,}" in page
+    assert f"{bs.site_matches():,}" in page
+    n = bs.site_matches()
+    assert f'data-count="{n}">{n:,}</b> ranked' in page  # the headline total: the scope bar alone passes the line above
     assert '<link rel="canonical" href="' in page and 'name="description"' in page
     if bs.founders_cfg()["enabled"]:
         assert f'href="{bs.FOUNDERS_PATH}">What founders get' in page

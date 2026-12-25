@@ -135,7 +135,7 @@ test("at most 3 lines: the timing miss, then the swap, then the strongest buy, e
   assert.match(card.lines[0].text, /usual on pos 1: 15 min, 11,211 buys/);
   assert.match(card.lines[0].text, /On Juggernaut, all roles, it's linked to the most ΔW around 12 min: \+2\.8% \(606 buys\) vs \+0\.5% around 19 min \(424 buys\)/);
   assert.equal(card.lines[1].head, "Butterfly over Manta Style");
-  assert.match(card.lines[1].text, /\+0\.3% against these heroes \(8,570 buys on Juggernaut\).*\+2\.1% \(5,248 buys\)/);
+  assert.match(card.lines[1].text, /\+0\.3% against these heroes \(8,570 buys on Juggernaut\).*\+2\.1% against these heroes \(5,248 buys\)/);
   assert.equal(card.lines[2].head, "Strongest buy: Blink Dagger");
   assert.equal(card.lines[2].small, true);
   for (const l of card.lines) assert.doesNotMatch(l.text, /caused/);
@@ -151,7 +151,7 @@ test("no lines when nothing stands out", () => {
 test("season: the average grade over the graded games", () => {
   const results = [result([buy("manta", 22, 20)]), result([buy("manta", 22, 5)], { game: { won: false } }), result([])];
   const cards = [{ grade: "A", late: 1 }, { grade: "C", late: 0 }, { grade: null, late: 0 }];
-  assert.deepEqual(season(results, cards), { games: 3, wins: 2, graded: 2, buys: 2, average: 12.5, grade: "B", late: 1,
+  assert.deepEqual(season(results, cards), { games: 3, wins: 2, graded: 2, buys: 2, average: 12.5, grade: "B", points: 3, late: 1,
                                              spread: { A: 1, B: 0, C: 1, D: 0, F: 0 } });
   assert.equal(season([], []).grade, null);
 });
@@ -169,4 +169,18 @@ test("share card top line leaves out a missing or junk start time", () => {
   const g = { won: true, position: 1 };
   assert.match(kicker({ ...g, start: 1766000000 }), /^Won · Pos 1 · \d{1,2} \w+$/);
   for (const start of [undefined, null, 0, -5, "junk", NaN, 1e20]) assert.equal(kicker({ ...g, start }), "Won · Pos 1");
+});
+
+test("the card says in words when late buys took a letter off, and only then", () => {
+  const lateBf = (score) => buy("bfury", 19.2, score, { timing: onCurve("bfury", 19.2) });
+  const two = score => gradeCard(D, R, result([lateBf(score), buy("bfury", 18.5, score, { timing: onCurve("bfury", 18.5) })]));
+  assert.equal(two(20).drop, "B, one letter down: 2 items bought late.");
+  assert.equal(two(-30).drop, null);   // F can't go lower
+  assert.equal(gradeCard(D, R, result([lateBf(20), buy("manta", 22, 20)])).drop, null);
+});
+
+test("both numbers in the swap line are said to be against these heroes", () => {
+  const manta = buy("manta", 22, 3, { swap: { key: "butterfly", score: 21, small: false } });
+  const [line] = gradeCard(D, R, result([manta], { worst: manta })).lines;
+  assert.equal(line.text.match(/against these heroes/g).length, 2);
 });

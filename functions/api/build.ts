@@ -1,12 +1,12 @@
 import { json, notConfigured, type Handler } from "../_lib/env";
-import { fileName, guideText, parseHero, parsePos, parseVs, previewMoves, type HeroBuildFile } from "../_lib/guide";
+import { fileName, guideText, parseHero, parsePos, parseVs, previewLineup, type HeroBuildFile } from "../_lib/guide";
 import { COOKIE, getCookie, readSession } from "../_lib/session";
 
 // GET /api/build?hero=<id>&pos=<all|1-5>[&vs=<id,id,id,id,id>] → an in-game Dota 2 guide file (.build) download.
 // The standard build is free for everyone, signed in or not: the same items are public on the hero pages.
 // The vs= lineup variant is premium: it checks users.plan on the server exactly as /api/games does,
 // so a free or signed-out request gets 403 {error:"premium"} and no file.
-// &preview=1 (with vs=) is free for everyone and answers only {count, item, dir}: how much the lineup guide differs.
+// &preview=1 (with vs=) is free for everyone and answers only {count, item, dir}: what the lineup guide adds.
 // Data: /data/builds/<id>.json from the static site (site/guide_data.py), read through the ASSETS binding.
 // Locally, /auth/dev-login?plan=premium|free (DEV_TEST_MODE=1, localhost) sets the tester's real plan.
 
@@ -44,7 +44,7 @@ export const onRequestGet: Handler = async ({ request, env }) => {
   }
   if (!file.positions?.[pos.value]) return json({ error: "no build for this role" }, 400);
   if (vs?.ok && vs.value.some((id) => !file.heroes[String(id)])) return json({ error: "bad vs" }, 400);
-  if (preview && vs?.ok) return json(previewMoves(file, pos.value, vs.value));
+  if (preview && vs?.ok) return json(previewLineup(file, pos.value, vs.value));
 
   const now = Math.floor(Date.now() / 1000);
   const text = guideText(file, pos.value, now, vs?.ok ? vs.value : undefined);

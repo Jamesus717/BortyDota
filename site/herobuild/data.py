@@ -229,6 +229,27 @@ def dw_range(lo: float, hi: float) -> str:
     return f"{signed(lo, 2)}% to {signed(hi, 2)}%" if a == b else f"{a} to {b}"
 
 
+def buy_minute(build: dict, row: dict) -> tuple[float | None, bool]:
+    """(minute, is_average) to show for a row that counts some or all of an item's buys. The same buys as the item's
+    own row: its middle (median) buy, the minute the When to buy charts show. Fewer or other buys: their average,
+    which the page must say."""
+    item = item_row(build, row["key"])
+    if item and item.get("n") == row.get("n") and item.get("median_min") is not None:
+        return item["median_min"], False
+    return row.get("avg_min"), True
+
+
+def buy_minute_text(build: dict, row: dict) -> str:
+    m, avg = buy_minute(build, row)
+    return minute(m) + (" avg" if avg and m is not None else "")
+
+
+AVG_NOTE = ("“avg” is the average buy minute of only the buys counted there. A minute without it is the middle buy "
+            "of all of them, as in When to buy.")
+PATH_NOTE = ("“avg” is the average buy minute in games with that exact core order. When to buy shows the middle buy "
+             "of all buys, so the two can differ.")
+
+
 def good_window(item: dict) -> dict:
     """The longest run of buy minutes whose whole ΔW range is above 0, counting only bins with SOLID buys.
     The export's own good_window also counts thinner bins, so it is only used when there are no bins."""

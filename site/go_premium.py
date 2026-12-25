@@ -1,4 +1,4 @@
-"""The /go-premium/ page: the 3 founder features with example previews (static HTML, no data, no images).
+"""The /go-premium/ page: the founder features (FEATURES) with example previews (static HTML, no data, no images).
 
 build_site.build_go_premium() wraps this in the site layout and adds the existing founder button and payment panel.
 Every number in a preview is made up and labelled "Example". A feature whose script isn't in site/static yet
@@ -15,7 +15,8 @@ PATH = "/go-premium/"
 CSS = '<link rel="stylesheet" href="/assets/gopremium.css">'
 
 # Feature id -> the static file its PR adds. Present = live on this build.
-FEATURE_FILES = {"card": "reportcard.js", "pool": "heropool.js", "build": "guide.js"}
+FEATURE_FILES = {"card": "reportcard.js", "pool": "heropool.js", "build": "guide.js", "goals": "goals.js",
+                 "progress": "progress.js"}
 
 
 def live_features(static_dir: Path) -> set[str]:
@@ -30,7 +31,11 @@ FEATURES = [
     ("pool", "Hero pool coach", "Which heroes and roles to keep and which builds to fix, like “Lion pos 5: fix the build”.",
      "An example row", "Your own heroes, from up to 200 games", "hero-pool"),
     ("build", "Build to Dota 2", "Any hero's build as an in-game Dota 2 guide, shown in the shop during your match.",
-     "The standard build", "Tuned to the 5 enemies you pick", "build-to-dota"),
+     "The standard build", "The standard build plus the items that gain most against your 5 enemies", "build-to-dota"),
+    ("goals", "Timing goals", "An item time to work on, like “Battle Fury by 15 min”, checked against your games.",
+     "One suggested goal, checked on your latest game", "Up to 3 goals of your own, week by week", "timing-goals"),
+    ("progress", "Week by week progress", "Whether your item grades are getting better or worse from week to week.",
+     "Not included", "Grades by week, all heroes or one of your top 3", "week-by-week"),
 ]
 
 
@@ -39,19 +44,45 @@ def state(on: bool) -> str:
     return '<span class="st live">Live</span>' if on else '<span class="st soon">Coming soon</span>'
 
 
-def feature_nav(live: set[str], *, base: str = "", foot: str = "") -> str:
-    """The 3 founder features as one nav, each with Live or Coming soon in words. Desktop: a left rail; under 1180px a
-    row of pills. On this page (base "") the entries jump to the sections: site.js scrolls there (instant under reduced
-    motion) and marks the feature in view with aria-current. From /premium/ (base PATH) they link to the sections here.
+def feature_nav(live: set[str], *, foot: str = "") -> str:
+    """The founder features (FEATURES) as one nav, each with Live or Coming soon in words. Desktop: a left rail; under 1180px a
+    row of pills. The entries jump to the sections: site.js scrolls there (instant under reduced motion) and marks the
+    feature in view with aria-current.
     foot: a closing link under the list (desktop only)."""
-    here = not base
     items = "".join(
-        f'<li><a href="{base}#{anchor}"><span class="fn-n" aria-hidden="true">{i}</span>'
+        f'<li><a href="#{anchor}"><span class="fn-n" aria-hidden="true">{i}</span>'
         f'<span class="fn-t"><b>{e(name)}</b>{state(fid in live)}</span><span class="fn-d">{e(founder)}</span></a></li>'
         for i, (fid, name, _ex, _free, founder, anchor) in enumerate(FEATURES, 1))
-    return (f'<nav class="fnav{" fnav-here" if here else ""}" aria-labelledby="fnav-h"{" data-fnav" if here else ""}>'
+    return (f'<nav class="fnav fnav-here" aria-labelledby="fnav-h" data-fnav>'
             f'<p class="fnav-h" id="fnav-h">Founder features</p><ol>{items}</ol>'
             + (f'<p class="fnav-foot">{foot}</p>' if foot else "") + '</nav>')
+
+
+# One made-up game, shown on /premium/ and /go-premium/. 5 buys compared, and like the real card (reportcard.js)
+# only up to 3 of them get a line: timing miss, same-job swap, strongest buy.
+CARD_LINES = """<ul class="gp-lines">
+<li class="gp-line late"><strong>Battle Fury 6 min past its best time.</strong> You bought it at 21 min. On Juggernaut, all roles, it's linked to the most ΔW around 15 min (+2.1% vs +0.4%). 2,310 buys.</li>
+<li class="gp-line swap"><strong>Maelstrom over Mask of Madness.</strong> You bought Mask of Madness at 14 min, linked to −0.3% against these heroes (1,120 buys on Juggernaut). Maelstrom does the same job and was linked to +1.2% against these heroes (1,480 buys).</li>
+<li class="gp-line best"><strong>Strongest buy: Black King Bar.</strong> At 28 min, linked to +2.4% against these heroes (3,920 buys on Juggernaut).</li>
+</ul>"""
+
+
+def profile_sample() -> str:
+    """/premium/: the top of today's /me/ for a free account (latest game, repeat habit, timing goal) as a made-up
+    sample, in the hero page's answer card. Sentences follow reportcard.js, report.js habitBox and goals.js."""
+    return """<div class="ans hud pl-sample" role="group" aria-labelledby="pl-sample-cap">
+<div><p class="ans-k"><span id="pl-sample-cap" class="gp-ex">Sample with a made-up game and made-up numbers</span></p>
+<p class="ans-k"><b>Latest game</b></p>
+<div class="gp-card-head"><span class="gp-g up" role="img" aria-label="Item grade B"><b>B</b></span>
+<p class="gp-mock-title">Juggernaut, pos 1<br><span class="faint">Won, 34 min</span></p></div>
+<p class="gp-sub faint">Grades your item choices against the data, not how you played or who won. Based on 5 item buys compared.</p>
+""" + CARD_LINES + """</div>
+<div class="ans-side"><div><p class="ans-k"><b>Your repeat habit</b></p>
+<p><strong>Battle Fury</strong>: later than usual in 6 of 9 games, about 5 min later on average in those.</p></div>
+<div><p class="ans-k"><b>Timing goal</b></p>
+<p><strong>Battle Fury on Juggernaut by 15 min</strong></p>
+<p>Battle Fury at 21 min. Goal 15 min: 6 min late.</p></div></div>
+</div>"""
 
 
 # The hero strip: one made-up season of 8 games. grade, hero, won.
@@ -79,12 +110,8 @@ def card_preview() -> str:
     return """<figure class="gp-mock" aria-labelledby="gp-card-cap">
 <div class="gp-card-head"><span class="gp-g up"><b>B</b></span>
 <div><p class="gp-mock-title">Juggernaut, pos 1</p><p class="faint">Won, 34 min, vs Lion, Pudge, Sniper, Axe, Storm Spirit</p></div></div>
-<p class="gp-sub faint">Grades your item choices against the data, not how you played.</p>
-<ul class="gp-lines">
-<li class="gp-line late"><strong>Battle Fury 6 min past its best time.</strong> You bought it at 21 min. On Juggernaut, all roles, it's linked to the most ΔW around 15 min (+2.1% vs +0.4%). 2,310 buys.</li>
-<li class="gp-line swap"><strong>Maelstrom over Mask of Madness.</strong> Against these enemies Maelstrom is linked to +1.2%, Mask of Madness to −0.3%. 1,480 buys.</li>
-<li class="gp-line best"><strong>Strongest buy: Black King Bar</strong>, linked to +2.4% against these enemies. 3,920 buys.</li>
-</ul>
+<p class="gp-sub faint">Grades your item choices against the data, not how you played or who won. Based on 5 item buys compared.</p>
+""" + CARD_LINES + """
 <p class="gp-share">Each card has a share image for Discord</p>
 <figcaption id="gp-card-cap" class="gp-ex">Example with made-up numbers</figcaption>
 </figure>"""
@@ -108,13 +135,12 @@ def pool_preview() -> str:
 </figure>"""
 
 
-# Same order as the real file (functions/_lib/guide.ts): the Vs category sits right after starting items and
-# never repeats a core item.
+# Same order as the real file (functions/_lib/guide.ts): the whole standard guide, then the founder's block against the enemies.
 GUIDE = [("Starting items", ["Tango", "Quelling Blade", "Healing Salve", "Slippers of Agility"], ""),
-         ("Vs Lion, Pudge, Sniper, Axe, Storm Spirit", ["Blade Mail", "Monkey King Bar", "Linken's Sphere"], "vs"),
          ("Early game", ["Power Treads", "Wraith Band", "Magic Wand"], ""),
          ("Core", ["Battle Fury", "Manta Style", "Black King Bar", "Butterfly"], ""),
-         ("Situational", ["Abyssal Blade", "Satanic", "Swift Blink"], "")]
+         ("Situational", ["Abyssal Blade", "Satanic", "Swift Blink"], ""),
+         ("Against Lion, Pudge, Sniper, Axe, Storm Spirit", ["Blade Mail", "Monkey King Bar", "Linken's Sphere"], "vs")]
 
 
 def build_preview() -> str:
@@ -132,6 +158,43 @@ def build_preview() -> str:
 </figure>"""
 
 
+# made-up weeks that follow goals.js: hit = made in more than half the games; the streak counts back from the newest week
+GOAL_WEEKS = [("This week", "Hit 3 of 4 games · late in 1", True), ("Week before", "Hit 2 of 3 games · late in 1", True),
+              ("1 Dec to 8 Dec", "Hit 1 of 4 games · late in 2 · not bought in 1", False)]
+
+
+def goals_preview() -> str:
+    rows = "".join(
+        f'<li class="gp-pool-row"><div><p class="gp-mock-title">{week}</p><p class="gp-why">{counts}</p></div>'
+        f'<span class="gp-verdict {"role" if hit else "fix"}">{"Hit" if hit else "Missed"}</span></li>'
+        for week, counts, hit in GOAL_WEEKS)
+    return f"""<figure class="gp-mock" aria-labelledby="gp-goals-cap">
+<p class="gp-mock-title">Battle Fury on Juggernaut by 15 min</p>
+<p class="faint">Streak: 2 weeks hit in a row</p>
+<ul class="gp-pool">{rows}</ul>
+<figcaption id="gp-goals-cap" class="gp-ex">Example with made-up numbers</figcaption>
+</figure>"""
+
+
+# week, games, grade, change ("" = no earlier week to compare with), late items
+WEEKS = [("This week", 6, "B", "better", "22%"), ("Week before", 5, "C", "same", "35%"), ("1 Dec to 8 Dec", 4, "C", "", "38%")]
+ARROW = {"better": "▲", "same": "=", "worse": "▼"}
+
+
+def progress_preview() -> str:
+    rows = "".join(
+        f'<tr><th scope="row">{week}</th><td>{games}</td><td><b>{grade}</b>'
+        + (f' <span class="gp-change {change}"><span aria-hidden="true">{ARROW[change]}</span> {change}</span>' if change else "")
+        + f'</td><td>{late}</td></tr>'
+        for week, games, grade, change, late in WEEKS)
+    return f"""<figure class="gp-mock" aria-labelledby="gp-progress-cap">
+<p class="gp-mock-title">Your item grades this week were better than in the week before this one.</p>
+<table class="gp-weeks"><thead><tr><th scope="col">Week</th><th scope="col">Games</th><th scope="col">Grade</th><th scope="col">Late items</th></tr></thead>
+<tbody>{rows}</tbody></table>
+<figcaption id="gp-progress-cap" class="gp-ex">Example with made-up numbers</figcaption>
+</figure>"""
+
+
 def status(live: bool, href: str, label: str) -> str:
     """The way in when the feature is live. Not live: nothing here, the "Coming soon" label sits by the heading."""
     return f'<a class="btn line" href="{href}">{e(label)}</a>' if live else ""
@@ -143,7 +206,7 @@ def plans(free: str, founder: str) -> str:
 
 
 def features(live: set[str], me_path: str, draft_path: str) -> str:
-    """The 3 feature sections, in the spec's order. tabindex -1: a nav jump moves keyboard focus to the section."""
+    """The feature sections, in FEATURES order. tabindex -1: a nav jump moves keyboard focus to the section."""
     card = f"""<section class="gp-feat" id="report-card" tabindex="-1" aria-labelledby="gp-h-card"><div class="gp-row">
 <div class="gp-text"><h2 id="gp-h-card">Match report card {state("card" in live)}</h2>
 <p>Every game on your profile gets a grade from A to F and up to 3 plain lines: the item you bought past its best time, the swap the data prefers against
@@ -162,11 +225,28 @@ those enemies, and your strongest buy. Each line shows how many buys it rests on
     build = f"""<section class="gp-feat" id="build-to-dota" tabindex="-1" aria-labelledby="gp-h-build"><div class="gp-row">
 <div class="gp-text"><h2 id="gp-h-build">Build to Dota 2 {state("build" in live)}</h2>
 <p>Download a {e(brand.NAME)} build as a Dota 2 guide file. Put it in your guides folder and it shows in the shop during your match.</p>
-<p>Founders can tune it to a lineup: pick 5 enemies in Counter build and the guide gets a category of items linked to the most ΔW against them.</p>
-{plans("The standard build for any hero and role.", "A build tuned to the 5 enemies you pick.")}
+<p>Founders can pick 5 enemies: the guide adds the items that gain most against them (enemy effect from all heroes).</p>
+{plans("The standard build for any hero and role.", "The standard build plus the items that gain most against your 5 enemies.")}
 {status("build" in live, draft_path, "Open Counter build")}</div>
 {build_preview()}</div></section>"""
-    return card + pool + build
+    goals = f"""<section class="gp-feat" id="timing-goals" tabindex="-1" aria-labelledby="gp-h-goals"><div class="gp-row">
+<div class="gp-text"><h2 id="gp-h-goals">Timing goals {state("goals" in live)}</h2>
+<p>Pick an item time to work on and see each week whether you made it. A week is Hit when you made the time in more than half of your games
+on that hero, and a week with under 3 games gets no verdict.</p>
+<p>Goals are saved in your browser only, so they don't follow you to another device. They check item timing, not how well you played.</p>
+{plans("One suggested goal, checked on your latest game. No weekly record.", "Up to 3 goals of your own, week by week with a streak.")}
+{status("goals" in live, me_path, "See your goals")}</div>
+{goals_preview()}</div></section>"""
+    progress = f"""<section class="gp-feat" id="week-by-week" tabindex="-1" aria-labelledby="gp-h-progress"><div class="gp-row">
+<div class="gp-text"><h2 id="gp-h-progress">Week by week progress {state("progress" in live)}</h2>
+<p>Shows your games, grade and late items for each week, and whether your item grades got better or worse. Late items are core items
+bought 3 or more minutes after the usual time.</p>
+<p>A week needs 3 graded games for a grade. It covers games from the current patch that we've kept for you, so some older ones may be missing.
+The grade is about your items, not how well you played.</p>
+{plans("Not included.", "All heroes, or one of your 3 most played.")}
+{status("progress" in live, me_path, "See your weeks")}</div>
+{progress_preview()}</div></section>"""
+    return card + pool + build + goals + progress
 
 
 def body(*, live: set[str], cta: str, price_line: str, me_path: str, draft_path: str, founders_path: str,
@@ -175,8 +255,8 @@ def body(*, live: set[str], cta: str, price_line: str, me_path: str, draft_path:
     soon = "" if live >= set(FEATURE_FILES) else " Features marked “Coming soon” aren't live yet."
     return f"""<section class="gp-hero"><div class="wrap gp-row">
 <div class="gp-text"><h1 class="page-title">Go premium: your own games, graded</h1>
-<p class="lede">Founders are our first premium members. They get a grade for every game, a coach for their hero pool, and {e(brand.NAME)}
-builds inside Dota 2.{soon}</p>
+<p class="lede">Founders are our first premium members. They get a grade for every game, a coach for their hero pool, {e(brand.NAME)}
+builds inside Dota 2, timing goals and their progress week by week.{soon}</p>
 <div class="gp-cta">{cta}<p class="faint">{e(price_line)}. Monthly, cancel any time.</p></div></div>
 {season_strip()}</div></section>
 <div class="wrap gp-body">

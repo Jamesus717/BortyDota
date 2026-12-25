@@ -4,7 +4,7 @@
 	"Title"		"BortyDota Juggernaut pos 1 vs lineup"
 	"Role"		"#DOTA_HeroGuide_Role_Core"
 	"GameplayVersion"		"7.42a"
-	"Overview"		"Built by BortyDota from 14,755 ranked games on Juggernaut (pos 1), Ancient 2+, patch 7.42a. Items are ranked by ΔW: how much the buyer's win chance moved in the 5 minutes after buying, on average. Linked to winning, not proof it causes it. Tuned against Anti-Mage, Pudge, Lion. Enemy effects are each item's ΔW against these heroes, compared with items in general, across all heroes in our data (per-hero enemy data isn't ready yet). Hover an item for its ΔW, usual minute and sample. More at secretstats.co.uk"
+	"Overview"		"Built by BortyDota from 14,755 ranked games on Juggernaut (pos 1), Ancient 2+, patch 7.42a. Items are ranked by ΔW: how much the buyer's win chance moved in the 5 minutes after buying, on average. Linked to winning, not proof it causes it. This is the standard build, plus the items that gain or lose most against Anti-Mage, Pudge, Lion. Enemy effects are each item's ΔW against these heroes, compared with items in general, across all heroes in our data (per-hero enemy data isn't ready yet). Hover an item for its ΔW, usual minute and sample. More at secretstats.co.uk"
 	"GuideRevision"		"1"
 	"GuideFormatVersion"		"2"
 	"TimeUpdated"		"0x00000000693E71A0"
@@ -23,20 +23,20 @@
 				"item"		"item_magic_wand"
 				"item"		"item_phase_boots"
 			}
-			"Core on Juggernaut"
+			"Core order (best ΔW path)"
 			{
 				"item"		"item_bfury"
 				"item"		"item_manta"
 			}
-			"Vs Anti-Mage, Pudge, Lion"
+			"Situational"
+			{
+				"item"		"item_abyssal_blade"
+				"item"		"item_black_king_bar"
+				"item"		"item_silver_edge"
+			}
+			"Against Anti-Mage, Pudge, Lion"
 			{
 				"item"		"item_black_king_bar"
-				"item"		"item_abyssal_blade"
-				"item"		"item_basher"
-			}
-			"Situational, few players buy it"
-			{
-				"item"		"item_silver_edge"
 			}
 			"secretstats.co.uk"
 			{
@@ -45,12 +45,8 @@
 		"ItemTooltips"
 		{
 			"item_magic_wand"		"pos 1: ΔW +0.6 · ~4 min · 9,913 buys"
-			"item_bfury"		"pos 1: ΔW +7.1 · ~14 min · 1,565 buys · vs this lineup +1.0 = +1.0 on Juggernaut (all roles) no change from these enemies · 10,487 buys"
-			"item_manta"		"vs this lineup +0.5 = +0.5 on Juggernaut (all roles) no change from these enemies · 5,000 buys"
+			"item_bfury"		"pos 1: ΔW +7.1 · ~14 min · 1,565 buys"
 			"item_black_king_bar"		"pos 1: ΔW -0.4 · ~24 min · 2,600 buys · vs this lineup +4.6 = +1.1 on Juggernaut (all roles) +3.5 enemy effects · 2,704 buys"
-			"item_abyssal_blade"		"vs this lineup +2.1 = +2.1 on Juggernaut (all roles) no change from these enemies · 3,952 buys"
-			"item_basher"		"vs this lineup +1.6 = +1.6 on Juggernaut (all roles) no change from these enemies · 5,291 buys"
-			"item_silver_edge"		"vs this lineup +3.3 = +0.8 on Juggernaut (all roles) +2.5 enemy effects · 400 buys (smaller sample)"
 		}
 	}
 }
