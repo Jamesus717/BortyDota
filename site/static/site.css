@@ -436,6 +436,10 @@ section > .wrap#timing > .chart:first-child { margin-top: 0; }
   .hpc-why a { padding-block: 10px; }
 }
 
+/* At least 24px of tap room (WCAG 2.5.8): comma lists of hero links, and footer links where they wrap under a mouse. */
+[data-l="Picked most by"] a { padding-block: 2px; }
+@media (min-width: 641px) and (max-width: 1279px) { footer .wrap span { line-height: 1.75; } }
+
 /* hero compare */
 .tools .btn { min-height: 44px; }
 th .name { display: inline-block; padding: 13px 0; min-width: 44px; color: var(--bone); text-decoration: none; }
