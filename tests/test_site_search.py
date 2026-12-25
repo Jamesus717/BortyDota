@@ -20,8 +20,14 @@ def test_index_is_names_and_urls_only(built):
     out, heroes = built
     raw = (out / "assets" / "search-index.json").read_text(encoding="utf-8")
     idx = json.loads(raw)
-    lists = len(bs.POS_TIERS) if bs.hb_has_positions() else 0
-    assert len(idx) == len(heroes) + len(bs.home_pages()) + 6 + lists  # + new hero, tier list, two compare pages, counter picks, glossary
+    # one row per hero and item page, then the pages this data builds: no more, no fewer
+    pages = [bs.NEW_HERO_PATH, bs.TIERS_PATH, bs.COMPARE_PATH, bs.ICOMPARE_PATH, bs.COUNTER_PATH, bs.GLOSSARY_PATH]
+    if bs.hb_has_positions():
+        pages += [bs.pos_tier_path(pos) for pos, _, _ in bs.POS_TIERS]
+    if bs.new_items() and bs.hb_mod("itempage"):
+        pages.append(bs.NEW_ITEMS_PATH)
+    expected = [f"/heroes/{h['slug']}/" for h in heroes] + [bs.item_url(k) for k in bs.home_pages()] + pages
+    assert sorted(row[1] for row in idx) == sorted(expected)
     for row in idx:
         assert len(row) in (3, 4) and all(isinstance(x, str) for x in row[:3])
         assert all(isinstance(a, str) for extra in row[3:] for a in extra)
