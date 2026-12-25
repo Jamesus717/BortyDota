@@ -16,7 +16,7 @@ import pytest
 pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="full_run.sh is Linux only")
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "full_run.sh"
-STEPS = ["snapshots", "matrix", "actions", "state_requests", "state_rows", "crossfit",
+STEPS = ["matrix", "actions", "state_requests", "state_rows", "crossfit",
          "aggregate", "flatten", "pack", "export"]
 GB = 1024 * 1024  # in kB
 
@@ -26,7 +26,7 @@ STUB = r"""#!/bin/bash
 args=" $* " out=
 case $(basename "$0") in
   snapshots) name=snapshots; [[ $args != *--requests* ]] || name=state_rows ;;
-  snap2mat) name=matrix ;;
+  snap2mat) name=matrix; cat > /dev/null ;;
   python) name=$(basename "$1" .py); name=${name%_wpa}; name=${name%_v2} ;;
   *) name=$(basename "$0") ;;
 esac
@@ -47,7 +47,8 @@ if [ "$name" = "${FAIL_STEP:-}" ]; then
     all) kill -9 0 ;;
   esac
 fi
-[ -z "$out" ] || echo ok > "$out"
+[ -z "$out" ] || [ "$name" = snapshots ] || echo ok > "$out"
+[ "$name" != snapshots ] || echo rows > "$out"
 case $name in
   crossfit)
     echo ok > "$DATA_DIR/model/crossfit_metrics.json"
@@ -176,6 +177,21 @@ def test_low_resources_stop_before_any_step(tmp_path, readings, reason):
     assert_recovers(box, set())
 
 
+def test_never_deletes_outside_its_own_run_folder(tmp_path):
+    box = Sandbox(tmp_path)
+    executable(tmp_path / "bin/rm", f'#!/bin/bash\nprintf "%s\\n" "$@" >> {tmp_path}/rm.log\nexec /usr/bin/rm "$@"\n')
+    keep = [box.data / "full/chunk-000.tar.zst", box.data / "full/list.txt",
+            box.data / "slice3k/constants/items.json", box.data / "run-slice5/matrix/X.f32"]
+    keep[-1].parent.mkdir(parents=True)
+    keep[-1].write_text("older")
+    before = [p.read_text() for p in keep]
+    done = box.run()
+    assert done.returncode == 0, done.stdout
+    removed = [a for a in (tmp_path / "rm.log").read_text().splitlines() if not a.startswith("-")]
+    assert removed and all(a.startswith(f"{box.run_dir}/") for a in removed), removed
+    assert [p.read_text() for p in keep] == before
+
+
 @pytest.mark.parametrize("how", ["exit", "oom"])
 @pytest.mark.parametrize("step", STEPS)
 def test_failed_or_killed_step_stops_and_reruns(tmp_path, step, how):
@@ -186,12 +202,13 @@ def test_failed_or_killed_step_stops_and_reruns(tmp_path, step, how):
     old = box.old_export()
     done = box.run(fail=step, how=how)
     assert done.returncode != 0
-    assert stop_lines(done) == [f"STOP: step {step} failed (see {box.run_dir}/run.log)"], done.stdout
+    assert stop_lines(done) == [f"STOP: step {step} failed (see {box.run_dir}/run.log); "
+                                f"the same command restarts at step {step}"], done.stdout
     finished = set(STEPS[:STEPS.index(step)])
     assert box.done_steps() == finished
     assert old.read_text() == "GOOD\n"
     (tmp_path / "bin/tar").unlink(missing_ok=True)
-    assert_recovers(box, finished - {"snapshots", "state_rows"})  # these two are skipped silently later on
+    assert_recovers(box, finished - {"state_rows"})  # skipped silently later on
 
 
 @pytest.mark.parametrize("step", ["matrix", "crossfit", "export"])
@@ -202,4 +219,4 @@ def test_rerun_after_the_whole_run_is_killed(tmp_path, step):
     assert done.returncode != 0
     assert step not in box.done_steps()
     assert old.read_text() == "GOOD\n"
-    assert_recovers(box, box.done_steps() - {"snapshots", "state_rows"})
+    assert_recovers(box, box.done_steps() - {"state_rows"})
