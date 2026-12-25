@@ -58,7 +58,7 @@ const DATA = {
   vs: {},
 };
 
-async function open(search, { store = {}, blocked = false, session = {}, split = null } = {}) {
+async function open(search, { store = {}, blocked = false, session = {}, split = null, data = DATA, ing = null } = {}) {
   const body = new Node("body");
   const add = (parent, tag, id, cls = "") => { const n = new Node(tag); n.id = id; n.className = cls; parent.append(n); return n; };
   const lay = add(body, "div", "", "draft-lay loading full");
@@ -95,8 +95,10 @@ async function open(search, { store = {}, blocked = false, session = {}, split =
     matchMedia: q => ({ matches: q.includes("max-width") }), scrollY: 0, innerHeight: 667,
     addEventListener() {}, MutationObserver: class { observe() {} },
     combo: (input, list, o) => { combos[input.id] = o; }, heroRow() {},
-    fetch: async u => u === "/data/draft-roles.json" && split
-      ? { ok: true, json: async () => split } : { ok: u === "/data/draft.json", json: async () => ({ ...DATA }) },
+    fetch: async u => {
+      const extra = u === "/data/draft-roles.json" ? split : u === "/data/ingame/8.json" ? ing : null;
+      return extra ? { ok: true, json: async () => extra } : { ok: u === "/data/draft.json", json: async () => ({ ...data }) };
+    },
   };
   ctx.window = ctx;
   ctx.dotawpaGuide = ({ out }) => { const b = new Node("div"); b.className = "dg"; out.append(b); guides.push(b); };
@@ -168,7 +170,7 @@ test("a full link with no free builds left shows the limit box at once", async (
   assert.equal((await open("?vs=axe", { store: { "dwpa-draft-uses": spent() } })).$("#limit").hidden, true);
 });
 
-test("the guide box sits under the first list and three redraws leave one", async () => {
+test("the guide box sits under the lists and three redraws leave one", async () => {
   const p = await open("?hero=juggernaut&pos=1&vs=axe");
   assert.equal(p.built(), true);
   const kids = () => p.$(".build").kids.map(k => k.className);
@@ -181,7 +183,7 @@ test("the guide box sits under the first list and three redraws leave one", asyn
   }
   assert.equal(p.$("#out").querySelectorAll(".dg").length, 1);
   assert.equal(p.guides.length, 1);
-  assert.equal(kids().indexOf("dg-slot"), kids().indexOf("recs") + 1);
+  assert.equal(kids().indexOf("dg-slot"), kids().lastIndexOf("recs") + 1);
 });
 
 const GUIDE = readFileSync(new URL("../site/static/guide.js", import.meta.url), "utf8");
@@ -219,7 +221,46 @@ test("guide box: how to install starts closed and stays open across a new build"
   assert.equal((await draw()).querySelector("details").open, true);
 });
 
-test("the guide box sits right under Core items, above the lineup list", async () => {
+test("the guide box sits after the Core and lineup lists", async () => {
   const p = await open("?hero=juggernaut&pos=1&vs=axe", { split: { all: { 8: { g: 100, i: { bkb: 90 } } } } });
-  assert.deepEqual(p.$(".build").kids.slice(0, 4).map(k => (k.tag === "h3" ? k.textContent : k.className)), ["Core on Juggernaut", "recs", "dg-slot", "Best against this lineup"]);
+  assert.deepEqual(p.$(".build").kids.slice(0, 4).map(k => (k.tag === "h3" ? k.textContent : k.className)), ["Core on Juggernaut", "recs", "Best against this lineup", "recs"]);
+  assert.equal(p.$(".build").kids[4].className, "dg-slot");
+});
+
+const ITEMS = { a: ["Aaa", "a.png"], b: ["Bbb", "b.png"], c: ["Ccc", "c.png"], d: ["Ddd", "d.png"] };
+const four = rows => ({ ...DATA, items: ITEMS, hero: { 8: rows } });
+const FOUR = four({ a: [40, 400, 0, 0, 0, 22], b: [30, 400, 0, 0, 0, 12], c: [20, 400, 0, 0, 0, 0], d: [10, 400, 0, 0, 0, 30] });
+const LINK = "?hero=juggernaut&pos=1&vs=axe";
+const strip = p => p.$(".answer").querySelectorAll("button").map(b => b.textContent);
+const listed = p => p.$(".build").querySelectorAll(".got b").map(b => b.textContent);
+
+test("answer strip: the top three of the list in the list's order, and a tap goes to the row", async () => {
+  const p = await open(LINK, { data: FOUR });
+  assert.equal(p.$("#out").kids[0].textContent, "Juggernaut carry against ");
+  assert.deepEqual(p.$(".foes").kids.slice(1).map(i => i.alt), ["Axe "]);
+  assert.deepEqual(strip(p), ["Aaa ~22 min+4.0%", "Bbb ~12 min+3.0%", "Ccc+2.0%"]);
+  assert.deepEqual(listed(p), ["Aaa", "Bbb", "Ccc", "Ddd"]);
+  await p.$(".answer").querySelectorAll("button")[1].click();
+  const row = p.$(".build").querySelectorAll(".rec")[1];
+  assert.equal(Node.active, row);
+  assert.equal(row.scrolled, true);
+});
+
+test("answer strip: Behind re-ranks the strip and the list together, and the folded panel shows the choice", async () => {
+  const ing = { all: { a: [40, { behind: [500, -10] }], d: [10, { behind: [500, 90] }] } };
+  const p = await open(LINK, { data: FOUR, ing });
+  await p.$(".states").kids[0].click();
+  await new Promise(r => setTimeout(r, 10));
+  assert.deepEqual(listed(p).slice(0, 3), ["Ddd", "Bbb", "Ccc"]);
+  assert.deepEqual(strip(p).map(t => t.slice(0, 3)), ["Ddd", "Bbb", "Ccc"]);
+  assert.match(p.$(".play").kids[0].textContent, /^Playing nowBehind$/);
+});
+
+test("answer strip: fewer than three, or none clearly good, is said plainly with no filler", async () => {
+  const one = await open(LINK, { data: four({ a: [40, 400, 0, 0, 0, 22], b: [30, 40, 0, 0, 0, 12], c: [-20, 400, 0, 0, 0, 0] }) });
+  assert.equal(strip(one).length, 1);
+  assert.match(one.$(".answer").textContent, /Only 1 item clearly helps against this lineup\./);
+  const none = await open(LINK, { data: four({ a: [-4, 400, 0, 0, 0, 22] }) });
+  assert.equal(strip(none).length, 0);
+  assert.equal(none.$(".answer").textContent, "No item clearly helps against this lineup. The full list is below.");
 });

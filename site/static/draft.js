@@ -504,6 +504,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       const it = D.items[r.key];
       if (!it) return;   // rec key missing from the item table: skip it rather than stop the list
       const li = el("li", "rec"), [level, label] = confidence(r.n);
+      li.dataset.key = r.key; li.tabIndex = -1;   // the answer strip jumps here
       const img = el("img");
       img.src = it[1]; img.alt = ""; img.width = 44; img.height = 32; img.loading = "lazy";
       const name = el("div", "rn"), top = el("span", "rnm");
@@ -546,6 +547,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     if (!limit.hidden) { limit.scrollIntoView({ block: "nearest" }); return; }
     if (!draft()) return;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    out.querySelector("h2")?.focus({ preventScroll: true });
     out.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
   });
 
@@ -571,8 +573,15 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     out.innerHTML = "";
     const scored = scoreDraft(D, mine.id, enemies.map(h => h.id), pos);
     if (!scored.length) { out.append(el("p", "muted", `Not enough games on ${mine.name} yet. More data is on the way.`)); return false; }
-    const as = `${mine.name}, ${POS_NAME[pos]}`;
-    out.append(el("h2", null, enemies.length ? `${as}, against ${enemies.map(h => h.name).join(", ")}` : `${as}: best items (add enemies to adjust)`));
+    // "Sniper mid" and the enemy pictures; screen readers get the names.
+    const h2 = el("h2", "answer-h", `${mine.name} ${POS_NAME[pos].slice(6).toLowerCase()}${enemies.length ? "" : ": best items"}`);
+    h2.tabIndex = -1;
+    if (enemies.length) {
+      const foes = el("span", "foes");
+      foes.append(el("span", "sr-only", " against "), ...enemies.map(h => { const i = heroImg(h, 56); i.alt = `${h.name} `; i.loading = "eager"; return i; }));
+      h2.append(foes);
+    }
+    out.append(h2);
     const guide = el("div", "dg-slot");   // one node for this build: redraws move it, never make a second
     playingNow(scored, guide);
     out.append(el("p", "faint", "Score = win chance the item adds in the 5 minutes after buying it, on this hero in this role (items with few games in the role use the all-role number, tagged all roles), plus how much better or worse it does against each enemy than items usually do (faded = under 100 buys). Small samples are pulled toward zero, so thin numbers stay modest. Not cause and effect."));
@@ -589,10 +598,13 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   function playingNow(scored, guide) {
     const heroId = mine.id, game = loadGame(savedGame(), picksKey());
     let ing = null, load = "";   // load: "", "loading" or "failed"
-    const panel = el("section", "play"), list = el("div", "build"), say = el("p", "sr-only"), note = el("p", "faint load");
+    const panel = el("details", "play"), head = el("summary"), answer = el("div", "answer"), list = el("div", "build"), say = el("p", "sr-only"), note = el("p", "faint load");
     panel.setAttribute("aria-labelledby", "play-h");
     const title = el("h3", null, "Playing now");
     title.id = "play-h";
+    const chosen = el("span");
+    head.append(title, chosen);
+    panel.open = gameUsed(game);   // back mid-game: the controls are already out
     say.setAttribute("role", "status");
     list.setAttribute("aria-live", "off");   // #out is live: only `say` speaks when the list is redrawn
 
@@ -620,7 +632,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     const have = el("div", "have");
     const habit = el("p", "habit");
     habit.hidden = true;
-    panel.append(title, habit, el("p", "muted", "Tap an item when you buy it."), states, note, retry, clock, have, say);
+    panel.append(head, habit, el("p", "muted", "Tap an item when you buy it."), states, note, retry, clock);
     if (wake.supported) {
       const awake = el("div"), label = el("label", "awake"), box = el("input"), no = el("p", "faint");
       box.type = "checkbox"; box.checked = wake.on;
@@ -629,9 +641,9 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       wakeRefused = () => { box.checked = false; no.textContent = "Couldn't keep the screen on. Low battery can stop it."; };
       label.append(box, "Keep screen on");
       awake.append(label, no);
-      have.before(awake);
+      panel.append(awake);
     }
-    out.append(panel, list);
+    out.append(answer, panel, have, list, say);   // "You have" and the announcer work with the panel folded
 
     async function fetchState() {
       load = "loading"; update();
@@ -661,6 +673,8 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       note.hidden = !load;
       retry.hidden = load !== "failed";
       at.textContent = game.minute == null ? "Any minute" : `Minute ${game.minute}`;
+      chosen.textContent = [shown && shown[0].toUpperCase() + shown.slice(1), game.minute != null && `Minute ${game.minute}`].filter(Boolean).join(", ")
+        || "Behind, even or ahead?";
       less.setAttribute("aria-disabled", String(game.minute == null));
       more.setAttribute("aria-disabled", String(game.minute === 90));
 
@@ -683,12 +697,12 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       const { core, best, rare } = groupRows(rows);
       const held = guide.contains(document.activeElement) ? document.activeElement : null;   // moving the box drops focus
       list.replaceChildren();
+      drawAnswer(best, game.minute == null ? best : groupByMinute([...core, ...best], game.minute).flatMap(g => g[1]).filter(r => best.includes(r)));
       let n = 1;
       const add = (head, group) => {
         if (!group.length) return;
         if (head) list.append(el("h3", null, head));
         list.append(recs(group, n, game));
-        if (n === 1) list.append(guide);   // right under Core items
         n += group.length;
       };
       // core is already in buying order; with a minute chosen, the headings say when
@@ -699,8 +713,8 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
         add(`Core on ${mine.name}`, core);
         add(enemies.length ? "Best against this lineup" : "Other items that help most", best);
       } else for (const [head, group] of groupByMinute([...core, ...best], game.minute)) add(head, group);
+      list.append(guide);   // the Dota 2 download, after the two main lists
       add("Situational, few players buy it", rare);
-      if (n === 1) list.append(guide);
       const others = otherRows(rows, { core, best, rare });
       if (others.length) {
         const more = el("details", "xp others"), ul = el("ul");
@@ -716,6 +730,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       }
       if (n === 1) list.append(el("p", "muted", rows.length ? "No other item to suggest here." : "You have every item we can rank here."));
       list.append(el("p", "faint", "This list covers items from 1,900 gold up. For invisible enemies, think of Dust and Sentry Wards."));
+      list.append(el("p", "faint", "Score = win chance the item adds in the 5 minutes after buying it, on this hero in this role (items with few games in the role use the all-role number, tagged all roles), plus how much better or worse it does against each enemy than items usually do (faded = under 100 buys). Small samples are pulled toward zero, so thin numbers stay modest. Not cause and effect."));
       list.append(el("p", "muted", hint(enemies.length, " The bars show how many games back it: three for plenty, two for a fair sample, one for an early sign.")));   // the answer first, how to read it after
       list.append(el("p", "faint", "Behind, even and ahead compare how an item did when bought at that team net worth lead with how it did overall, "
         + `on this hero as ${POS_NAME[pos]}. Where that role has under 100 buys, the row uses all roles together and says so. `
@@ -727,6 +742,33 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
         focusItem();
       }));
       held?.focus({ preventScroll: true });
+    }
+
+    /** The top 3 of "Best against this lineup" that clearly help (a plus score from 100+ buys), in the list's own order. */
+    function drawAnswer(best, shown) {
+      const top = shown.filter(r => r.score > 0 && r.n >= SOLID_BUYS).slice(0, 3);
+      const ol = el("ol");
+      ol.setAttribute("aria-label", enemies.length ? "Top items against this lineup" : "Top items");
+      for (const r of top) {
+        const li = el("li"), name = el("span", "an-name"), img = el("img");
+        const b = button("", null, () => {
+          const row = [...list.querySelectorAll(".rec")].find(x => x.dataset.key === r.key);
+          row.focus({ preventScroll: true });
+          row.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+        });
+        img.src = D.items[r.key][1]; img.alt = ""; img.width = 44; img.height = 32;
+        name.append(el("b", null, D.items[r.key][0]));
+        if (hasMinute(r)) name.append(el("span", "when", ` ~${Math.round(r.minute)} min`));
+        b.append(img, name, el("b", "an-score", signedTenths(r.score)));
+        li.append(b);
+        ol.append(li);
+      }
+      answer.replaceChildren();
+      if (top.length) answer.append(ol);
+      const against = enemies.length ? " against this lineup" : "";
+      if (!best.length) answer.append(el("p", "muted", `No item to rank${against} here.`));
+      else if (!top.length) answer.append(el("p", "muted", `No item clearly helps${against}. The full list is below.`));
+      else if (top.length < 3) answer.append(el("p", "muted", `Only ${top.length === 1 ? "1 item clearly helps" : "2 items clearly help"}${against}.`));
     }
 
     function focusItem(key) {
