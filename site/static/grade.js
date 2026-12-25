@@ -104,8 +104,9 @@
       D.all = roles?.all ?? null;
       D.roles = roles?.roles ?? null;
     } catch {
-      status.textContent = "The item data didn't load. Reload the page to try again.";
-      $(".gr-lay").classList.remove("g-loading");
+      // said in the result box, inside the held room: a line above it, or letting the room go, would jump the page
+      $("#g-result").style.visibility = "visible";
+      $("#g-empty").textContent = "The item data didn't load. Reload the page to try again.";
       return;
     }
     status.textContent = "";
