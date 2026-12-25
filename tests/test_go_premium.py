@@ -124,4 +124,5 @@ def test_plans_table_has_scope_headers_and_the_samples_match_the_report(out):
     page = (out / "premium" / "index.html").read_text(encoding="utf-8")
     table = page[page.index('<table class="plans">'):page.index("</table>")]
     assert "<th scope='row'>" in table and "<td>" not in table
-    assert "Based on 5 item buys compared." in gp.card_preview()
+    for sample in (gp.profile_sample(), gp.card_preview()):
+        assert "Based on 5 item buys compared." in sample and gp.CARD_LINES in sample

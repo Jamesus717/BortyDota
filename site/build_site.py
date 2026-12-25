@@ -3262,7 +3262,7 @@ def build_premium() -> None:
 {row(f"Price locked at {e(f['price'])}", no, yes)}
 {row("Hero, item, tier and compare pages, item timings and counter picks", yes, yes)}
 </tbody></table></div>
-<p class="faint plans-note">Build to Dota 2: founders get the standard build plus the items that gain most against your 5 enemies. Timing goals: free is one suggested goal, checked on your latest game; founders' goals run week by week. Week by week progress: grades by week.</p>
+<p class="faint plans-note">Build to Dota 2: {"founders get" if on else "Premium gets"} the standard build plus the items that gain most against your 5 enemies. Timing goals: free is one suggested goal, checked on your latest game; {"founders' goals" if on else "Premium goals"} run week by week. Week by week progress: grades by week.</p>
 {more}
 <div class="premium gap"><div><h2>What about Premium?</h2><p>Premium comes later at {e(p['price'])}. Some things that are free today, like item timings and counter picks, may move into it. Founders keep them.</p></div>
 {cta}</div>
