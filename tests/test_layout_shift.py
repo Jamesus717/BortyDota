@@ -44,3 +44,9 @@ def test_phone_folds_and_calm_motion(monkeypatch):
     assert 'img[src*="/dota_react/items/"] { object-fit: contain; }' in css
     steps = bs.home_trust(1, 1, 60)
     assert "data-wide-open>" in steps and bs.OPEN_WIDE in steps and "Can you trust it?" in steps
+
+
+def test_rows_in_a_closed_fold_skip_styling_and_an_open_fold_is_left_alone():
+    css = (bs.SITE / "static" / "fix.css").read_text(encoding="utf-8")
+    assert ".ifold:not([open]) tr { content-visibility: auto; }" in css
+    assert css.count("content-visibility") == 1  # that rule and nothing else: no open table gets it

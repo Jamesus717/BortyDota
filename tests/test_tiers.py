@@ -129,3 +129,16 @@ def test_name_filter_is_hidden_without_js_and_rows_carry_nicknames(out, monkeypa
     assert '<div class="tools" data-tier-search hidden>' in html
     for h in bs.S["heroes"][:3]:
         assert bs.name_attrs(h["name"]) in html
+
+
+def test_tier_and_matchup_rows_ask_for_the_small_hero_picture(out, monkeypatch):
+    a, b = hero_ids(2)
+    fake(monkeypatch, {a: [5000, 55.0], b: [5000, 45.0]})
+    bs.build_tiers()
+    page = (out / "tiers" / "index.html").read_text(encoding="utf-8")
+    hero, enemy = (next(h for h in bs.S["heroes"] if h["id"] == i) for i in (a, b))
+    assert f'src="{hero["img"]}?sm" alt="" width="44" height="25"' in page
+
+    monkeypatch.setattr(bs, "MATCHUPS", {"hero": {a: {"all": [5000, 50.0], "vs": {b: [500, 70.0, 66.0, 74.0]}}}})
+    for part in (bs.matchup_peek_html(hero, "#matchups"), bs.matchup_table(bs.matchup_rows(a), 30)):
+        assert f'src="{enemy["img"]}?sm"' in part

@@ -1154,7 +1154,7 @@ def matchup_peek_html(h: dict, href: str, worst_first: bool = False) -> str:
         if not rows:
             return ""
         lis = "".join(
-            f'<li class="{r["v"]}"><img src="{e(r["enemy"]["img"])}" alt="" width="44" height="25" loading="lazy">'
+            f'<li class="{r["v"]}"><img src="{e(web_images.small(r["enemy"]["img"]))}" alt="" width="44" height="25" loading="lazy">'
             f'<span class="mn"><a class="name" href="/heroes/{r["enemy"]["slug"]}/">{e(r["enemy"]["name"])}</a>'
             f'<span class="faint num">{r["n"]:,} games · {MATCHUP_LABEL[r["v"]].lower()}</span></span>'
             f'<span class="me num"><b class="{r["v"]}">{hb.dwp(r["edge"])}</b>'
@@ -2725,7 +2725,7 @@ def tier_table(rows: list[dict], start: int, v: str) -> str:
         href = r.get("href") or f"/heroes/{h['slug']}/"
         share = f'<br><span class="range tier-share">{r["share"]:.0f}% of its games</span>' if "share" in r else ""
         s = {"dw": r["wr"] - TIER_AVG, "lo": r["lo"] - TIER_AVG, "hi": r["hi"] - TIER_AVG}
-        body.append(f"""<tr class="{v}" {name_attrs(h['name'])}><td class="col-item"><div class="item"><img src="{e(h['img'])}" alt="" width="44" height="25" loading="lazy"><span><a class="name" href="{href}"><span class="faint">{i}.</span> {e(h['name'])}</a></span></div></td>
+        body.append(f"""<tr class="{v}" {name_attrs(h['name'])}><td class="col-item"><div class="item"><img src="{e(web_images.small(h['img']))}" alt="" width="44" height="25" loading="lazy"><span><a class="name" href="{href}"><span class="faint">{i}.</span> {e(h['name'])}</a></span></div></td>
 <td class="col-bar">{bar(s, 10.0, v)}</td>
 <td class="r col-dw"><span class="dw">{r['wr']:.1f}%</span><br><span class="range">{r['lo']:.1f}% to {r['hi']:.1f}%</span>{share}</td>
 <td class="r col-n">{r['n']:,}</td></tr>""")

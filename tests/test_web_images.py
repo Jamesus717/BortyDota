@@ -65,3 +65,21 @@ def test_failed_download_keeps_png_and_leaves_no_file(tmp_path, monkeypatch, cap
     assert (out / "a.html").read_text(encoding="utf-8") == page
     assert not [f for f in (tmp_path / "cache").rglob("*") if f.is_file()]
     assert "0 pictures as WebP, 1 fell back to PNG" in capsys.readouterr().out
+
+
+def test_small_hero_picture_is_128_wide_and_the_big_one_is_unchanged(tmp_path, monkeypatch):
+    png = io.BytesIO()
+    Image.new("RGBA", (256, 144), "red").save(png, "PNG")
+    monkeypatch.setattr(web_images, "urlopen", lambda url, timeout: io.BytesIO(png.getvalue()))
+    out, url = tmp_path / "out", f"{web_images.CDN}heroes/axe.png"
+    out.mkdir()
+    (out / "a.html").write_text(f'<img src="{url}"><img src="{web_images.small(url)}">', encoding="utf-8")
+
+    web_images.use_webp(out, tmp_path / "static", tmp_path / "cache")
+
+    assert (out / "a.html").read_text(encoding="utf-8") == (
+        '<img src="/assets/dota_react/heroes/axe.webp"><img src="/assets/dota_react/heroes/axe-sm.webp">')
+    for file, size in (("axe.webp", (256, 144)), ("axe-sm.webp", (128, 72))):
+        with Image.open(out / "assets/dota_react/heroes" / file) as img:
+            assert img.size == size
+    assert web_images.small("/assets/own.png") == "/assets/own.png"

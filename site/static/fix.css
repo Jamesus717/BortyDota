@@ -142,6 +142,9 @@
 }
 
 /* Folded lower sections of the item page. */
+/* Table rows inside a fold nobody has opened: don't style their cells yet (item pages load quicker on phones).
+   Once it opens the rule is gone, so anchors, find in page and column widths are as before. */
+.ifold:not([open]) tr { content-visibility: auto; }
 .ifold > summary { cursor: pointer; min-height: 44px; margin-block: 8px; padding-block: 12px; border-bottom: 1px solid var(--line);
   color: var(--gold-text); font-weight: 600; touch-action: manipulation; }
 .ifold > summary:hover { color: var(--bone); }
