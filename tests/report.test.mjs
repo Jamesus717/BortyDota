@@ -458,4 +458,10 @@ test("queue card: the pool's swap for the late item, founders only", () => {
   assert.equal(free(S), undefined, "latest game swaps Blink out");
   assert.equal(free({ ...S, roles: {} }), target, "latest game has no swap");
   assert.equal(free(S, [...played(9, 1, 0, 9), ...games]), target, "latest game is another hero");
+
+  // The latest game's "from behind, our games favour Y" line about Blink: no "buy Blink sooner" beside it.
+  const behind = (said, list = games) => queueHeroes(D2, { ...S, roles: {} }, list, [], target, false, said).find(p => p.hero === 8).late;
+  assert.equal(behind("blink"), undefined, "line is about Blink");
+  assert.equal(behind("x"), target, "line is about another item");
+  assert.equal(behind("blink", [...played(9, 1, 0, 9), ...games]), target, "latest game is another hero");
 });

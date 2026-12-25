@@ -66,6 +66,7 @@ def test_groups_cut_share_and_page(stats):
     for text in ("not win chance added", "patch 7.99", "2026-02-03", "sixth or lower are missing", "hold 50% of all tier 1",
                  f'/heroes/{h["slug"]}/items/#neutrals', "Too few games (20)", "no tier 5", "BreadcrumbList"):
         assert text in page
+    assert '<a href="/items/neutral/">Neutral items</a>' in page.split("<footer>")[1]
     assert "+70" not in page and "+40" not in page.split("Not sure yet")[1]   # a 20-game gap is never shown
 
 
