@@ -380,7 +380,7 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--snapshots", default=str(DEFAULT_SNAPSHOTS))
     ap.add_argument("--matrix", default="",
                     help="low-memory path: directory written by rust/snapshots snap2mat "
-                         "(X.f32, meta.i64, matrix.json); replaces --snapshots")
+                         "(X.f32.zst, X.idx, meta.i64, matrix.json); replaces --snapshots")
     ap.add_argument("--actions", default=str(DEFAULT_ACTIONS))
     ap.add_argument("--matches-dir", default=str(DEFAULT_MATCHES_DIR))
     ap.add_argument("--constants-dir", default=str(DEFAULT_CONSTANTS_DIR))

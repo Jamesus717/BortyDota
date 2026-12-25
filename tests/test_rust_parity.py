@@ -308,6 +308,43 @@ def test_holdout_check_matrix_matches_normal_mode(tmp_path, monkeypatch):
         assert np.mean(np.abs(got - want) > 0.005) <= 0.01
 
 
+@pytest.mark.skipif(not SNAP2MAT.exists(), reason="Rust snap2mat not built")
+def test_compressed_matrix_reads_back_exactly(tmp_path):
+    import numpy as np
+    import pandas as pd
+    from matrix_store import MatrixStore
+    from state_rows import EXACT_FLOATS
+
+    sys.path.insert(0, str(GOLDEN))
+    from make_synthetic import match
+
+    (tmp_path / "matches").mkdir()
+    for seed in range(100, 300):
+        m = match(seed, 20 + seed % 30)
+        (tmp_path / "matches" / f"{m['match_id']}.json").write_text(json.dumps(m), encoding="utf-8")
+    csv_path, matrix = tmp_path / "snapshots.csv", tmp_path / "matrix"
+    subprocess.run([str(RUST_BIN), "--matches-dir", str(tmp_path / "matches"),
+                    "--constants-dir", str(FIXTURE / "constants"), "--output", str(csv_path),
+                    "--manifest", str(tmp_path / "manifest.jsonl")], check=True, capture_output=True, cwd=ROOT)
+    subprocess.run([str(SNAP2MAT), "--snapshots", str(csv_path), "--out", str(matrix)], check=True,
+                   capture_output=True)
+
+    store = MatrixStore(matrix)
+    csv = pd.read_csv(csv_path, low_memory=False, **EXACT_FLOATS)
+    assert store.n_rows == len(csv) > store.block_rows  # more than one block
+    # the float32 values of the old uncompressed X.f32: the CSV number as float64, then narrowed
+    want = np.stack([csv[c].to_numpy(dtype=np.float64).astype(np.float32) for c in store.feature_columns], axis=1)
+    plain = subprocess.run(["zstd", "-dcq", str(matrix / "X.f32.zst")], stdout=subprocess.PIPE, check=True).stdout
+    np.testing.assert_array_equal(np.frombuffer(plain, dtype="<f4"), want.ravel())
+    # what cross-fit asks for: any rows, any order
+    rows = np.random.default_rng(0).permutation(len(csv))[:len(csv) // 2]
+    for picked in (np.arange(len(csv)), np.sort(rows), rows, rows[:1], np.array([len(csv) - 1])):
+        got = store.frame(picked)
+        np.testing.assert_array_equal(got[store.feature_columns].to_numpy(dtype=np.float32), want[picked])
+        for column in set(store.meta_columns) - set(store.feature_columns):
+            np.testing.assert_array_equal(got[column].to_numpy(), csv[column].to_numpy(dtype=np.int64)[picked])
+
+
 ACTIONS = RUST_BIN.with_name("actions")
 
 

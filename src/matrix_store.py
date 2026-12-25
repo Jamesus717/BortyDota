@@ -1,8 +1,8 @@
 """Low-memory training path: read the on-disk matrix written by
 rust/snapshots `snap2mat` and train LightGBM from a streamed, binned Dataset.
 
-The table never exists in memory. Rows are read from X.f32 in batches (with
-pread, no memmap, so resident memory stays flat), mirrored on the fly,
+The table never exists in memory. Rows are read from X.f32.zst in batches (one
+decompressed block is held, so resident memory stays flat), mirrored on the fly,
 pushed through the sklearn preprocessor, and handed to LightGBM, which keeps
 only its uint8-binned copy. Bin edges come from LightGBM's own row sample.
 Models and preprocessors are the same objects as the dense path produces, so
@@ -12,6 +12,7 @@ score_wpa.py and the rest of the pipeline load them unchanged.
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 import lightgbm as lgb
@@ -34,8 +35,10 @@ class MatrixStore:
         self.meta_columns: list[str] = info["meta_columns"]
         meta = np.fromfile(self.dir / "meta.i64", dtype="<i8").reshape(self.n_rows, -1)
         self.meta = pd.DataFrame(meta, columns=self.meta_columns)
-        self._x = open(self.dir / "X.f32", "rb")
-        self._row_bytes = 4 * len(self.feature_columns)
+        self.block_rows: int = info["block_rows"]
+        self._offsets = np.fromfile(self.dir / "X.idx", dtype="<u8")
+        self._x = open(self.dir / "X.f32.zst", "rb")
+        self._cached = (-1, None)
         # Mirror recipe, same rules as train_model.mirrored_training_frame.
         names = self.feature_columns
         self._source = np.arange(len(names))
@@ -46,18 +49,25 @@ class MatrixStore:
         for column in filter(is_signed_column, names):
             self._sign[position[column]] = -1.0
 
+    def _block(self, number: int) -> np.ndarray:
+        """One decompressed block of rows. The last one is kept: callers read in row order."""
+        if self._cached[0] != number:
+            begin, end = int(self._offsets[number]), int(self._offsets[number + 1])
+            self._x.seek(begin)
+            data = subprocess.run(["zstd", "-dcq"], input=self._x.read(end - begin),
+                                  stdout=subprocess.PIPE, check=True).stdout
+            rows = min(self.block_rows, self.n_rows - number * self.block_rows)
+            block = np.frombuffer(data, dtype="<f4").reshape(rows, len(self.feature_columns))
+            self._cached = (number, block)
+        return self._cached[1]
+
     def raw(self, rows: np.ndarray) -> np.ndarray:
-        """float32 rows (sorted or not) as read from disk."""
+        """float32 rows (sorted or not) as written by snap2mat."""
         out = np.empty((len(rows), len(self.feature_columns)), dtype=np.float32)
-        order = np.argsort(rows, kind="stable")
-        sorted_rows = rows[order]
-        breaks = np.flatnonzero(np.diff(sorted_rows) != 1) + 1
-        for run in np.split(np.arange(len(rows)), breaks):
-            if not len(run):
-                continue
-            self._x.seek(int(sorted_rows[run[0]]) * self._row_bytes)
-            buf = np.frombuffer(self._x.read(len(run) * self._row_bytes), dtype="<f4")
-            out[order[run]] = buf.reshape(len(run), -1)
+        numbers, within = np.divmod(rows, self.block_rows)
+        for number in np.unique(numbers):
+            here = numbers == number
+            out[here] = self._block(int(number))[within[here]]
         return out
 
     def features(self, rows: np.ndarray, mirrored: bool = False) -> pd.DataFrame:
