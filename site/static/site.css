@@ -243,6 +243,8 @@ html { -webkit-text-size-adjust: 100%; scroll-padding-top: 24px; }
 .head.gap { margin-top: 44px; }
 .premium.gap { margin-top: 28px; }
 .more { margin-top: 18px; }
+.wayon { margin-top: 14px; }  /* the sign-in line under a landing page's main answer */
+.qa .wayon a { color: inherit; }  /* gold on the box tint is under 4.5:1 */
 .spacer { height: 24px; }
 h2.bone { color: var(--bone); margin-bottom: 14px; }
 h3.sub { margin-top: 34px; }
