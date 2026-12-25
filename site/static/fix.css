@@ -276,3 +276,6 @@ span.dwchip > b.num { color: inherit; }
 
 /* Tables, not phone rows: the hero name column takes the width it needs; the range bar gives it up. */
 @media (min-width: 641px) { .tiers-list .col-item .name { white-space: nowrap; } }
+
+/* iPhone: a field under 16px zooms the page on tap. 1em keeps a larger inherited size; !important beats the per-page rules. */
+@media (pointer: coarse), (max-width: 640px) { input, select, textarea { font-size: max(16px, 1em) !important; } }
