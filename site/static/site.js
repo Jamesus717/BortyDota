@@ -658,10 +658,15 @@ document.querySelectorAll("[data-search-open]").forEach(link => {
 
 document.querySelectorAll("[data-menu]").forEach(btn => {
   const side = btn.closest(".side");
+  let y = 0;
   function set(open) {
+    const was = side.classList.contains("open");
+    if (open) y = window.scrollY;
     side.classList.toggle("open", open);
     btn.setAttribute("aria-expanded", String(open));
     btn.textContent = open ? "Close" : "Menu";
+    // The open menu is part of the page, so the browser may move the scroll when it goes: put the reader back.
+    if (was && !open && window.matchMedia("(max-width: 1023px)").matches) window.scrollTo({ top: y, behavior: "instant" });
   }
   btn.addEventListener("click", () => set(!side.classList.contains("open")));
   // A link in the menu leaves the page: Back must not bring it back open, with the page still locked.

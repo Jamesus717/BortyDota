@@ -74,7 +74,7 @@ test("a table row with several filter values shows under each of them only", () 
   assert.deepEqual(["1", "2", "3", "4", "5"].filter(v => rowHas(row, v)), ["1", "2"]);
 });
 
-test("the open phone menu locks the page, and closes when the page is left", () => {
+test("the open phone menu locks the page, gives the scroll position back, and closes when the page is left", () => {
   const css = readFileSync(new URL("../site/static/site.css", import.meta.url), "utf-8");
   const narrow = css.slice(css.indexOf("@media (max-width: 1023px) {\n  .side {")).split("\n}")[0];
   assert.match(narrow, /html:has\(\.side\.open\) \{ overflow: hidden; \}/);
@@ -84,9 +84,14 @@ test("the open phone menu locks the page, and closes when the page is left", () 
   const side = { classList: { contains: c => classes.has(c), toggle: (c, yes) => classes[yes ? "add" : "delete"](c) } };
   const btn = { closest: () => side, setAttribute() {}, focus() {}, addEventListener: (type, f) => { on[type] = f; } };
   const listen = { addEventListener: (type, f) => { on[type === "click" ? "pageClick" : type] = f; } };
-  new Function("document", "window", drawer)({ ...listen, querySelectorAll: () => [btn] }, listen);
+  const win = { ...listen, scrollY: 300, matchMedia: () => ({ matches: true }), scrollTo: to => { win.scrollY = to.top; } };
+  new Function("document", "window", drawer)({ ...listen, querySelectorAll: () => [btn] }, win);
   on.click();
   assert.ok(classes.has("open"));
+  win.scrollY = 0;
+  on.click();
+  assert.equal(win.scrollY, 300);
+  on.click();
   on.pagehide();
   assert.ok(!classes.has("open"));
 });
