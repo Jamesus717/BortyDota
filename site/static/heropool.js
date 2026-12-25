@@ -234,8 +234,8 @@
     `flagged. Fix the build: under 0 on average, or half or more flagged. Try another role: this role's win rate range in our data ` +
     `stays under ${EVEN}% and another role's stays over it. Timing curves cover the hero in all roles.`;
 
-  const USUAL = `Usual is the typical minute others buy it on that hero and position, not a proven best time. ` +
-    `Late: your middle minute is ${OFF_MINUTES}+ min after it. Items need 3+ of your games.`;
+  const USUAL = `Usual is the typical minute others buy it on that hero and position, not a proven best time. `;
+  const LATE = `Late: your middle minute is ${OFF_MINUTES}+ min after it. `, NEEDS = "Items need 3+ of your games.";
 
   function panel(root) {
     let box = root.querySelector("[data-pool]");
@@ -254,7 +254,8 @@
     const hero = t && D.heroes.find(h => h[0] === t.hero);
     box.replaceChildren(...(hero ? [el("h3", "hpc-title", "Your timing target"),
       el("p", "faint hpc-lead", `Your most played hero: ${hero[1]} ${posText(t.pos)}.`),
-      el("ul", "hpc-free", targetLine(D, t)), el("p", "faint hpc-note", USUAL)] : []));
+      el("ul", "hpc-free", targetLine(D, t)), 
+      el("p", "faint hpc-note", USUAL, t.late && el("span", "hpc-late", LATE), NEEDS)] : []));
     box.hidden = !hero;
   }
 
@@ -272,7 +273,7 @@
     box.replaceChildren(el("h3", "hpc-title", "Your hero pool"), el("p", "faint hpc-lead", LEAD),
       el("p", "faint hpc-source", source), ...[list, more].filter(Boolean),
       el("details", "hpc-targets", el("summary", null, "How the coach decides"), el("p", "faint hpc-note", NOTE),
-        groups.some(g => g.targets.length) ? el("p", "faint hpc-note", USUAL) : null));
+        groups.some(g => g.targets.length) ? el("p", "faint hpc-note", USUAL + LATE + NEEDS) : null));
     box.hidden = !groups.length;
   }
 
