@@ -42,6 +42,17 @@ export const HINT = "wpa_hint";
 export const hintCookie = `${HINT}=1; Path=/; Secure; SameSite=Lax; Max-Age=${MAX_AGE}`;
 export const clearHint = `${HINT}=; Path=/; Secure; SameSite=Lax; Max-Age=0`;
 
+// Ties a Steam sign-in to the browser that started it: the same random value goes in this cookie and in return_to,
+// which Steam signs. Without it, someone could send you a link that signs you in to their account.
+export const STATE = "wpa_state";
+export const stateCookie = (v: string) => `${STATE}=${v}; Path=/auth/steam; HttpOnly; Secure; SameSite=Lax; Max-Age=1800`;
+export const clearState = `${STATE}=; Path=/auth/steam; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+/** The state this browser already has (so two sign-in tabs both work), or null. */
+export function readState(req: Request): string | null {
+  const v = getCookie(req, STATE);
+  return v && /^[0-9a-f-]{36}$/.test(v) ? v : null;
+}
+
 export function getCookie(req: Request, name: string): string | null {
   const h = req.headers.get("cookie") ?? "";
   for (const part of h.split(/;\s*/)) {
