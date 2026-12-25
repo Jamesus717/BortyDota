@@ -51,7 +51,7 @@ def test_only_the_configured_prices_appear(out):
 def test_every_preview_is_labelled_as_an_example(out):
     page = build(out)
     assert page.count('class="gp-ex"') == 1 + len(NAMES)   # season strip + a preview each
-    assert "Grades your item choices against the data, not how you played." in page
+    assert "Grades your item choices against the data, not how you played or who won." in page
 
 
 def test_unmerged_features_say_coming_soon_not_a_link(tmp_path, out, monkeypatch):

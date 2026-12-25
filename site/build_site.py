@@ -1770,7 +1770,7 @@ not proof that buying then wins. Open a hero to see how the minute changes its w
 <div class="tools" data-tools="timing-hub" hidden><label class="tool-search"><span class="sr">Find a hero</span><input type="search" placeholder="Find your hero" autocomplete="off"></label>
 <div class="tool-chips" role="group" aria-label="Filter by position">{buttons}</div>
 <label><span class="sr">Sort</span><select><option value="az:-1">A to Z</option><option value="n:1">Most games</option></select></label>
-<span class="faint num" data-count aria-live="polite"></span></div>
+<span class="faint num" data-count aria-live="polite"></span></div><script>document.currentScript.previousElementSibling.hidden = false</script>
 <table class="thub" id="timing-hub"><thead><tr><th scope="col">Hero</th><th scope="col">Position</th><th scope="col">Core items and usual minute</th></tr></thead>
 <tbody>{"".join(rows)}</tbody></table></div></section>"""
     page(TIMINGS_PATH, fit_title("Dota 2 item timings by hero", f", patch {patch}", f" | {NAME}"),
