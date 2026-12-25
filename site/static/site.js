@@ -123,6 +123,9 @@ function listAddress(href, view) {
 const listQuery = params => [...(params.get("q") || "")].slice(0, 50).join("");   // by code point: no half emoji
 /* end list address */
 
+/* A row's data-v can list several values ("1 2", a hero played in two positions): it shows under each. */
+const rowHas = (row, v) => row.dataset.v.split(" ").includes(v);
+
 /* Filter chips, name search and sort for a table the build marked data-tools. */
 function tableTools(tools) {
   const body = document.getElementById(tools.dataset.tools).querySelector("tbody");
@@ -143,7 +146,7 @@ function tableTools(tools) {
     const term = text ? searchNorm(text.value) : "";
     let seen = 0;
     rows.forEach(row => {
-      const show = (verdict === "all" || row.dataset.v === verdict) && (!term || searchRank(row.dataset.name, (row.dataset.alias || "").split(" "), term) >= 0);
+      const show = (verdict === "all" || rowHas(row, verdict)) && (!term || searchRank(row.dataset.name, (row.dataset.alias || "").split(" "), term) >= 0);
       row.hidden = !show;
       seen += show;
     });
@@ -160,7 +163,7 @@ function tableTools(tools) {
   }
   // A filter that would leave the table empty is not offered.
   function offer() {
-    chips.forEach(c => { c.hidden = c.dataset.v !== "all" && !rows.some(r => r.dataset.v === c.dataset.v); });
+    chips.forEach(c => { c.hidden = c.dataset.v !== "all" && !rows.some(r => rowHas(r, c.dataset.v)); });
     const on = chips.find(c => c.dataset.v === verdict);
     if (on && on.hidden) chips[0].click();
   }
