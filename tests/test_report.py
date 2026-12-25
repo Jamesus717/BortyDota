@@ -54,7 +54,7 @@ def test_role_strength_keeps_positions_with_enough_games():
 
 
 def test_role_strength_rows_match_the_pos_pages_the_site_builds():
-    """heropool.js roleHref links a row to /heroes/<slug>/pos-<n>/ unless it is home. That page exists only for an
+    """usual.js roleHref links a row to /heroes/<slug>/pos-<n>/ unless it is home. That page exists only for an
     export role that isn't herobuild default_position, so every row must be an export role and home must be the
     default (the hero page itself)."""
     from herobuild import data as hbd

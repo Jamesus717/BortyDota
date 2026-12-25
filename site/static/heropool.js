@@ -119,16 +119,6 @@
     }).sort((a, b) => b.games - a.games || b.wins - a.wins || a.hero - b.hero || (a.pos || 9) - (b.pos || 9));
   }
 
-  /* The hero page tab for a role. build_site.py writes /heroes/<slug>/pos-<n>/ for every role with an export block
-     except the hero's default (home) role, whose build is /heroes/<slug>/ itself. A role_strength row means the
-     role has an export block (both need 300+ games from the same hero file), and its home flag mirrors
-     herobuild default_position, so only a row that isn't home links to pos-<n>. Anything else (home, a thin role,
-     a role with no games, a hero with no role data) goes to /heroes/<slug>/, which always exists: never a 404. */
-  function roleHref(R, slug, hero, pos) {
-    const row = pos && (R.role_strength || {})[`${hero}:${pos}`];
-    return row && !row[4] ? `/heroes/${slug}/pos-${pos}/` : `/heroes/${slug}/`;
-  }
-
   /* The kept games from /api/history when it has more than the latest ones, else null (403, 503, offline). */
   async function keptGames(get, latest) {
     try {
