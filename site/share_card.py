@@ -215,7 +215,7 @@ def render_tiers(facts: dict, scope: str, site: str, fonts: Path, target: Path) 
     f, img, d = _frame(fonts, site, title)
     x, right = 72, W - 72
     d.text((x, 140), title, font=f.display(64, "Bold"), fill=BONE, anchor="lt")
-    d.text((x, 226), "Win rate with a 95% range. Tiers only where the range clears 50%.", font=f.body(26), fill=HAZE, anchor="lt")
+    d.text((x, 226), facts.get("sub", "Win rate with a 95% range. Tiers only where the range clears 50%."), font=f.body(26), fill=HAZE, anchor="lt")
     cells = [("Clearly above", facts["counts"]["above"], "#179dac"), (facts.get("middle", "About average"), facts["counts"]["avg"], HAZE),
              ("Clearly below", facts["counts"]["below"], "#e2552a"), (f"Under {facts['min']} games", facts["counts"]["thin"], DUSK)]
     gap = 16
@@ -229,12 +229,12 @@ def render_tiers(facts: dict, scope: str, site: str, fonts: Path, target: Path) 
 
     def line(label: str, picks: list, y: int) -> None:
         d.text((x, y), label.upper(), font=f.body(19, 600), fill=DUSK, anchor="lm")
-        text = ", ".join(f"{n} {w:.1f}%" for n, w in picks)
+        text = ", ".join(f"{n} " + facts.get("fmt", "{:.1f}%").format(w) for n, w in picks)
         hf, ht = fit(d, text, lambda s: f.body(s, 600), 26, right - x - 140, 16)
         d.text((x + 140, y), ht, font=hf, fill=BONE, anchor="lm")
     line("Highest", facts["top"], 436)
     line("Lowest", facts["bottom"], 476)
-    _footer(f, d, scope, "Win rate, not the win chance an item adds")
+    _footer(f, d, scope, facts.get("tag", "Win rate, not the win chance an item adds"))
     target.parent.mkdir(parents=True, exist_ok=True)
     img.save(target, "PNG", optimize=True)
     return target

@@ -26,6 +26,9 @@ class Stats:
     def item_heroes(self, key):
         return [{"hero": "1", "n": 200, "dw5": 3.0, "lo": 1.0, "hi": 5.0}]
 
+    def hero(self, hero_id):
+        return None
+
     def hero_meta(self, hero_id):
         return {"name": "Fakehero", "slug": "fakehero"}
 

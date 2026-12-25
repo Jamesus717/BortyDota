@@ -424,7 +424,7 @@ def _neutrals(stats: d.Stats, build: dict) -> str:
         heads = [("Item", "col-item"), ("Share", "col-share r"), ("Win %", "col-wr r")]
         out.append(f'<h3 class="hbt-h3">Tier {e(str(t.get("tier")))}</h3>' + _table("neut", f'Neutral tier {t.get("tier")}', heads, rows))
     note = ('<p class="sub">Neutral items drop rather than being bought, so there is no buy minute to measure ΔW from. '
-            'Share and win rate only.</p>')
+            'Share and win rate only. <a href="/items/neutral/">All neutral items by tier</a></p>')
     return _sec("neutrals", "Neutral items", note + "".join(out))
 
 

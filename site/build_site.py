@@ -414,6 +414,8 @@ def search_index(heroes: list[dict]) -> list[list]:
     rows.append([NEW_HERO["name"], NEW_HERO_PATH, "Hero"])
     rows += [[name, item_url(k), "Item"] for k, name in sorted(items.items(), key=lambda kv: kv[1].lower())]
     rows.append(["Hero tier list", TIERS_PATH, "Page"])
+    if neutral_rows()[0]:
+        rows.append(["Neutral item tier list", NEUTRAL_PATH, "Page"])
     if hb_has_positions():
         rows += [[f"{label} tier list", pos_tier_path(pos), "Page"] for pos, _, label in POS_TIERS]
     if new_items() and hb_mod("itempage"):
@@ -1953,9 +1955,10 @@ def build_items() -> None:
     kind = "items" if now else "first core items"
     new, myths = new_items_section(), myth_lists(fold=True)
     below = [("why", "Why not win rate?")] + [(a, t) for a, t, part in (("new-h", "New items", new), ("myths", "Where win rate lies", myths)) if part]
+    neutral = f'<p><a href="{NEUTRAL_PATH}">Neutral items by tier</a></p>' if neutral_rows()[0] else ""
     body = f"""<section><div class="wrap items-page"><div class="head"><h1 class="page-title">{"Every item" if now else "Every first core item"}</h1>
 <p>All heroes together, ranked by the win chance each item added{"" if now else " as a first core item"}. Compare it with the win rate:
-the two disagree more often than you'd think.{f' <a href="{TIMINGS_PATH}">Item timings by hero</a>.' if has_timings() else ""}</p></div>
+the two disagree more often than you'd think.{f' <a href="{TIMINGS_PATH}">Item timings by hero</a>.' if has_timings() else ""}</p>{neutral}</div>
 {f'<p><a href="{item_stats.PATH}">Best items by stat: attack speed, mana regen, armor and more</a></p>' if stat_rankings() else ""}
 {jump_links(below)}<div class="spacer"></div><div class="items-list">{item_list_views(rows)}</div>
 <div id="why">{explainer(five)}</div>{new}<div id="myths">{myths}</div></div></section>{premium()}{ad('items-bottom')}"""
@@ -2899,6 +2902,139 @@ Only heroes that play {POS_SHARE}% or more of their games here are listed. <a hr
     return paths
 
 
+NEUTRAL_PATH = "/items/neutral/"
+NEUTRAL_GROUPS = [("above", "Better than the other picks", "helps", "The whole likely range is above zero."),
+                  ("below", "Worse than the other picks", "hurts", "The whole likely range is below zero."),
+                  ("unsure", "Not sure yet", "unsure", f"The likely range includes zero, or there are under {MIN} games to compare, or the number is known to mislead. Not ranked; most picked first.")]
+
+
+def neutral_gap(cells: list[tuple[int, float, int, float]]) -> tuple[int, float | None, float | None, float | None]:
+    """cells: (item games, item wins, other picks' games, their wins), one per hero + position + tier. Returns
+    (item games compared, win rate gap in points, low, high): each cell weighted by n*m/(n+m), 95% range."""
+    games, total, gap, var = 0, 0.0, 0.0, 0.0
+    for n, wins, m, other in cells:
+        w, p = n * m / (n + m), (wins + other) / (n + m)
+        games, total = games + n, total + w
+        gap += w * (wins / n - other / m)
+        var += w * p * (1 - p)
+    if not total:
+        return 0, None, None, None
+    d, half = gap / total * 100, 1.96 * var ** 0.5 / total * 100
+    return games, d, d - half, d + half
+
+
+def neutral_rows() -> tuple[dict[int, list[dict]], dict[int, float]]:
+    """({tier: item rows}, {tier: % of all that tier's picks that the hero lists hold}). The export keeps only
+    each hero's 5 most picked items per position and tier, so counts are floors."""
+    items: dict[tuple[int, str], dict] = {}
+    listed, total = {}, {}
+    for h in (S["heroes"] if HB else []):
+        for pos, build in ((HB.hero(h["id"]) or {}).get("positions") or {}).items():
+            for t in build.get("neutrals") or []:
+                tier, picks = t["tier"], [p for p in t.get("picks") or [] if p.get("n")]
+                if not picks:
+                    continue
+                wins = [p["n"] * p["wr"] / 100 for p in picks]
+                n_all, w_all = sum(p["n"] for p in picks), sum(wins)
+                if pos == "all":
+                    top = max(picks, key=lambda p: p["n"])
+                    listed[tier] = listed.get(tier, 0) + n_all
+                    total[tier] = total.get(tier, 0) + max(n_all, top["n"] * 100 / (top.get("share") or 100))
+                for p, w in zip(picks, wins):
+                    row = items.setdefault((tier, p["key"]), {"key": p["key"], "n": 0, "heroes": [], "cells": []})
+                    if pos == "all":
+                        row["n"] += p["n"]
+                        row["heroes"].append((p["n"], h["name"], h["slug"]))
+                    elif n_all > p["n"]:
+                        row["cells"].append((p["n"], w, n_all - p["n"], w_all - w))
+    tiers: dict[int, list[dict]] = {}
+    for (tier, key), r in sorted(items.items()):
+        if not r["n"]:
+            continue
+        games, gap, lo, hi = neutral_gap(r.pop("cells"))
+        # Regalia turns into its disgraced form when the holder dies, so the outcome picks the label: never ranked.
+        group = "unsure" if key.startswith("divine_regalia") or games < MIN or lo <= 0 <= hi else "above" if lo > 0 else "below"
+        r.update(games=games, gap=gap, lo=lo, hi=hi, group=group, share=r["n"] / total[tier] * 100,
+                 heroes=sorted(r["heroes"], key=lambda x: (-x[0], x[1]))[:3])
+        tiers.setdefault(tier, []).append(r)
+    for rows in tiers.values():
+        rows.sort(key=lambda r: (-{"above": r["lo"], "below": r["hi"]}.get(r["group"], r["n"]), r["key"]))
+    return tiers, {t: listed[t] / total[t] * 100 for t in tiers}
+
+
+def neutral_table(rows: list[dict], pages: set[str]) -> str:
+    body = []
+    for r in rows:
+        key, name = r["key"], e(tier_item_name(r["key"]))
+        img = HB.item(key).get("img", "")
+        pic = f'<img src="{e(img)}" alt="" width="44" height="32" loading="lazy">' if img else ""
+        label = f'<a class="name" href="{item_url(key)}">{name}</a>' if key in pages else f'<span class="name">{name}</span>'
+        heroes = ", ".join(f'<a href="/heroes/{slug}/items/#neutrals">{e(h)}</a> <span class="faint num">{n:,}</span>'
+                           for n, h, slug in r["heroes"])
+        if r["gap"] is None:
+            gap = '<span class="faint">No comparison</span>'
+        else:
+            thin = r["games"] < MIN
+            gap = (f'<span class="faint">Too few games ({r["games"]:,})</span>' if thin else
+                   f'<b class="num">{r["gap"]:+.1f}</b> <span class="range">{r["lo"]:+.1f} to {r["hi"]:+.1f}</span>')
+        body.append(f'<tr><th scope="row"><div class="item">{pic}{label}</div></th>'
+                    f'<td data-l="Picked"><span class="num">{r["n"]:,}</span> <span class="range">{r["share"]:.1f}% of tier</span></td>'
+                    f'<td data-l="Picked most by">{heroes}</td><td data-l="Win rate gap">{gap}</td></tr>')
+    return ('<div class="table-wrap pair neutral-list"><table><thead><tr><th scope="col">Item</th><th scope="col">Times picked</th>'
+            '<th scope="col">Picked most by</th><th scope="col">Win rate gap, points (likely range)</th></tr></thead><tbody>'
+            + "".join(body) + "</tbody></table></div>")
+
+
+def build_neutral_items() -> list[str]:
+    """/items/neutral/: neutral items by tier. Win rate is compared inside the same hero, position and tier."""
+    tiers, cover = neutral_rows()
+    if not tiers:
+        return []
+    patch, rank = HB.meta["patch"], HB.meta["rank_floor"]
+    until = str(HB.meta.get("window", {}).get("to", ""))[:10]
+    pages = home_pages()
+    sections = []
+    for tier, rows in sorted(tiers.items()):
+        groups = "".join(f'<h3>{title} <span class="faint">({len(part)})</span></h3><p class="faint">{rule}</p>{neutral_table(part, pages)}'
+                         for key, title, _, rule in NEUTRAL_GROUPS if (part := [r for r in rows if r["group"] == key]))
+        sections.append(f'<section><div class="wrap"><div class="head" id="tier-{tier}"><h2>Tier {tier} neutral items</h2>'
+                        f'<p>The hero lists hold {cover[tier]:.0f}% of all tier {tier} picks.</p></div>{groups}</div></section>')
+    no5 = "" if 5 in tiers else " No item in this data is usually picked up after minute 60, so there is no tier 5 list."
+    regalia = ("<p>Divine Regalia becomes Disgraced Regalia when its holder dies, so their win rates say who died, not which "
+               "item is better. Neither is ranked.</p>" if any(r["key"] == "divine_regalia_broken" for rows in tiers.values() for r in rows) else "")
+    body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Dota 2 neutral items tier list, patch {e(patch)}</h1>
+<p>How often each neutral item is picked, who picks it, and how its win rate compares, from ranked games ({e(rank)}), patch {e(patch)}, games up to {e(until)}.</p>
+<p>The gap is the item's win rate minus the win rate of the other listed picks for the same hero, position and tier, averaged by games.
+This stops strong heroes from making their items look good. It is win rate, not win chance added (ΔW): game length and who was already winning still play a part.</p>
+<p><strong>The data is cut.</strong> It keeps only each hero's 5 most picked items per position and tier. Picks ranked sixth or lower are missing,
+so counts and shares are minimums and rarely picked items may not show at all. A game can count under two items of one tier.</p>
+{regalia}
+<p class="faint">An item's tier is the minute it is usually picked up: tier 1 before 15:00, tier 2 from 15:00, tier 3 from 25:00, tier 4 from 35:00.{no5} <a href="/items/">All items</a></p>
+{jump_links([(f"tier-{t}", f"Tier {t}") for t in sorted(tiers)])}</div></div></section>
+{''.join(sections)}"""
+    everything = [r for rows in tiers.values() for r in rows]
+    above = sorted((r for r in everything if r["group"] == "above"), key=lambda r: -r["gap"])
+    below = sorted((r for r in everything if r["group"] == "below"), key=lambda r: r["gap"])
+    thin = sum(1 for r in everything if r["games"] < MIN)
+    image = ""
+    if SHARE_IMAGES and share_card.available(FONTS):
+        facts = {"title": "Neutral item tier list", "middle": "Not sure yet", "min": MIN,
+                 "sub": "Win rate gap in points against the same hero's other picks, 95% range.", "fmt": "{:+.1f}",
+                 "tag": "Win rate, not win chance added",
+                 "top": [(tier_item_name(r["key"]), r["gap"]) for r in above[:3]],
+                 "bottom": [(tier_item_name(r["key"]), r["gap"]) for r in below[:3]],
+                 "counts": {"above": len(above), "avg": len(everything) - len(above) - len(below) - thin, "below": len(below), "thin": thin}}
+        image = NEUTRAL_PATH + "share-card.png"
+        share_card.cached("tiers", facts, f"Patch {patch} · {rank} · games up to {until}", NAME, FONTS,
+                          OUT / image.lstrip("/"), CARD_CACHE)
+    page(NEUTRAL_PATH, fit_title("Dota 2 neutral items tier list", f", patch {patch}", f" | {NAME}"),
+         f"Dota 2 neutral items by tier: how often each is picked, by which heroes, and its win rate gap. Patch {patch}, {rank}.",
+         body, active="items", extra_head=crumbs_ld(("Items", "/items/"), ("Neutral items", NEUTRAL_PATH)), image=image,
+         image_alt=f"Neutral item tier list: {len(above)} better than the other picks, {len(below)} worse, patch {patch}",
+         scope=hb_scope())
+    return [NEUTRAL_PATH]
+
+
 COMPARE_LINKS: dict[str, list[tuple[str, str]]] = {}  # hero id -> (other hero, pair page); filled by build_compare
 COMPARE_PAIRS = 40   # pre-built pair pages: the pairs with the most head-to-head games
 
@@ -3824,7 +3960,7 @@ def main() -> None:
     if MATCHUPS:
         paths += [tier_path(a) for a in [""] + [a for a, _ in ATTR_PAGES]]
         paths += [f"{TIERS_PATH}role/{role_slug(r)}/" for r in site_roles(heroes)]
-    paths += build_pos_tiers() + build_new_items() + build_item_stats() + build_timings(by_data)
+    paths += build_pos_tiers() + build_new_items() + build_item_stats() + build_timings(by_data) + build_neutral_items()
     paths += grade_paths + compare_paths + tier_list_paths + [new_hero_path] + build_insights()
     build_extras(paths)
     web_images.use_webp(OUT, SITE / "static", IMG_CACHE)
