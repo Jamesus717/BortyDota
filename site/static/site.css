@@ -1042,7 +1042,8 @@ main section.tight { padding: 0 0 clamp(28px, 4vw, 48px); border-top: 0; }
 @media (max-width: 600px) {
   .thub, .thub tbody { display: block; }
   .thub thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .thub tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .thub tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
   .thub tbody th, .thub tbody td { border: 0; padding: 2px 0; }
-  .thub tbody td:last-child { grid-column: 1 / -1; }
+  .thub tbody td { text-align: right; }
+  .thub tbody td:last-child { grid-column: 1 / -1; text-align: left; }
 }
