@@ -18,6 +18,17 @@ test("a two-meaning alias shows both, above other matches", () => {
   assert.deepEqual(find(["Abyssal Blade", "Shadow Shaman", "Storm Spirit"], "ss"), ["Shadow Shaman", "Storm Spirit", "Abyssal Blade"]);
 });
 
+test("a stat page is found by name and short name, after heroes and items and inside the 7 shown", () => {
+  const items = Array.from({ length: 9 }, (_, i) => ({ name: `Mask ${i}`, kind: "Item" }));
+  const stat = { name: "Items by attack speed", kind: "Page", aliases: ["attack-speed", "as"] };
+  const rows = [{ name: "Assault Cuirass", kind: "Item" }, ...items, stat];
+  const names = q => searchMatches(rows, q).map(o => o.name);
+  assert.deepEqual(names("as").slice(0, 7), ["Assault Cuirass", "Mask 0", "Mask 1", "Mask 2", "Mask 3", "Mask 4", stat.name]);
+  assert.equal(names("as").length, 11);
+  assert.equal(names("attack speed")[0], stat.name);
+  assert.equal(names("attack")[0], stat.name);
+});
+
 test("initials, with 'of' and 'the' optional", () => {
   for (const q of ["kotl", "kl"]) assert.deepEqual(find(["Keeper of the Light"], q), ["Keeper of the Light"]);
   assert.deepEqual(find(["Lotus Orb", "Legion Commander"], "lc"), ["Legion Commander"]);

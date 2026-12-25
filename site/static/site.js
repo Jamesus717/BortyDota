@@ -90,8 +90,15 @@ function searchRank(name, aliases, q) {
 function searchMatches(options, text) {
   const q = searchNorm(text);
   if (!q) return [];
-  return options.map(o => [searchRank(o.name, o.aliases || [], q), o]).filter(([rank]) => rank >= 0)
+  const rank = o => searchRank(o.name, o.aliases || [], q);
+  // A page's short name ("as", "int") never outranks a hero or item: it goes after them, within the 7 the box shows.
+  const short = options.filter(o => o.kind === "Page" && rank(o) === 1);
+  const found = options.filter(o => !short.includes(o)).map(o => [rank(o), o]).filter(([r]) => r >= 0)
     .sort((a, b) => a[0] - b[0]).map(([, o]) => o);
+  let at = found.length;
+  while (at && found[at - 1].kind === "Page") at--;
+  found.splice(Math.min(at, 6), 0, ...short);
+  return found;
 }
 /* end search ranking */
 

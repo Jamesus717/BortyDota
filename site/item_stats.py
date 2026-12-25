@@ -22,6 +22,10 @@ STATS = [("Attack speed", "Attack Speed", False), ("Mana regen", "Mana Regenerat
          ("Movement speed", "Movement Speed", False), ("Magic resistance", "Magic Resistance", True),
          ("Health", "Health", False), ("Mana", "Mana", False), ("Strength", "Strength", False),
          ("Agility", "Agility", False), ("Intelligence", "Intelligence", False)]
+# Short names players type for a stat page, on top of the stat's own name. Not in search_aliases.json: that is heroes and items only.
+SHORT = {"attack-speed": ["as"], "health-regen": ["hp-regen"], "armor": ["armour"],
+         "movement-speed": ["ms"], "magic-resistance": ["mr"], "health": ["hp"], "strength": ["str"],
+         "agility": ["agi"], "intelligence": ["int"], "damage": ["dmg"]}
 ATTRIBUTES = ("Strength", "Agility", "Intelligence")
 LINE = re.compile(r"^\+(\d+(?:\.\d+)?)(%?) ([A-Za-z ]+?)(?: \((Melee Only|Ranged Only|Melee Heroes|Ranged Heroes)\))?$")
 # The game's own shop list (config/shop_items.json says where it came from).
@@ -93,6 +97,15 @@ def collect(const: dict, tips: dict, shop: list[str] = SHOP) -> dict[str, dict]:
         for part in ("rows", "other"):
             s[part].sort(key=lambda r: (-r["amount"], r["cost"], r["key"]))
     return {slug: s for slug, s in stats.items() if len(s["rows"]) >= MIN_ITEMS}
+
+
+def search_rows(stats: dict) -> list[list]:
+    """Search index rows for the hub and every stat page build() writes. Short names have no spaces:
+    /search/ splits them on spaces."""
+    if not stats:
+        return []
+    return [["Items by stat", PATH, "Page"]] + [[f"Items by {s['label'].lower()}", f"{PATH}{slug}/", "Page",
+                                                 [slug, *SHORT.get(slug, [])]] for slug, s in stats.items()]
 
 
 def amount_text(r: dict) -> str:
