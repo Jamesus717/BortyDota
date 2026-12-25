@@ -166,8 +166,8 @@ function tableTools(tools) {
   function order() {
     const [key, sign] = sort.value.split(":");
     const value = row => Number(row.dataset[key]);
-    // Thin rows stay under the rest on the default sort, like the built page, and on every sort within one game state.
-    const thin = key === "dw" || body.dataset.state ? row => row.dataset.v === "thin" : () => false;
+    // Thin rows stay under the rest on the ΔW and win rate sorts, like the built page, and on every sort within one game state.
+    const thin = key === "dw" || key === "wr" || body.dataset.state ? row => row.dataset.v === "thin" : () => false;
     body.append(...[...rows].sort((a, b) => thin(a) - thin(b) || (value(b) - value(a)) * Number(sign)));
   }
   // A filter that would leave the table empty is not offered.
@@ -664,6 +664,8 @@ document.querySelectorAll("[data-menu]").forEach(btn => {
     btn.textContent = open ? "Close" : "Menu";
   }
   btn.addEventListener("click", () => set(!side.classList.contains("open")));
+  // A link in the menu leaves the page: Back must not bring it back open, with the page still locked.
+  window.addEventListener("pagehide", () => set(false));
   document.addEventListener("keydown", ev => {
     if (ev.key === "Escape" && side.classList.contains("open")) { set(false); btn.focus(); }
   });

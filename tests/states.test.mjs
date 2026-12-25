@@ -73,3 +73,20 @@ test("a table row with several filter values shows under each of them only", () 
   const row = { dataset: { v: "1 2" } };
   assert.deepEqual(["1", "2", "3", "4", "5"].filter(v => rowHas(row, v)), ["1", "2"]);
 });
+
+test("the open phone menu locks the page, and closes when the page is left", () => {
+  const css = readFileSync(new URL("../site/static/site.css", import.meta.url), "utf-8");
+  const narrow = css.slice(css.indexOf("@media (max-width: 1023px) {\n  .side {")).split("\n}")[0];
+  assert.match(narrow, /html:has\(\.side\.open\) \{ overflow: hidden; \}/);
+
+  const drawer = src.slice(src.indexOf('document.querySelectorAll("[data-menu]")'), src.indexOf("/* Theme:"));
+  const on = {}, classes = new Set();
+  const side = { classList: { contains: c => classes.has(c), toggle: (c, yes) => classes[yes ? "add" : "delete"](c) } };
+  const btn = { closest: () => side, setAttribute() {}, focus() {}, addEventListener: (type, f) => { on[type] = f; } };
+  const listen = { addEventListener: (type, f) => { on[type === "click" ? "pageClick" : type] = f; } };
+  new Function("document", "window", drawer)({ ...listen, querySelectorAll: () => [btn] }, listen);
+  on.click();
+  assert.ok(classes.has("open"));
+  on.pagehide();
+  assert.ok(!classes.has("open"));
+});
