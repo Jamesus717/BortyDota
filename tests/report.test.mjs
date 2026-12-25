@@ -2,6 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import vm from "node:vm";
+import { readFileSync } from "node:fs";
 
 const { changeRows, enemyLines, openGame, counterLink, playingLink, coreBuys, compareGame, enemyPlan, summarize, buildsByHero, paceText, timelineMarks, meta, swap, jumpTo } = createRequire(import.meta.url)("../site/static/report.js");
 
@@ -354,4 +356,28 @@ test("a jump link puts focus on the target box's heading, and a fold's summary a
   };
   assert.equal(run("H3").tabIndex, -1);
   assert.equal(run("SUMMARY").tabIndex, undefined);
+});
+
+// The page script itself, on a stand-in DOM and a report with no games: which files does it ask for?
+async function asked(attrs) {
+  const node = () => ({ textContent: "", children: [], lastChild: null, classList: { add() {}, remove() {} },
+    querySelector() { return (this.kid ||= node()); }, hasAttribute: a => attrs.includes(a),
+    setAttribute() {}, append() {}, before() {}, after() {}, remove() {}, replaceChildren() {} });
+  const root = node(), calls = [], window = { addEventListener() {} };
+  const data = { plan: "free", games: [], total: 0 };
+  vm.runInNewContext(readFileSync(new URL("../site/static/report.js", import.meta.url), "utf8"), {
+    window, scoreDraft() {}, signedTenths: String, myHeroes() {}, enemyParts() {}, groupRows() {}, topItems() {},
+    document: { querySelector: s => (s === "[data-report]" ? root : null), createElement: node, getElementById: () => null },
+    location: { hash: "" }, localStorage: { getItem: () => null }, AbortSignal,
+    fetch: async url => { calls.push(url); return { ok: true, json: async () => (url === "/api/games" ? data : { heroes: [], items: {} }) }; },
+  });
+  await window.dotawpaReport({ plan: "free" });
+  return calls;
+}
+
+test("changes.json is asked for only when the page says the build wrote it", async () => {
+  const without = await asked([]);
+  assert.ok(without.includes("/api/games"));
+  assert.ok(!without.includes("/data/changes.json"));
+  assert.ok((await asked(["data-changes"])).includes("/data/changes.json"));
 });
