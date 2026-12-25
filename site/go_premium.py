@@ -84,11 +84,11 @@ def card_preview() -> str:
     return """<figure class="gp-mock" aria-labelledby="gp-card-cap">
 <div class="gp-card-head"><span class="gp-g up"><b>B</b></span>
 <div><p class="gp-mock-title">Juggernaut, pos 1</p><p class="faint">Won, 34 min, vs Lion, Pudge, Sniper, Axe, Storm Spirit</p></div></div>
-<p class="gp-sub faint">Grades your item choices against the data, not how you played.</p>
+<p class="gp-sub faint">Grades your item choices against the data, not how you played or who won.</p>
 <ul class="gp-lines">
 <li class="gp-line late"><strong>Battle Fury 6 min past its best time.</strong> You bought it at 21 min. On Juggernaut, all roles, it's linked to the most ΔW around 15 min (+2.1% vs +0.4%). 2,310 buys.</li>
-<li class="gp-line swap"><strong>Maelstrom over Mask of Madness.</strong> Against these enemies Maelstrom is linked to +1.2%, Mask of Madness to −0.3%. 1,480 buys.</li>
-<li class="gp-line best"><strong>Strongest buy: Black King Bar</strong>, linked to +2.4% against these enemies. 3,920 buys.</li>
+<li class="gp-line swap"><strong>Maelstrom over Mask of Madness.</strong> You bought Mask of Madness at 14 min, linked to −0.3% against these heroes (1,120 buys on Juggernaut). Maelstrom does the same job and was linked to +1.2% against these heroes (1,480 buys).</li>
+<li class="gp-line best"><strong>Strongest buy: Black King Bar.</strong> At 28 min, linked to +2.4% against these heroes (3,920 buys on Juggernaut).</li>
 </ul>
 <p class="gp-share">Each card has a share image for Discord</p>
 <figcaption id="gp-card-cap" class="gp-ex">Example with made-up numbers</figcaption>

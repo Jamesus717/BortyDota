@@ -68,7 +68,7 @@ from sitekit.chrome import (  # noqa: F401 - re-exported
 )
 from sitekit.hero import (  # noqa: F401 - re-exported
     BUILD_SLOT_ROWS, BUY_AGAINST_MIN_BUYS, BUY_AGAINST_MIN_TENTHS, BUY_AGAINST_SD, BUY_AGAINST_Z, CORE_CONFIG, DRAFT_CONF,
-    DRAFT_EXAMPLE, DRAFT_ROLES, DRAFT_TOP_JS, GRADES, GRADE_DEFAULTS, GUIDE_CSS, HB_ASSETS, HB_KEY, HB_PARTS, HERO_LIST,
+    DRAFT_CARD_EXAMPLE, DRAFT_EXAMPLE, DRAFT_ROLES, DRAFT_TOP_JS, GRADES, GRADE_DEFAULTS, GUIDE_CSS, HB_ASSETS, HB_KEY, HB_PARTS, HERO_LIST,
     HERO_SUBS, ITEM_STATES, METHOD_PATH, NEW_BADGE, PEEK_ROWS, PROOF_CSS, ROLE_ITEM_ROWS, SITE_CARD_PATH, VERSUS_LINKS,
     article, curve_verdict, draft_try, fit_title, five_min_scale, fold, grade_cutoffs, hb_block, hb_fold, hb_modules,
     hb_path, hb_relink, hero_nav, hero_role_links, ingame_slim, item_title, jump_links, matchup_card_rows, matchup_peek,
@@ -1770,7 +1770,7 @@ not proof that buying then wins. Open a hero to see how the minute changes its w
 <div class="tools" data-tools="timing-hub" hidden><label class="tool-search"><span class="sr">Find a hero</span><input type="search" placeholder="Find your hero" autocomplete="off"></label>
 <div class="tool-chips" role="group" aria-label="Filter by position">{buttons}</div>
 <label><span class="sr">Sort</span><select><option value="az:-1">A to Z</option><option value="n:1">Most games</option></select></label>
-<span class="faint num" data-count aria-live="polite"></span></div>
+<span class="faint num" data-count aria-live="polite"></span></div><script>document.currentScript.previousElementSibling.hidden = false</script>
 <table class="thub" id="timing-hub"><thead><tr><th scope="col">Hero</th><th scope="col">Position</th><th scope="col">Core items and usual minute</th></tr></thead>
 <tbody>{"".join(rows)}</tbody></table></div></section>"""
     page(TIMINGS_PATH, fit_title("Dota 2 item timings by hero", f", patch {patch}", f" | {NAME}"),
@@ -2504,6 +2504,32 @@ def draft_example(d: dict, roles: dict, d_all: dict) -> str:
             'three for plenty, two for a fair sample, one for an early sign.</p></aside>')
 
 
+def draft_share_image() -> tuple[str, str]:
+    """The card for /draft/ and /counter/: the top pick against one 5-hero lineup, scored by draft.js.
+    ("", "") if the data can't answer it (the page then shows the site card)."""
+    if not SHARE_IMAGES or not share_card.available(FONTS) or not DRAFT.exists():
+        return "", ""
+    d = hb.read_json(DRAFT)
+    ids = {h[1]: h[0] for h in d["heroes"]}
+    hero, pos, vs = DRAFT_CARD_EXAMPLE
+    if hero not in ids or any(v not in ids for v in vs):
+        return "", ""
+    roles = draft_roles.draft_roles(d, HB.hero) if HB and not HB.mock else {"roles": {}, "all": {}}
+    query = {"D": {**d, "roles": roles["roles"], "all": roles["all"]}, "hero": ids[hero], "enemies": [ids[v] for v in vs], "pos": pos}
+    rows = json.loads(subprocess.run(["node", "-e", DRAFT_TOP_JS, str(SITE / "static" / "draft.js")],
+                                     input=json.dumps(query), capture_output=True, text=True, check=True).stdout)
+    if not rows or rows[0]["up"] <= 0:
+        return "", ""
+    top = rows[0]
+    facts = {"tag": "Counter build", "question": "Enemy picked 5 heroes? See what to buy",
+             "big": f"{hb.level_name(top['key'], d['items'][top['key']][0])} {top['score']}",
+             "caption": f"Win chance added on {hero} against {', '.join(vs)}. {top['buys']} buys."}
+    url = "/draft/share-card.png"
+    scope = f"Patch {S['scope']['patch']} · {S['scope']['rank']} · {d['totals']['matches']:,} ranked games"
+    share_card.cached("story", facts, scope, NAME, FONTS, OUT / url.lstrip("/"), CARD_CACHE)
+    return url, f"{facts['question']}. {facts['big']}: {facts['caption']}"
+
+
 def build_draft() -> None:
     if not DRAFT.exists():
         print("No draft.json (run src/export_draft.py); skipping the draft page")
@@ -2532,13 +2558,13 @@ adjusted for each enemy.</p></div>
 <noscript><p>Counter build needs JavaScript. Without it, each <a href="/heroes/">hero page</a> has its own build, all items and matchups.</p>
 <style>#draft {{ display: none; }}</style></noscript>
 <div class="draft-lay"><script>if (location.search) document.currentScript.parentNode.classList.add("loading"); if (["hero", "pos", "vs"].every(k => new URLSearchParams(location.search).get(k))) document.currentScript.parentNode.classList.add("full")</script><div class="draft" id="draft" data-free="{free}" data-founders="{FOUNDERS_PATH if founders_cfg()["enabled"] else "/premium/"}">
-<div class="pick"><h3>Your hero</h3><div id="mine" class="chips"></div>
+<div class="pick"><h2>Your hero</h2><div id="mine" class="chips"></div>
 <div class="search" id="mine-box"><label class="sr-only" for="q-mine">Search your hero</label>
 <input id="q-mine" type="search" placeholder="Like Sniper" autocomplete="off"><ul id="r-mine"></ul></div>{draft_try(d)}</div>
-<div class="pick" id="role-box"><h3>Your role <span class="faint">(needed)</span></h3>
+<div class="pick" id="role-box"><h2>Your role <span class="faint">(needed)</span></h2>
 <div class="tool-chips" id="roles" role="group" aria-label="Your role">{role_buttons}</div>
 <p class="faint" id="role-note" role="status"></p></div>
-<div class="pick"><h3>Enemy heroes <span class="faint" id="ecount">0 of 5</span></h3><div id="enemies" class="chips"></div>
+<div class="pick"><h2>Enemy heroes <span class="faint" id="ecount">0 of 5</span></h2><div id="enemies" class="chips"></div>
 <div class="search" id="enemy-box"><label class="sr-only" for="q-enemy">Add an enemy</label>
 <input id="q-enemy" type="search" placeholder="Like Phantom Assassin" autocomplete="off"><ul id="r-enemy"></ul></div></div>
 <div class="go-row"><button id="go" class="btn primary" type="button" disabled>Recommend items</button><button id="clear" class="btn line" type="button" hidden>Clear</button><span class="faint" id="quota"></span></div>
@@ -2551,9 +2577,10 @@ adjusted for each enemy.</p></div>
 {f'<a class="btn" href="{FOUNDERS_PATH}">{e(founder_label())}</a>' if founders_cfg()["enabled"] else '<a class="btn" href="/premium/">See Premium</a>'}</div>
 </div></section>{ad('draft-bottom')}
 <script src="/assets/usual.js" defer></script><script src="/assets/draft.js" defer></script><script src="/assets/guide.js" defer></script>{GUIDE_CSS}"""
+    image, image_alt = draft_share_image()
     page("/draft/", f"Dota 2 counter build: what to buy against their team | {NAME}",
          "Put in your Dota 2 hero, your role and the five enemy heroes. Get items ranked by the win chance they add against that lineup, with honest sample sizes.",
-         body, active="draft")
+         body, active="draft", image=image, image_alt=image_alt)
 
 
 def tier_rows() -> list[dict]:
@@ -3029,8 +3056,9 @@ Otherwise it says {gl("not-sure-yet", "Not sure yet")}.</p>
 <h2>Every hero&#8217;s matchups</h2><p class="faint">With JavaScript on, the form above combines your picks. Without it, each link jumps to that hero&#8217;s best and worst matchups.</p>
 <ul class="plain-list">{plain}</ul>
 </div></section>"""
+    image, image_alt = draft_share_image()
     page(COUNTER_PATH, f"Dota 2 counter picks: best heroes against your enemy team, patch {S['scope']['patch']} | {NAME}",
-         f"Pick up to {COUNTER_MAX} enemy heroes and see which Dota 2 heroes have the best combined matchups against them. 95% ranges, {MIN}+ games, patch {S['scope']['patch']}.", body, active="counter")
+         f"Pick up to {COUNTER_MAX} enemy heroes and see which Dota 2 heroes have the best combined matchups against them. 95% ranges, {MIN}+ games, patch {S['scope']['patch']}.", body, active="counter", image=image, image_alt=image_alt)
     return [COUNTER_PATH]
 
 

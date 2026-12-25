@@ -402,7 +402,7 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
 /* picking: big targets, one corner radius (6px, as on home and hero pages) */
 .draft { gap: 18px; align-content: start; }
 .draft .pick { gap: 8px; }
-.draft .pick h3 { margin: 0; }
+.draft .pick h2 { margin: 0; font-size: 1.15rem; line-height: inherit; }
 .draft input[type="search"] { min-height: 52px; border-color: var(--gold-text); border-radius: 6px; }
 .draft .chip { flex: 1 0 150px; max-width: 240px; border-radius: 6px; line-height: 1.2; }
 .draft .chip .x { margin-left: auto; min-width: 40px; min-height: 40px; flex: none; }
