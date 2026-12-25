@@ -65,15 +65,37 @@ test("without enemies the card doesn't speak of them", () => {
   assert.ok(card.lines.every(l => !l.text.includes("these heroes")));
 });
 
-test("a failed data load says so inside the held room, so the page doesn't jump", async () => {
-  let released = false;
+test("a failed data load shows Try again, gives up the held room, and the button loads the data", async () => {
+  let released = false, ok = false, focused = false, calls = 0;
   const lay = { classList: { remove: () => { released = true; } } };
-  const els = { "#g-status": {}, "#g-result": { style: {} }, "#g-empty": {} };
-  const document = { getElementById: () => ({}), querySelector: q => els[q] ?? lay };
+  const attrs = new Set();
+  const retry = { hidden: true, dataset: {}, setAttribute: a => attrs.add(a), removeAttribute: a => attrs.delete(a) };
+  const els = { "#g-status": {}, "#g-result": { style: {} }, "#g-empty": { textContent: "Your grade shows here" }, "#g-retry": retry };
+  // past the load the page wants a whole DOM: stop at the first thing it builds, after the error state is cleared
+  const grade = { set hidden(v) { if (!v) throw new Error("loaded"); } };
+  const document = { getElementById: () => ({}), querySelector: q => (q === "#grade" ? grade : els[q] ?? lay) };
+  const location = { search: "?hero=juggernaut&items=blink.14" };
+  let loaded;
+  const window = {};
   runInNewContext(readFileSync(new URL("../site/static/grade.js", import.meta.url), "utf8"),
-    { document, FRESH: {}, fetch: async () => ({ ok: false }) });
-  await new Promise(done => setImmediate(done));
-  assert.match(els["#g-empty"].textContent, /didn't load/);
+    { document, window, location, FRESH: {}, fetch: async () => { calls++; return { ok, json: async () => ({}) }; } });
+  const settle = () => new Promise(done => setImmediate(done));
+  await settle();
+  assert.equal(els["#g-empty"].textContent, "The item data didn't load.");
   assert.equal(els["#g-result"].style.visibility, "visible");
-  assert.equal(released, false);
+  assert.equal(retry.hidden, false);
+  assert.equal(released, true);
+  const again = retry.onclick();
+  retry.onclick();   // a second press while it loads does nothing
+  assert.equal(els["#g-empty"].textContent, "Trying again…");
+  await again;
+  assert.equal(calls, 6);
+  assert.equal(retry.hidden, false);
+  assert.ok(!attrs.has("aria-disabled"));
+  assert.equal(els["#g-empty"].textContent, "The item data didn't load.");
+  ok = true;
+  await assert.rejects(retry.onclick(), /loaded/);
+  assert.equal(retry.hidden, true);
+  assert.equal(els["#g-empty"].textContent, "Your grade shows here");
+  assert.equal(location.search, "?hero=juggernaut&items=blink.14");
 });

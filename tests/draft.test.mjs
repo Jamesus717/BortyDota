@@ -330,3 +330,13 @@ test("each enemy's buy-weighted average over items is taken off", () => {
     assert.ok(Math.abs(sum / buys) <= 0.5);   // whole tenths: zero to the nearest tenth
   }
 });
+
+const { savedScroll } = createRequire(import.meta.url)("../site/static/draft.js");
+test("the scroll position comes back only with Back, to the same lineup", () => {
+  const saved = JSON.stringify(["?hero=axe", 900]);
+  assert.equal(savedScroll(saved, "?hero=axe", "back_forward"), 900);
+  assert.equal(savedScroll(saved, "?hero=axe", "navigate"), null);
+  assert.equal(savedScroll(saved, "?hero=lion", "back_forward"), null);
+  assert.equal(savedScroll(null, "?hero=axe", "back_forward"), null);
+  assert.equal(savedScroll("junk", "?hero=axe", "back_forward"), null);
+});
