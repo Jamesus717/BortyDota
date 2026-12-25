@@ -77,8 +77,7 @@
     const item = key => (D.items[key] || [key])[0];
     if (grade && grade !== "F" && late >= DROP_LATE) {
       grade = LETTERS[LETTERS.indexOf(grade) + 1];
-      const names = misses.map(x => item(x.key));
-      drop = `${grade}, one letter down: ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]} bought late.`;
+      drop = `${grade}, one letter down: ${late} items bought late.`;
     }
     const heroBuys = key => ((D.hero[r.game.hero] || {})[key] || [0, 0])[1];
     const lines = [];

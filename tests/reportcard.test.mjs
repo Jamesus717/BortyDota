@@ -135,7 +135,7 @@ test("at most 3 lines: the timing miss, then the swap, then the strongest buy, e
   assert.match(card.lines[0].text, /usual on pos 1: 15 min, 11,211 buys/);
   assert.match(card.lines[0].text, /On Juggernaut, all roles, it's linked to the most ΔW around 12 min: \+2\.8% \(606 buys\) vs \+0\.5% around 19 min \(424 buys\)/);
   assert.equal(card.lines[1].head, "Butterfly over Manta Style");
-  assert.match(card.lines[1].text, /\+0\.3% against these heroes \(8,570 buys on Juggernaut\).*\+2\.1% \(5,248 buys\)/);
+  assert.match(card.lines[1].text, /\+0\.3% against these heroes \(8,570 buys on Juggernaut\).*\+2\.1% against these heroes \(5,248 buys\)/);
   assert.equal(card.lines[2].head, "Strongest buy: Blink Dagger");
   assert.equal(card.lines[2].small, true);
   for (const l of card.lines) assert.doesNotMatch(l.text, /caused/);
@@ -174,7 +174,7 @@ test("share card top line leaves out a missing or junk start time", () => {
 test("the card says in words when late buys took a letter off, and only then", () => {
   const lateBf = (score) => buy("bfury", 19.2, score, { timing: onCurve("bfury", 19.2) });
   const two = score => gradeCard(D, R, result([lateBf(score), buy("bfury", 18.5, score, { timing: onCurve("bfury", 18.5) })]));
-  assert.match(two(20).drop, /^B, one letter down: .+ bought late\.$/);
+  assert.equal(two(20).drop, "B, one letter down: 2 items bought late.");
   assert.equal(two(-30).drop, null);   // F can't go lower
   assert.equal(gradeCard(D, R, result([lateBf(20), buy("manta", 22, 20)])).drop, null);
 });
