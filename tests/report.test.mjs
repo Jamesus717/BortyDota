@@ -401,7 +401,7 @@ test("queue card: the late item first, else the enemy, else nothing", () => {
   const [b] = picks(onTime, { rows: [lost] });
   assert.deepEqual(b.enemy, { id: 14, n: 4, lost: 3, key: "good" });
   for (const rows of [[], [{ ...lost, won: 2 }], [{ ...lost, hero: 1 }]]) {
-    assert.deepEqual(picks(onTime, { rows }), [{ hero: 8, games: 3, wins: 1 }]);
+    assert.deepEqual(picks(onTime, { rows }), [{ hero: 8, games: 3, wins: 1, pos: 1 }]);
   }
 });
 
@@ -421,4 +421,14 @@ test("queue card note: only free, not ended, and only when a hero has no line", 
   assert.equal(queueNote(all, false, false), null);
   assert.equal(queueNote(missing, false, true), null);
   assert.equal(queueNote(missing, true, false), null);
+});
+
+test("queue card: the role played most on the hero, linked by the hero pool's rule", () => {
+  const S = { role_strength: { "8:1": [900, 50, 49, 51, 1], "8:3": [900, 50, 49, 51, 0] } };
+  const link = games => globalThis.roleHref(S, "juggernaut", 8, picks(games)[0].pos);
+  const at = (pos, n) => played(8, n).map(g => ({ ...g, position: pos }));
+  assert.equal(link([...at(1, 2), ...at(3, 3)]), "/heroes/juggernaut/pos-3/");
+  assert.equal(link(at(null, 3)), "/heroes/juggernaut/");   // role unknown
+  assert.equal(link(at(2, 3)), "/heroes/juggernaut/");      // role without a page
+  assert.equal(picks(at(null, 3), { target: { hero: 8, pos: 3 }, founder: false })[0].pos, 3);
 });

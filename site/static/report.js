@@ -333,6 +333,10 @@
     }
     return [...heroes.values()].filter(h => h.games >= 3).sort((a, b) => b.games - a.games).slice(0, 3).map(h => {
       const own = games.filter(g => g.hero === h.hero);
+      // The role played most on this hero, ties as the hero pool orders its rows. Free: locked rows carry none.
+      const roles = [1, 2, 3, 4, 5].map(pos => { const at = own.filter(g => g.position === pos);
+        return { pos, n: at.length, won: at.filter(g => g.won).length }; }).sort((a, b) => b.n - a.n || b.won - a.won);
+      h.pos = target?.hero === h.hero ? target.pos : roles[0].n ? roles[0].pos : null;
       const late = (founder ? [...new Set(own.map(g => g.position).filter(Boolean))].flatMap(pos =>
         timingTargets(R.pos_minutes, h.hero, pos, own.filter(g => g.position === pos).map(g =>
           coreBuys(D, R, g).map(({ key, t }) => ({ key, minute: Math.max(0, t / 60) }))), LATE_MINUTES))
@@ -625,8 +629,9 @@
             `You've lost ${p.enemy.lost} of ${p.enemy.n} games against them.`));
         }
         if (slug) {
-          const a = el("a", "rg-counter", `${h.name} build`);
-          a.href = `/heroes/${slug}/`;
+          const role = R.role_strength?.[`${p.hero}:${p.pos}`];   // none: no role page, so don't name the role
+          const a = el("a", "rg-counter", `${h.name} ${role ? `pos ${p.pos} ` : ""}build`);
+          a.href = roleHref(R, slug, p.hero, p.pos);
           text.append(a);
         }
         return el("li", null, img(h.img, 48, 27), text);

@@ -4,6 +4,17 @@
 globalThis.usualRow = (posMinutes, hero, position, key) =>
   position ? (posMinutes || {})[`${hero}:${position}:${key}`] : undefined;
 
+/* The hero page tab for a role (the hero pool and the "Before you queue" card on /me/). build_site.py writes
+   /heroes/<slug>/pos-<n>/ for every role with an export block except the hero's default (home) role, whose build is
+   /heroes/<slug>/ itself. A role_strength row means the role has an export block (both need 300+ games from the same
+   hero file), and its home flag mirrors herobuild default_position, so only a row that isn't home links to pos-<n>.
+   Anything else (home, a thin role, a role with no games, a hero with no role data) goes to /heroes/<slug>/, which
+   always exists: never a 404. */
+globalThis.roleHref = (R, slug, hero, pos) => {
+  const row = pos && (R.role_strength || {})[`${hero}:${pos}`];
+  return row && !row[4] ? `/heroes/${slug}/pos-${pos}/` : `/heroes/${slug}/`;
+};
+
 /* One hero + position's timing targets: core items bought in MIN+ of these games that have a usual minute, ordered
    by it. games: each game's core buys [{key, minute}], newest first. you = the player's median minute; late = lateAt+
    whole minutes after the usual one. recent / earlier: the same median in the last 5 games against the ones before,
