@@ -36,7 +36,8 @@ function combo(input, list, { options, draw, choose, empty = "No match" }) {
     const text = input.value.trim().toLowerCase();
     close();
     if (!text) return;
-    shown = options(text).slice(0, 7);
+    const hits = options(text);
+    shown = hits.slice(0, hits.max || 7);
     if (!shown.length) {
       const li = document.createElement("li");
       li.className = "none"; li.textContent = empty;
@@ -91,13 +92,14 @@ function searchMatches(options, text) {
   const q = searchNorm(text);
   if (!q) return [];
   const rank = o => searchRank(o.name, o.aliases || [], q);
-  // A page's short name ("as", "int") never outranks a hero or item: it goes after them, within the 7 the box shows.
+  // A page's short name ("as", "int") never outranks a hero or item: it goes after them, as an extra row on top of the 7.
   const short = options.filter(o => o.kind === "Page" && rank(o) === 1);
   const found = options.filter(o => !short.includes(o)).map(o => [rank(o), o]).filter(([r]) => r >= 0)
     .sort((a, b) => a[0] - b[0]).map(([, o]) => o);
   let at = found.length;
   while (at && found[at - 1].kind === "Page") at--;
-  found.splice(Math.min(at, 6), 0, ...short);
+  found.splice(Math.min(at, 7), 0, ...short);
+  found.max = 7 + short.length;  // rows the box shows
   return found;
 }
 /* end search ranking */
