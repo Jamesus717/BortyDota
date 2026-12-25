@@ -970,7 +970,7 @@
       window.dotawpaCardSaid?.(said);
       told = said;
       redrawQueue();
-      if (data.plan !== "premium") window.dotawpaGoalsSaid?.(said);   // free: the timing goal drops it too
+      window.dotawpaGoalsSaid?.(said);   // the timing goal (free) or the goal suggestion (founders) drops it too
     }).catch(e => console.error("[behind]", e));
     changesBox();   // last: it must not hold up the report
   }

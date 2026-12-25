@@ -18,10 +18,11 @@ class El {
   get classList() { return { remove: c => { this.className = this.className.split(" ").filter(x => x !== c).join(" "); } }; }
   remove() { this.kids = []; this.className = ""; }
 }
+const require = createRequire(import.meta.url);
+require("../site/static/report.js");   // before the fake window, so it loads as maths only
 globalThis.window = {};
 globalThis.document = { createElement: tag => new El(tag), getElementById: () => null, querySelector: () => null, activeElement: null };
 
-const require = createRequire(import.meta.url);
 const { loadGoals, saveGoals, tally, goalWeeks, streak, heroItems, freeGoal, suggestions, judge, targetFact } = require("../site/static/goals.js");
 
 const DAY = 86400, AT = 1_800_000_000;
@@ -210,15 +211,18 @@ const pickGame = buys => ({ hero: 8, position: 1, start: AT - DAY, buys: buys.ma
 // bfury: late in 4 of 5. manta: the bigger gap. abyssal (first in the list): always on time.
 const PICK = [0, 1, 2, 3, 4].map(i => pickGame([["abyssal", 29], ["bfury", i ? 20 : 14], ["manta", 35]]));
 const HABIT = { key: "bfury", late: 4, of: 5 };
-async function drawPick(goals, habit) {
+async function drawPick(goals, habit, after, games = PICK) {
   const box = new El("div");
   window.localStorage = memory(JSON.stringify(goals));
-  await window.dotawpaGoals({ results: PICK.map(g => ({ game: g, buys: g.buys })), R: PICK_R, compareGame: null, kept: null,
+  await window.dotawpaGoals({ results: games.map(g => ({ game: g, buys: g.buys })), R: PICK_R, compareGame: null, kept: null,
     D: { heroes: [[8, "Juggernaut"]], items: { bfury: ["Battle Fury"], manta: ["Manta Style"], abyssal: ["Abyssal Blade"] } },
     root: { querySelector: () => box }, data: { plan: "premium", week: { at: AT }, habit } });
+  after?.();
   const by = id => box.all.find(x => x.id === id);
-  return { item: by("goal-item").value, minute: by("goal-minute").value,
+  const seen = { item: by("goal-item").value, minute: by("goal-minute").value,
     why: box.all.find(x => x.className === "faint goal-why")?.text };
+  // The whole panel's text, outside deepEqual's view.
+  return Object.defineProperty(seen, "text", { value: box.text });
 }
 
 test("the form suggests the habit item and says why", async () => {
@@ -288,4 +292,28 @@ test("founder: the form is open with no goals, folded behind a button with one",
   const one = await draw("premium", memory(JSON.stringify([goal])));
   const add = one.all.find(x => x.id === "goal-add"), form = one.all.find(x => x.tag === "form");
   assert.deepEqual([add.attrs["aria-expanded"], form.hidden], ["false", true]);
+});
+
+test("founder: an item the latest game swaps out is not suggested; a goal already set stays", async () => {
+  // behind.js favours another item over the habit item: the next suggestion, then the plain item.
+  await drawPick([], HABIT);
+  const box = await drawPick([], HABIT, box => { window.dotawpaGoalsSaid("bfury"); });
+  assert.deepEqual([box.item, box.why], ["manta", "You were late on this in 5 of 5 games"]);
+  // A same-job swap on the latest game's buy does the same.
+  const swapped = PICK.map((g, i) => (i ? g : { ...g, buys: g.buys.map(b => (b.key === "bfury" ? { ...b, swap: {} } : b)) }));
+  assert.equal((await drawPick([], HABIT, null, swapped)).item, "manta");
+  const both = swapped.map((g, i) => (i ? g : { ...g, buys: g.buys.map(b => (b.key === "manta" ? { ...b, swap: {} } : b)) }));
+  assert.deepEqual(await drawPick([], HABIT, null, both), { item: "abyssal", minute: "30", why: undefined });
+  const kept = await drawPick([{ hero: 8, key: "bfury", minute: 15 }], HABIT, () => window.dotawpaGoalsSaid("bfury"), swapped);
+  assert.match(kept.text, /Battle Fury on Juggernaut by 15 min/);
+});
+
+test("free: a same-job swap on the latest game drops the goal and Late, keeps the minutes", async () => {
+  const game = { ...pickGame([]), buys: [{ key: "bfury", minute: 20, swap: {} }] };
+  const box = new El("div");
+  await window.dotawpaGoals({ results: [{ game, buys: game.buys }], R: PICK_R, compareGame: null, kept: null,
+    D: { heroes: [[8, "Juggernaut"]], items: { bfury: ["Battle Fury"] } }, root: { querySelector: s => (s === "[data-goals]" ? box : null) },
+    data: { plan: "free", target: { hero: 8, pos: 1, key: "bfury", games: 5, usual: 15, you: 20, late: true } } });
+  assert.match(box.text, /Your timing target.*Battle Fury at 20 min/);
+  assert.doesNotMatch(box.text, /Timing goal|\(late\)|by 15 min/);
 });
