@@ -17,7 +17,11 @@
   const LATE_MINUTES = 3;
   const DW_SD = 116;          // tenths: spread of one buy's ΔW; the noise of an enemy adjustment comes from it
   const NOISE_TIMES = 3;      // the best of ~20 items is picked, so twice the noise passes by luck too often
-  const PART_MIN_COST = 2200; // an item that builds into another counts as one you keep from this price (Force Staff)
+  // Items that build into another but that players finish and use as they are. Any other such item is never named.
+  const KEEP_PARTS = new Set(["ancient_janggo", "armlet", "basher", "blink", "cyclone", "diffusal_blade", "dragon_lance",
+    "echo_sabre", "force_staff", "heavens_halberd", "helm_of_the_dominator", "invis_sword", "lesser_crit", "maelstrom",
+    "mekansm", "meteor_hammer", "orchid", "phylactery", "rod_of_atos", "specialists_array", "travel_boots",
+    "ultimate_scepter", "vanguard", "veil_of_discord", "vladmir", "witch_blade"]);
   const SAME_VISIT = 6 * 60 * 60;
 
   /* The player's core item buys in this game, in order. */
@@ -92,7 +96,7 @@
 
   /* The item the data favours on your hero (row.hero) against one enemy (row {id, n, hero}), or null. It is the
      biggest enemy lift that is clear: CITE_BUYS behind it, MIN_GAP or more, and over NOISE_TIMES its noise (shrunk by
-     draft.json's k_enemy, as the lift is). Never a cheap part of a bigger item. games (founders only) adds
+     draft.json's k_enemy, as the lift is). Never a part of a bigger item unless it is in KEEP_PARTS. games (founders only) adds
      in how many of your games on that hero against them you bought it. */
   function enemyPlan(D, R, row, games) {
     if (row.n < 3 || !row.hero) return null;
@@ -100,7 +104,7 @@
     const lift = r => r.adj[0].v;
     const noise = r => DW_SD * Math.sqrt(r.adj[0].n) / (r.adj[0].n + D.method.k_enemy);
     const best = [...eligibleScores(D, R, row.hero, [row.id]).values()]
-      .filter(r => r.tier !== null && r.score > 0 && !(parts.has(r.key) && D.items[r.key][2] < PART_MIN_COST)
+      .filter(r => r.tier !== null && r.score > 0 && (!parts.has(r.key) || KEEP_PARTS.has(r.key))
         && r.adj[0].n >= CITE_BUYS && lift(r) >= MIN_GAP && lift(r) > NOISE_TIMES * noise(r))
       .sort((a, b) => lift(b) - lift(a))[0];
     if (!best) return null;

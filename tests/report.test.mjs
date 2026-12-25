@@ -262,13 +262,14 @@ test("enemies met: the hero you played most against them, a tie goes to the newe
   assert.equal(enemiesMet(games)[0].hero, 6);
 });
 
-test("enemy plan: a part you keep (Force Staff) can be named, a cheap part cannot", () => {
-  const F = { ...P, items: { ...D.items, force_staff: ["Force Staff", "", 2200], yasha: ["Yasha", "", 2000] },
-    item_all: { ...D.item_all, force_staff: [20, 9000] },
-    hero: { 8: { ...D.hero[8], force_staff: [18, 400, 0, 0, 0, 16] } },
-    vs: { force_staff: { 14: [30, 900] }, yasha: { 14: [50, 900] } } };
-  const Q = { ...R, parts: { manta: ["yasha"], hurricane_pike: ["force_staff"] } };
-  assert.equal(enemyPlan(F, Q, row).key, "force_staff");
+test("enemy plan: a part is named only if players finish and use it, whatever it costs", () => {
+  const plan = key => enemyPlan({ ...P, items: { [key]: [key, "", 5000] }, item_all: { [key]: [20, 9000] },
+    hero: { 8: { [key]: [18, 400, 0, 0, 0, 16] } }, vs: { [key]: { 14: [30, 900] } } },
+    { ...R, parts: { bigger: [key] } }, row);
+  for (const key of ["soul_booster", "mystic_staff", "reaver", "eagle", "relic", "demon_edge", "ultimate_orb", "yasha"]) {
+    assert.equal(plan(key), null, key);
+  }
+  for (const key of ["force_staff", "blink"]) assert.equal(plan(key)?.key, key);
 });
 
 test("enemies met: order is losses, then lower win rate, not times met", () => {
