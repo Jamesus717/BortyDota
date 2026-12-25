@@ -36,7 +36,8 @@ def test_web_fonts_have_fallbacks_of_the_same_shape():
     assert all("font-display: optional" in f for f in re.findall(r'@font-face { font-family: "(?:IBM Plex Sans|Unbounded)";[^}]*}', css))
 
 
-def test_phone_folds_and_calm_motion():
+def test_phone_folds_and_calm_motion(monkeypatch):
+    monkeypatch.setattr(bs, "proof_body", lambda path: "built")  # proof.json is not in git, so it may be missing
     css = "".join((bs.SITE / "static" / f).read_text(encoding="utf-8") for f in ("site.css", "fix.css"))
     calm = re.search(r"@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{[^}]*\}", css)[0]
     assert "animation-duration: 0.01ms !important" in calm and "transition-duration: 0.01ms !important" in calm
