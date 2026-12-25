@@ -166,8 +166,8 @@ function tableTools(tools) {
   function order() {
     const [key, sign] = sort.value.split(":");
     const value = row => Number(row.dataset[key]);
-    // Thin rows stay under the rest on the default sort, like the built page, and on every sort within one game state.
-    const thin = key === "dw" || body.dataset.state ? row => row.dataset.v === "thin" : () => false;
+    // Thin rows stay under the rest on the ΔW and win rate sorts, like the built page, and on every sort within one game state.
+    const thin = key === "dw" || key === "wr" || body.dataset.state ? row => row.dataset.v === "thin" : () => false;
     body.append(...[...rows].sort((a, b) => thin(a) - thin(b) || (value(b) - value(a)) * Number(sign)));
   }
   // A filter that would leave the table empty is not offered.
@@ -658,12 +658,19 @@ document.querySelectorAll("[data-search-open]").forEach(link => {
 
 document.querySelectorAll("[data-menu]").forEach(btn => {
   const side = btn.closest(".side");
+  let y = 0;
   function set(open) {
+    const was = side.classList.contains("open");
+    if (open) y = window.scrollY;
     side.classList.toggle("open", open);
     btn.setAttribute("aria-expanded", String(open));
     btn.textContent = open ? "Close" : "Menu";
+    // The open menu is part of the page, so the browser may move the scroll when it goes: put the reader back.
+    if (was && !open && window.matchMedia("(max-width: 1023px)").matches) window.scrollTo({ top: y, behavior: "instant" });
   }
   btn.addEventListener("click", () => set(!side.classList.contains("open")));
+  // A link in the menu leaves the page: Back must not bring it back open, with the page still locked.
+  window.addEventListener("pagehide", () => set(false));
   document.addEventListener("keydown", ev => {
     if (ev.key === "Escape" && side.classList.contains("open")) { set(false); btn.focus(); }
   });

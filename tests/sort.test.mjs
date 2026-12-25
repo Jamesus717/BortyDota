@@ -137,3 +137,19 @@ test("setup reads every table's styles and layout before it changes any of them"
     assert.deepEqual(marks, ["sort-mark", "sort-mark before"]);
   }
 });
+
+test("the Sort menu keeps too-few-games rows last on ΔW and win rate, not on games", () => {
+  const src = readFileSync(new URL("../site/static/site.js", import.meta.url), "utf8")
+    .split("  function order() {")[1].split("  // A filter that would")[0];
+  const rows = [["thinHigh", "thin", 9, 73, 950], ["a", "helps", 2, 55, 900], ["b", "unsure", -1, 48, 500], ["thinLow", "thin", -9, 30, 34]]
+    .map(([id, v, dw, wr, n]) => ({ id, dataset: { v, dw, wr, n } }));
+  const sorted = value => {
+    let out;
+    new Function("sort", "body", "rows", `function order() {${src} order();`)({ value }, { dataset: {}, append: (...r) => { out = r.map(x => x.id); } }, rows);
+    return out;
+  };
+  assert.deepEqual(sorted("wr:1"), ["a", "b", "thinHigh", "thinLow"]);
+  assert.deepEqual(sorted("dw:1"), ["a", "b", "thinHigh", "thinLow"]);
+  assert.deepEqual(sorted("dw:-1"), ["b", "a", "thinLow", "thinHigh"]);
+  assert.deepEqual(sorted("n:1"), ["thinHigh", "a", "b", "thinLow"]);
+});
