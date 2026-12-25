@@ -65,5 +65,8 @@ def full_site(tmp_path_factory):
         mp.setattr(bs, "OUT", out)
         mp.setattr(bs, "SHARE_IMAGES", False)
         mp.setattr("sys.argv", ["build_site.py"])
+        # An earlier test may have filled a cache while it had the data patched out, which drops pages from this build.
+        for cached in vars(bs).values():
+            getattr(cached, "cache_clear", lambda: None)()
         bs.main()
     return out
