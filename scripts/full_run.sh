@@ -55,9 +55,10 @@ if [ "$MODE" = full ]; then
   games=$(wc -l < "$DATA/full/list.txt")
   [ "$games" -ge 228000 ] || die "list.txt has $games games, expected at least 228000"
   for c in "$DATA"/full/chunk-*.tar.zst; do [ -s "$c" ] || die "empty chunk $c"; done
-  # Peak disk is ~33 GiB (snapshots.csv 15 + matrix 18, later matrix + state rows 11 + scores), extrapolated.
+  # Peak disk is ~24 GiB, extrapolated from the 3k slice: matrix 18 + tables, scores, tar and export ~5
+  # (state rows, 2 compressed, are gone by then). Plus 3 GiB margin. Table: RUNBOOK.md.
   have=$(( $(df --output=avail -k "$RUN" | tail -1) + $(du -sk "$RUN" | cut -f1) ))
-  [ "$have" -ge $((34 * 1024 * 1024)) ] || die "need 34 GB for $RUN (free + already used), have $((have / 1024 / 1024)) GB"
+  [ "$have" -ge $((27 * 1024 * 1024)) ] || die "need 27 GB for $RUN (free + already used), have $((have / 1024 / 1024)) GB"
   need=3; [ -z "$HQ" ] || need=5
   avail=$(awk '/^MemAvailable/ {print int($2 / 1048576)}' /proc/meminfo)
   [ "$avail" -ge "$need" ] || die "need $need GB available RAM, have $avail GB (free -m)"

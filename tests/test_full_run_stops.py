@@ -162,7 +162,7 @@ def test_scope_outlives_an_oom_killed_step(tmp_path, mode):
 
 
 @pytest.mark.parametrize("readings, reason", [
-    ({"disk": 10}, "STOP: need 34 GB"),
+    ({"disk": 26}, "STOP: need 27 GB"),
     ({"ram": 4}, "STOP: need 5 GB available RAM, have 4 GB"),
     ({"swap": 1}, "STOP: the export needs 3 GB free swap, have 1 GB"),
 ], ids=["disk", "ram", "swap"])
@@ -190,6 +190,11 @@ def test_never_deletes_outside_its_own_run_folder(tmp_path):
     removed = [a for a in (tmp_path / "rm.log").read_text().splitlines() if not a.startswith("-")]
     assert removed and all(a.startswith(f"{box.run_dir}/") for a in removed), removed
     assert [p.read_text() for p in keep] == before
+
+
+def test_enough_disk_starts_the_run(tmp_path):
+    done = Sandbox(tmp_path).run(disk=27)
+    assert done.returncode == 0, done.stdout
 
 
 @pytest.mark.parametrize("how", ["exit", "oom"])
