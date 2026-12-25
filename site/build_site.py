@@ -3448,7 +3448,7 @@ def build_me() -> None:
     page(ME_PATH, f"Your profile | {NAME}", f"Sign in to {NAME} with Steam to see your own item buys scored by ΔW.", body,
          active="me", extra_head='<meta name="robots" content="noindex"><script src="/assets/draft.js" defer></script>'
                                  '<script src="/assets/usual.js" defer></script><script src="/assets/report.js" defer></script>'
-                                 '<script src="/assets/reportcard.js" defer></script>'
+                                 '<script src="/assets/reportcard.js" defer></script><script src="/assets/behind.js" defer></script>'
                                  '<script src="/assets/heropool.js" defer></script>'
                                  '<script src="/assets/goals.js" defer></script><link rel="stylesheet" href="/assets/goals.css">'
                                  '<script src="/assets/progress.js" defer></script><link rel="stylesheet" href="/assets/progress.css">'

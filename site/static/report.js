@@ -351,6 +351,7 @@
 
   if (typeof module !== "undefined") module.exports = { changeRows, enemyPlan, swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, eligibleScores, swapFor, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText, jumpTo };
   if (typeof window === "undefined") return;
+  window.dotawpaReportMaths = { coreBuys, eligibleScores, swapFor };   // behind.js, loaded after this file
   window.dotawpaDate = date;   // reportcard.js, loaded after this file
   window.addEventListener("hashchange", () => openGame(document, location.hash));
 
@@ -827,6 +828,8 @@
       card.append(fold);
     });
     arrange(root, games, results, premium, about);
+    // "Behind or ahead?" (behind.js). Like the box below, it arrives late and must not hold up or break the report.
+    window.dotawpaBehind?.({ D, R, data, games, el, img, folded, groupHead })?.catch(e => console.error("[behind]", e));
     changesBox();   // last: it must not hold up the report
   }
 
