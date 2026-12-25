@@ -223,8 +223,8 @@ test("guide box: how to install starts closed and stays open across a new build"
 
 test("the guide box sits after the Core and lineup lists", async () => {
   const p = await open("?hero=juggernaut&pos=1&vs=axe", { split: { all: { 8: { g: 100, i: { bkb: 90 } } } } });
-  assert.deepEqual(p.$(".build").kids.slice(0, 4).map(k => (k.tag === "h3" ? k.textContent : k.className)), ["Core on Juggernaut", "recs", "Best against this lineup", "recs"]);
-  assert.equal(p.$(".build").kids[4].className, "dg-slot");
+  assert.deepEqual(p.$(".build").kids.slice(0, 5).map(k => (k.tag === "h3" ? k.textContent : k.className)), ["faint", "Core on Juggernaut", "recs", "Best against this lineup", "recs"]);
+  assert.equal(p.$(".build").kids[5].className, "dg-slot");
 });
 
 const ITEMS = { a: ["Aaa", "a.png"], b: ["Bbb", "b.png"], c: ["Ccc", "c.png"], d: ["Ddd", "d.png"] };
@@ -236,8 +236,8 @@ const listed = p => p.$(".build").querySelectorAll(".got b").map(b => b.textCont
 
 test("answer strip: the top three of the list in the list's order, and a tap goes to the row", async () => {
   const p = await open(LINK, { data: FOUR });
-  assert.equal(p.$("#out").kids[0].textContent, "Juggernaut carry against ");
-  assert.deepEqual(p.$(".foes").kids.slice(1).map(i => i.alt), ["Axe "]);
+  assert.equal(p.$("#out").kids[0].textContent, "Juggernaut carry against Axe");
+  assert.equal(p.$(".foe-names").textContent, " against Axe");
   assert.deepEqual(strip(p), ["Aaa ~22 min+4.0%", "Bbb ~12 min+3.0%", "Ccc+2.0%"]);
   assert.deepEqual(listed(p), ["Aaa", "Bbb", "Ccc", "Ddd"]);
   await p.$(".answer").querySelectorAll("button")[1].click();

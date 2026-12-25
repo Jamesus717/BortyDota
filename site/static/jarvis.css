@@ -448,6 +448,7 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
 .answer-h:focus:not(:focus-visible) { outline: none; }
 .foes { display: flex; gap: 6px; margin-top: 8px; }
 .foes img { width: 56px; height: auto; min-width: 0; border-radius: 4px; }
+.foe-names { display: block; margin-top: 6px; color: var(--haze); font: 400 var(--fs-sm)/1.35 var(--body); }
 .answer { max-width: 640px; }
 .answer ol { list-style: none; margin: 0; padding: 0; border: 2px solid var(--gold-text); border-radius: 6px; }
 .answer li + li { border-top: 1px solid var(--line); }

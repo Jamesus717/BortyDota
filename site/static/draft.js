@@ -573,18 +573,17 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     out.innerHTML = "";
     const scored = scoreDraft(D, mine.id, enemies.map(h => h.id), pos);
     if (!scored.length) { out.append(el("p", "muted", `Not enough games on ${mine.name} yet. More data is on the way.`)); return false; }
-    // "Sniper mid" and the enemy pictures; screen readers get the names.
+    // "Sniper mid", the enemy pictures, then their names in one line.
     const h2 = el("h2", "answer-h", `${mine.name} ${POS_NAME[pos].slice(6).toLowerCase()}${enemies.length ? "" : ": best items"}`);
     h2.tabIndex = -1;
     if (enemies.length) {
       const foes = el("span", "foes");
-      foes.append(el("span", "sr-only", " against "), ...enemies.map(h => { const i = heroImg(h, 56); i.alt = `${h.name} `; i.loading = "eager"; return i; }));
-      h2.append(foes);
+      foes.append(...enemies.map(h => { const i = heroImg(h, 56); i.loading = "eager"; return i; }));
+      h2.append(foes, el("span", "foe-names", ` against ${enemies.map(h => h.name).join(", ")}`));
     }
     out.append(h2);
     const guide = el("div", "dg-slot");   // one node for this build: redraws move it, never make a second
     playingNow(scored, guide);
-    out.append(el("p", "faint", "Score = win chance the item adds in the 5 minutes after buying it, on this hero in this role (items with few games in the role use the all-role number, tagged all roles), plus how much better or worse it does against each enemy than items usually do (faded = under 100 buys). Small samples are pulled toward zero, so thin numbers stay modest. Not cause and effect."));
     if (typeof window !== "undefined") window.dotawpaGuide?.({ hero: mine, enemies: [...enemies], pos, premium, out: guide, items: D.items });   // guide.js: the Dota 2 build download
     return true;
   }
@@ -698,6 +697,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       const held = guide.contains(document.activeElement) ? document.activeElement : null;   // moving the box drops focus
       list.replaceChildren();
       drawAnswer(best, game.minute == null ? best : groupByMinute([...core, ...best], game.minute).flatMap(g => g[1]).filter(r => best.includes(r)));
+      list.append(el("p", "faint", "Score = win chance the item adds in the 5 minutes after buying it, on this hero in this role (items with few games in the role use the all-role number, tagged all roles), plus how much better or worse it does against each enemy than items usually do (faded = under 100 buys). Small samples are pulled toward zero, so thin numbers stay modest. Not cause and effect."));
       let n = 1;
       const add = (head, group) => {
         if (!group.length) return;
@@ -730,7 +730,6 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       }
       if (n === 1) list.append(el("p", "muted", rows.length ? "No other item to suggest here." : "You have every item we can rank here."));
       list.append(el("p", "faint", "This list covers items from 1,900 gold up. For invisible enemies, think of Dust and Sentry Wards."));
-      list.append(el("p", "faint", "Score = win chance the item adds in the 5 minutes after buying it, on this hero in this role (items with few games in the role use the all-role number, tagged all roles), plus how much better or worse it does against each enemy than items usually do (faded = under 100 buys). Small samples are pulled toward zero, so thin numbers stay modest. Not cause and effect."));
       list.append(el("p", "muted", hint(enemies.length, " The bars show how many games back it: three for plenty, two for a fair sample, one for an early sign.")));   // the answer first, how to read it after
       list.append(el("p", "faint", "Behind, even and ahead compare how an item did when bought at that team net worth lead with how it did overall, "
         + `on this hero as ${POS_NAME[pos]}. Where that role has under 100 buys, the row uses all roles together and says so. `
