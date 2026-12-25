@@ -99,6 +99,7 @@ main section.ans-wrap { padding: 14px 0 22px; border-top: 0; }
 .rail { grid-column: 1 / -1; display: flex; align-items: stretch; gap: 0; margin: 2px 0 0; padding: 14px 0 0; list-style: none; border-top: 1px solid var(--line); min-width: 0; }
 .rail li { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 0 12px 0 0; }
 .rail li + li { padding-left: 14px; }
+.rail li.r-core { min-width: auto; }   /* as wide as its one-line label, "Core 1 · ~14 min avg" */
 .rail li + li::before { content: ""; position: absolute; left: 0; top: 22px; width: 8px; height: 8px; border-top: 1.5px solid var(--dusk); border-right: 1.5px solid var(--dusk); transform: translate(-50%, -50%) rotate(45deg); }
 .rail .r-k { font-size: var(--fs-cap); color: var(--haze); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rail .r-k b { color: var(--bone); font-weight: 600; }
@@ -136,7 +137,7 @@ main section.ans-wrap { padding: 14px 0 22px; border-top: 0; }
   .ans-next .iicon { width: 56px; }
   .rail { flex-direction: column; gap: 10px; }
   /* the ΔW chip and the late items' names sit under their items, not under the label */
-  .rail li, .rail li + li { display: grid; grid-template-columns: 6.6rem minmax(0, 1fr); padding: 0; align-items: center; gap: 4px 10px; }
+  .rail li, .rail li + li { display: grid; grid-template-columns: 8rem minmax(0, 1fr); padding: 0; align-items: center; gap: 4px 10px; }
   .rail li > :not(.r-k) { grid-column: 2; justify-self: start; }
   .rail li + li::before { display: none; }
   .ev > div { padding: 4px 12px 4px 0; border-left: 0; }
@@ -557,7 +558,7 @@ main:has(.hbnav-wrap) .hbl + section .more { margin: 0; }
   .ans .ans-why { margin-top: 10px; font-size: var(--fs-sm); line-height: 1.5; }
   /* one line per step: when, item, win chance added */
   .ans .rail { gap: 4px; padding-top: 10px; }
-  .ans .rail li, .ans .rail li + li { flex: none; grid-template-columns: 5.8rem minmax(0, 1fr) auto; gap: 2px 8px; min-height: 40px; }
+  .ans .rail li, .ans .rail li + li { flex: none; grid-template-columns: 7.8rem minmax(0, 1fr) auto; gap: 2px 8px; min-height: 40px; }
   .ans .rail li > :not(.r-k) { grid-column: auto; }
   .ans .rail li > .r-icons, .ans .rail li > .r-n { grid-column: 2 / -1; }
   .ans .rail .dwchip { align-self: center; justify-self: end; }
