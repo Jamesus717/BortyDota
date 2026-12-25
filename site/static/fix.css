@@ -13,12 +13,6 @@
   .founder-tag, .newbadge, .sub, .six-n, .six-name, .six-i .sub, .hbname, .hbctag, .hbnext-l, .badge, .hbt .pstep .sname,
   .ctx .cl, .ctx b, .ctx b span,.tl-label span, .tl-n, .tl-item .dwchip, .tl-item .latebadge, .tm-item span, .gchip,
   .hblvl .hbchip, .hblvl .hbchip.stats, .rg-small, .rg-tag, .rg-result, .aicon.hbchip, .aicon.talent { font-size: 0.875rem; }
-  /* Premium compare table: the header row is hidden on phones, so name the two columns in each card. */
-  .plans-wrap.table-wrap tbody tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .plans-wrap.table-wrap td:first-child { grid-column: 1 / -1; font-weight: 600; }
-  .plans.plans td:not(:first-child) { white-space: normal; text-align: left; }
-  .plans td:nth-child(2)::before { content: "Free: "; color: var(--dusk); }
-  .plans td:nth-child(3)::before { content: "Premium: "; color: var(--gold-text); }
 }
 
 /* Touch: 44px targets. */
@@ -154,10 +148,10 @@
 @media (max-width: 640px) {
   .js .items-list thead { display: none !important; } /* the Sort menu above does the same job */
   .items-list .table-wrap tbody tr { position: relative; grid-template-areas: "item dw" "item n"; align-items: center; gap: 0 10px; padding: 4px 10px; margin-bottom: 4px; line-height: 1.25; }
-  .items-list .table-wrap :is(.col-bar, .col-wr, .ib, .col-dw br, .col-dw .range) { display: none; }
+  .items-list .table-wrap :is(.col-bar, .col-wr, .col-dw br, .col-dw .range) { display: none; }
   .items-list .table-wrap .col-n { text-align: right; }
   .items-list .table-wrap .item { align-items: center; }
-  .items-list .table-wrap .item .name { min-height: 0; padding: 0; }
+  .items-list .table-wrap .item .name { min-height: 0; padding: 5px 0 0; margin-top: -5px; } /* 24px tap height clear of the grade chip */
   .items-list .table-wrap .item .name::after { content: ""; position: absolute; inset: 0; }
   .items-list .table-wrap .gchip { position: relative; z-index: 1; margin-block: -3px; } /* 24px box, 18px row */
   .items-list .table-wrap .gchip::after { inset: -10px; } /* still a 44px target */
@@ -182,6 +176,7 @@ span.dwchip > b.num { color: inherit; }
   .js .tiers-list .col-dw, .js .tiers-list .col-dw span { line-height: 1.15; }
   .js .tiers-list .col-bar { display: none; }
   .js .tiers-list .col-n { padding-left: 54px; text-align: left; } /* lines up with the name, past the portrait */
+  .js .tiers-list tbody tr:has(.tier-share) { padding-block: 6px; } /* position lists: three lines in the win rate cell */
   /* The portrait sits beside both lines instead of making the first one taller. */
   .js .tiers-list .item img { position: absolute; left: 10px; top: calc(50% - 14px); margin: 0; }
   .js .tiers-list .item .name { min-height: 0; padding: 0 0 0 54px; }

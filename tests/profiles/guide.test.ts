@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { fileName, guideText, kv, parseHero, parsePos, parseVs, previewMoves, vsGroups, type HeroBuildFile } from "../../functions/_lib/guide";
+import { fileName, guideText, kv, parseHero, parsePos, parseVs, previewLineup, lineupBlocks, type HeroBuildFile } from "../../functions/_lib/guide";
 // @ts-ignore: the counter build page's plain script
 import draft from "../../site/static/draft.js";
 import { onRequestGet as build } from "../../functions/api/build";
@@ -47,16 +47,14 @@ describe("the guide file", () => {
     expect(t).toContain('"GuideFormatVersion"\t\t"2"');
     expect(t).toContain('"Title"\t\t"BortyDota Juggernaut all roles"');
     expect(t.split("{").length).toBe(t.split("}").length);   // balanced braces
-    expect(t).not.toContain("Vs ");
+    expect(t).not.toContain("Against ");
   });
-  it("lists each item once: the Vs picks aren't repeated under Situational", () => {
-    const t = guideText(FILE, "1", NOW, [1, 14, 26]);
-    const items = [...t.matchAll(/"item"\t\t"(item_\w+)"/g)].map((m) => m[1]);
-    expect(new Set(items).size).toBe(items.length);
+  it("never writes a signed zero", () => {
+    expect(guideText(FILE, "1", NOW, [1, 14, 26])).not.toMatch(/[+-]0\.0(?!\d)/);
   });
   it("labels the vs data as across all heroes, and names the enemies", () => {
     const t = guideText(FILE, "1", NOW, [1, 14, 26]);
-    expect(t).toContain('"Vs Anti-Mage, Pudge, Lion"');
+    expect(t).toContain('"Against Anti-Mage, Pudge, Lion"');
     expect(t).toContain("across all heroes in our data (per-hero enemy data isn't ready yet)");
     expect(t).toContain('"Title"\t\t"BortyDota Juggernaut pos 1 vs lineup"');
   });
@@ -80,36 +78,65 @@ function cat(text: string, name: string): string[] {
   const block = new RegExp(`\t\t\t"${name}[^\n]*"\n\t\t\t\\{\n([\\s\\S]*?)\n\t\t\t\\}`).exec(text)?.[1] ?? "";
   return [...block.matchAll(/"item_(\w+)"/g)].map((m) => m[1]);
 }
-const lineupKeys = (text: string) => [...cat(text, "Core on "), ...cat(text, "Vs "), ...cat(text, "Situational")];
+/** The .build text without the lineup blocks: what must equal the standard guide. */
+const items = (text: string) => text.slice(text.indexOf('"Items"'), text.indexOf('"ItemTooltips"'))
+  .replace(/\t\t\t"(Against|Weaker against) [^\n]*\n\t\t\t\{\n[\s\S]*?\n\t\t\t\}\n/g, "");
 
-describe("the lineup guide lists what the counter build page lists", () => {
-  // 30 items of every kind: core and not, rare with and without an enemy bonus, thin, Travel, early signs
-  const keys = [...Array.from({ length: 29 }, (_, i) => `item_${i}`), "travel_boots"];
-  const row = (h: number, i: number) => [((i * 7 + h) % 23) - 8, [20, 45, 99, 150, 900][(i + h) % 5], 0, 0, 0, 10 + ((i * 11 + h) % 30)];
-  const share = (h: number, i: number) => [0.02, 0.08, 0.2, 0.4, 0.55, 0.7, 0.9][(i * 3 + h) % 7];
-  const heroes = [2, 8];
-  const D = {
-    items: Object.fromEntries(keys.map((k) => [k, [k]])),
-    hero: Object.fromEntries(heroes.map((h) => [h, Object.fromEntries(keys.map((k, i) => [k, row(h, i)]))])),
-    vs: Object.fromEntries(keys.map((k, i) => [k, { 1: [(i % 9) - 3, 200], 14: [(i % 5) * 2 - 2, 80] }])),
-    all: Object.fromEntries(heroes.map((h) => [h, { g: 1000, i: Object.fromEntries(keys.map((k, i) => [k, Math.round(share(h, i) * 1000)])) }])),
-    roles: Object.fromEntries(heroes.map((h) => [h, Object.fromEntries([1, 3].map((p) => [p, { g: p === 1 ? 800 : 200,
-      i: Object.fromEntries(keys.flatMap((k, i) => ((i + p) % 4 ? [[k, [((i * 5 + p) % 19) - 6, Math.round(share(h, i + p) * (p === 1 ? 800 : 200))]]] : []))) }]))])),
+describe("the lineup blocks", () => {
+  // one item per rule: [shift tenths, hero buys, enemy-cell buys]
+  const spec: Record<string, [number, number, number]> = {
+    a: [3, 100, 100], b: [9, 500, 500], c: [2, 500, 500], thin_hero: [9, 99, 500], thin_cell: [9, 500, 99],
+    d: [4, 500, 500], e: [5, 500, 500], f: [6, 500, 500], g: [7, 500, 500], h: [8, 500, 500], travel_boots: [20, 500, 500],
+    w1: [-3, 500, 500], w2: [-5, 500, 500], w3: [-9, 500, 500], w4: [-4, 500, 500], w_not_in_guide: [-20, 500, 500], w_thin: [-20, 500, 99],
   };
-  it.each([[2, "all", [1]], [2, "1", [1, 14]], [2, "3", [14]], [8, "all", [1, 14]], [8, "1", [14]], [8, "3", [1]]] as const)(
-    "hero %i, pos %s, against %j", (h, pos, enemies) => {
-      // the file as site/guide_data.py writes it
-      const file = { ...FILE, id: h, positions: { [pos]: FILE.positions["1"] }, vs: D.vs, roles: D.roles[h], all: D.all[h],
-        draft: Object.fromEntries(Object.entries(D.hero[h]).filter(([, r]) => r[1] >= 30)) } as unknown as HeroBuildFile;
-      const page = draft.groupRows(draft.scoreDraft(D, h, [...enemies], pos === "all" ? undefined : pos));
-      const names = (rows: { key: string }[]) => rows.map((r) => r.key);
-      const text = guideText(file, pos, NOW, [...enemies]);
-      expect(cat(text, "Core on ")).toEqual(names(page.core));
-      expect(cat(text, "Vs ")).toEqual(names(page.best));
-      expect(cat(text, "Situational")).toEqual(names(page.rare));
-      expect([page.core.length > 0, page.best.length]).toEqual([true, 10]);
-      expect(previewMoves(file, pos, [...enemies]).count).toBeLessThanOrEqual(lineupKeys(text).length);
-    });
+  const guide = { ...FILE.positions["1"], start: ["w1"], early: ["w2"], boots: "w3", core: ["b", "w4"], situational: ["w_thin"] };
+  const file = { ...FILE, positions: { 1: guide }, roles: {}, vsAvg: { "1": 0 }, all: { g: 10000, i: { travel_boots: 10 } },
+    draft: Object.fromEntries(Object.entries(spec).map(([k, [, n]]) => [k, [0, n, 0, 0, 0, 20]])),
+    vs: Object.fromEntries(Object.entries(spec).map(([k, [v, , n]]) => [k, { "1": [v, n] }])) } as unknown as HeroBuildFile;
+  const keys = (rows: { key: string }[]) => rows.map((r) => r.key);
+
+  it("keeps thin samples and small shifts out, best first, capped, core items allowed", () => {
+    const { against, weaker } = lineupBlocks(file, "1", [1]);
+    expect(keys(against)).toEqual(["b", "h", "g", "f", "e", "d"]);   // a is over the cap
+    expect(keys(weaker)).toEqual(["w3", "w2", "w4"]);                // only standard-guide items
+    expect(keys(lineupBlocks({ ...file, draft: { a: file.draft.a, c: file.draft.c } }, "1", [1]).against)).toEqual(["a"]);
+  });
+  it("needs every enemy cell", () => {
+    expect(lineupBlocks(file, "1", [1, 14])).toEqual({ against: [], weaker: [] });
+  });
+  it("writes both blocks after the unchanged standard guide", () => {
+    const t = guideText(file, "1", NOW, [1]);
+    expect(cat(t, "Against ")).toEqual(["b", "h", "g", "f", "e", "d"]);
+    expect(cat(t, "Weaker against this enemy")).toEqual(["w3", "w2", "w4"]);
+    expect(items(t)).toBe(items(guideText(file, "1", NOW)));
+  });
+  it("preview equals the file", () => {
+    for (const f of [file, FILE]) {
+      const t = guideText(f, "1", NOW, [1]);
+      const all = [...cat(t, "Against "), ...cat(t, "Weaker against ")];
+      expect(previewLineup(f, "1", [1])).toMatchObject({ count: all.length, item: all[0] ?? null });
+    }
+    expect(previewLineup({ ...file, draft: { w1: file.draft.w1 } }, "1", [1])).toEqual({ count: 1, item: "w1", dir: "down" });
+  });
+  it("adds no block when nothing passes, and says so", () => {
+    const t = guideText(FILE, "1", NOW, [86]);
+    expect(t).not.toContain('"Against ');
+    expect(t).not.toContain('"Weaker ');
+    expect(t).toContain("No change against");
+    expect(previewLineup(FILE, "1", [86])).toEqual({ count: 0, item: null, dir: null });
+  });
+  it("has the same shifts as the counter build page for this lineup", () => {
+    const D = { items: Object.fromEntries(Object.keys(file.draft).map((k) => [k, [k]])), hero: { [file.id]: file.draft }, vs: file.vs };
+    const page = new Map(draft.scoreDraft(D, file.id, [1]).map((r: { key: string; score: number; base: number }) => [r.key, r.score - r.base]));
+    const { against, weaker } = lineupBlocks({ ...file, vsAvg: draft.vsAverages(file.vs) }, "all", [1]);
+    for (const r of [...against, ...weaker]) expect(r.score - r.base).toBe(page.get(r.key));
+  });
+  it("leaves the standard items identical for 10 heroes", () => {
+    for (let h = 1; h <= 10; h++) {
+      const f = { ...file, id: h, positions: { 1: { ...guide, core: [`x${h}`, "b"] } } } as unknown as HeroBuildFile;
+      expect(items(guideText(f, "1", NOW, [1]))).toBe(items(guideText(f, "1", NOW)));
+    }
+  });
 });
 
 /** A fake D1 whose users row says `plan` (null: no row). */
@@ -165,7 +192,7 @@ describe("GET /api/build", () => {
     const { env: e, calls } = env("premium");
     const r = await call(await req("hero=8&pos=1&vs=1,14,26"), e);
     expect(r.status).toBe(200);
-    expect(await r.text()).toContain('"Vs Anti-Mage, Pudge, Lion"');
+    expect(await r.text()).toContain('"Against Anti-Mage, Pudge, Lion"');
     expect(calls[0]).toContain("SELECT plan FROM users WHERE steam_id = ?1");
   });
   it("is a 400 on bad input", async () => {
@@ -187,27 +214,9 @@ describe("GET /api/build preview=1 (free lineup preview)", () => {
       expect(r.headers.get("content-disposition")).toBeNull();
       const body = (await r.json()) as Record<string, unknown>;
       expect(Object.keys(body).sort()).toEqual(["count", "dir", "item"]);
-      expect(body).toEqual(previewMoves(FILE, "1", [1, 14, 26]));
+      expect(body).toEqual(previewLineup(FILE, "1", [1, 14, 26]));
       expect(calls).toEqual([]);
     }
-  });
-  it("counts what the enemies change, and names the biggest effect that matches its direction", () => {
-    const p = previewMoves(FILE, "1", [1, 14, 26]);
-    expect(p).toMatchObject({ item: "black_king_bar", dir: "up" });
-    expect(p.count).toBeGreaterThan(0);
-  });
-  it("counts an item only these enemies put in the guide", () => {
-    const file = { ...FILE, all: { g: 1000, i: { pipe: 20 } }, draft: { pipe: [1, 200] }, vs: { pipe: { "1": [6, 200] } } };
-    expect(previewMoves(file as unknown as HeroBuildFile, "1", [1])).toEqual({ count: 1, item: "pipe", dir: "up" });
-  });
-  it("counts a reordered list", () => {
-    const file = { ...FILE, all: null, draft: { abyssal_blade: [-1, 200], black_king_bar: [-2, 200] }, vs: { black_king_bar: { "1": [2, 200] } } };
-    expect(previewMoves(file as unknown as HeroBuildFile, "1", [1])).toEqual({ count: 2, item: "black_king_bar", dir: "up" });
-  });
-  it("says 0 with no enemy data, or an enemy with no effect", () => {
-    const none = { count: 0, item: null, dir: null };
-    expect(previewMoves({ ...FILE, vs: {} }, "1", [1, 14, 26])).toEqual(none);
-    expect(previewMoves(FILE, "1", [86])).toEqual(none);
   });
   it("is a 400 on junk or missing data, never a file", async () => {
     const { env: e } = env(null);

@@ -18,6 +18,34 @@ test("a two-meaning alias shows both, above other matches", () => {
   assert.deepEqual(find(["Abyssal Blade", "Shadow Shaman", "Storm Spirit"], "ss"), ["Shadow Shaman", "Storm Spirit", "Abyssal Blade"]);
 });
 
+test("a stat page is found by name and short name, after heroes and items and as an extra row beside the 7 shown", () => {
+  const items = Array.from({ length: 9 }, (_, i) => ({ name: `Mask ${i}`, kind: "Item" }));
+  const stat = { name: "Items by attack speed", kind: "Page", aliases: ["attack-speed", "as"] };
+  const rows = [{ name: "Assault Cuirass", kind: "Item" }, ...items, stat];
+  const names = q => searchMatches(rows, q).map(o => o.name);
+  const hits = searchMatches(rows, "as");
+  assert.equal(hits.max, 8);
+  assert.deepEqual(names("as").slice(0, 8), ["Assault Cuirass", "Mask 0", "Mask 1", "Mask 2", "Mask 3", "Mask 4", "Mask 5", stat.name]);
+  assert.equal(names("as").length, 11);
+  assert.equal(names("attack speed")[0], stat.name);
+  assert.equal(names("attack")[0], stat.name);
+});
+
+test("short names: the hero and item rows shown are the same with or without the stat pages", () => {
+  const tips = Object.values(JSON.parse(read("../site/static/item-tips.json")));
+  const names = [...new Set([...Object.keys(aliases), ...tips.map(t => t.n)])];
+  const base = names.map(name => ({ name, kind: "Item", aliases: aliases[name] }));
+  const short = { as: "attack speed", ms: "movement speed", mr: "magic resistance", hp: "health", int: "intelligence",
+    agi: "agility", str: "strength", dmg: "damage" };
+  const stats = Object.entries(short).map(([s, label]) => ({ name: `Items by ${label}`, kind: "Page", aliases: [s] }));
+  const shown = (rows, q) => { const hits = searchMatches(rows, q); return hits.slice(0, hits.max || 7); };
+  for (const [q, label] of Object.entries(short)) {
+    const after = shown([...base, ...stats], q);
+    assert.deepEqual(after.filter(o => o.kind !== "Page"), shown(base, q), q);
+    assert.ok(after.some(o => o.name === `Items by ${label}`), q);
+  }
+});
+
 test("initials, with 'of' and 'the' optional", () => {
   for (const q of ["kotl", "kl"]) assert.deepEqual(find(["Keeper of the Light"], q), ["Keeper of the Light"]);
   assert.deepEqual(find(["Lotus Orb", "Legion Commander"], "lc"), ["Legion Commander"]);
@@ -102,4 +130,11 @@ test("hero 76 is found by the game's name, the old name and od, in the search bo
     // table rows split data-alias on spaces (site.js), so no nickname may rely on one
     assert.equal(searchMatches([{ name, aliases: aliases[name].join(" ").split(" ") }], q).length, 1, q);
   }
+});
+
+test("counter list: clear rows first, unsure after, order and rows unchanged", () => {
+  const src = read("../site/static/site.js").split("/* clear first */")[1].split("/* end clear first */")[0];
+  const clearFirst = new Function(`${src}; return clearFirst;`)();
+  const rows = [{ id: 1, v: "unsure" }, { id: 2, v: "helps" }, { id: 3, v: "unsure" }, { id: 4, v: "hurts" }];
+  assert.deepEqual(clearFirst(rows).map(part => part.map(r => r.id)), [[2, 4], [1, 3]]);
 });

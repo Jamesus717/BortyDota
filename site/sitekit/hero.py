@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 
 from herobuild import data as hb
-from .config import CURRENT, HERO_ROLES, MATCHUP_LABEL, MATCHUP_ROWS, MIN, NAME, ROOT, e
+from .config import CURRENT, HERO_ROLES, MATCHUP_LABEL, MIN, NAME, ROOT, e
 from .markup import bar, signed, verdict
 
 
@@ -113,10 +113,10 @@ PEEK_ROWS = 3  # Build tab: best and worst this many
 
 
 def matchup_peek(rows: list[dict], n: int = PEEK_ROWS) -> tuple[list[dict], list[dict]]:
-    """Best and worst n enemies for the Build tab, from matchup_rows (thin ones are already gone). Best only has
-    edges above zero, worst only below, so a hero with one good matchup never lists it twice."""
-    good = sorted((r for r in rows if r.get("edge", 0) > 0), key=lambda r: -r["edge"])[:n]
-    bad = sorted((r for r in rows if r.get("edge", 0) < 0), key=lambda r: r["edge"])[:n]
+    """Best and worst n enemies for the short lists, from matchup_rows (thin ones are already gone). Only rows
+    whose verdict is clearly good or bad, so there can be fewer than n, or none."""
+    good = sorted((r for r in rows if r["v"] == "helps"), key=lambda r: -r["edge"])[:n]
+    bad = sorted((r for r in rows if r["v"] == "hurts"), key=lambda r: r["edge"])[:n]
     return good, bad
 
 
@@ -136,11 +136,9 @@ def matchup_table(rows: list[dict], scale: float) -> str:
 
 
 def matchup_card_rows(rows: list[dict]) -> tuple[list[dict], list[dict]]:
-    """Worst and best 3 for the share card: only clear rows among those the page's tables show.
+    """Worst and best 3 for the share card: the page's clear rows.
     Both empty unless each side has one, so the page keeps the site card."""
-    good, bad = matchup_peek(rows, MATCHUP_ROWS)
-    good = [r for r in good if r["v"] == "helps"][:PEEK_ROWS]
-    bad = [r for r in bad if r["v"] == "hurts"][:PEEK_ROWS]
+    good, bad = matchup_peek(rows)
     return (bad, good) if good and bad else ([], [])
 
 
@@ -358,15 +356,17 @@ DRAFT_ROLES = (("1", "Carry"), ("2", "Mid"), ("3", "Offlane"), ("4", "Support"),
 DRAFT_CONF = {"solid": "Plenty of games", "fair": "Fair sample", "early": "Early sign"}   # draft.js confidence()
 # The empty Counter build page shows the real answer for one lineup, the same one "Load ..." opens.
 DRAFT_EXAMPLE = ("Juggernaut", "1", ("Axe", "Lion"))   # hero, role, enemies
+DRAFT_CARD_EXAMPLE = ("Juggernaut", "1", ("Axe", "Lion", "Pudge", "Sniper", "Storm Spirit"))   # the share image
 # Runs draft.js's own scoring and formatting, so the box can't differ from what the link gives.
 DRAFT_TOP_JS = """
 const d = require(process.argv[1]), q = JSON.parse(require("fs").readFileSync(0, "utf8"));
 const {core, best} = d.groupRows(d.scoreDraft(q.D, q.hero, q.enemies, q.pos));
-console.log(JSON.stringify((core.length ? core : best).slice(0, 3).map(r => ({
+console.log(JSON.stringify((core.length ? core : best).slice(0, 3).map(r => { const p = d.enemyParts(r); return {
   share: r.tier === "core" ? Math.round(Math.min(r.share, 1) * 100) : 0,
   key: r.key, n: r.n, fallback: r.fallback, minute: r.minute > 0 ? Math.round(r.minute) : 0,
   buys: r.n.toLocaleString("en-GB"), up: Math.sign(r.score), score: d.signedTenths(r.score), usual: d.signedTenths(r.base),
-  adj: r.adj.filter(a => Math.abs(a.v) >= 3).map(a => ({id: a.id, n: a.n, up: a.v > 0, v: d.signedTenths(a.v)}))}))));
+  adj: p.tags.map(a => ({id: a.id, n: a.n, up: a.v > 0, v: d.signedTenths(a.v)})),
+  rest: p.rest && {up: p.rest > 0, v: d.signedTenths(p.rest)}}; })));
 """
 
 

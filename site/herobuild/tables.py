@@ -97,7 +97,7 @@ def _path_cell(stats: d.Stats, p: dict, badges: list[str]) -> str:
     for i, k in enumerate(p["path"]):
         chip = d.dw_chip({"n": n, "dw5": _at(p.get("dw5"), i), "lo": _at(p.get("dw5_lo"), i), "hi": _at(p.get("dw5_hi"), i)})
         m_ = _at(p.get("avg_min"), i)
-        m = f'<span class="sub num">{d.minute(m_)}</span>' if m_ is not None else ""
+        m = f'<span class="sub num">{d.minute(m_)} avg</span>' if m_ is not None else ""
         arrow = '<li class="parr" aria-hidden="true">›</li>' if i else ""
         steps.append(f'{arrow}<li class="pstep">{d.item_icon(stats, k, 40, f"Details: {stats.item_name(k)}")}<span class="sname">{e(stats.item_name(k))}</span>{m}{chip}</li>')
     b = "".join(f'<span class="badge">{e(x)}</span>' for x in badges)
@@ -136,6 +136,7 @@ def _paths(stats: d.Stats, build: dict) -> str:
     repeat = d.repeat_note(allp)
     if repeat:
         intro += " " + repeat
+    intro += " " + d.PATH_NOTE
     return _sec("paths", "Core build paths", body, intro)
 
 
@@ -233,14 +234,14 @@ def _starting(stats: d.Stats, build: dict) -> str:
 
 
 # --- 4. early items and boots ------------------------------------------------------
-def _simple_items(stats: d.Stats, rows_in: list[dict], cls: str, caption: str) -> str:
+def _simple_items(stats: d.Stats, build: dict, rows_in: list[dict], cls: str, caption: str) -> str:
     rows = []
     for r in rows_in:
         if r.get("n", 0) < MIN_N:
             continue
         rows.append("<tr>" + _td("Item", _item_cell(stats, r["key"]), "col-item", True)
                     + _td("Share", _rate(stats, r["key"], r.get("share")), "col-share")
-                    + _td("Minute", f'<span class="num">{d.minute(r.get("avg_min"))}</span>', "col-min")
+                    + _td("Minute", f'<span class="num">{d.buy_minute_text(build, r)}</span>', "col-min")
                     + _td("ΔW", d.dw_chip(r), "col-dw")
                     + _td("Buys", f'<span class="num">{r["n"]:,}</span>', "col-n")
                     + _td("Win %", _wr(r), "col-wr") + "</tr>")
@@ -251,8 +252,8 @@ def _simple_items(stats: d.Stats, rows_in: list[dict], cls: str, caption: str) -
 
 
 def _early(stats: d.Stats, build: dict) -> str:
-    early = _simple_items(stats, build.get("early") or [], "early", "Early items before the first core item")
-    boots = _simple_items(stats, build.get("boots") or [], "boots", "Boots")
+    early = _simple_items(stats, build, build.get("early") or [], "early", "Early items before the first core item")
+    boots = _simple_items(stats, build, build.get("boots") or [], "boots", "Boots")
     if not early and not boots:
         return ""
     body = ""
@@ -261,7 +262,8 @@ def _early(stats: d.Stats, build: dict) -> str:
     if boots:
         body += '<div><h3 class="hbt-h3">Boots</h3>' + boots + "</div>"
     intro = ("ΔW here counts only buys made before the first core item, so it can differ "
-             "from the item's overall ΔW in the build card and When to buy.") if early else ""
+             "from the item's overall ΔW in the build card and When to buy. ") if early else ""
+    intro += d.AVG_NOTE
     return _sec("early", "Early items and boots", f'<div class="hbt-two">{body}</div>', intro)
 
 
@@ -439,14 +441,14 @@ def _slots(stats: d.Stats, build: dict) -> str:
         pairs.sort(key=lambda rb: -rb[1]["n"])
         rows = ["<tr>" + _td("Item", _item_cell(stats, r["key"]), "col-item", True) + _td("ΔW", d.dw_chip(bo), "col-dw")
                 + _td("Buys", f'<span class="num">{bo["n"]:,}</span>', "col-n")
-                + _td("Minute", f'<span class="num">{d.minute(bo.get("avg_min"))}</span>', "col-min") + "</tr>"
+                + _td("Minute", f'<span class="num">{d.buy_minute_text(build, {**bo, "key": r["key"]})}</span>', "col-min") + "</tr>"
                 for r, bo in pairs[:5]]
         if rows:
             heads = [("Item", "col-item"), ("ΔW", "col-dw"), ("Buys", "col-n r"), ("Minute", "col-min r")]
             blocks.append(f'<h3 class="hbt-h3">{label}</h3>' + _table("slot", f"Top items as the {label}", heads, rows))
     if not blocks:
         return ""
-    return _sec("slots", "By slot", f'<details class="hbt-more"><summary>Items by core slot (1st, 2nd, 3rd)</summary>{"".join(blocks)}</details>')
+    return _sec("slots", "By slot", f'<details class="hbt-more"><summary>Items by core slot (1st, 2nd, 3rd)</summary><p class="hblabel">{e(d.AVG_NOTE)}</p>{"".join(blocks)}</details>')
 
 
 # --- 8. all items ------------------------------------------------------------------

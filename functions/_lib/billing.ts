@@ -14,6 +14,22 @@ export const FOUNDER_LIMIT: number = site.founders.limit;
 export const STRIPE_TIMEOUT_MS = 8000;   // no Stripe call may hang the page or the webhook
 
 export const founderPrice = (env: Env) => env.STRIPE_FOUNDER_PRICE_ID || FOUNDER_PRICE;
+export const PROJECT = "dotawpa";   // checkout marks our subscriptions with this (metadata.project)
+
+type Priced = { metadata?: Record<string, string> | null; items?: { data?: { price?: { id?: string } }[] } };
+
+/** Is this subscription ours (Premium / Founder), and not another product on the same Stripe account? Any item at a price we
+    sell or sold counts, and so does our checkout's mark, which outlives a price change. With no price to judge by, it counts. */
+export function isOurs(env: Env, sub: Priced): boolean {
+  if (sub.metadata?.project === PROJECT) return true;
+  const ids = (sub.items?.data ?? []).flatMap(i => i.price?.id ?? []);
+  if (!ids.length) {
+    console.warn("stripe: subscription without a price, counted as ours");
+    return true;
+  }
+  const ours = [founderPrice(env), FOUNDER_PRICE, ...OLD_FOUNDER_PRICES];
+  return ids.some(id => ours.includes(id));
+}
 
 export class StripeError extends Error {
   constructor(public status: number, public type: string, public code: string, public param: string) {
@@ -61,6 +77,7 @@ export type Subscription = {
   status: string;
   cancel_at: number | null;
   cancel_at_period_end: boolean;
+  metadata?: Record<string, string>;
   items: { data: { price: { id: string }; current_period_end?: number }[] };
 };
 
@@ -76,10 +93,7 @@ export async function runningSubs(env: Env, customer: string, timeoutMs?: number
   return list.data.filter(s => PAID_STATUSES.has(s.status));
 }
 
-const founderOnly = (env: Env, subs: Subscription[]) => {
-  const prices = new Set([founderPrice(env), ...OLD_FOUNDER_PRICES]);
-  return subs.filter(s => s.items.data.some(i => prices.has(i.price.id)));
-};
+const founderOnly = (env: Env, subs: Subscription[]) => subs.filter(s => isOurs(env, s));
 
 /** The running ones that are founder memberships. */
 export async function founderSubs(env: Env, customer: string, timeoutMs?: number): Promise<Subscription[]> {
@@ -98,14 +112,16 @@ export async function grantCheckout(env: Env, steamId: string, customer: string 
     const running = await runningSubs(env, cust);
     const here = founderOnly(env, running).length > 0;
     if (!here && running.length) {
-      console.error("stripe: paid checkout for another price, nothing changed", cust, ref);
+      console.error("stripe: paid checkout for another price, nothing changed", ref);
       return null;
     }
-    const there = !!stored && stored !== cust && (await runningSubs(env, stored)).length > 0;
-    // Paying twice: we can only store one customer, so say which two. Cancelling or refunding is done by hand.
-    if (here && there) console.error("stripe: two running subscriptions for one buyer, check by hand", stored, cust, ref);
+    const stays = stored && stored !== cust ? await runningSubs(env, stored) : [];
+    const there = founderOnly(env, stays).length > 0;
+    // Paying twice: we can only store one customer, so flag it. Cancelling or refunding is done by hand.
+    if (here && there) console.error("stripe: two running subscriptions for one buyer, check by hand", ref);
     if (!here) {
       if (there) cust = stored!;   // an old event: keep the customer who is paying now
+      else if (stays.length) return null;   // only something else runs there: leave the plan as it is
       else plan = "free";
     }
   }

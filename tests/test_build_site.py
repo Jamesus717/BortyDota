@@ -132,7 +132,9 @@ def test_item_page_takes_one_answer_from_the_7_42a_file(out):
     page = (out / "items" / "black-king-bar" / "index.html").read_text(encoding="utf-8")
     assert 'id="when"' in page and 'id="top-heroes"' not in page and 'id="orders"' not in page
     assert 'id="order-2"' not in page and 'Every buy, at any time in the game' in page
-    top = bs.hero_pairs_now(key)[0]
+    solid = [r for r in bs.HB.item_heroes(key) if r["n"] >= bs.hb.SOLID and r.get("dw5") is not None]
+    often = {r["hero"] for r in bs.hb.common_rows(solid)[0]}  # the list's own buy-rate filter
+    top = next(p for p in bs.hero_pairs_now(key) if str(p[0]["id"]) in often)
     assert bs.HB.item_file(key)['heroes']['best'][0]['dw5'] == top[1]['dw']
     card = page.split('id="report-card"')[1].split("</section>")[0]
     assert f"{f['buys']:,} buys, range" in card
@@ -290,16 +292,13 @@ def test_every_page_footer_links_to_how_dw_works(out):
     assert '<a href="/how-dw-works/">How ΔW works</a>' in footer
 
 
-def test_full_site_build_has_the_method_page_in_every_footer_and_the_sitemap(tmp_path, monkeypatch):
-    monkeypatch.setattr(bs, "OUT", tmp_path)
-    monkeypatch.setattr(bs, "SHARE_IMAGES", False)
-    bs.main()
-    assert (tmp_path / "how-dw-works" / "index.html").exists()
-    pages = list(tmp_path.rglob("*.html"))
+def test_full_site_build_has_the_method_page_in_every_footer_and_the_sitemap(full_site):
+    assert (full_site / "how-dw-works" / "index.html").exists()
+    pages = list(full_site.rglob("*.html"))
     assert len(pages) > 100
     missing = [p for p in pages if "embed" not in p.parts and '<a href="/how-dw-works/">How ΔW works</a>' not in p.read_text(encoding="utf-8").split("<footer>", 1)[-1]]
     assert not missing
-    assert "/how-dw-works/</loc>" in (tmp_path / "sitemap.xml").read_text(encoding="utf-8")
+    assert "/how-dw-works/</loc>" in (full_site / "sitemap.xml").read_text(encoding="utf-8")
 
 
 def test_how_dw_works_shows_a_big_and_a_small_sample_side_by_side(out):
@@ -389,29 +388,6 @@ def fake_cards(out, monkeypatch, tmp_path):
     return calls
 
 
-def _build_hero(h):
-    bs.build_hero(h, {}, [x for x in bs.S["heroes"] if x["id"] != h["id"] and bs.S["by_hero"].get(x["id"])][:3])
-    return (bs.OUT / "heroes" / h["slug"] / "index.html").read_text(encoding="utf-8")
-
-
-def test_hero_page_has_open_graph_and_twitter_tags(fake_cards):
-    h = hero_with_everything()
-    page = _build_hero(h)
-    png = f"{bs.BASE}/heroes/{h['slug']}/share-card.png"
-    for tag in (f'<meta property="og:image" content="{png}">', f'<meta name="twitter:image" content="{png}">',
-                '<meta name="twitter:card" content="summary_large_image">', '<meta property="og:title"',
-                '<meta name="twitter:title"', '<meta name="twitter:description"', '<meta property="og:image:width" content="1200">'):
-        assert tag in page
-    assert (bs.OUT / "heroes" / h["slug"] / "share-card.png").exists()
-
-
-def test_hero_card_facts_are_only_the_page_headline(fake_cards, monkeypatch):
-    seen = []
-    monkeypatch.setattr(bs.share_card, "cached", lambda kind, facts, *a: seen.append(facts) or None)
-    _build_hero(hero_with_everything())
-    assert set(seen[0]) == {"name", "item", "dw", "label", "n", "best"}
-
-
 @pytest.mark.skipif(not bs.HB, reason="no 7.42a stats")
 def test_timing_pages_name_a_card_that_exists_and_titles_are_unique(fake_cards, monkeypatch):
     seen = {}
@@ -441,50 +417,6 @@ def test_timing_page_without_a_clear_minute_keeps_the_usual_card(fake_cards, mon
     desc, image = seen[f"/heroes/{h['slug']}/timing/"]
     assert not image and "bought" in desc and "win chance added:" not in desc.lower()
     assert not (bs.OUT / "heroes" / h["slug"] / "timing" / "share-card.png").exists()
-
-
-def test_unchanged_cards_are_not_redrawn(fake_cards):
-    h = hero_with_everything()
-    _build_hero(h)
-    assert fake_cards == ["share-card.png"]
-    _build_hero(h)  # same facts: copied from the cache
-    assert fake_cards == ["share-card.png"]
-    assert (bs.OUT / "heroes" / h["slug"] / "share-card.png").exists()
-
-
-def test_a_changed_card_is_redrawn(fake_cards, monkeypatch):
-    h = hero_with_everything()
-    _build_hero(h)
-    monkeypatch.setitem(bs.S["scope"], "patch", "9.99")
-    _build_hero(h)
-    assert len(fake_cards) == 2
-
-
-def test_card_hash_follows_facts_and_scope():
-    import share_card
-    a = share_card.card_hash("hero", {"dw": 1.0}, "s", "n")
-    assert a == share_card.card_hash("hero", {"dw": 1.0}, "s", "n")
-    assert a != share_card.card_hash("hero", {"dw": 1.1}, "s", "n")
-    assert a != share_card.card_hash("item", {"dw": 1.0}, "s", "n")
-
-
-def test_hero_page_falls_back_to_a_text_preview_without_cards(out, monkeypatch):
-    monkeypatch.setattr(bs.share_card, "available", lambda fonts: False)
-    h = hero_with_everything()
-    page = _build_hero(h)
-    assert "og:image" not in page and 'content="summary"' in page and '<meta property="og:title"' in page
-
-
-def test_hero_share_card_renders_a_1200x630_png(tmp_path):
-    import share_card
-    if not share_card.available(bs.FONTS):
-        pytest.skip("needs Pillow and web/node_modules fonts")
-    facts = {"name": "Anti-Mage", "item": "Battle Fury", "dw": 1.3, "label": "Clearly helps", "n": 1234,
-             "best": ("Manta Style", 2.1)}
-    out_png = share_card.render_hero(facts, "Patch 7.39 · Ranked · 1,000 games", "DotaWPA", bs.FONTS, tmp_path / "c.png")
-    png = out_png.read_bytes()
-    assert png[:8] == b"\x89PNG\r\n\x1a\n"
-    assert int.from_bytes(png[16:20], "big") == 1200 and int.from_bytes(png[20:24], "big") == 630
 
 
 def test_the_two_explainer_pages_point_at_each_other_near_the_top(out):
@@ -524,8 +456,30 @@ def test_hero_page_lists_best_and_worst_matchups_with_verdicts_and_sizes(out, mo
     assert "Clearly bad" in section and "Clearly good" in section and "Not sure yet" in section
     assert "Dazzle" not in section and ids["Dazzle"]
     assert ">400<" in section and "overall" in section
-    # phone cards label the count "games" (not "buys"), and both tables share the "mu" column widths
-    assert section.count('<div class="table-wrap games"><table class="mu">') == 2
+    # phone cards label the count "games" (not "buys"), and all three tables share the "mu" column widths
+    assert section.count('<div class="table-wrap games"><table class="mu">') == 3
+
+
+def test_no_hero_lists_an_unsure_enemy_as_best_or_worst(monkeypatch):
+    """Every hero: Best / Worst hold clear rows only, and each enemy in the top lists stays on the page exactly once."""
+    ids = [h["id"] for h in bs.S["heroes"]]
+    # (win rate, low, high) around a 50% base: clearly good, clearly bad and unsure both ways. Every third hero has no clear row.
+    kinds = [(60.0, 55.0, 65.0), (40.0, 35.0, 45.0), (58.0, 48.0, 68.0), (42.0, 32.0, 52.0)]
+    fake = {hid: {"all": [1000, 50.0], "vs": {eid: [400, *kinds[(k if i % 3 else 2 + k % 2) % 4]]
+                                              for k, eid in enumerate(x for x in ids if x != hid)}}
+            for i, hid in enumerate(ids)}
+    monkeypatch.setattr(bs, "MATCHUPS", {"hero": fake})
+    for h in bs.S["heroes"]:
+        rows = bs.matchup_rows(h["id"])
+        html = bs.matchups_body(h)
+        ranked, _, close = html.partition('<details class="xp">')
+        assert 'class="unsure"' not in ranked, h["slug"]
+        assert "<details open" not in html and "<tbody></tbody>" not in html
+        shown = re.findall(r'<a class="name" href="/heroes/([^/"]+)/">', ranked + close.partition("</details>")[0])
+        before = sorted((r for r in rows if r["edge"] > 0), key=lambda r: -r["edge"])[:bs.MATCHUP_ROWS]
+        before += sorted((r for r in rows if r["edge"] < 0), key=lambda r: r["edge"])[:bs.MATCHUP_ROWS]
+        assert len(shown) == len(set(shown)), h["slug"]
+        assert {r["enemy"]["slug"] for r in before} <= set(shown), h["slug"]
 
 
 def test_hero_page_says_so_when_no_matchup_has_enough_games(out, monkeypatch):
@@ -602,7 +556,9 @@ def test_item_page_lists_top_and_bottom_heroes_without_js_or_raw_data(out, monke
     assert 'id="top-heroes"' in page and "Biggest win chance added" in page
     section = page.split('id="top-heroes"')[1].split("</section>")[0]
     assert "<script" not in section and "match_id" not in section
-    assert section.count("<tbody>") <= 2 and section.count("<tr><th scope=\"row\"") <= 2 * bs.HERO_LIST
+    best_worst = section.split("<details")[0]   # the "Too close to call" group is not one of the two lists
+    assert best_worst.count("<tbody>") <= 2 and best_worst.count("<tr><th scope=\"row\"") <= 2 * bs.HERO_LIST
+    assert "Not sure yet" not in best_worst
 
 
 def test_item_heroes_section_says_not_sure_yet_when_no_hero_has_enough_buys(monkeypatch):

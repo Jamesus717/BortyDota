@@ -36,7 +36,8 @@ function combo(input, list, { options, draw, choose, empty = "No match" }) {
     const text = input.value.trim().toLowerCase();
     close();
     if (!text) return;
-    shown = options(text).slice(0, 7);
+    const hits = options(text);
+    shown = hits.slice(0, hits.max || 7);
     if (!shown.length) {
       const li = document.createElement("li");
       li.className = "none"; li.textContent = empty;
@@ -90,8 +91,16 @@ function searchRank(name, aliases, q) {
 function searchMatches(options, text) {
   const q = searchNorm(text);
   if (!q) return [];
-  return options.map(o => [searchRank(o.name, o.aliases || [], q), o]).filter(([rank]) => rank >= 0)
+  const rank = o => searchRank(o.name, o.aliases || [], q);
+  // A page's short name ("as", "int") never outranks a hero or item: it goes after them, as an extra row on top of the 7.
+  const short = options.filter(o => o.kind === "Page" && rank(o) === 1);
+  const found = options.filter(o => !short.includes(o)).map(o => [rank(o), o]).filter(([r]) => r >= 0)
     .sort((a, b) => a[0] - b[0]).map(([, o]) => o);
+  let at = found.length;
+  while (at && found[at - 1].kind === "Page") at--;
+  found.splice(Math.min(at, 7), 0, ...short);
+  found.max = 7 + short.length;  // rows the box shows
+  return found;
 }
 /* end search ranking */
 
@@ -123,6 +132,9 @@ function listAddress(href, view) {
 const listQuery = params => [...(params.get("q") || "")].slice(0, 50).join("");   // by code point: no half emoji
 /* end list address */
 
+/* A row's data-v can list several values ("1 2", a hero played in two positions): it shows under each. */
+const rowHas = (row, v) => row.dataset.v.split(" ").includes(v);
+
 /* Filter chips, name search and sort for a table the build marked data-tools. */
 function tableTools(tools) {
   const body = document.getElementById(tools.dataset.tools).querySelector("tbody");
@@ -143,7 +155,7 @@ function tableTools(tools) {
     const term = text ? searchNorm(text.value) : "";
     let seen = 0;
     rows.forEach(row => {
-      const show = (verdict === "all" || row.dataset.v === verdict) && (!term || searchRank(row.dataset.name, (row.dataset.alias || "").split(" "), term) >= 0);
+      const show = (verdict === "all" || rowHas(row, verdict)) && (!term || searchRank(row.dataset.name, (row.dataset.alias || "").split(" "), term) >= 0);
       row.hidden = !show;
       seen += show;
     });
@@ -160,7 +172,7 @@ function tableTools(tools) {
   }
   // A filter that would leave the table empty is not offered.
   function offer() {
-    chips.forEach(c => { c.hidden = c.dataset.v !== "all" && !rows.some(r => r.dataset.v === c.dataset.v); });
+    chips.forEach(c => { c.hidden = c.dataset.v !== "all" && !rows.some(r => rowHas(r, c.dataset.v)); });
     const on = chips.find(c => c.dataset.v === verdict);
     if (on && on.hidden) chips[0].click();
   }
@@ -491,6 +503,11 @@ document.querySelectorAll("[data-compare]").forEach(form => {
   }).catch(() => {});
 });
 
+/* clear first */
+// Clear rows (helps or hurts, the site's rule) apart from unsure ones, each kept in the given order.
+const clearFirst = rows => [rows.filter(r => r.v !== "unsure"), rows.filter(r => r.v === "unsure")];
+/* end clear first */
+
 /* Counter picks: up to 5 enemy heroes, best combined matchups from /assets/compare-data.json (aggregates only).
    Same rule as counter_scores() in build_site.py: average the per-enemy edges, need data on at least half the picks. */
 document.querySelectorAll("[data-counter]").forEach(form => {
@@ -531,21 +548,26 @@ document.querySelectorAll("[data-counter]").forEach(form => {
     }
     box.append(list, el("p", good.length ? "Edge = points more often the hero wins against these enemies than usual. Win rate, not ΔW." : "These are the closest, but every range still includes 0.", "qa-note"));
     out.append(box);
+    const [clear, unsure] = clearFirst(res);
+    if (clear.length) out.append(resultTable(clear, enemies.length));
+    if (unsure.length) out.append(el("h3", "Too close to call"), resultTable(unsure, enemies.length));
+  }
+  function resultTable(rows, picked) {
     const table = el("table"), head = el("tr"), body = el("tbody");
     ["Hero", "Combined edge (likely range)", "Enemies counted", "Verdict"].forEach(t => { const th = el("th", t); th.scope = "col"; head.append(th); });
     const thead = el("thead"); thead.append(head);
-    for (const r of res) {
-      const tr = el("tr", null, r.v), a = el("a", r.name, "name"), td = el("td"), verdict = el("td"), tag = el("span", r.v === "helps" ? "Clearly good" : "Not sure yet", `v ${r.v === "helps" ? "helps" : "unsure"}`);
+    for (const r of rows) {
+      const tr = el("tr", null, r.v), a = el("a", r.name, "name"), td = el("td"), verdict = el("td"), tag = el("span", { helps: "Clearly good", hurts: "Clearly bad", unsure: "Not sure yet" }[r.v], `v ${r.v}`);
       a.href = `/heroes/${r.slug}/matchups/`;
       td.append(a);
       verdict.append(tag);
-      tr.append(td, el("td", `${sg(r.edge)} (${sg(r.lo)} to ${sg(r.hi)})`, "r"), el("td", `${r.k} of ${enemies.length}`, "r"), verdict);
+      tr.append(td, el("td", `${sg(r.edge)} (${sg(r.lo)} to ${sg(r.hi)})`, "r"), el("td", `${r.k} of ${picked}`, "r"), verdict);
       ["Hero", "Combined edge (likely range)", "Enemies counted", "Verdict"].forEach((l, i) => { tr.children[i].dataset.l = l; });
       body.append(tr);
     }
     table.append(thead, body);
     const wrap = el("div", null, "table-wrap pair"); wrap.append(table);
-    out.append(wrap);
+    return wrap;
   }
   fetch("/assets/compare-data.json", FRESH).then(r => r.json()).then(d => {
     data = d;
@@ -693,13 +715,15 @@ function tagFounderLinks(user) {
   const link = document.querySelector("[data-signin]");
   if (!/(?:^|;\s*)wpa_hint=1/.test(document.cookie)) return;
   let user = null;
+  const fdSignin = document.querySelector("[data-fd-signin]");
   try {
-    const c = JSON.parse(sessionStorage.getItem("dotawpa-me") || "null");
+    // /founders/ asks afresh: a remembered answer could be another account's, and a payment is tagged with it.
+    const c = fdSignin ? null : JSON.parse(sessionStorage.getItem("dotawpa-me") || "null");
     if (c && Date.now() - c.t < 5 * 60 * 1000) user = c.user;
   } catch { /* storage off */ }
   if (!user) {
     try {
-      const r = await fetch("/api/me", { credentials: "same-origin" });
+      const r = await fetch("/api/me", { credentials: "same-origin", signal: AbortSignal.timeout(10000) });
       const d = await r.json();
       if (!d.signedIn) return;
       user = d.user;
@@ -707,6 +731,10 @@ function tagFounderLinks(user) {
     } catch { return; }
   }
   tagFounderLinks(user);
+  if (fdSignin) {   // /founders/: signed in, so the pay button takes the sign-in button's place
+    fdSignin.hidden = true;
+    document.querySelector("[data-fd-pay]").hidden = false;
+  }
   // Home: signed-in visitors go straight to their games, not back through Steam.
   document.querySelectorAll("a[data-games-cta]").forEach(a => {
     a.href = "/me/";

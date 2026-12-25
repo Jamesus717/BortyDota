@@ -67,3 +67,9 @@ test("a founder with no name gets 'Your profile' once", () => {
   assert.equal(ariaLabel({ plan: "premium" }), "Your profile Founder");
   assert.equal(ariaLabel({ plan: "premium", display_name: "Sam" }), "Your profile: Sam Founder");
 });
+
+test("a table row with several filter values shows under each of them only", () => {
+  const rowHas = new Function(`${src.match(/const rowHas = .*/)[0]} return rowHas;`)();
+  const row = { dataset: { v: "1 2" } };
+  assert.deepEqual(["1", "2", "3", "4", "5"].filter(v => rowHas(row, v)), ["1", "2"]);
+});

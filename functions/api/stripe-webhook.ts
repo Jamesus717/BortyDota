@@ -1,4 +1,4 @@
-import { grantCheckout, logStripeError, runningSubs } from "../_lib/billing";
+import { founderSubs, grantCheckout, isOurs, logStripeError } from "../_lib/billing";
 import { json, type Handler } from "../_lib/env";
 import { PAID_STATUSES, verifyStripeSignature } from "../_lib/stripe";
 
@@ -12,6 +12,7 @@ import { PAID_STATUSES, verifyStripeSignature } from "../_lib/stripe";
 //    Events can arrive late, twice or out of order, and a customer can have two subscriptions, so with
 //    STRIPE_SECRET_KEY set we ask Stripe what is running now. If that fails: 500 and no change, Stripe sends it again
 //    (for up to 3 days). Without the key the event decides.
+//    An event for another price or product changes nothing, and only our own subscriptions count as running.
 // Secret: STRIPE_WEBHOOK_SECRET (whsec_...) in Cloudflare Pages env vars, never in the repo.
 // Any 2xx tells Stripe to stop retrying, so return 400 only for bad signatures and 500 only for real failures.
 
@@ -45,7 +46,7 @@ export const onRequestPost: Handler = async ({ request, env }) => {
     if (o.mode === "payment") return json({ ok: true, matched: false, reason: "not a membership" });   // we only sell subscriptions
     let plan;
     try {
-      plan = await grantCheckout(env, steamId, customerId(o), event.id);
+      plan = await grantCheckout(env, steamId, customerId(o), `${event.type} ${event.id}`);
     } catch (err) {
       logStripeError("webhook lookup", err);
       return json({ error: "could not ask Stripe" }, 500);
@@ -56,9 +57,13 @@ export const onRequestPost: Handler = async ({ request, env }) => {
   if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
     const cust = customerId(o);
     if (!cust) return json({ ok: true, matched: false });
+    if (!isOurs(env, o)) {
+      console.warn("stripe-webhook: subscription for another product, nothing changed", event.id);
+      return json({ ok: true, matched: false, reason: "not a membership" });
+    }
     let paid = event.type === "customer.subscription.updated" && PAID_STATUSES.has(String(o.status));
     if (env.STRIPE_SECRET_KEY) {
-      try { paid = (await runningSubs(env, cust)).length > 0; } catch (err) {
+      try { paid = (await founderSubs(env, cust)).length > 0; } catch (err) {
         logStripeError("webhook lookup", err);
         return json({ error: "could not ask Stripe" }, 500);
       }
@@ -66,7 +71,7 @@ export const onRequestPost: Handler = async ({ request, env }) => {
     const plan = paid ? "premium" : "free";
     const r = await env.DB.prepare("UPDATE users SET plan = ?2 WHERE stripe_customer_id = ?1").bind(cust, plan).run();
     const matched = ((r as { meta?: { changes?: number } }).meta?.changes ?? 0) > 0;
-    if (!matched) console.warn("stripe-webhook: no user for customer", cust, event.id);
+    if (!matched) console.warn("stripe-webhook: no user for customer", event.type, event.id);
     return json({ ok: true, matched, plan });
   }
 

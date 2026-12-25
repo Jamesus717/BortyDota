@@ -21,6 +21,8 @@ VERDICT_LABEL = {"helps": "Clearly helps", "hurts": "Clearly hurts", "unsure": "
 VERDICT_MARK = {"helps": "✓", "hurts": "✗", "unsure": "~", "thin": "·"}  # colour is never the only signal
 SOLID = 100   # verdicts need this many buys
 HEADLINE_BUYS = 500  # a "best" pick needs this many: the top of a list of small samples is mostly luck
+LIST_MIN_RATE = 10.0  # "helps most / least" hero lists: only heroes who buy the item in this % of games
+NO_RATE = "No reliable buy rate for this item yet, so heroes who rarely buy it are not filtered out."
 SHOWN = 30    # rows under this are hidden; a choice still listed with fewer games shows no win rate
 FEW = '<span class="sub toofew">few games</span>'
 NEW_SMALL = "New, small sample"  # not a buy rate: a new item's export rate divides by games that never report it
@@ -86,20 +88,24 @@ class Stats:
         if not p.exists():
             return None
         item = read_json(p)
-        rows = [r for r in self.item_heroes(key) if r["n"] >= SOLID and r.get("dw5") is not None]
+        rows, item["heroes_rare"] = common_rows([r for r in self.item_heroes(key)
+                                                 if r["n"] >= SOLID and r.get("dw5") is not None])
         if rows:
             rows.sort(key=lambda r: -r["dw5"])
             item["heroes"] = {"best": rows[:5], "worst": rows[5:][::-1][:5]}
         return item
 
     def item_heroes(self, key: str) -> list[dict]:
-        """Every hero's row for one item, all positions: {hero, n, dw5, lo, hi, wr, w0}."""
+        """Every hero's row for one item, all positions: {hero, n, dw5, lo, hi, wr, w0, buy_rate}.
+        A new item has no buy_rate: its export rate divides by games that never report it."""
         if self._item_heroes is None:
             self._item_heroes = {}
             for p in sorted((self.folder / "heroes").glob("*.json")):
                 block = ((self.hero(p.stem) or {}).get("positions") or {}).get("all") or {}
                 for r in block.get("items") or []:
-                    row = {k: r.get(k) for k in ("n", "dw5", "lo", "hi", "wr", "w0")}
+                    row = {k: r.get(k) for k in ("n", "dw5", "lo", "hi", "wr", "w0", "buy_rate")}
+                    if self.is_new(r.get("key")):
+                        row["buy_rate"] = None
                     row.update(hero=p.stem, n=r.get("n") or 0)
                     self._item_heroes.setdefault(r.get("key"), []).append(row)
         return self._item_heroes.get(key, [])
@@ -134,7 +140,34 @@ def load() -> Stats | None:
     return Stats(d) if d else None
 
 
+def common_rows(rows: list[dict]) -> tuple[list[dict], bool]:
+    """(rows from heroes who buy the item in LIST_MIN_RATE% of games, False). A niche item no such hero has SOLID
+    buys of keeps all its rows: (rows, True). Without any buy rate there is nothing to filter on."""
+    if all(r.get("buy_rate") is None for r in rows):
+        return rows, False
+    common = [r for r in rows if (r.get("buy_rate") or 0) >= LIST_MIN_RATE and (r.get("n") or 0) >= SOLID
+              and r.get("dw5") is not None]
+    return (common, False) if common else (rows, True)
+
+
 # --- verdicts and formatting -------------------------------------------------
+def split_clear(rows: list[dict], k: int, clear) -> tuple[list[dict], list[dict], list[dict]]:
+    """rows: best first. Returns the best k and worst k (worst first) of the clear rows, never a row twice,
+    then the rows that are among the best or worst k of all rows but are not clear."""
+    def ends(part: list[dict]) -> tuple[list[dict], list[dict]]:
+        return part[:k], part[k:][::-1][:k]
+    top, bottom = ends([r for r in rows if clear(r)])
+    old_top, old_bottom = ends(rows)
+    return top, bottom, [r for r in old_top + old_bottom if not clear(r)]
+
+
+def close_group(count: int, why: str, table: str) -> str:
+    """The closed "Too close to call (N)" group under best / worst tables. Empty when there is nothing in it."""
+    if not count:
+        return ""
+    return f'<details class="xp"><summary>Too close to call ({count})</summary><p class="faint">{why}</p>{table}</details>'
+
+
 def verdict(row: dict, val: str = "dw5", lo: str = "lo", hi: str = "hi") -> str:
     """helps / hurts / unsure / thin, from the likely range. Under SOLID buys there is no verdict."""
     n = row.get("n", 0) or 0
@@ -194,6 +227,27 @@ def dw_range(lo: float, hi: float) -> str:
     """"+0.9% to +2.5%". Ends that would print the same at one decimal get two, so it never looks zero-width."""
     a, b = dw_edge(lo), dw_edge(hi)
     return f"{signed(lo, 2)}% to {signed(hi, 2)}%" if a == b else f"{a} to {b}"
+
+
+def buy_minute(build: dict, row: dict) -> tuple[float | None, bool]:
+    """(minute, is_average) to show for a row that counts some or all of an item's buys. The same buys as the item's
+    own row: its middle (median) buy, the minute the When to buy charts show. Fewer or other buys: their average,
+    which the page must say."""
+    item = item_row(build, row["key"])
+    if item and item.get("n") == row.get("n") and item.get("median_min") is not None:
+        return item["median_min"], False
+    return row.get("avg_min"), True
+
+
+def buy_minute_text(build: dict, row: dict) -> str:
+    m, avg = buy_minute(build, row)
+    return minute(m) + (" avg" if avg and m is not None else "")
+
+
+AVG_NOTE = ("“avg” is the average buy minute of only the buys counted there. A minute without it is the middle buy "
+            "of all of them, as in When to buy.")
+PATH_NOTE = ("“avg” is the average buy minute in games with that exact core order. When to buy shows the middle buy "
+             "of all buys, so the two can differ.")
 
 
 def good_window(item: dict) -> dict:

@@ -29,7 +29,7 @@ web_images.urlopen = _no_pictures  # here, not in a fixture: some site builds ha
 # The published stats (web/public/stats) are not in the public repo yet (see its README.md).
 # Test files that load them skip cleanly when they are missing; copy them in (or run make_fixture_stats.py, as CI does).
 STATS_MISSING = not (ROOT / "web" / "public" / "stats" / "site.json").exists()
-NEEDS_STATS = re.compile(r"build_site|herobuild|public/stats|\"public\" / \"stats\"|test_site_data|site_config")
+NEEDS_STATS = re.compile(r"build_site|full_site|herobuild|public/stats|\"public\" / \"stats\"|test_site_data|site_config")
 
 
 def pytest_ignore_collect(collection_path, config):
@@ -43,9 +43,30 @@ def pytest_report_header(config):
         return "web/public/stats missing: tests that need the published stats are skipped"
 
 
+def _refuse(*args, **kwargs):
+    raise AssertionError("tests must not use the network")
+
+
 @pytest.fixture(autouse=True)
 def no_network(monkeypatch):
     """A test that tries to reach an API fails instead of spending calls."""
-    def refuse(*args, **kwargs):
-        raise AssertionError("tests must not use the network")
-    monkeypatch.setattr(socket.socket, "connect", refuse)
+    monkeypatch.setattr(socket.socket, "connect", _refuse)
+
+
+@pytest.fixture(scope="session")
+def full_site(tmp_path_factory):
+    """One full site build (no share images), shared by every test that only reads it.
+    A test that changes the output or the build's inputs must build its own."""
+    import build_site as bs
+
+    out = tmp_path_factory.mktemp("full-site")
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(socket.socket, "connect", _refuse)
+        mp.setattr(bs, "OUT", out)
+        mp.setattr(bs, "SHARE_IMAGES", False)
+        mp.setattr("sys.argv", ["build_site.py"])
+        # An earlier test may have filled a cache while it had the data patched out, which drops pages from this build.
+        for cached in vars(bs).values():
+            getattr(cached, "cache_clear", lambda: None)()
+        bs.main()
+    return out

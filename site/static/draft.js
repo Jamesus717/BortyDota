@@ -4,22 +4,40 @@
 
 const MIN_ROW_BUYS = 30;     // hide hero rows thinner than this
 const SOLID_BUYS = 100;      // the main list; under this is an "early sign"
-const SHOWN_ADJUST = 3;      // tenths of a point: smaller enemy effects aren't drawn
+const SHOWN_ADJUST = 3;      // tenths of a point: smaller enemy effects are added up as "other enemies"
 const K_ROLE = 60;           // buys at which a role's own number counts half against the hero's all-role base (export_draft K_HERO)
 const THIN_ROLE_GAMES = 300; // a role with fewer games on this hero gets a "few games" note (site/herobuild/data.py THIN_ROLE)
-// What gets listed, shared with the founder guide (functions/_lib/guide.ts). share = part of the games, 0 to 1.
+// What gets listed. share = part of the games, 0 to 1.
 const CORE_SHARE = 0.5, RARE_SHARE = 0.1, RARE_BONUS = 5, CORE_MAX = 5, BEST_MAX = 10, RARE_MAX = 3;   // bonus in tenths
 const POS_NAME = { 1: "Pos 1 Carry", 2: "Pos 2 Mid", 3: "Pos 3 Offlane", 4: "Pos 4 Support", 5: "Pos 5 Hard support" };
+
+/* Each enemy's average over all items, weighted by buys: how much any item does better or worse against that hero.
+   Taken off, an enemy number says "this item counters them", not "they are strong or weak". Whole tenths, so the
+   shown parts still add up. It moves every item the same, so it changes no order. */
+const VS_AVERAGES = new WeakMap();
+function vsAverages(vs) {
+  if (!VS_AVERAGES.has(vs)) {
+    const sum = {}, buys = {};
+    for (const row of Object.values(vs)) for (const [id, [v, n]] of Object.entries(row)) {
+      sum[id] = (sum[id] || 0) + v * n;
+      buys[id] = (buys[id] || 0) + n;
+    }
+    VS_AVERAGES.set(vs, Object.fromEntries(Object.keys(sum).map(id => [id, buys[id] ? Math.round(sum[id] / buys[id]) : 0])));
+  }
+  return VS_AVERAGES.get(vs);
+}
 
 /* Items for one hero against the chosen enemies, best first. Values are tenths of
    a point. draft.json row: [base, buys, raw dW, win rate, W at buy, minute].
    pos ("1".."5", optional) uses D.roles[heroId][pos] (/data/draft-roles.json: {g: games, i: {item: [dW, buys]}}).
    An item with 30+ buys in that role gets base = its role dW shrunk toward the hero's all-role base (K_ROLE),
    else it keeps the all-role base and is marked fallback. Without pos or role data it is the all-role number.
-   share comes from the same games as the number: the role's, or all roles (D.all, {g, i: {item: buys}}). */
+   share comes from the same games as the number: the role's, or all roles (D.all, {g, i: {item: buys}}).
+   D.vsAvg (guide files, which carry only some items' vs rows) is vsAverages of the full table. */
 function scoreDraft(D, heroId, enemyIds, pos) {
   const role = pos && D.roles && D.roles[heroId] && D.roles[heroId][pos];
   const all = D.all && D.all[heroId];
+  const avg = D.vsAvg || vsAverages(D.vs);
   return Object.entries(D.hero[heroId] || {})
     .filter(([key, row]) => row[1] >= MIN_ROW_BUYS && D.items[key])
     .map(([key, row]) => {
@@ -29,7 +47,7 @@ function scoreDraft(D, heroId, enemyIds, pos) {
       const buys = own ? rr[1] : row[1];
       const adj = enemyIds.map(id => {
         const a = (D.vs[key] || {})[id];
-        return { id, v: a ? a[0] : 0, n: a ? a[1] : 0 };
+        return { id, v: (a ? a[0] : 0) - (avg[id] || 0), n: a ? a[1] : 0 };   // no number (n 0) = no lift, like any other
       });
       const share = own ? rr[1] / role.g : all && all.i[key] ? all.i[key] / all.g : null;
       const bonus = adj.reduce((s, a) => s + a.v, 0);
@@ -59,6 +77,9 @@ function groupRows(rows) {
            rare: rows.filter(r => r.tier === "rare").slice(0, RARE_MAX) };
 }
 
+/** The answer box's items: the first 3 that clearly help (a plus score from SOLID_BUYS+ buys), in the order given. */
+const topItems = rows => rows.filter(r => r.score > 0 && r.n >= SOLID_BUYS).slice(0, 3);
+
 function signedTenths(v) {
   const s = Math.abs(v / 10).toFixed(1);
   return (+s === 0 ? "" : v > 0 ? "+" : "−") + s + "%"; // zero has no sign, like signedNum in site.js
@@ -80,6 +101,14 @@ function parsePicks(params, bySlug) {
   }
   const p = params.get("pos");
   return { mine, enemies, pos: /^[1-5]$/.test(p || "") ? p : null };
+}
+
+/** The hero and role last used here (localStorage). Junk, or a hero no longer in the data, is null; a bad role is dropped. */
+function loadLast(raw, heroes) {
+  try {
+    const l = JSON.parse(raw), hero = heroes.get(l.h);
+    return hero ? { hero, pos: /^[1-5]$/.test(l.p) ? l.p : null } : null;
+  } catch { return null; }
 }
 
 // After a chip is removed, focus the box that refills the gap: by keyboard (no click count) or mouse. A tap must not open the phone keyboard.
@@ -134,8 +163,18 @@ function stateWhy(r, state) {
   return line.charAt(0).toUpperCase() + line.slice(1);
 }
 
-/** With a state chosen, the enemy effects too small for their own tag, so the parts add up to the score. Else 0. */
-const otherEnemies = r => (r.shift === undefined ? 0 : r.adj.filter(a => Math.abs(a.v) < SHOWN_ADJUST).reduce((s, a) => s + a.v, 0));
+/** The enemy part of a row as shown: tags = effects big enough to name (with minBuys or more), rest = all the others
+    added together. So usual + tags + rest + state shift = score, on the page, the example box and the games report. */
+function enemyParts(r, minBuys = 1) {
+  const tags = r.adj.filter(a => a.n >= minBuys && Math.abs(a.v) >= SHOWN_ADJUST);
+  return { tags, rest: r.adj.reduce((s, a) => s + (tags.includes(a) ? 0 : a.v), 0) };
+}
+
+/** Scored rows that are in none of the three lists, in the order given (best first), so no item vanishes silently. */
+function otherRows(rows, { core, best, rare }) {
+  const listed = new Set([...core, ...best, ...rare]);
+  return rows.filter(r => !listed.has(r));
+}
 
 const hasMinute = r => Number.isFinite(r.minute) && r.minute > 0;
 
@@ -244,8 +283,14 @@ function screenLock(wakeLock, doc, isOpen, store, refused) {
   };
 }
 
-if (typeof module !== "undefined") module.exports = { screenLock, myHeroes, recentPlay, habitLine, scoreDraft, itemTier, groupRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, POS_NAME,
-  applyState, stateWhy, otherEnemies, buyFirst, groupByMinute, stepMinute, loadGame, canRestore, mayAutoBuild };
+/* Back to /draft/: the answer is drawn after the page loads, too late for the browser to restore the scroll itself.
+   saved is [address query, scrollY] from when the page was left. A fresh visit or another lineup gets null. */
+function savedScroll(saved, search, nav) {
+  try { const [q, y] = JSON.parse(saved); return nav === "back_forward" && q === search && y > 0 ? y : null; } catch { return null; }
+}
+
+if (typeof module !== "undefined") module.exports = { topItems, savedScroll, screenLock, myHeroes, recentPlay, habitLine, vsAverages, scoreDraft, itemTier, groupRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, POS_NAME,
+  applyState, stateWhy, enemyParts, otherRows, buyFirst, groupByMinute, stepMinute, loadGame, canRestore, mayAutoBuild, loadLast };
 
 if (typeof document !== "undefined" && document.getElementById("draft")) (async () => {   // /me/ loads this file for scoreDraft only
   const root = document.getElementById("draft");
@@ -266,6 +311,8 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   // The star is drawn (.vm-star in jarvis.css): the display font has no ★ glyph, it showed as an empty box.
   const star = () => { const s = el("span", "vm vm-star"); s.setAttribute("aria-hidden", "true"); return s; };
   const drawQuota = () => {
+    const eg = $(".draft-eg");   // another hero's example: with nothing free left it stays behind the locked panel's button
+    if (eg) eg.hidden = !left() && !!(mine || enemies.length);
     if (premium) { quota.replaceChildren(star(), " Founder: unlimited counter builds"); return; }
     quota.replaceChildren((left() > 0 ? `${left()} of ${FREE} free counter builds left today` : "No free counter builds left today") + " · ",
                           star(), " Founders: unlimited");
@@ -313,14 +360,28 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
 
   const H = new Map(D.heroes.map(h => [h[0], { id: h[0], name: h[1], slug: h[2], img: h[3] }]));
   const bySlug = new Map([...H.values()].map(h => [h.slug, h]));
-  let { mine, enemies, pos } = parsePicks(new URLSearchParams(location.search), bySlug);
+  const params = new URLSearchParams(location.search);
+  let { mine, enemies, pos } = parsePicks(params, bySlug);
   let posManual = !!pos;   // a role from the link or a click sticks; otherwise it follows the hero's most played one
-  if (mine && !pos) pos = defaultRole(D, mine.id);
+  const LAST = "dwpa-draft-last";
+  let last = null;
+  try { last = loadLast(localStorage.getItem(LAST), H); } catch { /* storage blocked */ }
+  // Prefill from last time, only where the address names no hero. It is not a link: it never sets posManual or builds.
+  let prefilled = !params.get("hero") && !!last && !enemies.includes(last.hero);
+  if (prefilled) mine = last.hero;
+  const usualRole = () => (!mine ? null : (last && last.hero === mine && last.pos) || defaultRole(D, mine.id));
+  if (mine && !pos) pos = prefilled ? usualRole() : defaultRole(D, mine.id);
+  function remember() {
+    if (!mine) return;
+    last = { hero: mine, pos };
+    try { localStorage.setItem(LAST, JSON.stringify({ h: mine.id, p: pos })); } catch { /* storage blocked */ }
+  }
 
   function sync() {
     const p = new URLSearchParams();
-    if (mine) p.set("hero", mine.slug);
-    if (mine && pos) p.set("pos", pos);
+    // An untouched prefill stays out of the address: reopening that address would count as a full link and build.
+    if (mine && !prefilled) p.set("hero", mine.slug);
+    if (mine && pos && !prefilled) p.set("pos", pos);
     if (enemies.length) p.set("vs", enemies.map(h => h.slug).join(","));
     history.replaceState(null, "", p.toString() ? `?${p}` : location.pathname);
   }
@@ -334,7 +395,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     return c;
   }
   function changed() {
-    out.innerHTML = ""; limit.hidden = true; if (!posManual) pos = mine ? defaultRole(D, mine.id) : null; drawPicks();
+    out.innerHTML = ""; limit.hidden = true; prefilled = false; if (!posManual) pos = usualRole(); remember(); drawPicks();
     if (!gameUsed(loadGame(savedGame(), picksKey()))) { try { sessionStorage.removeItem(GAME); } catch { /* private window */ } }
   }
   function roleGames() { const r = mine && pos && D.roles[mine.id] && D.roles[mine.id][pos]; return r ? r.g : 0; }
@@ -364,6 +425,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     m.innerHTML = "";
     if (mine) m.append(chip(mine, () => { mine = null; changed(); }));
     $("#mine-box").hidden = !!mine;
+    if (prefilled && mine) m.append(button("btn line", "Change", () => { mine = null; changed(); $("#q-mine").focus(); }));
     const en = $("#enemies");
     en.innerHTML = "";
     enemies.forEach((h, i) => en.append(chip(h, () => { enemies.splice(i, 1); changed(); })));
@@ -441,7 +503,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   $("#clear").addEventListener("click", () => { mine = null; enemies = []; pos = null; posManual = false; changed(); $("#q-mine").focus(); });
 
   // The address bar already holds the share link (sync() keeps it up to date).
-  $("#share").addEventListener("click", () => copyLink(location.href, navigator.clipboard, $("#share-url"), text => { $("#share-status").textContent = text; }));
+  $("#share").addEventListener("click", () => (prefilled = false, sync(), copyLink(location.href, navigator.clipboard, $("#share-url"), text => { $("#share-status").textContent = text; })));
 
   function confidence(n) {
     return n >= 300 ? ["solid", "Plenty of games"] : n >= SOLID_BUYS ? ["fair", "Fair sample"] : ["early", "Early sign"];
@@ -453,6 +515,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       const it = D.items[r.key];
       if (!it) return;   // rec key missing from the item table: skip it rather than stop the list
       const li = el("li", "rec"), [level, label] = confidence(r.n);
+      li.dataset.key = r.key; li.tabIndex = -1;   // the answer strip jumps here
       const img = el("img");
       img.src = it[1]; img.alt = ""; img.width = 44; img.height = 32; img.loading = "lazy";
       const name = el("div", "rn"), top = el("span", "rnm");
@@ -472,14 +535,14 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       sc.append(el("b", null, signedTenths(r.score)));
       if (enemies.length || r.shift) sc.append(el("span", null, `usually ${signedTenths(r.base)}`));
       const chips = el("div", "adj");
-      r.adj.filter(a => Math.abs(a.v) >= SHOWN_ADJUST).forEach(a => {
+      const { tags, rest } = enemyParts(r);
+      tags.forEach(a => {
         const hero = H.get(Number(a.id));
         const ch = el("span", `ac ${a.v > 0 ? "helps" : "hurts"}${a.n < SOLID_BUYS ? " weak" : ""}`);
         ch.title = `${a.n} buys of ${it[0]} against ${hero.name}`;
         ch.append(heroImg(hero, 28), signedTenths(a.v));
         chips.append(ch);
       });
-      const rest = otherEnemies(r);
       if (rest) chips.append(el("span", `ac rest ${rest > 0 ? "helps" : "hurts"}`, `other enemies ${signedTenths(rest)}`));
       li.append(el("span", "rk", String(start + i)), img, name, sc, chips);
       ol.append(li);
@@ -487,13 +550,42 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     return ol;
   }
 
+  // In place of the ranking: what's locked, when it's free again and the free pages. Never any of the ranking itself.
+  function drawLimit(fromLink) {
+    const n = scoreDraft(D, mine.id, enemies.map(h => h.id), pos).length, role = POS_NAME[pos].slice(6).toLowerCase();
+    const names = enemies.map(h => h.name).join(", ");
+    $("#limit-h").textContent = names ? `${mine.name} vs ${names}` : `${mine.name} ${role}: best items`;
+    $("#limit-what").textContent = !n ? `Not enough games on ${mine.name} to rank items yet.`
+      : `${fromLink ? `You've used today's ${FREE} free builds, so the lineup in this link is locked` : "Locked"}: ${n} item${n === 1 ? "" : "s"} ranked for ${mine.name} ${role}${names ? " against this lineup" : ""}, with scores and the number of buys behind each.`;
+    const back = new Date();
+    back.setUTCHours(24, 0, 0, 0);   // uses() counts by the UTC day
+    $("#limit-back").textContent = `Your ${FREE} free builds come back at ${back.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} your time (midnight UTC).`;
+    const pairs = enemies.map(h => [[mine.slug, h.slug].sort().join("-vs-"), h.name]).filter(([p]) => D.pairs?.includes(p));
+    $("#limit-free").replaceChildren(...[[`/heroes/${mine.slug}/`, `${mine.name} hero page`], ...pairs.map(([p, name]) => [`/compare/${p}/`, `${mine.name} vs ${name}`])]
+      .map(([href, text]) => { const li = el("li"), a = el("a", null, text); a.href = href; li.append(a); return li; }));
+    $("#limit-eg").hidden = !$(".draft-eg")?.hidden;
+    limit.hidden = false;
+  }
+  $("#limit-eg").addEventListener("click", () => {
+    const eg = $(".draft-eg");
+    eg.hidden = false; $("#limit-eg").hidden = true;
+    eg.tabIndex = -1; eg.focus();
+  });
+
   go.addEventListener("click", async () => {
     await planCheck;
+    prefilled = false; sync(); remember();
     out.innerHTML = "";
-    limit.hidden = (!premium && picksKey() === lastPicks()) || left() > 0;
-    if (!limit.hidden) { limit.scrollIntoView({ block: "nearest" }); return; }
+    limit.hidden = true;
+    if (!left() && picksKey() !== lastPicks()) {
+      drawLimit();
+      $("#limit-h").focus({ preventScroll: true });
+      limit.scrollIntoView({ block: "nearest" });
+      return;
+    }
     if (!draft()) return;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    out.querySelector("h2")?.focus({ preventScroll: true });
     out.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
   });
 
@@ -507,7 +599,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   }
 
   const hint = (on, text) => (on
-    ? "The big number is the win chance the item adds against these enemies, in points. The small hero tags show who pushes it up or down."
+    ? "The big number is the win chance the item adds against these enemies, in points. The small hero tags show who pushes it up or down; smaller effects are added together as other enemies."
     : "The big number is the win chance the item adds, in points: +2.0 turns a 50% game into 52%.") + text;
 
   let wakeRefused = null;
@@ -519,11 +611,18 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     out.innerHTML = "";
     const scored = scoreDraft(D, mine.id, enemies.map(h => h.id), pos);
     if (!scored.length) { out.append(el("p", "muted", `Not enough games on ${mine.name} yet. More data is on the way.`)); return false; }
-    const as = `${mine.name}, ${POS_NAME[pos]}`;
-    out.append(el("h2", null, enemies.length ? `${as}, against ${enemies.map(h => h.name).join(", ")}` : `${as}: best items (add enemies to adjust)`));
-    playingNow(scored);
-    out.append(el("p", "faint", "Score = win chance the item adds in the 5 minutes after buying it, on this hero in this role (items with few games in the role use the all-role number, tagged all roles), plus how it does against each enemy (faded = under 100 buys). Small samples are pulled toward zero, so thin numbers stay modest. Not cause and effect."));
-    if (typeof window !== "undefined") window.dotawpaGuide?.({ hero: mine, enemies: [...enemies], pos, premium, out, items: D.items });   // guide.js: the Dota 2 build download
+    // "Sniper mid", the enemy pictures, then their names in one line.
+    const h2 = el("h2", "answer-h", `${mine.name} ${POS_NAME[pos].slice(6).toLowerCase()}${enemies.length ? "" : ": best items"}`);
+    h2.tabIndex = -1;
+    if (enemies.length) {
+      const foes = el("span", "foes");
+      foes.append(...enemies.map(h => { const i = heroImg(h, 56); i.loading = "eager"; return i; }));
+      h2.append(foes, el("span", "foe-names", ` against ${enemies.map(h => h.name).join(", ")}`));
+    }
+    out.append(h2);
+    const guide = el("div", "dg-slot");   // one node for this build: redraws move it, never make a second
+    playingNow(scored, guide);
+    if (typeof window !== "undefined") window.dotawpaGuide?.({ hero: mine, enemies: [...enemies], pos, premium, out: guide, items: D.items });   // guide.js: the Dota 2 build download
     return true;
   }
 
@@ -533,13 +632,16 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     return b;
   }
 
-  function playingNow(scored) {
+  function playingNow(scored, guide) {
     const heroId = mine.id, game = loadGame(savedGame(), picksKey());
     let ing = null, load = "";   // load: "", "loading" or "failed"
-    const panel = el("section", "play"), list = el("div", "build"), say = el("p", "sr-only"), note = el("p", "faint load");
+    const panel = el("details", "play"), head = el("summary"), answer = el("div", "answer"), list = el("div", "build"), say = el("p", "sr-only"), note = el("p", "faint load");
     panel.setAttribute("aria-labelledby", "play-h");
     const title = el("h3", null, "Playing now");
     title.id = "play-h";
+    const chosen = el("span");
+    head.append(title, chosen);
+    panel.open = gameUsed(game);   // back mid-game: the controls are already out
     say.setAttribute("role", "status");
     list.setAttribute("aria-live", "off");   // #out is live: only `say` speaks when the list is redrawn
 
@@ -567,7 +669,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     const have = el("div", "have");
     const habit = el("p", "habit");
     habit.hidden = true;
-    panel.append(title, habit, el("p", "muted", "Tap an item when you buy it."), states, note, retry, clock, have, say);
+    panel.append(head, habit, el("p", "muted", "Tap an item when you buy it."), states, note, retry, clock);
     if (wake.supported) {
       const awake = el("div"), label = el("label", "awake"), box = el("input"), no = el("p", "faint");
       box.type = "checkbox"; box.checked = wake.on;
@@ -576,9 +678,9 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       wakeRefused = () => { box.checked = false; no.textContent = "Couldn't keep the screen on. Low battery can stop it."; };
       label.append(box, "Keep screen on");
       awake.append(label, no);
-      have.before(awake);
+      panel.append(awake);
     }
-    out.append(panel, list);
+    out.append(answer, panel, have, list, say);   // "You have" and the announcer work with the panel folded
 
     async function fetchState() {
       load = "loading"; update();
@@ -608,6 +710,8 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       note.hidden = !load;
       retry.hidden = load !== "failed";
       at.textContent = game.minute == null ? "Any minute" : `Minute ${game.minute}`;
+      chosen.textContent = [shown && shown[0].toUpperCase() + shown.slice(1), game.minute != null && `Minute ${game.minute}`].filter(Boolean).join(", ")
+        || "Behind, even or ahead?";
       less.setAttribute("aria-disabled", String(game.minute == null));
       more.setAttribute("aria-disabled", String(game.minute === 90));
 
@@ -628,7 +732,10 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
 
       const rows = applyState(scored.filter(r => !game.bought.includes(r.key)), ing, game.state, pos);
       const { core, best, rare } = groupRows(rows);
+      const held = guide.contains(document.activeElement) ? document.activeElement : null;   // moving the box drops focus
       list.replaceChildren();
+      drawAnswer(best, game.minute == null ? best : groupByMinute([...core, ...best], game.minute).flatMap(g => g[1]).filter(r => best.includes(r)));
+      list.append(el("p", "faint", "Score = win chance the item adds in the 5 minutes after buying it, on this hero in this role (items with few games in the role use the all-role number, tagged all roles), plus how much better or worse it does against each enemy than items usually do (faded = under 100 buys). Small samples are pulled toward zero, so thin numbers stay modest. Not cause and effect."));
       let n = 1;
       const add = (head, group) => {
         if (!group.length) return;
@@ -644,7 +751,21 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
         add(`Core on ${mine.name}`, core);
         add(enemies.length ? "Best against this lineup" : "Other items that help most", best);
       } else for (const [head, group] of groupByMinute([...core, ...best], game.minute)) add(head, group);
+      list.append(guide);   // the Dota 2 download, after the two main lists
       add("Situational, few players buy it", rare);
+      const others = otherRows(rows, { core, best, rare });
+      if (others.length) {
+        const more = el("details", "xp others"), ul = el("ul");
+        for (const r of others) {
+          const score = el("span", `rs ${r.score > 0 ? "helps" : r.score < 0 ? "hurts" : ""}`);
+          score.append(el("b", null, signedTenths(r.score)));
+          const li = el("li");
+          li.append(el("span", null, D.items[r.key][0]), score);
+          ul.append(li);
+        }
+        more.append(el("summary", null, `Other items looked at (${others.length})`), ul);
+        list.append(more);
+      }
       if (n === 1) list.append(el("p", "muted", rows.length ? "No other item to suggest here." : "You have every item we can rank here."));
       list.append(el("p", "faint", "This list covers items from 1,900 gold up. For invisible enemies, think of Dust and Sentry Wards."));
       list.append(el("p", "muted", hint(enemies.length, " The bars show how many games back it: three for plenty, two for a fair sample, one for an early sign.")));   // the answer first, how to read it after
@@ -657,6 +778,34 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
         update();
         focusItem();
       }));
+      held?.focus({ preventScroll: true });
+    }
+
+    /** The top 3 of "Best against this lineup" that clearly help (a plus score from 100+ buys), in the list's own order. */
+    function drawAnswer(best, shown) {
+      const top = topItems(shown);
+      const ol = el("ol");
+      ol.setAttribute("aria-label", enemies.length ? "Top items against this lineup" : "Top items");
+      for (const r of top) {
+        const li = el("li"), name = el("span", "an-name"), img = el("img");
+        const b = button("", null, () => {
+          const row = [...list.querySelectorAll(".rec")].find(x => x.dataset.key === r.key);
+          row.focus({ preventScroll: true });
+          row.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+        });
+        img.src = D.items[r.key][1]; img.alt = ""; img.width = 44; img.height = 32;
+        name.append(el("b", null, D.items[r.key][0]));
+        if (hasMinute(r)) name.append(el("span", "when", ` ~${Math.round(r.minute)} min`));
+        b.append(img, name, el("b", "an-score", signedTenths(r.score)));
+        li.append(b);
+        ol.append(li);
+      }
+      answer.replaceChildren();
+      if (top.length) answer.append(ol);
+      const against = enemies.length ? " against this lineup" : "";
+      if (!best.length) answer.append(el("p", "muted", `No item to rank${against} here.`));
+      else if (!top.length) answer.append(el("p", "muted", `No item clearly helps${against}. The full list is below.`));
+      else if (top.length < 3) answer.append(el("p", "muted", `Only ${top.length === 1 ? "1 item clearly helps" : "2 items clearly help"}${against}.`));
     }
 
     function focusItem(key) {
@@ -678,16 +827,26 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     if (game.state) fetchState();
   }
 
+  if (enemies.length) {   // arrived with ?vs=: who you're up against goes first
+    const pick = $("#enemies").parentNode;
+    pick.classList.add("against");
+    pick.querySelector("[data-enemy-title]").firstChild.textContent = "Against: ";
+    root.prepend(pick);
+  }
   drawPicks();
   // A shared full link: hero, role and an enemy all in the address. /draft/'s own example link only fills the picks.
-  const link = posManual && mine && enemies.length && !document.referrer.startsWith(`${location.origin}/draft/`) && location.search;
+  const link = !prefilled && posManual && mine && enemies.length && !document.referrer.startsWith(`${location.origin}/draft/`) && location.search;
   const nav = performance.getEntriesByType("navigation")[0]?.type;
   function openLink() {
     if (!link || link !== location.search || out.childElementCount) return;   // not a full link, or the picks changed
-    if (!mayAutoBuild(nav, premium, picksKey() === lastPicks(), left()) || !draft()) return;
+    const spent = !left() && picksKey() !== lastPicks();   // nothing free left: say so now, not after a tap
+    if (spent) { drawLimit(true); unreserve(); $("#limit-h").focus({ preventScroll: true }); }   // focus: a screen reader hears the panel
+    else if (!mayAutoBuild(nav, premium, picksKey() === lastPicks(), left()) || !draft()) return;
     // phones: the answer is below the fold. Only from the top of a fresh visit, so nothing moves under the reader.
-    if (nav === "navigate" && !scrollY && matchMedia("(max-width: 639px)").matches) out.scrollIntoView({ behavior: "instant", block: "start" });
+    if (nav === "navigate" && !scrollY && matchMedia("(max-width: 639px)").matches) (spent ? limit : out).scrollIntoView({ behavior: "instant", block: spent ? "nearest" : "start" });
   }
+  const PLACE = "dwpa-draft-scroll";
+  addEventListener("pagehide", () => { try { sessionStorage.setItem(PLACE, JSON.stringify([location.search, scrollY])); } catch { /* private window */ } });
   if (!signedIn) { openLink(); unreserve(); }   // before the picks are unhidden: one paint
   ready();
   if (!mine && matchMedia("(pointer: fine)").matches) $("#q-mine").focus({ preventScroll: true });   // not on touch: the keyboard would cover the page
@@ -695,6 +854,9 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     if (premium) { limit.hidden = true; drawQuota(); }
     if (signedIn) openLink();   // a founder's plan has to be known first
     unreserve();
-    if (mine && pos && !out.childElementCount && canRestore(loadGame(savedGame(), picksKey()), lastPicks(), premium)) showBuild();
+    if (!prefilled && mine && pos && !out.childElementCount && canRestore(loadGame(savedGame(), picksKey()), lastPicks(), premium)) showBuild();
+    let y = null;
+    try { y = savedScroll(sessionStorage.getItem(PLACE), location.search, nav); } catch { /* private window */ }
+    if (y !== null) scrollTo({ top: y, behavior: "instant" });
   });
 })();

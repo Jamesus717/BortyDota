@@ -19,6 +19,7 @@ const D = {
     },
   },
   vs: { bkb: { 7: [15, 200], 8: [-4, 40] }, blink: { 7: [-5, 90] } },
+  vsAvg: {},   // too few items here for a fair average: these cases check the other rules
 };
 
 test("score is base plus each enemy adjustment, best first", () => {
@@ -114,7 +115,7 @@ test("copyLink copies the link, or shows it selected when the clipboard is block
 });
 
 // "Playing now": {all|role: {item: [dW, {state: [buys, dW]}]}} in points; scores are tenths
-const { applyState, stateWhy, otherEnemies, groupByMinute, stepMinute, loadGame, canRestore } = createRequire(import.meta.url)("../site/static/draft.js");
+const { applyState, stateWhy, enemyParts, otherRows, groupByMinute, stepMinute, loadGame, canRestore } = createRequire(import.meta.url)("../site/static/draft.js");
 const ING = { all: { bkb: [1, { behind: [540, 2], ahead: [99, 9] }], blink: [2, { behind: [100, 1] }] } };
 const rows = () => scoreDraft(D, 1, []);   // blink 20, bkb 10, gone 5
 
@@ -160,9 +161,18 @@ test("with a state chosen, usual + enemy tags + other enemies + state add up to 
   const parts = scoreDraft({ ...D, vs: { bkb: { 7: [15, 200], 8: [2, 300], 9: [1, 90] } } }, 1, [7, 8, 9]);
   const bkb = applyState(parts, ING, "behind").find(r => r.key === "bkb");
   const tags = bkb.adj.filter(a => Math.abs(a.v) >= 3).reduce((s, a) => s + a.v, 0);
-  assert.equal(otherEnemies(bkb), 3);
-  assert.equal(bkb.base + tags + otherEnemies(bkb) + bkb.shift, bkb.score);
-  assert.equal(otherEnemies(parts.find(r => r.key === "bkb")), 0);   // helper not used: no extra tag
+  assert.equal(enemyParts(bkb).rest, 3);
+  assert.equal(bkb.base + tags + enemyParts(bkb).rest + bkb.shift, bkb.score);
+  const plain = parts.find(r => r.key === "bkb");   // no state chosen: the small effects still show
+  assert.equal(enemyParts(plain).rest, 3);
+  const cited = enemyParts(plain, 250);   // a buy floor (the report has one): thinner effects join "other enemies"
+  assert.deepEqual(cited.tags, []);
+  assert.equal(plain.base + cited.tags.reduce((s, a) => s + a.v, 0) + cited.rest, plain.score);
+});
+
+test("every scored row is in a list or among the other items, best first", () => {
+  const list = ["a", "b", "c", "d"].map(key => ({ key }));
+  assert.deepEqual(otherRows(list, { core: [list[2]], best: [list[0]], rare: [] }).map(r => r.key), ["b", "d"]);
 });
 
 const ROLED = { ...ING, 1: { bkb: [3, { behind: [240, 2] }] } };
@@ -207,7 +217,7 @@ test("a free use is spent in one place: Recommend or a shared link", () => {
   assert.equal(src.match(/\bspend\(/g).length, 2);   // its definition and the one call
   assert.match(src, /function draft\(\)[\s\S]{0,300}\bspend\(picks\)/);
   assert.equal(src.match(/\bdraft\(\)/g).length, 3);   // its definition, the button, openLink()
-  assert.match(src, /const link = posManual && mine && enemies\.length &&/);   // a part link never draws by itself
+  assert.match(src, /const link = !prefilled && posManual && mine && enemies\.length &&/);   // a part link never draws by itself
 });
 
 test("the habit line leaves out the usual minute when the data has none", () => {
@@ -271,6 +281,7 @@ const AXE = {
   hero: { 2: { blink: [11, 13000, 0, 0, 0, 16], blade_mail: [7, 11000, 0, 0, 0, 12], crimson: [20, 3000, 0, 0, 0, 30],
                pipe: [60, 250, 0, 0, 0, 25], travel_boots: [80, 200, 0, 0, 0, 40], travel_boots_2: [90, 120, 0, 0, 0, 50] } },
   vs: { pipe: { 7: [4, 500], 8: [1, 500] }, travel_boots: { 7: [30, 500] } },
+  vsAvg: {},   // too few items here for a fair average: these cases check the other rules
   roles: { 2: { 3: { g: 12000, i: { blink: [12, 11900], blade_mail: [6, 10900], crimson: [21, 2800], pipe: [60, 240], travel_boots: [80, 180], travel_boots_2: [90, 100] } } } },
   all: { 2: { g: 13600, i: { blink: 13360, blade_mail: 11900, crimson: 3000, pipe: 250, travel_boots: 200, travel_boots_2: 120 } } },
 };
@@ -304,4 +315,28 @@ test("Travel only when most games buy it; an unknown share is an ordinary item",
 test("core holds five at most, the most bought; the rest join the other list", () => {
   const rows = [1, 2, 3, 4, 5, 6].map(i => ({ key: `i${i}`, tier: "core", share: 1 - i / 100, n: 500, minute: 30 - i }));
   assert.deepEqual(keys(groupRows(rows)), { core: ["i5", "i4", "i3", "i2", "i1"], best: ["i6"], rare: [] });
+});
+
+const { vsAverages } = createRequire(import.meta.url)("../site/static/draft.js");
+
+test("each enemy's buy-weighted average over items is taken off", () => {
+  const vs = { a: { 7: [20, 300], 8: [-6, 100] }, b: { 7: [0, 100], 8: [-2, 300] } };
+  assert.deepEqual(vsAverages(vs), { 7: 15, 8: -3 });
+  const hero = { 1: { a: [0, 500, 0, 0, 0, 10], b: [0, 500, 0, 0, 0, 10], c: [0, 500, 0, 0, 0, 10] } };
+  const rows = scoreDraft({ hero, items: { a: [], b: [], c: [] }, vs }, 1, [7, 8]);
+  assert.deepEqual(rows.map(r => [r.key, r.score]), [["a", 2], ["c", -12], ["b", -14]]);
+  for (const id of [7, 8]) {
+    const [sum, buys] = Object.entries(vs).reduce(([s, t], [k, row]) => [s + rows.find(r => r.key === k).adj.find(a => a.id === id).v * row[id][1], t + row[id][1]], [0, 0]);
+    assert.ok(Math.abs(sum / buys) <= 0.5);   // whole tenths: zero to the nearest tenth
+  }
+});
+
+const { savedScroll } = createRequire(import.meta.url)("../site/static/draft.js");
+test("the scroll position comes back only with Back, to the same lineup", () => {
+  const saved = JSON.stringify(["?hero=axe", 900]);
+  assert.equal(savedScroll(saved, "?hero=axe", "back_forward"), 900);
+  assert.equal(savedScroll(saved, "?hero=axe", "navigate"), null);
+  assert.equal(savedScroll(saved, "?hero=lion", "back_forward"), null);
+  assert.equal(savedScroll(null, "?hero=axe", "back_forward"), null);
+  assert.equal(savedScroll("junk", "?hero=axe", "back_forward"), null);
 });

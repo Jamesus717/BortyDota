@@ -99,13 +99,14 @@ main section.ans-wrap { padding: 14px 0 22px; border-top: 0; }
 .rail { grid-column: 1 / -1; display: flex; align-items: stretch; gap: 0; margin: 2px 0 0; padding: 14px 0 0; list-style: none; border-top: 1px solid var(--line); min-width: 0; }
 .rail li { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 0 12px 0 0; }
 .rail li + li { padding-left: 14px; }
+.rail li.r-core, .rail li.r-late { min-width: auto; }   /* as wide as the one-line label and the longest word of a name */
 .rail li + li::before { content: ""; position: absolute; left: 0; top: 22px; width: 8px; height: 8px; border-top: 1.5px solid var(--dusk); border-right: 1.5px solid var(--dusk); transform: translate(-50%, -50%) rotate(45deg); }
 .rail .r-k { font-size: var(--fs-cap); color: var(--haze); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rail .r-k b { color: var(--bone); font-weight: 600; }
 .rail .r-i { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--bone); text-decoration: none; font-weight: 600; font-size: 0.95rem; line-height: 1.2; }
 .rail a.r-i:hover .r-n { color: var(--gold-text); text-decoration: underline; }
 .rail .r-i .iicon { width: 40px; height: auto; flex: none; }
-.rail .r-n { overflow-wrap: anywhere; }
+.rail .r-n { overflow-wrap: normal; }
 .rail .r-icons { display: flex; flex-wrap: wrap; gap: 4px; }
 .rail .r-icons .iicon { width: 34px; height: auto; }
 .rail li.now .r-k b { color: var(--gold-text); }
@@ -131,14 +132,17 @@ main section.ans-wrap { padding: 14px 0 22px; border-top: 0; }
 @media (max-width: 1100px) {
   .ans { grid-template-columns: minmax(0, 1fr); }
 }
+/* too narrow for five steps side by side: one row each */
+@media (max-width: 1100px) {
+  .rail { flex-direction: column; gap: 10px; }
+  /* the ΔW chip and the late items' names sit under their items, not under the label */
+  .rail li, .rail li + li { display: grid; grid-template-columns: 8rem minmax(0, 1fr); padding: 0; align-items: center; gap: 4px 10px; }
+  .rail li > :not(.r-k) { grid-column: 2; justify-self: start; }
+  .rail li + li::before { display: none; }
+}
 @media (max-width: 720px) {
   .ans { padding: 16px 14px 12px; }
   .ans-next .iicon { width: 56px; }
-  .rail { flex-direction: column; gap: 10px; }
-  /* the ΔW chip and the late items' names sit under their items, not under the label */
-  .rail li, .rail li + li { display: grid; grid-template-columns: 6.6rem minmax(0, 1fr); padding: 0; align-items: center; gap: 4px 10px; }
-  .rail li > :not(.r-k) { grid-column: 2; justify-self: start; }
-  .rail li + li::before { display: none; }
   .ev > div { padding: 4px 12px 4px 0; border-left: 0; }
   .gs li { padding: 6px 8px; }
 }
@@ -225,9 +229,8 @@ main section.ans-wrap { padding: 14px 0 22px; border-top: 0; }
 .st.live { color: var(--helps-text); border: 1px solid currentColor; }
 .st.soon { color: var(--haze); border: 1px dashed var(--fog); }
 h2 > .st { position: relative; top: -0.15em; }
-.pl-ex { display: block; margin-top: 3px; max-width: 46ch; font-size: var(--fs-sm); color: var(--haze); white-space: normal; }
 
-/* ---- Founder feature nav (/go-premium/ and /premium/): the 3 features, Live or Coming soon in words on each.
+/* ---- Founder feature nav (/go-premium/): the 3 features, Live or Coming soon in words on each.
    Desktop (1180+): a sticky left rail beside the content, the feature in view marked (gold bar + aria-current, site.js).
    Narrower: one row of pills; on /go-premium/ the row sticks under the header while the features scroll past. ---- */
 .pg-wide .wrap { max-width: 1320px; }
@@ -255,9 +258,6 @@ h2 > .st { position: relative; top: -0.15em; }
 /* a jump lands with the feature's heading level with the top of the rail (the section's own top padding scrolls off) */
 .gp-feat { scroll-margin-top: calc(20px - clamp(36px, 6vw, 72px)); }
 .gp-feat:focus { outline: none; } /* focus lands here after a nav jump, so Tab carries on from the feature */
-/* /premium/: rail + plans table */
-.pl-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
-.pl-main { min-width: 0; }
 
 @media (min-width: 1180px) {
   .gp-body { grid-template-columns: 252px minmax(0, 1fr); column-gap: clamp(28px, 3vw, 52px); }
@@ -267,8 +267,6 @@ h2 > .st { position: relative; top: -0.15em; }
   .gp-feats .gp-row { grid-template-columns: minmax(0, 1fr); }
   .gp-feats .gp-text { max-width: 62ch; }
   .gp-feats .gp-mock { max-width: 640px; }
-  .pl-nav { grid-template-columns: 252px minmax(0, 1fr); column-gap: clamp(28px, 3vw, 52px); }
-  .pl-nav > .fnav { position: sticky; top: 20px; align-self: start; }
 }
 @media (min-width: 1400px) {
   .gp-feats .gp-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: clamp(24px, 3vw, 44px); }
@@ -306,6 +304,8 @@ h2 > .st { position: relative; top: -0.15em; }
 .fd > .head { margin-bottom: 14px; }
 .fd > h2 { margin: 1.6em 0 .5em; }
 .fd-cta { margin: 0 0 26px; }
+.fd .stale-note { margin: -14px 0 22px; background: none; font-size: 0.8125rem; }
+.fd .stale-note .wrap { padding: 0; color: var(--haze); }
 .fd-gets { list-style: none; margin: 0 0 8px; padding: 0; }
 .fd-gets > li { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .fd-gets b { color: var(--bone); font-weight: 600; }
@@ -397,7 +397,7 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
 /* picking: big targets, one corner radius (6px, as on home and hero pages) */
 .draft { gap: 18px; align-content: start; }
 .draft .pick { gap: 8px; }
-.draft .pick h3 { margin: 0; }
+.draft .pick h2 { margin: 0; font-size: 1.15rem; line-height: inherit; }
 .draft input[type="search"] { min-height: 52px; border-color: var(--gold-text); border-radius: 6px; }
 .draft .chip { flex: 1 0 150px; max-width: 240px; border-radius: 6px; line-height: 1.2; }
 .draft .chip .x { margin-left: auto; min-width: 40px; min-height: 40px; flex: none; }
@@ -406,6 +406,8 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
 .draft #roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; margin: 0; }
 .draft #roles button { min-height: 44px; padding: 6px 8px; border-radius: 6px; }
 .draft #role-note:empty { display: none; }
+.draft .against { display: flex; flex-wrap: wrap; align-items: center; }   /* "Against: [Axe x]" on one line */
+.draft .against .search { flex-basis: 100%; }
 .draft-lay.loading { visibility: hidden; animation: draft-show 0s 6s forwards; }   /* shows anyway if draft.js never loads */
 @keyframes draft-show { to { visibility: visible; } }
 .draft-lay.full + .out:empty { min-height: 100vh; animation: draft-unreserve 0s 6s forwards; }   /* keeps the footer off screen until the answer lands */
@@ -436,11 +438,37 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
 .draft-lay + .out .rec.next .rs b { font-size: 1.75rem; }
 .draft-lay + .out .rec.next > img { width: 64px; height: 46px; }
 .draft-lay + .out .rec.next { grid-template-columns: 26px 64px minmax(0, 1fr) auto; }
+/* the answer strip: hero and enemies, then the top three */
+.answer-h { margin: 0 0 10px; font-size: 1.6rem; line-height: 1.2; }
+.answer-h:focus:not(:focus-visible) { outline: none; }
+.foes { display: flex; gap: 6px; margin-top: 8px; }
+.foes img { width: 56px; height: auto; min-width: 0; border-radius: 4px; }
+.foe-names { display: block; margin-top: 6px; color: var(--haze); font: 400 var(--fs-sm)/1.35 var(--body); }
+.answer { max-width: 640px; }
+.answer ol { list-style: none; margin: 0; padding: 0; border: 2px solid var(--gold-text); border-radius: 6px; }
+.answer li + li { border-top: 1px solid var(--line); }
+.answer button { display: flex; width: 100%; min-height: 56px; gap: 10px; align-items: center; padding: 6px 12px 6px 8px; font: inherit; text-align: left; color: var(--bone); background: none; border: 0; cursor: pointer; }
+.answer button:hover { background: var(--slate); }
+.answer button:focus-visible { outline: 2px solid var(--gold-text); outline-offset: -2px; }
+.answer img { width: 44px; height: 32px; border-radius: 4px; }
+.an-name { flex: 1; min-width: 0; line-height: 1.3; }
+.an-name b { display: block; }
+.an-name .when { color: var(--haze); font-size: var(--fs-sm); }
+.an-score { color: var(--helps-text); font: 700 1.25rem var(--display); font-variant-numeric: tabular-nums; }
+.answer p { margin: 8px 0 0; }
+.build .rec:focus { outline: 2px solid var(--gold-text); outline-offset: 2px; }
+.build .rec { scroll-margin-block: 80px; }
+@media (max-width: 1023px) { .draft-lay + .out { scroll-margin-top: 72px; } }   /* clears the sticky top bar */
+.play summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 48px; cursor: pointer; }
+.play summary h3 { display: inline; margin: 0; }
+.play summary::after { content: "Change"; margin-left: auto; color: var(--gold-text); font-size: var(--fs-sm); font-weight: 700; }
+.play[open] summary::after { content: "Close"; }
 /* Playing now: one-thumb controls, and the whole row marks an item bought */
-.play { display: grid; gap: 10px; margin: 12px 0 14px; padding: 0; border: 0; max-width: 640px; }
+.play { margin: 12px 0 14px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; max-width: 640px; }
 .build { display: grid; gap: 10px; }
 .build > * { margin: 0; }
-.play > * { margin: 0; }
+.play > * { margin: 0 0 10px; }
+.play > summary { margin: 0; }
 .play [hidden] { display: none; }
 .play .states { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .play .states button { display: grid; min-height: 52px; padding: 6px 4px; border-radius: 6px; }
@@ -460,7 +488,9 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
 .build .got:focus-visible { outline: none; }
 .build .got:focus-visible::after { outline: 2px solid var(--gold-text); outline-offset: 2px; }
 .build .why { font-size: var(--fs-sm); color: var(--haze); }
-.build .ac.rest { padding-left: 8px; }
+.ac.rest { padding-left: 8px; }
+.others ul { list-style: none; margin: 0; padding: 0; }
+.others li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); }
 @media (max-width: 640px) {
   /* once hero and role are set, Recommend stays in reach without scrolling */
   .draft .go-row:has(#go:not(:disabled)) { position: sticky; bottom: 0; z-index: 4; padding: 8px 0; background: var(--abyss); }
@@ -472,7 +502,6 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
   .draft-lay + .out .rec.next > img { width: 56px; height: 40px; }
   .draft-lay + .out .rec.next .rnm b { font: 700 1.125rem/1.25 var(--body); }
   .draft-lay + .out .rec.next .rs b { font-size: 1.5rem; }
-  .draft-lay + .out { scroll-margin-top: 72px; }
   .draft #roles button:last-child { grid-column: span 2; }
   .draft input { scroll-margin-bottom: 120px; }
   .draft .go-row:has(#go:not(:disabled)) { box-shadow: 0 -1px 0 var(--line); }
@@ -486,15 +515,6 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
 @media (min-width: 1100px) { .me-eg-row { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 24px; } }
 /* /me/ buy rows: a ΔW inside a sentence reads at text size (the big display number is the row's score on the right) */
 .rb-text > span .dw { font: 700 1em/1 var(--body); font-variant-numeric: tabular-nums; }
-
-/* ---- /items/ table: one line of item blurb per row from 900px, two below that. The full text stays in
-   the page for search and screen readers, and in full on each item's own page. ---- */
-@media (max-width: 899px) {
-  .table-wrap .item .ib { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
-}
-@media (min-width: 900px) {
-  .table-wrap .item .ib { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden; max-width: 60ch; }
-}
 
 /* ---- Compare pair pages (heroes and items): from 1200px the answer box and the "where these numbers come from" text sit
    side by side, so the comparison table starts higher and the right half isn't empty. ---- */
@@ -532,9 +552,9 @@ main:has(.hbnav-wrap) .hbl + section .more { margin: 0; }
   .ans .ans-why { margin-top: 10px; font-size: var(--fs-sm); line-height: 1.5; }
   /* one line per step: when, item, win chance added */
   .ans .rail { gap: 4px; padding-top: 10px; }
-  .ans .rail li, .ans .rail li + li { flex: none; grid-template-columns: 5.8rem minmax(0, 1fr) auto; gap: 2px 8px; min-height: 40px; }
+  .ans .rail li, .ans .rail li + li { flex: none; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; min-height: 40px; }
   .ans .rail li > :not(.r-k) { grid-column: auto; }
-  .ans .rail li > .r-icons, .ans .rail li > .r-n { grid-column: 2 / -1; }
+  .ans .rail li > .r-k, .ans .rail li > .r-icons, .ans .rail li > .r-n { grid-column: 1 / -1; }   /* label on its own line: the name needs the width */
   .ans .rail .dwchip { align-self: center; justify-self: end; }
   .ans .rail .r-late .r-n { font-size: var(--fs-cap); }
   .ans .rail .r-i { gap: 6px; font-size: 0.875rem; }
@@ -567,3 +587,10 @@ main:has(.hbnav-wrap) .hbg a.hbg-get { background: var(--gold); border-color: va
 /* Hold the filter bar's room before site.js wakes it, so the rows under it don't jump. */
 .js .items-list .tools[hidden] { display: flex !important; visibility: hidden; }
 .js .items-list [data-states][hidden] { display: contents !important; visibility: hidden; }
+
+/* draft: the locked view after the free builds */
+#limit { scroll-margin-top: 72px; }
+.limit-more { grid-column: 1 / -1; border-top: 1px solid var(--gold-dim); padding-top: 14px; }
+.limit-more h3 { margin: 0; font-size: 1rem; }
+.limit-more ul { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 4px 0; padding: 0; list-style: none; }
+.limit-more a { display: inline-block; padding-block: 10px; text-decoration: underline; }

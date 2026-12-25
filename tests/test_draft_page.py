@@ -13,6 +13,7 @@ D = {
     "hero": {"8": {"top": [30, 4200, 0, 0, 0, 14], "second": [20, 240, 0, 0, 0, 24], "third": [9, 150, 0, 0, 0, 0],
                    "fourth": [1, 900, 0, 0, 0, 9], "early": [90, 60, 0, 0, 0, 19], "thin": [99, 29, 0, 0, 0, 5]}},
     "vs": {"top": {"2": [4, 200], "26": [8, 40]}, "third": {"2": [-7, 500]}, "second": {"26": [2, 300]}},
+    "vsAvg": {},   # too few items here for a fair average
 }
 
 
@@ -25,7 +26,8 @@ def test_example_is_the_top_three_the_page_would_answer():
         ("+5.4%", "+5.2%"), ("+4.2%", "+3.0%"), ("+0.2%", "+0.9%")]   # SECOND: (240*60 + 60*20) / 300 = 52, +2 Lion
     assert "4,200 buys" in html and "bought ~14 min" in html and "all roles" in html
     assert 'class="ac helps weak"' in html and "−0.7%" in html and 'alt="Axe"' in html
-    assert "+0.2%</span>" not in html                                           # effects under 0.3 aren't drawn
+    assert re.findall(r"<img[^>]*>([^<]+)</span>", html).count("+0.2%") == 0             # effects under 0.3 get no hero tag
+    assert "other enemies +0.2%</span>" in html                                  # they show added together
 
 
 def test_example_drops_out_when_the_data_cannot_answer_it():

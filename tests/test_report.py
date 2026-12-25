@@ -54,7 +54,7 @@ def test_role_strength_keeps_positions_with_enough_games():
 
 
 def test_role_strength_rows_match_the_pos_pages_the_site_builds():
-    """heropool.js roleHref links a row to /heroes/<slug>/pos-<n>/ unless it is home. That page exists only for an
+    """usual.js roleHref links a row to /heroes/<slug>/pos-<n>/ unless it is home. That page exists only for an
     export role that isn't herobuild default_position, so every row must be an export role and home must be the
     default (the hero page itself)."""
     from herobuild import data as hbd
@@ -102,10 +102,10 @@ def test_me_page_has_the_report_and_one_founder_button_per_state(out, monkeypatc
     page = (out / "me" / "index.html").read_text(encoding="utf-8")
     assert "Your games report" in page and "data-report-locked" in page
     assert 'data-where="report"' in page and "data-founder-link" in page
-    scripts = [page.index(f"/assets/{n}.js") for n in ("draft", "report", "reportcard", "heropool", "me")]
+    scripts = [page.index(f"/assets/{n}.js") for n in ("draft", "report", "reportcard", "heropool", "goals", "progress", "me")]
     assert scripts == sorted(scripts)
     assert "/assets/reportcard.css" in page and "/assets/heropool.css" in page
-    assert {"reportcard.js", "reportcard.css", "heropool.js", "heropool.css"} <= set(bs.STATIC_ASSETS)
+    assert {"reportcard.js", "reportcard.css", "heropool.js", "heropool.css", "goals.js", "goals.css", "progress.js", "progress.css"} <= set(bs.STATIC_ASSETS)
     assert "not proof an item caused anything" in page
     assert "actually added" not in page and "you lost" not in page.lower()
 
@@ -130,3 +130,10 @@ def test_privacy_page_says_what_the_report_keeps(out):
     for must in ("Your games report", "STRATZ", "30 days"):
         assert must in page
     assert "so your hero pool grows" in page and "at most 200" in page
+
+
+def test_report_asks_for_changes_only_when_the_build_wrote_the_file(out):
+    assert "data-changes" not in bs.report_block()
+    (out / "data").mkdir()
+    (out / "data" / "changes.json").write_text("{}", encoding="utf-8")
+    assert " data-report data-changes " in bs.report_block()

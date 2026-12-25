@@ -1,10 +1,11 @@
 /* Item tooltips: the in-game item text on hover (mouse), focus (keyboard) or tap (touch).
-   Any <img> whose src ends in /items/<name>.png or .webp gets one. Data (/assets/item-tips.json) loads on first use. */
+   Any <img> whose src ends in /items/<name>.png or .webp gets one. Data (/assets/item-tips.json) loads on first use.
+   An item with a page ("u" in the data) gets a link to it: the popup is then a non-modal dialog, not a tooltip. */
 (() => {
   "use strict";
   const RX = /\/items\/([a-z0-9_]+)\.(?:png|webp)/i;
   const SKIP = "[data-no-tip]";
-  let data = null, loading = null, tip = null, cur = null, showT = 0, hideT = 0, lastTouch = 0;
+  let data = null, loading = null, tip = null, cur = null, showT = 0, hideT = 0, lastTouch = 0, quiet = false;
   const BRIDGE = 150;   // ms to move the mouse from the icon onto the tip before it closes
 
   const keyOf = (img) => {
@@ -40,6 +41,16 @@
     return out;
   }
 
+  const ownerOf = (img) => img.closest("a,button,[tabindex]") || img;
+  // The link to the item's page: not on that page, not when the icon is already inside a link to it.
+  function pageLink(t, img) {
+    if (!t.u) return "";
+    const url = `/items/${t.u}/`, a = img.closest("a[href]");
+    if (location.pathname === url || (a && new URL(a.href, location.href).pathname === url)) return "";
+    return `<a class="it-go" href="${url}">${esc(t.n)}: best heroes and minutes</a>`;
+  }
+  const goLink = () => (tip && !tip.hidden ? tip.querySelector(".it-go") : null);
+
   function place(anchor) {
     const r = anchor.getBoundingClientRect(), m = 8, vw = document.documentElement.clientWidth, vh = window.innerHeight;
     tip.style.left = "0px"; tip.style.top = "0px";
@@ -57,8 +68,10 @@
     if (!key) return;
     if (!tip) {
       tip = document.createElement("div");
-      tip.id = "itemtip"; tip.className = "itemtip"; tip.setAttribute("role", "tooltip"); tip.hidden = true;
+      tip.id = "itemtip"; tip.className = "itemtip"; tip.hidden = true;
       document.body.append(tip);
+      // A press on the link must not move focus off the icon: that would close the popup before the click lands.
+      tip.addEventListener("mousedown", (e) => { if (e.target.closest(".it-go")) e.preventDefault(); });
       // Mouse over the tip keeps it open (so long text can be scrolled); leaving it closes after the bridge delay.
       tip.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") clearTimeout(hideT); });
       tip.addEventListener("pointerleave", (e) => {
@@ -70,17 +83,21 @@
       if (cur !== img) return;
       const t = data && data[key];
       if (!t) { hide(); return; }
-      tip.innerHTML = html(t);
+      const link = pageLink(t, img);
+      tip.innerHTML = html(t) + link;
+      tip.setAttribute("role", link ? "dialog" : "tooltip");
+      if (link) tip.setAttribute("aria-label", t.n); else tip.removeAttribute("aria-label");
       tip.hidden = false;
+      tip.scrollTop = 0;
       place(img);
-      (img.closest("a,button,[tabindex]") || img).setAttribute("aria-describedby", "itemtip");
+      ownerOf(img).setAttribute("aria-describedby", "itemtip");
     };
     if (data) fill(); else load().then(fill);
   }
 
   function hide() {
     clearTimeout(showT); clearTimeout(hideT);
-    if (cur) (cur.closest("a,button,[tabindex]") || cur).removeAttribute("aria-describedby");
+    if (cur) ownerOf(cur).removeAttribute("aria-describedby");
     cur = null;
     if (tip) tip.hidden = true;
   }
@@ -106,7 +123,7 @@
 
   // Keyboard: focus on the icon (or the link/button holding it).
   document.addEventListener("focusin", (e) => {
-    if (Date.now() - lastTouch < 800) return;
+    if (quiet || Date.now() - lastTouch < 800 || (tip && tip.contains(e.target))) return;
     // keyboard focus only (a mouse click or tap also focuses; hover/tap handle those), never in the maker's tap-to-place
     let kb = true;
     try { kb = e.target.matches(":focus-visible"); } catch (_) { /* old browsers: treat as keyboard */ }
@@ -114,7 +131,10 @@
     const img = imgIn(e.target);
     if (img) show(img); else if (cur) hide();
   });
-  document.addEventListener("focusout", (e) => { if (cur && imgIn(e.target) === cur) hide(); });
+  document.addEventListener("focusout", (e) => {
+    if (!cur || (tip && tip.contains(e.relatedTarget))) return;
+    if (imgIn(e.target) === cur || (tip && tip.contains(e.target) && e.relatedTarget !== ownerOf(cur))) hide();
+  });
 
   // Touch: first tap on an icon shows its tip (and holds back a link); a second tap follows it; tap elsewhere closes.
   document.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") lastTouch = Date.now(); }, true);
@@ -129,7 +149,18 @@
     if (cur && !(tip && tip.contains(e.target))) hide();
   }, true);
 
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && cur) hide(); });
+  // Keyboard: the popup sits at the end of <body>, so Tab is steered from the icon into its link and back.
+  const refocus = () => { quiet = true; ownerOf(cur).focus(); quiet = false; };
+  document.addEventListener("keydown", (e) => {
+    if (!cur) return;
+    const link = goLink(), inTip = tip && tip.contains(document.activeElement);
+    if (e.key === "Escape") { if (inTip) refocus(); hide(); return; }
+    if (e.key !== "Tab" || !link) return;
+    if (!e.shiftKey && document.activeElement === ownerOf(cur)) { e.preventDefault(); link.focus(); }
+    else if (inTip && e.shiftKey) { e.preventDefault(); refocus(); }
+    else if (inTip) { refocus(); hide(); }   // not prevented: the browser moves on from the icon
+  });
+  window.addEventListener("pagehide", hide);   // Back must not restore an open popup
   window.addEventListener("scroll", () => { if (cur && tip && !tip.hidden) place(cur); }, { passive: true });
   window.addEventListener("resize", () => { if (cur) hide(); });
 
