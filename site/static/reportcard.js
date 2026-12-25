@@ -277,14 +277,14 @@
         await Promise.all([document.fonts.load(`700 34px ${DISPLAY}`), document.fonts.load(`400 20px ${BODY}`),
                            document.fonts.load(`700 24px ${BODY}`)]).catch(() => {});
       }
-      const canvas = paint(document.createElement("canvas"), model);
+      const canvas = (model.draw || paint)(document.createElement("canvas"), model);
       const blob = await new Promise(res => canvas.toBlob(res, "image/png"));
       if (!blob) throw new Error("png");
       const file = typeof File === "function" ? new File([blob], filename, { type: "image/png" }) : null;
       const phone = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
       if (phone && file && navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
-          await navigator.share({ files: [file], title: model.title, text: `My item grade on ${BRAND}` });
+          await navigator.share({ files: [file], title: model.title, text: model.text || `My item grade on ${BRAND}` });
           return;
         } catch (err) {
           if (err && err.name === "AbortError") return;   // closed the share sheet: nothing to do
@@ -360,6 +360,7 @@
   }
 
   window.dotawpaGrade = { gradeCard, season };   // progress.js grades its weeks the same way
+  window.dotawpaShare = { share, wrap, roundRect, C, DISPLAY, BODY, BRAND, SITE_HOST, FILE_SLUG };   // weekshare.js
 
   window.dotawpaCard = (results, D, R, data) => {
     const root = document.querySelector("[data-report]");

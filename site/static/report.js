@@ -394,7 +394,14 @@
     };
   }
 
-  if (typeof module !== "undefined") module.exports = { queueHeroes, queueNote, changeRows, enemyPlan, swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, eligibleScores, swapFor, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText, jumpTo };
+  /* The founders' "Your week": closed details for the long part, with the share button outside it so it is
+     seen and reached by Tab without opening. */
+  function weekFrame(el, title, button) {
+    const body = el("details", "rg-more rg-week-fold", el("summary", null, title));
+    return { box: el("div", "rg-list rg-week", body, button), body };
+  }
+
+  if (typeof module !== "undefined") module.exports = { weekFrame, queueHeroes, queueNote, changeRows, enemyPlan, swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, eligibleScores, swapFor, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText, jumpTo };
   if (typeof window === "undefined") return;
   window.dotawpaReportMaths = { coreBuys, eligibleScores, swapFor };   // behind.js, loaded after this file
   window.dotawpaDate = date;   // reportcard.js, loaded after this file
@@ -653,6 +660,27 @@
       return box;
     }
 
+    /* "Share your week" (weekshare.js, fetched on the first click). */
+    let weekScript;
+    function weekShare(facts) {
+      const b = el("button", "btn line rc-share", "Share your week");
+      b.type = "button";
+      b.addEventListener("click", () => {
+        weekScript ||= new Promise((done, fail) => {
+          const script = el("script");
+          script.src = "/assets/weekshare.js";
+          script.onload = done;
+          script.onerror = () => { script.remove(); weekScript = null; fail(); };
+          document.head.append(script);
+        });
+        weekScript.then(() => window.dotawpaWeekShare(D, facts, b), () => {
+          b.textContent = "Couldn't make the image";
+          setTimeout(() => { b.textContent = "Share your week"; }, 3000);
+        });
+      });
+      return b;
+    }
+
     /* "Your week". Free: counted on the server (data.week). Founders: counted here, first from the latest games,
        then from the kept ones when /api/history answers. */
     function weekBox(games) {
@@ -662,23 +690,27 @@
       const lines = weekLines(s, key && item(key).name);
       if (!lines) return null;
       const allNew = data.since?.games && data.since.games === s.last.games;   // then the since line is not shown
-      const box = founder
-        ? folded("rg-list rg-week", `Your week: ${gamesWord(s.last.games)}, ${s.last.won} won`)
-        : el("div", "rg-list rg-week", el("h3", null, "Your week"));
-      box.append(
+      const habit = key && { name: item(key).name, late: data.habit.late, of: data.habit.of, looked: data.habit.looked };
+      const button = s.last.games
+        ? weekShare({ label: lines.weeks[0].label, games: s.last.games, won: s.last.won, results, week: s.habit?.last, habit }) : null;
+      const free = founder ? null : el("div", "rg-list rg-week", el("h3", null, "Your week"));
+      const { box, body } = free ? { box: free, body: free }
+        : weekFrame(el, `Your week: ${gamesWord(s.last.games)}, ${s.last.won} won`, button);
+      body.append(
         el("div", "rg-weeks", ...lines.weeks.map(w => el("p", null,
           el("span", "faint", w.label), el("b", null, w.games), el("span", null, w.won)))));
       const note = [lines.note, allNew && "All new since your last visit."].filter(Boolean).join(" ");
-      if (note) box.append(el("p", "faint", note));
+      if (note) body.append(el("p", "faint", note));
       if (allNew) box.setAttribute("data-all-new", "");
       // The repeat habit box below already says it when the counts are the same.
       if (lines.habit && !(s.habit.last.late === data.habit.late && s.habit.last.of === data.habit.of)) {
-        box.append(el("p", null, lines.habit));
+        body.append(el("p", null, lines.habit));
       }
+      if (free && button) free.append(button);
       const rows = founder ? weekRows(D, R, games, week) : [];
       if (rows.length) {
         const day = t => new Date(t * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-        box.append(el("details", "rg-more", el("summary", null, "Week by week, every core item"),
+        body.append(el("details", "rg-more", el("summary", null, "Week by week, every core item"),
           el("p", "faint", "Items bought in 3 or more games on one hero. Older weeks come from games saved on your visits, so some may be missing."),
           ...rows.flatMap(w => [
             el("h4", null, w.i === 0 ? "Last 7 days" : w.i === 1 ? "7 days before" : `${day(w.from)} to ${day(w.to)}`),
@@ -862,7 +894,10 @@
       kept?.then(r => (r.ok ? r.clone().json() : null)).then(h => {
         if (!(h?.games?.length > data.games.length)) return;
         const next = weekBox(h.games);
-        if (next) swap(week, next);
+        if (!next) return;
+        const fold = week.querySelector(".rg-week-fold");
+        if (fold) next.querySelector(".rg-week-fold").open = fold.open;
+        swap(week, next);
       }).catch(() => {});
     }
     root.querySelector(".rg-enemies")?.remove();
