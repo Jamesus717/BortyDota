@@ -194,7 +194,7 @@ footer .wrap { display: grid; gap: 6px; }
 /* draft tool */
 .draft { display: grid; gap: 22px; }
 .pick { display: grid; gap: 10px; }
-.pick h3 { display: flex; gap: 10px; align-items: baseline; }
+.pick h3, .draft .pick h2 { display: flex; gap: 10px; align-items: baseline; }
 .pick .search { margin-top: 0; }
 .search li button { display: flex; width: 100%; gap: 10px; align-items: center; padding: 7px 8px; border: 0; border-radius: 7px; font: inherit; color: var(--bone); background: none; cursor: pointer; text-align: left; }
 .search li button:hover, .search li button:focus { background: var(--slate-2); }
