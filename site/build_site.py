@@ -328,7 +328,7 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
 <main id="main">{body}</main>
 <footer><div class="wrap">
 <span><span translate="no">{e(NAME)}</span> ranks Dota 2 items by the win chance they add. Ranked All Pick, {e(S['scope']['rank'])}, patch {e(S['scope']['patch'])}.</span>
-<span><a href="/how-it-works/">How it works</a> · <a href="/how-dw-works/">How ΔW works</a> · <a href="/tiers/">Hero tiers</a> · <a href="/compare/">Compare heroes</a> · <a href="/compare-items/">Compare items</a> · <a href="/counter/">Counter picks</a> · <a href="/glossary/">Glossary</a>{f' · <a href="{insights.PATH}">Insights</a>' if stories() else ""} · <a href="/draft/">Counter build</a> · <a href="{GRADE_PATH}">Grade a game</a> · <a href="/premium/">{"Free vs Founder" if founders_cfg()["enabled"] else "Premium"}</a>{_founders_foot()} · <a href="/privacy/">Privacy</a></span>
+<span><a href="/how-it-works/">How it works</a> · <a href="/how-dw-works/">How ΔW works</a> · <a href="/tiers/">Hero tiers</a>{timings_foot()} · <a href="/compare/">Compare heroes</a> · <a href="/compare-items/">Compare items</a> · <a href="/counter/">Counter picks</a> · <a href="/glossary/">Glossary</a>{f' · <a href="{insights.PATH}">Insights</a>' if stories() else ""} · <a href="/draft/">Counter build</a> · <a href="{GRADE_PATH}">Grade a game</a> · <a href="/premium/">{"Free vs Founder" if founders_cfg()["enabled"] else "Premium"}</a>{_founders_foot()} · <a href="/privacy/">Privacy</a></span>
 <span class="credit">Powered by <a href="https://stratz.com/" rel="noopener">STRATZ</a> and <a href="https://www.opendota.com/" rel="noopener">OpenDota</a>. Dota 2 and its art belong to Valve. Not affiliated with Valve.</span>
 </div></footer>
 </div>
@@ -1473,7 +1473,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                 "Only enemies where the whole likely range is above or below this hero's usual win rate. "
                 "Win rate, not ΔW.", peek)))
         more_heroes = f'<section class="hbblock quiet" id="heroes"><h2>More heroes</h2>{hero_grid(neighbours)}</section>'
-        more_heroes = hero_versus(h) + more_heroes
+        more_heroes = role_tier_links(hero, pos) + hero_versus(h) + more_heroes
         emit("", blocks, fit_title(f"{name}{role} Dota 2 build", f" {patch}", ": items, skills, timings", f" | {NAME}"),
              fit(f"{name}{role} build, {sample}", lead, "Items, skills and timings."), more_heroes)
         if item_secs:
@@ -1495,7 +1495,8 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                     image = timing_share_image(slug, {"name": name, **top})
                     image_alt = f"{name} item timings: {said}" if image else ""
             first = f"When to buy {name}{role} items, patch {patch}."
-            emit("timing/", [("timing", "When to buy", mods["timing"].render(HB, h["id"], pos, curves=curves))],
+            emit("timing/", [("timing", "When to buy", mods["timing"].render(HB, h["id"], pos, curves=curves)
+                              + f'<p class="more"><a href="{TIMINGS_PATH}">Item timings for every hero</a></p>')],
                  fit_title(f"{name}{role} Dota 2 item timings", ": when to buy", f" {patch}", f" | {NAME}"),
                  fit(first, said) if said else
                  fit(f"When to buy {name}{role} items, {sample}", "Win chance added by the minute bought."),
@@ -1712,6 +1713,74 @@ def hb_has_positions() -> bool:
     return bool(HB) and any(h.get("positions") for h in HB.index.get("heroes", []))
 
 
+TIMINGS_PATH = "/timings/"
+
+
+def has_timings() -> bool:
+    """The hub lists the split hero pages' timing pages, so it needs what builds those."""
+    return bool(HB and hb_mod("timing") and hb_mod("card"))
+
+
+def timings_foot() -> str:
+    return f' · <a href="{TIMINGS_PATH}">Item timings</a>' if has_timings() else ""
+
+
+def timing_core(hero_id: str) -> tuple[str, list[tuple[str, float]]]:
+    """(position, [(item key, usual buy minute)]) of a hero's /timing/ page: its best core order, each item with the
+    "median buy" minute of its card there. No items when that page has too few of the hero's own games to chart."""
+    hero = HB.hero(hero_id)
+    pos = hb.default_position(hero)
+    build = (hero.get("positions") or {}).get(pos) or {}
+    curves = (BUILD or {}).get("curves", {}).get("hero_item")
+    srcs = hb_mod("timing")._sources(HB, hero_id, build, "", None if pos == "all" else pos, curves)
+    if all("all heroes" in source for _k, _i, source in srcs):
+        return pos, []
+    cards = {k for k, _i, _s in srcs}
+    mins = {r["key"]: r.get("median_min") for r in build.get("items", []) if r.get("key")}
+    path = (hb.best_path(build) or {}).get("path", [])
+    return pos, [(k, mins[k]) for k in dict.fromkeys(path) if k in cards and mins.get(k) is not None]
+
+
+def build_timings(heroes: list[dict]) -> list[str]:
+    """/timings/: every hero's core items and usual minutes, linking to the hero timing pages. Returns sitemap paths."""
+    if not has_timings():
+        return []
+    rows = []
+    for h in sorted((h for h in heroes if HB.hero(h["id"])), key=lambda h: h["name"]):
+        pos, core = timing_core(h["id"])
+        v, role = ("mix", "All roles") if pos == "all" else (pos, hb.POS_NAME[pos])
+        items = "".join(f'<li>{e(HB.item_name(k))} <b class="num">{hb.minute(m)}</b></li>' for k, m in core)
+        cell = f"<ul>{items}</ul>" if core else '<span class="faint">Few games</span>'
+        rows.append(f'<tr data-v="{v}" data-az="{len(rows)}" data-n="{hero_games(h)}" {name_attrs(h["name"])}>'
+                    f'<th scope="row"><a href="/heroes/{h["slug"]}/timing/"><img src="{e(h["img"])}" alt="" width="44" '
+                    f'height="25" loading="lazy"><span>{e(h["name"])}</span></a></th><td>{role}</td><td>{cell}</td></tr>')
+    chips = [("all", "All")] + [(p, hb.POS_NAME[p]) for p, *_ in POS_TIERS] + [("mix", "Several roles")]
+    buttons = "".join(f'<button type="button" data-v="{v}" aria-pressed="{str(v == "all").lower()}">{label}</button>'
+                      for v, label in chips)
+    patch = HB.meta["patch"]
+    body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Dota 2 item timings by hero, patch {e(patch)}</h1>
+<p>The minute after each item is when that hero usually buys it (the middle buy) in our ranked games. It shows what players did,
+not proof that buying then wins. Open a hero to see how the minute changes its win chance added (ΔW).</p></div>
+<div class="tools" data-tools="timing-hub" hidden><label class="tool-search"><span class="sr">Find a hero</span><input type="search" placeholder="Find your hero" autocomplete="off"></label>
+<div class="tool-chips" role="group" aria-label="Filter by position">{buttons}</div>
+<label><span class="sr">Sort</span><select><option value="az:-1">A to Z</option><option value="n:1">Most games</option></select></label>
+<span class="faint num" data-count aria-live="polite"></span></div>
+<table class="thub" id="timing-hub"><thead><tr><th scope="col">Hero</th><th scope="col">Position</th><th scope="col">Core items and usual minute</th></tr></thead>
+<tbody>{"".join(rows)}</tbody></table></div></section>"""
+    page(TIMINGS_PATH, fit_title("Dota 2 item timings by hero", f", patch {patch}", f" | {NAME}"),
+         f"When each Dota 2 hero usually buys its core items, patch {patch}, {HB.meta['rank_floor']} ranked games.",
+         body, active="items", extra_head=crumbs_ld(("Item timings", TIMINGS_PATH)), scope=hb_scope())
+    return [TIMINGS_PATH]
+
+
+def role_tier_links(hero: dict, pos: str) -> str:
+    """Links from a hero page to the position tier lists that list this hero in the page's role(s)."""
+    blocks = hero.get("positions") or {}
+    links = " · ".join(f'<a href="{pos_tier_path(p)}">{label} tier list</a>' for p, _, label in POS_TIERS
+                       if pos in ("all", p) and ((blocks.get(p) or {}).get("share") or 0) >= POS_SHARE)
+    return f'<p class="more">{links}</p>' if links else ""
+
+
 def build_heroes_pos(ix) -> list[str]:
     """7.42a heroes index: /heroes/ grid is built in build_heroes_index; this writes /heroes/pos-<n>/ lists."""
     paths = []
@@ -1840,7 +1909,7 @@ def build_items() -> None:
     below = [("why", "Why not win rate?")] + [(a, t) for a, t, part in (("new-h", "New items", new), ("myths", "Where win rate lies", myths)) if part]
     body = f"""<section><div class="wrap items-page"><div class="head"><h1 class="page-title">{"Every item" if now else "Every first core item"}</h1>
 <p>All heroes together, ranked by the win chance each item added{"" if now else " as a first core item"}. Compare it with the win rate:
-the two disagree more often than you'd think.</p></div>
+the two disagree more often than you'd think.{f' <a href="{TIMINGS_PATH}">Item timings by hero</a>.' if has_timings() else ""}</p></div>
 {jump_links(below)}<div class="spacer"></div><div class="items-list">{item_list_views(rows)}</div>
 <div id="why">{explainer(five)}</div>{new}<div id="myths">{myths}</div></div></section>{premium()}{ad('items-bottom')}"""
     page("/items/", fit_title(f"Dota 2 {kind} ranked by win chance added", f", patch {S['scope']['patch']}", f" | {NAME}"),
@@ -3612,7 +3681,7 @@ def main() -> None:
     if MATCHUPS:
         paths += [tier_path(a) for a in [""] + [a for a, _ in ATTR_PAGES]]
         paths += [f"{TIERS_PATH}role/{role_slug(r)}/" for r in site_roles(heroes)]
-    paths += build_pos_tiers() + build_new_items()
+    paths += build_pos_tiers() + build_new_items() + build_timings(by_data)
     paths += grade_paths + compare_paths + tier_list_paths + [new_hero_path] + build_insights()
     build_extras(paths)
     web_images.use_webp(OUT, SITE / "static", IMG_CACHE)

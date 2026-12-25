@@ -1031,3 +1031,17 @@ main section.tight { padding: 0 0 clamp(28px, 4vw, 48px); border-top: 0; }
 .pg-home .paths a { border-left-width: 1px; padding: 12px 14px; }
 .pg-home .why-text h2, .pg-home .duo h2, .pg-home .trust-how h2 { font-size: clamp(1.45rem, 2.4vw, 1.9rem); line-height: 1.15; }
 @media (max-width: 599px) { .home-lead h1 { font-size: clamp(2.3rem, 11.5vw, 3.2rem); } }
+
+/* /timings/: one row per hero; on phones the items drop under the name */
+.thub th, .thub td { text-align: left; vertical-align: top; padding: 9px 8px; border-bottom: 1px solid var(--line); }
+.thub th a { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; }
+.thub th img { border-radius: 4px; }
+.thub ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.thub tr[hidden] { display: none; }
+@media (max-width: 600px) {
+  .thub, .thub tbody { display: block; }
+  .thub thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .thub tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .thub tbody th, .thub tbody td { border: 0; padding: 2px 0; }
+  .thub tbody td:last-child { grid-column: 1 / -1; }
+}
