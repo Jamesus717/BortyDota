@@ -48,6 +48,13 @@ def test_rust_matches_python_bytes(tmp_path):
                    check=True, capture_output=True, cwd=ROOT)
     assert (rs / "snapshots.csv").read_bytes() == (py / "snapshots.csv").read_bytes()
     assert (rs / "manifest.jsonl").read_bytes() == (py / "manifest.jsonl").read_bytes()
+    if Path("/dev/fd").is_dir():  # full_run.sh pipes the rows into snap2mat through /dev/fd/3
+        piped = subprocess.run([str(RUST_BIN), "--matches-dir", str(FIXTURE / "matches"),
+                                "--constants-dir", str(FIXTURE / "constants"),
+                                "--config", str(ROOT / "config" / "phase1.json"),
+                                "--output", "/dev/fd/2", "--manifest", str(rs / "piped.jsonl")],
+                               check=True, capture_output=True, cwd=ROOT).stderr
+        assert (py / "snapshots.csv").read_bytes() in piped
 
 
 def build_state_rows(requests: Path, out: Path, *source: str) -> None:
@@ -95,6 +102,15 @@ def test_rust_state_rows_match_python_at_custom_times(tmp_path):
     build_state_rows(requests, tmp_path / "tar", "--chunk", str(tmp_path / "c.tar.zst"))
     packed = StateRows(tmp_path / "tar")
     assert all(packed.read(m) == state.read(m) for m in expected)
+
+    # one zstd frame per match reads back the same, also several matches at once
+    build_state_rows(requests, tmp_path / "zst", "--matches-dir", str(FIXTURE / "matches"), "--compress")
+    small = StateRows(tmp_path / "zst")
+    both = [(state.read(m), small.read(m)) for m in expected]
+    times = [t for (_, _), (ts, _) in both for t in ts]
+    pd.testing.assert_frame_equal(small.frame([c for _, (_, c) in both], times),
+                                  state.frame([c for (_, c), _ in both], times), check_exact=True)
+    assert (tmp_path / "zst/rows.csv").stat().st_size < (tmp_path / "rows/rows.csv").stat().st_size
 
 
 @pytest.mark.skipif(not RUST_BIN.exists(), reason="Rust snapshot builder not built")

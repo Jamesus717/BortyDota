@@ -26,6 +26,8 @@ struct Args {
     output: PathBuf,
     manifest: PathBuf,
     rows_per_file: usize,
+    /// --requests mode: each match in rows.csv is its own zstd frame.
+    compress: bool,
     threads: usize,
     limit: usize,
     patch: Option<i64>,
@@ -68,7 +70,7 @@ fn usage() -> ! {
         "usage: build-snapshots (--matches-dir DIR | --chunks-dir DIR | --chunk FILE.tar.zst ...) \
          --constants-dir DIR --output snapshots.csv --manifest manifest.jsonl \
          [--config config/phase1.json] [--rows-per-file N] [--threads 2] [--limit N] \
-         [--patch-id N --game-mode N --lobby-type N] [--requests FILE (then --output is a DIR)]"
+         [--patch-id N --game-mode N --lobby-type N] [--requests FILE (then --output is a DIR) [--compress]]"
     );
     std::process::exit(2)
 }
@@ -83,6 +85,7 @@ fn parse_args() -> Args {
         output: PathBuf::from("snapshots.csv"),
         manifest: PathBuf::from("snapshot_manifest.jsonl"),
         rows_per_file: 0,
+        compress: false,
         threads: 2,
         limit: usize::MAX,
         patch: None,
@@ -108,6 +111,7 @@ fn parse_args() -> Args {
             "--game-mode" => a.game_mode = Some(v().parse().unwrap_or_else(|_| usage())),
             "--lobby-type" => a.lobby = Some(v().parse().unwrap_or_else(|_| usage())),
             "--requests" => a.requests = Some(read_requests(&v())),
+            "--compress" => a.compress = true,
             _ => usage(),
         }
     }
@@ -232,7 +236,10 @@ fn state_rows(a: Args, p: &Params) {
             .collect();
         for (name, out) in outs {
             match out {
-                Ok((n, csv, times)) => {
+                Ok((n, mut csv, times)) => {
+                    if a.compress {
+                        csv = zstd::bulk::compress(&csv, 3).expect("compress state rows");
+                    }
                     writeln!(index, "{},{offset},{},{times}", stem(name), csv.len()).unwrap();
                     rows_csv.write_all(&csv).unwrap();
                     offset += csv.len();
