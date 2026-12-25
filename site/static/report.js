@@ -470,7 +470,7 @@
       } else if (r.compared.length) {
         box.append(el("p", "rg-call faint", "No item for the same job was linked to a clearly bigger ΔW than what you bought."));
       }
-      if (!r.compared.length) {
+      if (r.buys.length && !r.compared.length) {
         box.append(el("p", "rg-call faint", `No buys in this game have enough data on ${H.get(r.game.hero)?.name || "this hero"} to compare.`));
       }
       return box;
@@ -1061,6 +1061,12 @@
       button.href = signedOut ? "/auth/steam/login" : "/draft/";
     }
     status.after(button);
+    let grade = null;
+    if (!retry && !signedOut) {   // private or no games: grading a typed-in game needs no match data
+      grade = el("a", "btn line", "Grade a game");
+      grade.href = "/grade/";
+      button.after(grade);
+    }
     let box = null;
     if (example) {
       const row = example.cloneNode(true);
@@ -1071,7 +1077,12 @@
       box.setAttribute("aria-label", title);
       root.append(box);
     }
-    return () => { status.classList.remove("me-empty"); button.remove(); box?.remove(); };
+    // Says whether focus was on "Try again", so the next attempt's button can take it.
+    return () => {
+      const focused = !!retry && document.activeElement === button;
+      status.classList.remove("me-empty"); button.remove(); grade?.remove(); box?.remove();
+      return focused;
+    };
   }
 
   /* "Since your last visit". The browser keeps { at, newest, prev } per Steam id: this visit's time and the start
@@ -1132,7 +1143,7 @@
     // meanwhile (.rg-loading in site.css), so the founder box and footer don't jump down.
     locked.hidden = true;
     root.classList.add("rg-loading");
-    root.rgClear?.();   // a retry takes the last attempt's extras away
+    const refocus = root.rgClear?.();   // a retry takes the last attempt's extras away
     root.querySelector("[data-report-since]")?.remove();
     const now = Math.floor(Date.now() / 1000), seenKey = `dotawpa-seen:${user?.steam_id}`;
     let seen = null;   // stays null when storage is blocked or there is no Steam id: no line
@@ -1179,6 +1190,8 @@
     } finally {
       if (!root.querySelector("[data-report-games] > *")) root.rgClear = noGames(root, status, canRetry && (() => window.dotawpaReport(user)), signedOut, premium);
       root.classList.remove("rg-loading");
+      // Failed again: back to the new "Try again", unless focus has moved elsewhere meanwhile.
+      if (refocus && canRetry && document.activeElement === document.body) status.nextElementSibling?.focus();
       openGame(document, location.hash);   // the games weren't there when the browser looked for the anchor
       if (locked.hidden && !premium && !root.querySelector("[data-report-games] > *")) locked.hidden = false;
     }
