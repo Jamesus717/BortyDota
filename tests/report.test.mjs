@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { enemyLines, openGame, counterLink, playingLink, coreBuys, compareGame, summarize, buildsByHero, paceText, timelineMarks, meta, swap } = createRequire(import.meta.url)("../site/static/report.js");
+const { enemyLines, openGame, counterLink, playingLink, coreBuys, compareGame, enemyPlan, summarize, buildsByHero, paceText, timelineMarks, meta, swap } = createRequire(import.meta.url)("../site/static/report.js");
 
 // draft.json shape: item = [name, img, cost]; hero row = [base, buys, raw, wr, w0, typical minute].
 const D = {
@@ -204,11 +204,11 @@ test("playing now link: the most played hero, the newest on a tie, nothing witho
 const require2 = createRequire(import.meta.url);
 require2("../site/static/usual.js");   // sets enemiesMet
 const { parsePicks } = require2("../site/static/draft.js");
-const met = (start, enemies, won = false) => ({ start, enemies, won });
+const met = (start, enemies, won = false, hero = 8) => ({ start, enemies, won, hero });
 
 test("enemies met: 3+ only, most met first, a tie goes to the newest meeting", () => {
   const games = [met(5, [2, 3], true), met(4, [1, 3]), met(3, [1, 2, 4], true), met(2, [1, 2, 3, 4]), met(1, [1])];
-  assert.deepEqual(enemiesMet(games), [{ id: 1, n: 4, won: 1 }, { id: 2, n: 3, won: 2 }, { id: 3, n: 3, won: 1 }]);
+  assert.deepEqual(enemiesMet(games), [{ id: 1, n: 4, won: 1, hero: 8 }, { id: 2, n: 3, won: 2, hero: 8 }, { id: 3, n: 3, won: 1, hero: 8 }]);
   assert.deepEqual(enemiesMet(games.slice(0, 2)), []);
   assert.deepEqual(enemiesMet([]), []);
 });
@@ -233,4 +233,31 @@ test("a box redrawn from the longer history keeps its id and open state, so its 
   assert.equal(put, next);
   assert.equal(next.id, "me-week");
   assert.equal(next.open, true);
+});
+
+// enemyPlan: "good" is +30 against hero 14 on 900 buys, well over its noise.
+const P = { ...D, method: { k_enemy: 250 }, vs: { good: { 14: [30, 900] }, yasha: { 14: [50, 900] } } };
+const row = { id: 14, n: 3, hero: 8 };
+
+test("enemy plan: the clear item, never a part, and nothing under 3 games", () => {
+  assert.deepEqual(enemyPlan(P, R, row), { hero: 8, key: "good" });   // yasha builds into manta
+  assert.equal(enemyPlan(P, R, { ...row, n: 2 }), null);
+});
+
+test("enemy plan: too few buys, or a lift inside its noise or under the gap, names no item", () => {
+  for (const cell of [[30, 99], [6, 100], [4, 90000], [-30, 900]]) {
+    assert.equal(enemyPlan({ ...P, vs: { good: { 14: cell } } }, R, row), null, String(cell));
+  }
+});
+
+test("enemy plan: only founders get the bought count; an item bought late (and maybe sold) still counts", () => {
+  const games = [game([[5, 50 * 60]]), game([[1, 600]]), game([[5, 900], [1, 1200]]), game([]),
+                 game([[5, 900]], { hero: 1 }), game([[5, 900]], { enemies: [2] })];
+  assert.equal("bought" in enemyPlan(P, R, row), false);
+  assert.deepEqual(enemyPlan(P, R, row, games), { hero: 8, key: "good", bought: 2, of: 3 });
+});
+
+test("enemies met: the hero you played most against them, a tie goes to the newest", () => {
+  const games = [met(1, [1], false, 5), met(2, [1], false, 6), met(3, [1], false, 5), met(4, [1], false, 6), met(0, [1], false, 7)];
+  assert.equal(enemiesMet(games)[0].hero, 6);
 });
