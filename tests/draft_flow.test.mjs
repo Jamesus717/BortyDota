@@ -63,7 +63,7 @@ const BUILD = readFileSync(new URL("../site/build_site.py", import.meta.url), "u
 function page() {
   const from = BUILD.indexOf('<div class="draft-lay">');
   let html = BUILD.slice(from, BUILD.indexOf("{ad('draft-bottom')}", from))
-    .replace("{free}", "3").replace("{role_buttons}", [..."12345"].map(p => `<button data-pos="${p}"></button>`).join(""))
+    .replace("{draft_example(d, roles, d_all)}", '<aside class="draft-eg"></aside>').replace("{free}", "3").replace("{role_buttons}", [..."12345"].map(p => `<button data-pos="${p}"></button>`).join(""))
     .replace(/<script>.*?<\/script>/s, "");
   while (/\{[^{}]*\}/.test(html)) html = html.replace(/\{[^{}]*\}/g, "");
   const body = new Node("body"), open = [body];
@@ -84,7 +84,7 @@ function page() {
   return body;
 }
 
-async function open(search, { store = {}, blocked = false, session = {}, split = null, data = DATA, ing = null } = {}) {
+async function open(search, { store = {}, blocked = false, session = {}, split = null, data = DATA, ing = null, nav = "navigate", founder = false } = {}) {
   const body = page();
   const lay = body.querySelector(".draft-lay"), roles = body.querySelector("#roles");
   lay.className = "draft-lay loading full";   // what the inline script does for a full link
@@ -96,15 +96,16 @@ async function open(search, { store = {}, blocked = false, session = {}, split =
   const ctx = {
     console, URLSearchParams, AbortSignal, setTimeout, navigator: {}, location: url,
     history: { replaceState: (_, __, to) => { url.search = to.startsWith("?") ? to : ""; } },
-    document: { referrer: "", cookie: "", body, visibilityState: "visible", getElementById: id => body.querySelector(`#${id}`),
+    document: { referrer: "", cookie: founder ? "wpa_hint=1" : "", body, visibilityState: "visible", getElementById: id => body.querySelector(`#${id}`),
       querySelector: s => body.querySelector(s), querySelectorAll: s => body.querySelectorAll(s), createElement: t => new Node(t), addEventListener() {}, get activeElement() { return Node.active; } },
     localStorage: blocked ? { getItem: locked, setItem: locked, removeItem: locked } : storage(store),
     sessionStorage: storage(session),
-    performance: { getEntriesByType: () => [{ type: "navigate" }] },
+    performance: { getEntriesByType: () => [{ type: nav }] },
     matchMedia: q => ({ matches: q.includes("max-width") }), scrollY: 0, innerHeight: 667,
     addEventListener() {}, MutationObserver: class { observe() {} },
     combo: (input, list, o) => { combos[input.id] = o; }, heroRow() {},
     fetch: async u => {
+      if (u === "/api/me") return { ok: true, json: async () => ({ signedIn: true, user: { plan: "premium" } }) };
       const extra = u === "/data/draft-roles.json" ? split : u === "/data/ingame/8.json" ? ing : null;
       return extra ? { ok: true, json: async () => extra } : { ok: u === "/data/draft.json", json: async () => ({ ...data }) };
     },
@@ -277,4 +278,38 @@ test("answer strip: fewer than three, or none clearly good, is said plainly with
   const none = await open(LINK, { data: four({ a: [-4, 400, 0, 0, 0, 22] }) });
   assert.equal(strip(none).length, 0);
   assert.equal(none.$(".answer").textContent, "No item clearly helps against this lineup. The full list is below.");
+});
+
+// The fourth view: three free ones used, a new lineup in the address.
+const FOURTH = { store: { "dwpa-draft-uses": spent() }, data: { ...DATA, pairs: ["axe-vs-juggernaut"] } };
+test("at the limit the hero, role and enemy stay, with a locked panel and no ranking", async () => {
+  for (const nav of ["navigate", "reload", "back_forward"]) {
+    const p = await open(LINK, { ...FOURTH, nav });
+    assert.equal(p.$("#limit-h").textContent, "Juggernaut vs Axe", nav);
+    assert.match(p.$("#mine").textContent + p.$("#enemies").textContent, /Juggernaut.*Axe/);
+    assert.equal(p.pos(), "1");
+    assert.equal(p.url.search, LINK);
+    assert.equal(p.built(), false);
+    assert.doesNotMatch(p.body.textContent, /Black King Bar|Blink Dagger/);
+    assert.match(p.$("#limit-what").textContent, /^Locked: 2 items ranked for Juggernaut carry against this lineup/);
+    assert.match(p.$("#limit-back").textContent, /3 free builds come back at \d\d:\d\d your time/);
+    assert.deepEqual(p.$("#limit-free").querySelectorAll("a").map(a => a.href), ["/heroes/juggernaut/", "/compare/axe-vs-juggernaut/"]);
+  }
+});
+
+test("at the limit the example shows only after its button, and Recommend keeps the locked panel", async () => {
+  const p = await open(LINK, FOURTH), eg = p.$(".draft-eg");
+  await p.$("#go").click();
+  assert.equal(eg.hidden, true);
+  assert.equal(p.$("#limit").hidden, false);
+  assert.equal(p.built(), false);
+  await p.$("#limit-eg").click();
+  assert.equal(eg.hidden, false);
+});
+
+test("a founder has no limit", async () => {
+  const p = await open(LINK, { ...FOURTH, founder: true });
+  assert.equal(p.built(), true);
+  assert.equal(p.$("#limit").hidden, true);
+  assert.match(p.$("#quota").textContent, /unlimited/);
 });

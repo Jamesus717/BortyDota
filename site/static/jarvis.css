@@ -598,3 +598,10 @@ main:has(.hbnav-wrap) .hbg a.hbg-get { background: var(--gold); border-color: va
 /* Hold the filter bar's room before site.js wakes it, so the rows under it don't jump. */
 .js .items-list .tools[hidden] { display: flex !important; visibility: hidden; }
 .js .items-list [data-states][hidden] { display: contents !important; visibility: hidden; }
+
+/* draft: the locked view after the free builds */
+#limit { scroll-margin-top: 72px; }
+.limit-more { grid-column: 1 / -1; border-top: 1px solid var(--gold-dim); padding-top: 14px; }
+.limit-more h3 { margin: 0; font-size: 1rem; }
+.limit-more ul { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 4px 0; padding: 0; list-style: none; }
+.limit-more a { display: inline-block; padding-block: 10px; text-decoration: underline; }
