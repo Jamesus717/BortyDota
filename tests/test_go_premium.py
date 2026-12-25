@@ -106,3 +106,14 @@ def test_locked_box_on_me_lists_what_it_adds(out):
 def test_stylesheet_is_shipped():
     assert "gopremium.css" in bs.STATIC_ASSETS
     assert (bs.SITE / "static" / "gopremium.css").exists()
+
+
+def test_premium_page_leads_with_price_and_button_then_a_marked_sample(out, monkeypatch):
+    monkeypatch.setattr(bs, "GAMES_REPORT_LIVE", True)
+    bs.build_premium()
+    page = (out / "premium" / "index.html").read_text(encoding="utf-8")
+    button = f'<a class="btn primary" href="{bs.FOUNDERS_PATH}">'
+    assert page.index(bs.price_line()) < page.index(button) < page.index("pl-sample") < page.index('<table class="plans">')
+    assert "Sample with a made-up game" in page and "gopremium.css" in page
+    js = (bs.SITE / "static" / "reportcard.js").read_text(encoding="utf-8")
+    assert re.search(r'const SUBTITLE = "([^"]+)"', js).group(1) in gp.profile_sample()
