@@ -51,7 +51,9 @@ def test_search_page_says_it_needs_js_above_the_list(built):
     page = (out / "search" / "index.html").read_text(encoding="utf-8")
     note = "<noscript><p>Search needs JavaScript."
     assert note in page and page.index(note) < page.index("<div data-search-page>")
-    assert "With JavaScript on, type a name below" in page  # the intro must not promise filtering with JS off
+    # JS on reads as before; with JS off the hint that promises filtering is hidden, from inside the noscript
+    assert '<span id="search-how">Type a name below to jump to it, or press Search to filter this list.</span>' in page
+    assert "<style>#search-how { display: none; }</style></noscript>" in page and page.count("#search-how") == 1
 
 
 def test_header_box_is_a_labelled_get_form_that_works_without_js(built):
