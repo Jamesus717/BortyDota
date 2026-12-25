@@ -17,7 +17,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 STATS = ROOT / "web" / "public" / "stats"
-MOCK = ROOT / "site" / "mock" / "out" / "742a" / "all"
+sys.path.insert(0, str(ROOT / "site"))
+from herobuild.data import MOCK  # noqa: E402
 NOW = "2026-12-01T00:00:00+00:00"
 CHEAP = """magic_wand bracer wraith_band null_talisman orb_of_corrosion falcon_blade mask_of_madness wind_lace
 urn_of_shadows glimmer_cape force_staff power_treads phase_boots travel_boots arcane_boots tranquil_boots

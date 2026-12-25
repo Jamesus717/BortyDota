@@ -24,6 +24,8 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = Path(os.environ.get("DATA_DIR") or ROOT.parent / "BortyDota-private" / "data")
 sys.path.insert(0, str(ROOT / "src"))
 from export_v2 import shrink  # noqa: E402  the real exporter's size budget, so mocks stay in it too
+sys.path.insert(0, str(ROOT / "site"))
+from herobuild.data import MOCK  # noqa: E402
 CDN = "https://cdn.cloudflare.steamstatic.com"
 SCALE = 1.5  # 20k matches -> pretend 30k
 
@@ -436,7 +438,7 @@ class Mock:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--out", default=str(ROOT / "site" / "mock" / "out" / "742a" / "all"))
+    ap.add_argument("--out", default=str(MOCK))
     ap.add_argument("--site", default=str(ROOT / "web" / "public" / "stats" / "site.json"))
     ap.add_argument("--matchups", default=str(ROOT / "web" / "public" / "stats" / "matchups.json"))
     ap.add_argument("--constants", default=str(DATA_DIR / "constants"))

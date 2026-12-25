@@ -12,8 +12,11 @@ from html import escape as e
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-REAL = ROOT / "web" / "public" / "stats" / "742a" / "all"
-MOCK = ROOT / "site" / "mock" / "out" / "742a" / "all"
+# The stats folder is named after config/patch_window.json "name" (7.42a -> 742a), as pipeline/patch_day.py exports it.
+PATCH = str(json.loads((ROOT / "config" / "patch_window.json").read_text(encoding="utf-8"))["name"])
+STATS = ROOT / "web" / "public" / "stats"
+REAL = STATS / PATCH.replace(".", "") / "all"
+MOCK = ROOT / "site" / "mock" / "out" / PATCH.replace(".", "") / "all"
 
 POS_NAME = {"all": "All roles", "1": "Carry", "2": "Mid", "3": "Offlane", "4": "Soft support", "5": "Hard support"}
 POS_SHORT = {"all": "All", "1": "Pos 1", "2": "Pos 2", "3": "Pos 3", "4": "Pos 4", "5": "Pos 5"}
@@ -42,6 +45,9 @@ def stats_dir() -> Path | None:
     for p in ([Path(env)] if env else []) + [REAL, MOCK]:
         if (p / "meta.json").exists():
             return p
+    if (STATS / "site.json").exists() or any(STATS.glob("*/all/meta.json")):  # stats, but none for this patch
+        raise FileNotFoundError(f"No stats for patch {PATCH} (config/patch_window.json): {REAL} is missing. "
+                                "Run the export first (docs/PATCH-DAY.md).")
     return None
 
 
