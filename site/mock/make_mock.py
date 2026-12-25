@@ -366,7 +366,12 @@ class Mock:
                 "skill_builds": {"orders": orders, "by_level": by_level, "talents": tal, "max_order": max_order,
                                  "talent_levels": talent_levels},
                 "boots": boots, "early": early, "core_builds": threes + twos, "items": items,
-                "situational": situational, "neutrals": []}
+                "situational": situational, "neutrals": self.neutrals(games, wr_hero)}
+
+    def neutrals(self, games: int, wr: float) -> list[dict]:
+        keys = [k for k, v in self.items.items() if v["is_neutral"]][:2]  # no rng: other made-up numbers stay as they were
+        picks = [{"key": k, "n": games // 4, "share": 25.0, "wr": wr} for k in keys]
+        return [{"tier": 1, "picks": picks}] if picks else []
 
     def _hero_games(self, hid: str) -> int:
         for h in self.site["heroes"]:
