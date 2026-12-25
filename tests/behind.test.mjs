@@ -37,6 +37,13 @@ test("nothing clear means no finding", () => {
     "both already bought");
 });
 
+test("only what the lead changes: not when even, not the item even favours too", () => {
+  const same = { 8: { all: { bought: [1, cells(0)], other: [1, { behind: [500, 3], even: [500, 3], ahead: [500, 3] }] } } };
+  for (const lead of [-5000, 0, 5000]) assert.deepEqual(findings(D, R, same, [game(lead)]), [], String(lead));
+  const evenThin = { 8: { all: { bought: [1, { behind: [500, 0], even: [99, 1] }], other: [1, cells(3)] } } };
+  assert.deepEqual(findings(D, R, evenThin, [game(-5000)]), [], "can't compare with even");
+});
+
 test("at most one finding per game", () => {
   assert.equal(findings(D, R, ing(), [game(-5000), game(-5000, { id: 2 })]).length, 2);
 });
