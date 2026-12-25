@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { enemyLines, openGame, counterLink, playingLink, coreBuys, compareGame, enemyPlan, summarize, buildsByHero, paceText, timelineMarks, meta, swap } = createRequire(import.meta.url)("../site/static/report.js");
+const { changeRows, enemyLines, openGame, counterLink, playingLink, coreBuys, compareGame, enemyPlan, summarize, buildsByHero, paceText, timelineMarks, meta, swap } = createRequire(import.meta.url)("../site/static/report.js");
 
 // draft.json shape: item = [name, img, cost]; hero row = [base, buys, raw, wr, w0, typical minute].
 const D = {
@@ -301,4 +301,37 @@ test("enemies met: the role you had most on that hero against them, left out whe
   const games = [1, 5, 5, null].map((position, i) => ({ ...met(i, [1]), position }));
   assert.equal(enemiesMet(games)[0].pos, 5);
   assert.equal("pos" in enemiesMet(games.map(g => ({ ...g, position: null })))[0], false);
+});
+
+// changes.json rows are [item, old, new, buysOld, buysNew].
+const changes = (heroes, extra = {}) => ({ old: "2026-12-08", new: "2026-12-20", patch: ["7.42a", "7.42b"], heroes, ...extra });
+const up = ["blink", 5, 27, 900, 900], down = ["bkb", 20, -4, 900, 900];
+const mine = [{ hero: 8, start: 3 }, { hero: 26, start: 2 }, { hero: 26, start: 1 }, { hero: 5, start: 4 }];
+const two = changes({ 8: { up: [up], down: [] }, 26: { up: [up], down: [down] }, 99: { up: [up], down: [] } });
+
+test("changes: founders get own heroes most played first, free only the first with changes", () => {
+  const c = changeRows(D, two, mine, true);
+  assert.deepEqual(c.heroes.map(h => h.hero), [26, 8]);
+  assert.deepEqual(c.heroes[0].items, [{ key: "blink", old: 5, now: 27, way: "up" }, { key: "bkb", old: 20, now: -4, way: "down" }]);
+  assert.deepEqual([c.since, c.patch], ["8 Dec", "Patch 7.42a to 7.42b."]);
+  assert.deepEqual(changeRows(D, two, mine, false).heroes.map(h => h.hero), [26]);
+  assert.deepEqual(changeRows(D, changes({ 8: two.heroes[8] }), mine, false).heroes.map(h => h.hero), [8]);
+});
+
+test("changes: a tie in games played goes to the newest", () => {
+  const all = changes({ 8: two.heroes[8], 5: two.heroes[8] });
+  assert.deepEqual(changeRows(D, all, mine, true).heroes.map(h => h.hero), [5, 8]);
+});
+
+test("changes: no patch line when the two are the same or one is unknown", () => {
+  for (const patch of [["7.42a", "7.42a"], [null, "7.42b"], ["7.42a", null], undefined]) {
+    assert.equal(changeRows(D, { ...two, patch }, mine, true).patch, "", String(patch));
+  }
+});
+
+test("changes: unknown items, empty lists, other heroes and a bad file give no box", () => {
+  const bad = [null, "x", [], {}, { old: "2026-12-08" }, { ...two, old: null }, changes({}),
+    changes({ 8: { up: [], down: [] } }), changes({ 99: two.heroes[8] }),
+    changes({ 8: { up: [["gone", 1, 40, 900, 900], null, ["blink", "1", 4]], down: 7 } })];
+  for (const file of bad) assert.equal(changeRows(D, file, mine, true), null, JSON.stringify(file));
 });
