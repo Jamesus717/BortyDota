@@ -46,3 +46,10 @@ export function redirect(location: string, cookies: string[] = []): Response {
   for (const c of cookies) h.append("set-cookie", c);
   return new Response(null, { status: 302, headers: h });
 }
+
+/* Where sign-in may land besides /me/: our own pages only, matched exactly, never a URL taken from the request. */
+const RETURN_PATHS = ["/founders/"];
+export const RETURN_COOKIE = "wpa_return";
+export const returnPath = (asked: string | null) => RETURN_PATHS.find((p) => p === asked) ?? "/me/";
+export const returnCookie = (value: string, maxAge: number) =>
+  `${RETURN_COOKIE}=${value}; Path=/auth/steam; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;

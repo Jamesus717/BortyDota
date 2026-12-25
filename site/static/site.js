@@ -706,8 +706,10 @@ function tagFounderLinks(user) {
   const link = document.querySelector("[data-signin]");
   if (!/(?:^|;\s*)wpa_hint=1/.test(document.cookie)) return;
   let user = null;
+  const fdSignin = document.querySelector("[data-fd-signin]");
   try {
-    const c = JSON.parse(sessionStorage.getItem("dotawpa-me") || "null");
+    // /founders/ asks afresh: a remembered answer could be another account's, and a payment is tagged with it.
+    const c = fdSignin ? null : JSON.parse(sessionStorage.getItem("dotawpa-me") || "null");
     if (c && Date.now() - c.t < 5 * 60 * 1000) user = c.user;
   } catch { /* storage off */ }
   if (!user) {
@@ -720,6 +722,10 @@ function tagFounderLinks(user) {
     } catch { return; }
   }
   tagFounderLinks(user);
+  if (fdSignin) {   // /founders/: signed in, so the pay button takes the sign-in button's place
+    fdSignin.hidden = true;
+    document.querySelector("[data-fd-pay]").hidden = false;
+  }
   // Home: signed-in visitors go straight to their games, not back through Steam.
   document.querySelectorAll("a[data-games-cta]").forEach(a => {
     a.href = "/me/";
