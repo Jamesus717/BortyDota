@@ -69,8 +69,8 @@
       say(C.haze, b.sub, 540, y + 170, 576, 500, 24, 20, BODY);
       y += height + gap;
     }
-    ctx.fillStyle = C.line; ctx.fillRect(56, 532, 1088, 2);
-    ctx.textAlign = "center"; say(C.gold, SITE_HOST, 600, 594, 1088, 700, 40, 28, DISPLAY);
+    ctx.fillStyle = C.line; ctx.fillRect(56, 546, 1088, 2);   // 24 under the lower box, as between the two
+    ctx.textAlign = "center"; say(C.gold, SITE_HOST, 600, 600, 1088, 700, 40, 28, DISPLAY);
     ctx.textAlign = "left";
     return canvas;
   }

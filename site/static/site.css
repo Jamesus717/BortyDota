@@ -773,6 +773,8 @@ img[tabindex="0"]:focus-visible { outline: 2px solid var(--gold); outline-offset
   .rg-queue li a { margin-top: auto; }
 }
 .rg-week p { margin: 0 0 6px; max-width: 70ch; }
+.rg-week > .rg-week-fold { margin-top: 0; }
+.report .rg-week:has(> .rg-week-fold) { padding-top: 4px; }
 .rg-week h4 { margin: 14px 0 2px; }
 .rg-week h5 { margin: 8px 0 6px; font-size: 0.875rem; color: var(--dusk); }
 .rg-weeks { display: flex; gap: 10px; margin-bottom: 10px; }

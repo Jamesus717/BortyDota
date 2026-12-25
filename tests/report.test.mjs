@@ -375,6 +375,15 @@ async function asked(attrs) {
   return calls;
 }
 
+test("founders' week box: the share button is outside the closed details, once, and left out for an empty week", () => {
+  const { weekFrame } = createRequire(import.meta.url)("../site/static/report.js");
+  const el = (tag, cls, ...kids) => ({ tag, cls, kids: kids.filter(k => k != null) });
+  const button = el("button", "rc-share"), { box, body } = weekFrame(el, "Your week", button);
+  assert.deepEqual(box.kids, [body, button]);
+  assert.deepEqual([body.tag, body.open, body.kids.map(k => k.tag)], ["details", undefined, ["summary"]]);
+  assert.deepEqual(weekFrame(el, "Your week", null).box.kids.map(k => k.tag), ["details"]);
+});
+
 test("changes.json is asked for only when the page says the build wrote it", async () => {
   const without = await asked([]);
   assert.ok(without.includes("/api/games"));
