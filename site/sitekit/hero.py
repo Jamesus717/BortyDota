@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 
 from herobuild import data as hb
+from web_images import small
 from .config import CURRENT, HERO_ROLES, MATCHUP_LABEL, MIN, NAME, ROOT, e
 from .markup import bar, signed, verdict
 
@@ -125,7 +126,7 @@ def matchup_table(rows: list[dict], scale: float) -> str:
     for r in rows:
         s = {"dw": r["edge"], "lo": r["lo"] - r["base"], "hi": r["hi"] - r["base"]}
         h = r["enemy"]
-        body.append(f"""<tr class="{r['v']}"><td class="col-item"><div class="item"><img src="{e(h['img'])}" alt="" width="44" height="25" loading="lazy"><span><a class="name" href="/heroes/{h['slug']}/">{e(h['name'])}</a><span class="v {r['v']}">{MATCHUP_LABEL[r['v']]}</span></span></div></td>
+        body.append(f"""<tr class="{r['v']}"><td class="col-item"><div class="item"><img src="{e(small(h['img']))}" alt="" width="44" height="25" loading="lazy"><span><a class="name" href="/heroes/{h['slug']}/">{e(h['name'])}</a><span class="v {r['v']}">{MATCHUP_LABEL[r['v']]}</span></span></div></td>
 <td class="col-bar">{bar(s, scale, r['v'])}</td>
 <td class="r col-dw"><span class="dw">{hb.dwp(r['edge'])}</span><br><span class="range">{hb.dw_range(s['lo'], s['hi'])}</span></td>
 <td class="r col-wr">{r['wr']:.1f}%</td><td class="r col-n">{r['n']:,}</td></tr>""")
