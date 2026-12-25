@@ -22,6 +22,8 @@ def test_index_is_names_and_urls_only(built):
     idx = json.loads(raw)
     # one row per hero and item page, then the pages this data builds: no more, no fewer
     pages = [bs.NEW_HERO_PATH, bs.TIERS_PATH, bs.COMPARE_PATH, bs.ICOMPARE_PATH, bs.COUNTER_PATH, bs.GLOSSARY_PATH]
+    if bs.neutral_rows()[0]:
+        pages.append(bs.NEUTRAL_PATH)
     if bs.hb_has_positions():
         pages += [bs.pos_tier_path(pos) for pos, _, _ in bs.POS_TIERS]
     if bs.new_items() and bs.hb_mod("itempage"):
