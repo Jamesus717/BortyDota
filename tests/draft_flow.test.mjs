@@ -115,7 +115,7 @@ async function open(search, { store = {}, blocked = false, session = {}, split =
   vm.runInNewContext(SRC, ctx);
   await new Promise(r => setTimeout(r, 10));
   const $ = s => body.querySelector(s);
-  return { $, body, url, store, guides, combos, lay,
+  return { $, body, url, store, guides, combos, lay, focused: () => Node.active,
     built: () => !!$("#out").childElementCount, pos: () => roles.kids.find(b => b.attrs["aria-pressed"] === "true")?.dataset.pos,
     button: text => body.all().find(n => n.tag === "button" && n.textContent === text) };
 }
@@ -291,7 +291,9 @@ test("at the limit the hero, role and enemy stay, with a locked panel and no ran
     assert.equal(p.url.search, LINK);
     assert.equal(p.built(), false);
     assert.doesNotMatch(p.body.textContent, /Black King Bar|Blink Dagger/);
-    assert.match(p.$("#limit-what").textContent, /^Locked: 2 items ranked for Juggernaut carry against this lineup/);
+    assert.match(p.$("#limit-what").textContent, /^You've used today's 3 free builds, so the lineup in this link is locked: 2 items ranked for Juggernaut carry against this lineup/);
+    assert.equal(p.focused(), p.$("#limit-h"), nav);
+    assert.equal(p.$("#limit-h").attrs["aria-describedby"], "limit-what limit-back");
     assert.match(p.$("#limit-back").textContent, /3 free builds come back at \d\d:\d\d your time/);
     assert.deepEqual(p.$("#limit-free").querySelectorAll("a").map(a => a.href), ["/heroes/juggernaut/", "/compare/axe-vs-juggernaut/"]);
   }

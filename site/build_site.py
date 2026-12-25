@@ -2618,7 +2618,7 @@ adjusted for each enemy.</p></div>
 <p class="faint draft-from">Numbers come from {d['totals']['buys']:,} core-item buys in {d['totals']['matches']:,} ranked games with a scored buy, a slightly different sample from the rest of the site.</p>
 </div>{draft_example(d, roles, d_all)}</div>
 <div id="out" class="out" aria-live="polite"></div>
-<div id="limit" class="premium" hidden><div><h2 id="limit-h" tabindex="-1">That's today's free counter builds</h2>
+<div id="limit" class="premium" hidden><div><h2 id="limit-h" tabindex="-1" aria-describedby="limit-what limit-back">That's today's free counter builds</h2>
 <p id="limit-what"></p><p id="limit-back"></p>
 <p>{FOUNDER_BADGE} gives unlimited counter builds, your full games report and no ads, ever. {e(price_line())}.</p></div>
 {f'<a class="btn" href="{FOUNDERS_PATH}">{e(founder_label())}</a>' if founders_cfg()["enabled"] else '<a class="btn" href="/premium/">See Premium</a>'}

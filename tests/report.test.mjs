@@ -320,7 +320,9 @@ test("changes: founders get own heroes most played first, free only the first wi
 
 test("changes: a tie in games played goes to the newest", () => {
   const all = changes({ 8: two.heroes[8], 5: two.heroes[8] });
-  assert.deepEqual(changeRows(D, all, mine, true).heroes.map(h => h.hero), [5, 8]);
+  const order = (a, b) => changeRows(D, all, [{ hero: 8, start: a }, { hero: 5, start: b }], true).heroes.map(h => h.hero);
+  assert.deepEqual(order(1, 2), [5, 8]);
+  assert.deepEqual(order(2, 1), [8, 5]);
 });
 
 test("changes: no patch line when the two are the same or one is unknown", () => {
