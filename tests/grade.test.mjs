@@ -2,6 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 
 const require = createRequire(import.meta.url);
 const { usualItems, usualMinute, parseQuery, toQuery, toGame } = require("../site/static/grade.js");
@@ -61,4 +63,17 @@ test("without enemies the card doesn't speak of them", () => {
   const card = gradeCard(D, R, compareGame(D, R, toGame(parseQuery("?hero=juggernaut&items=blink.19,good.16", D, R), R)));
   assert.ok(card.lines.length);
   assert.ok(card.lines.every(l => !l.text.includes("these heroes")));
+});
+
+test("a failed data load says so inside the held room, so the page doesn't jump", async () => {
+  let released = false;
+  const lay = { classList: { remove: () => { released = true; } } };
+  const els = { "#g-status": {}, "#g-result": { style: {} }, "#g-empty": {} };
+  const document = { getElementById: () => ({}), querySelector: q => els[q] ?? lay };
+  runInNewContext(readFileSync(new URL("../site/static/grade.js", import.meta.url), "utf8"),
+    { document, FRESH: {}, fetch: async () => ({ ok: false }) });
+  await new Promise(done => setImmediate(done));
+  assert.match(els["#g-empty"].textContent, /didn't load/);
+  assert.equal(els["#g-result"].style.visibility, "visible");
+  assert.equal(released, false);
 });

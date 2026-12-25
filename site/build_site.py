@@ -248,11 +248,16 @@ def stories() -> list[dict]:
     return insights.stories(heroes, HB.const["items"], HB.item_name)
 
 
+HOOK_SCRIPTS = ('<script src="/assets/sort.js" defer></script>\n'
+                '<script src="/assets/itemtip.js" defer></script>')
+
+
 def page(path: str, title: str, desc: str, body: str, active: str = "", extra_head: str = "",
-         image: str = "", image_alt: str = "", scope: str | None = None, body_class: str = "", overlay: str = "") -> None:
+         image: str = "", image_alt: str = "", scope: str | None = None, body_class: str = "", overlay: str = "", hooks: bool = True) -> None:
     """image: a site path to a 1200x630 PNG for link previews (og:image); without one, a plain text preview.
     body_class: a page-wide hook for CSS (e.g. "pg-wide": a wider column on big screens, scope bar and footer included).
-    overlay: fixed layers outside the page column, last in <body> (the home's first-visit intro)."""
+    overlay: fixed layers outside the page column, last in <body> (the home's first-visit intro).
+    hooks: False on a page with no sortable table and no item picture, which then skips sort.js and itemtip.js."""
     url = f"{BASE}{path}"
     for spare in (f" | {NAME}", f", patch {S['scope']['patch']}", f", patch {HB.meta['patch'] if HB else ''}",  # they differ on patch day
                   ": win chance added"):  # search results cut a title off at about 70
@@ -294,8 +299,7 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
 <link rel="preload" href="/assets/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/ibm-plex-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site.css"><link rel="stylesheet" href="/assets/sort.css">
-<script src="/assets/site.js" defer></script><script src="/assets/sort.js" defer></script>
-<script src="/assets/itemtip.js" defer></script>
+<script src="/assets/site.js" defer></script>{HOOK_SCRIPTS if hooks else ""}
 {ANALYTICS}{extra_head}<link rel="stylesheet" href="/assets/fix.css"><link rel="stylesheet" href="/assets/jarvis.css">
 </head><body{f' class="{e(body_class)}"' if body_class else ""}>
 <a class="skip" href="#main">Skip to content</a>
@@ -1189,7 +1193,7 @@ def matchups_answer(h: dict) -> str:
     rows = matchup_rows(h["id"])
     usual = (f'<p class="faint">Edge is against {e(h["name"])}&#8217;s usual {rows[0]["base"]:.1f}% win rate. '
              f'{OWN_USUAL} Win rate, not ΔW: a hint, not a rule.</p>') if rows else ""
-    return (f'<div class="mu-answer">{matchup_peek_html(h, "#matchups", worst_first=True)}{usual}'
+    return (f'<div class="mu-answer"><h2 class="sr-only">Matchups at a glance</h2>{matchup_peek_html(h, "#matchups", worst_first=True)}{usual}'
             f'<a class="btn primary" href="/draft/?vs={h["slug"]}">Counter build against {e(h["name"])}</a></div>')
 
 
@@ -2411,10 +2415,10 @@ def build_insights() -> list[str]:
             share_card.cached("story", {k: s[k] for k in ("question", "big", "caption")}, when.split(". Updated")[0],
                               NAME, FONTS, OUT / image.lstrip("/"), CARD_CACHE)
         page(s["path"], f"{s['question']} | {NAME}", s["answer"], insights.body(s, when), extra_head=insights.CSS,
-             image=image, image_alt=f"{s['big']}. {s['caption']}" if image else "")
+             image=image, image_alt=f"{s['big']}. {s['caption']}" if image else "", hooks=False)
     page(insights.PATH, f"Dota 2 questions answered with match data | {NAME}",
          "Positions and items in Dota 2, checked against ranked matches, with sample sizes and limits.",
-         insights.index_body(found), extra_head=insights.CSS)
+         insights.index_body(found), extra_head=insights.CSS, hooks=False)
     return [insights.PATH] + [s["path"] for s in found]
 
 
@@ -3206,7 +3210,7 @@ def build_premium() -> None:
 </div></div></div></section>"""
     page("/premium/", f"{'Free vs Founder' if on else 'Premium'}: what you get | {NAME}",
          f"What's free on {NAME} and what founders get: unlimited counter builds and your full games report. {price_line()}.", body, active="premium",
-         body_class="pg-wide")
+         body_class="pg-wide", hooks=False)
 
 
 def build_founders() -> None:
@@ -3407,7 +3411,7 @@ def build_grade() -> str:
 <p>Put in your hero and the items you bought. You get an A to F grade on the item choices, with the reasons. No sign-in.</p></div>
 <noscript><p>Grading a game needs JavaScript.</p></noscript>
 <p class="muted" id="g-status" role="status"></p>
-<div class="gr-lay"><div id="grade" hidden>
+<div class="gr-lay g-loading"><div id="grade" hidden>
 <div class="g-row"><button class="btn line" type="button" id="g-example">Fill in an example game</button><button class="btn line" type="button" id="g-clear">Clear</button></div>
 <div class="pick"><h2>Your hero</h2><div id="g-hero" class="chips"></div>
 <div class="search"><label class="sr-only" for="g-q">Search your hero</label><input id="g-q" type="search" placeholder="Like Sniper…" autocomplete="off" spellcheck="false"><ul id="g-r"></ul></div></div>
@@ -3519,7 +3523,7 @@ def build_extras(paths: list[str]) -> None:
     page("/404.html", f"Page not found | {NAME}", "This page doesn't exist.",
          '<section><div class="wrap"><div class="head"><h1 class="page-title">That page doesn\'t exist</h1>'
          '<p class="muted">Search for the hero or item you wanted, or try the <a href="/heroes/">hero list</a> or the <a href="/">home page</a>.</p></div>'
-         f'{home_search("nf", "Search heroes and items")}</div></section>')
+         f'{home_search("nf", "Search heroes and items")}</div></section>', hooks=False)
 
 
 def item_tier_rows() -> dict[str, list[dict]]:
