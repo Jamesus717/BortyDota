@@ -10,7 +10,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-EXPORT = ROOT / "web/public/stats/742a/all/constants.json"
+sys.path.insert(0, str(ROOT / "site"))
+from herobuild.data import PATCH, REAL  # noqa: E402
+
+EXPORT = REAL / "constants.json"
 OUT = ROOT / "site/static/item-tips.json"
 NOTE_MAX = 260
 
@@ -44,6 +47,8 @@ def tip(it: dict) -> dict:
 
 
 def main(src: str) -> None:
+    if not EXPORT.exists():
+        sys.exit(f"No export for patch {PATCH} (config/patch_window.json): {EXPORT} is missing.")
     dc = json.loads(Path(src).read_text(encoding="utf-8"))
     ours = json.loads(EXPORT.read_text(encoding="utf-8"))["items"]
     out = {}
