@@ -311,6 +311,8 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   // The star is drawn (.vm-star in jarvis.css): the display font has no ★ glyph, it showed as an empty box.
   const star = () => { const s = el("span", "vm vm-star"); s.setAttribute("aria-hidden", "true"); return s; };
   const drawQuota = () => {
+    const eg = $(".draft-eg");   // another hero's example: with nothing free left it stays behind the locked panel's button
+    if (eg) eg.hidden = !left() && !!(mine || enemies.length);
     if (premium) { quota.replaceChildren(star(), " Founder: unlimited counter builds"); return; }
     quota.replaceChildren((left() > 0 ? `${left()} of ${FREE} free counter builds left today` : "No free counter builds left today") + " · ",
                           star(), " Founders: unlimited");
@@ -548,12 +550,39 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     return ol;
   }
 
+  // In place of the ranking: what's locked, when it's free again and the free pages. Never any of the ranking itself.
+  function drawLimit() {
+    const n = scoreDraft(D, mine.id, enemies.map(h => h.id), pos).length, role = POS_NAME[pos].slice(6).toLowerCase();
+    const names = enemies.map(h => h.name).join(", ");
+    $("#limit-h").textContent = names ? `${mine.name} vs ${names}` : `${mine.name} ${role}: best items`;
+    $("#limit-what").textContent = !n ? `Not enough games on ${mine.name} to rank items yet.`
+      : `Locked: ${n} item${n === 1 ? "" : "s"} ranked for ${mine.name} ${role}${names ? " against this lineup" : ""}, with scores and the number of buys behind each.`;
+    const back = new Date();
+    back.setUTCHours(24, 0, 0, 0);   // uses() counts by the UTC day
+    $("#limit-back").textContent = `Your ${FREE} free builds come back at ${back.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} your time (midnight UTC).`;
+    const pairs = enemies.map(h => [[mine.slug, h.slug].sort().join("-vs-"), h.name]).filter(([p]) => D.pairs?.includes(p));
+    $("#limit-free").replaceChildren(...[[`/heroes/${mine.slug}/`, `${mine.name} hero page`], ...pairs.map(([p, name]) => [`/compare/${p}/`, `${mine.name} vs ${name}`])]
+      .map(([href, text]) => { const li = el("li"), a = el("a", null, text); a.href = href; li.append(a); return li; }));
+    $("#limit-eg").hidden = !$(".draft-eg")?.hidden;
+    limit.hidden = false;
+  }
+  $("#limit-eg").addEventListener("click", () => {
+    const eg = $(".draft-eg");
+    eg.hidden = false; $("#limit-eg").hidden = true;
+    eg.tabIndex = -1; eg.focus();
+  });
+
   go.addEventListener("click", async () => {
     await planCheck;
     prefilled = false; sync(); remember();
     out.innerHTML = "";
-    limit.hidden = (!premium && picksKey() === lastPicks()) || left() > 0;
-    if (!limit.hidden) { limit.scrollIntoView({ block: "nearest" }); return; }
+    limit.hidden = true;
+    if (!left() && picksKey() !== lastPicks()) {
+      drawLimit();
+      $("#limit-h").focus({ preventScroll: true });
+      limit.scrollIntoView({ block: "nearest" });
+      return;
+    }
     if (!draft()) return;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     out.querySelector("h2")?.focus({ preventScroll: true });
@@ -811,7 +840,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   function openLink() {
     if (!link || link !== location.search || out.childElementCount) return;   // not a full link, or the picks changed
     const spent = !left() && picksKey() !== lastPicks();   // nothing free left: say so now, not after a tap
-    if (spent) { limit.hidden = false; unreserve(); }
+    if (spent) { drawLimit(); unreserve(); }
     else if (!mayAutoBuild(nav, premium, picksKey() === lastPicks(), left()) || !draft()) return;
     // phones: the answer is below the fold. Only from the top of a fresh visit, so nothing moves under the reader.
     if (nav === "navigate" && !scrollY && matchMedia("(max-width: 639px)").matches) (spent ? limit : out).scrollIntoView({ behavior: "instant", block: spent ? "nearest" : "start" });

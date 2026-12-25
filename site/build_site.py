@@ -1788,7 +1788,7 @@ not proof that buying then wins. Open a hero to see how the minute changes its w
 <div class="tool-chips" role="group" aria-label="Filter by position">{buttons}</div>
 <label><span class="sr">Sort</span><select><option value="az:-1">A to Z</option><option value="n:1">Most games</option></select></label>
 <span class="faint num" data-count aria-live="polite"></span></div><script>document.currentScript.previousElementSibling.hidden = false</script>
-<table class="thub" id="timing-hub"><thead><tr><th scope="col">Hero</th><th scope="col">Position</th><th scope="col">Core items and usual minute</th></tr></thead>
+<table class="thub" id="timing-hub"><thead><tr><th scope="col">Hero</th><th scope="col">Position</th><th scope="col">Core items and median minute bought</th></tr></thead>
 <tbody>{"".join(rows)}</tbody></table></div></section>"""
     page(TIMINGS_PATH, fit_title("Dota 2 item timings by hero", f", patch {patch}", f" | {NAME}"),
          f"When each Dota 2 hero usually buys its core items, patch {patch}, {HB.meta['rank_floor']} ranked games.",
@@ -2579,6 +2579,8 @@ def build_draft() -> None:
         return
     (OUT / "data").mkdir(parents=True, exist_ok=True)
     d = hb.read_json(DRAFT)
+    # which hero pair pages exist, so the locked panel only links to real ones
+    d["pairs"] = [f"{a['slug']}-vs-{b['slug']}" for a, b, _ in compare_pairs(S["heroes"])] if MATCHUPS else []
     for key, item in d["items"].items():
         item[0] = hb.level_name(key, item[0])
     (OUT / "data" / "draft.json").write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
@@ -2616,9 +2618,12 @@ adjusted for each enemy.</p></div>
 <p class="faint draft-from">Numbers come from {d['totals']['buys']:,} core-item buys in {d['totals']['matches']:,} ranked games with a scored buy, a slightly different sample from the rest of the site.</p>
 </div>{draft_example(d, roles, d_all)}</div>
 <div id="out" class="out" aria-live="polite"></div>
-<div id="limit" class="premium" hidden><div><h2>That's today's free counter builds</h2>
+<div id="limit" class="premium" hidden><div><h2 id="limit-h" tabindex="-1">That's today's free counter builds</h2>
+<p id="limit-what"></p><p id="limit-back"></p>
 <p>You get {free} free counter builds a day. {FOUNDER_BADGE} gives unlimited counter builds, your full games report and no ads, ever. {e(price_line())}.</p></div>
-{f'<a class="btn" href="{FOUNDERS_PATH}">{e(founder_label())}</a>' if founders_cfg()["enabled"] else '<a class="btn" href="/premium/">See Premium</a>'}</div>
+{f'<a class="btn" href="{FOUNDERS_PATH}">{e(founder_label())}</a>' if founders_cfg()["enabled"] else '<a class="btn" href="/premium/">See Premium</a>'}
+<div class="limit-more"><h3>Free on this matchup</h3><ul id="limit-free"></ul>
+<button id="limit-eg" class="btn line" type="button">See an example</button></div></div>
 </div></section>{ad('draft-bottom')}
 <script src="/assets/usual.js" defer></script><script src="/assets/draft.js" defer></script><script src="/assets/guide.js" defer></script>{GUIDE_CSS}"""
     image, image_alt = draft_share_image()
