@@ -27,15 +27,15 @@
   /* The player's core item buys in this game, in order. */
   function coreBuys(D, R, game) {
     const buys = game.buys
-      .map(([id, t]) => ({ key: R.ids[String(id)], t }))
+      .map(([id, t], i) => ({ key: R.ids[String(id)], t, lead: game.leads?.[i] }))
       .filter(b => b.key && D.items[b.key]);
     return buys.filter(b => !buys.some(big =>
       (R.parts[big.key] || []).includes(b.key) && big.t >= b.t && big.t - b.t <= PART_SECONDS));
   }
 
   /* Hero + item scores against these enemies, only where the sample is big enough. */
-  function eligibleScores(D, R, hero, enemies) {
-    return new Map(draft.scoreDraft(D, hero, enemies)
+  function eligibleScores(D, R, hero, enemies, pos) {
+    return new Map(draft.scoreDraft(D, hero, enemies, pos)
       .filter(r => r.n >= R.min_hero_buys && (D.item_all[r.key] || [0, 0])[1] >= R.min_item_buys)
       .map(r => [r.key, r]));
   }
@@ -349,8 +349,9 @@
     };
   }
 
-  if (typeof module !== "undefined") module.exports = { changeRows, enemyPlan, swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText, jumpTo };
+  if (typeof module !== "undefined") module.exports = { changeRows, enemyPlan, swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, eligibleScores, swapFor, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText, jumpTo };
   if (typeof window === "undefined") return;
+  window.dotawpaReportMaths = { coreBuys, eligibleScores, swapFor };   // behind.js, loaded after this file
   window.dotawpaDate = date;   // reportcard.js, loaded after this file
   window.addEventListener("hashchange", () => openGame(document, location.hash));
 
@@ -828,6 +829,8 @@
       card.append(fold);
     });
     arrange(root, games, results, premium, about);
+    // "Behind or ahead?" (behind.js). Like the box below, it arrives late and must not hold up or break the report.
+    window.dotawpaBehind?.({ D, R, data, games, el, img, folded, groupHead })?.catch(e => console.error("[behind]", e));
     changesBox();   // last: it must not hold up the report
   }
 

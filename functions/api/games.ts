@@ -33,7 +33,7 @@ export const PRIVATE_SECONDS = 30 * 60;  // shorter, so turning on public match 
 export const DAILY_CAP = 300;
 export const RETRY_SECONDS = 60;         // after a try (failed or still running), wait before the next one
 export const KEEP_SECONDS = 30 * 24 * 60 * 60;
-export const CACHE_VERSION = 1;          // bump when the cached shape or the query changes
+export const CACHE_VERSION = 1;          // bump when the cached shape or the query changes (not for Game.leads: optional, no refetch)
 export const HABIT_WAIT_MS = 1500;       // /data/report.json slower than this: answer without the habit
 
 type Row = { data: string | null; fetched_at: number; tried_at: number };
