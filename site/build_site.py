@@ -87,7 +87,7 @@ from sitekit.compare import (  # noqa: F401 - re-exported
 from sitekit.members import (  # noqa: F401 - re-exported
     CSS_COMMENT, FOUNDERS_PATH, GRADE_PATH, GUIDES, ITEM_ROLES, ITEM_TIERS, ITEM_TIER_A, ITEM_TIER_S, ME_PATH,
     PATCH_WINDOW, PAY_SCRIPT, STATIC_ASSETS, STEAM_SVG, TIER_MAKER_PATH, _founders_foot, _manage_link, cancel_how,
-    founder_box, founder_cta, founder_label, founders_cfg, item_tier, membership_block, minify_css, pay_panel,
+    founder_box, founder_cta, founder_label, founders_cfg, item_tier, ended_note, membership_block, minify_css, pay_panel,
     payments_privacy, premium, price_line, publishable_key,
 )
 
@@ -3446,6 +3446,7 @@ def build_me() -> None:
 <p><span class="me-plan" data-me-plan>Free plan</span> <a class="faint" data-me-steam href="https://steamcommunity.com/" rel="noopener">Steam profile</a>{_manage_link()}</p></div>
 <form method="post" action="/auth/logout"><button class="btn line" type="submit">Sign out</button></form>
 </div>
+{ended_note()}
 {report_block()}
 <div class="head gap"><h2 data-me-friends-title>Friends on {e(NAME)}</h2><p>Your Steam friends who have also signed in here.</p></div>
 <ul class="me-friends" data-me-friends aria-live="polite"></ul>

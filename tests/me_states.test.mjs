@@ -186,3 +186,11 @@ test("premium clears the stamp, and so does a failed payment", async () => {
   await visit({ api: u => (u === "/api/me" ? me({ ended: true }) : u === "/api/checkout" ? [200, { status: "open" }] : friends), search: "?founder=1&session_id=cs_x", local: failed });
   assert.deepEqual(failed, {});
 });
+
+test("the ended line sits above the games report, not at the bottom", () => {
+  const build = readFileSync(new URL("../site/build_site.py", import.meta.url), "utf8");
+  const members = readFileSync(new URL("../site/sitekit/members.py", import.meta.url), "utf8");
+  assert.match(members, /def ended_note\(\)[\s\S]*?data-me-ended/);
+  assert.ok(build.indexOf("{ended_note()}") > 0);
+  assert.ok(build.indexOf("{ended_note()}") < build.indexOf("{report_block()}"));
+});

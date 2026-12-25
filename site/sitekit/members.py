@@ -114,13 +114,19 @@ def _manage_link() -> str:
     return f' <a class="faint" data-me-manage href="{e(m)}" rel="noopener" hidden>Manage or cancel your plan</a>' if m else ""
 
 
+def ended_note() -> str:
+    """The line for a lapsed founder on /me/, above the report. me.js unhides it."""
+    if not founders_cfg()["enabled"]:
+        return ""
+    return f"""<p class="explain" data-me-ended hidden>Your founder membership ended. Your free account still works. Your kept games from this patch are still saved: they come back if you rejoin, and are deleted after 30 days without a visit. Just rejoined? It can take a few minutes to show here. <a href="{FOUNDERS_PATH}">See founder membership</a></p>"""
+
+
 def membership_block() -> str:
     """Founders' next payment date, cancel and undo on /me/. me.js fills it from /api/subscription and leaves it
     hidden when there's nothing to show (no Stripe key yet: the portal link above still cancels)."""
     if not founders_cfg()["enabled"]:
         return ""
-    return f"""<p class="explain" data-me-ended hidden>Your founder membership ended. Your free account still works. Your kept games from this patch are still saved: they come back if you rejoin, and are deleted after 30 days without a visit. Just rejoined? It can take a few minutes to show here. <a href="{FOUNDERS_PATH}">See founder membership</a></p>
-<div class="me-sub" data-me-sub hidden>
+    return """<div class="me-sub" data-me-sub hidden>
 <p data-me-sub-text role="status"></p>
 <button class="btn line" type="button" data-me-cancel hidden>Cancel membership</button>
 <button class="btn primary" type="button" data-me-resume hidden>Keep my membership</button>
