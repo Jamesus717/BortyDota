@@ -18,10 +18,11 @@ class El {
   get classList() { return { remove: c => { this.className = this.className.split(" ").filter(x => x !== c).join(" "); } }; }
   remove() { this.kids = []; this.className = ""; }
 }
+const require = createRequire(import.meta.url);
+require("../site/static/report.js");   // before the fake window, so it loads as maths only
 globalThis.window = {};
 globalThis.document = { createElement: tag => new El(tag), getElementById: () => null, querySelector: () => null, activeElement: null };
 
-const require = createRequire(import.meta.url);
 const { loadGoals, saveGoals, tally, goalWeeks, streak, heroItems, freeGoal, suggestions, judge, targetFact } = require("../site/static/goals.js");
 
 const DAY = 86400, AT = 1_800_000_000;
