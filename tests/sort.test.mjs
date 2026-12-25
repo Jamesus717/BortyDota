@@ -2,6 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 
 const { parseNum, cleanName, cellValue, isThin, compareRows, thinLastFor } = createRequire(import.meta.url)("../site/static/sort.js");
 
@@ -103,5 +105,35 @@ test("a hidden new-item rate has no sort number: last both ways, never 0%", () =
   for (const dir of [1, -1]) {
     const rows = [{ value, index: 0 }, { value: 0, index: 1 }, { value: 12.5, index: 2 }];
     assert.equal(rows.sort((a, b) => compareRows(a, b, dir, true, false))[2].value, null);
+  }
+});
+
+test("setup reads every table's styles and layout before it changes any of them", () => {
+  const log = [];
+  const el = () => ({
+    children: [], className: "",
+    classList: { add(c) { log.push("write"); this.of.className += ` ${c}`; }, contains: () => false },
+    append(c) { log.push("write"); this.children.push(c); }, prepend(c) { log.push("write"); this.children.unshift(c); },
+    setAttribute: () => log.push("write"), addEventListener() {},
+  });
+  const create = () => { const e = el(); e.classList.of = e; return e; };
+  const table = () => {
+    const ths = ["left", "right"].map(align => Object.assign(create(), { align, textContent: "Buys", className: "", hasAttribute: () => false }));
+    return {
+      ths, tHead: { rows: [{ cells: ths }] }, tBodies: [{ rows: [] }], closest: () => null,
+      dataset: new Proxy({}, { set: (o, k, v) => { log.push("write"); o[k] = v; return true; } }),
+      getClientRects: () => { log.push("read"); return [1]; },
+    };
+  };
+  const tables = [table(), table()];
+  runInNewContext(readFileSync(new URL("../site/static/sort.js", import.meta.url), "utf8"), {
+    document: { querySelectorAll: () => tables, createElement: create },
+    getComputedStyle: th => { log.push("read"); return { textAlign: th.align }; },
+  });
+  assert.ok(log.lastIndexOf("read") < log.indexOf("write"), log.join(" "));
+  assert.equal(log.filter(x => x === "read").length, 6);
+  for (const { ths } of tables) {
+    const marks = ths.map(th => th.children.at(-1).children.map(c => c.className).join());
+    assert.deepEqual(marks, ["sort-mark", "sort-mark before"]);
   }
 });

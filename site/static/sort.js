@@ -63,14 +63,16 @@ function thinLastFor(th) {
   return /ΔW|win|edge/i.test(th.textContent || "");
 }
 
+/* Reads this table's styles and layout, changes nothing, and returns the function that does the changes.
+   All tables are read before any is changed, so the browser computes styles once, not once per column. */
 function setupTable(table) {
   const head = table.tHead && table.tHead.rows[0];
   const body = table.tBodies[0];
   if (!head || !body || table.dataset.sortReady) return;
-  table.dataset.sortReady = "1";
   const ths = [...head.cells];
   const rows = [...body.rows];
-  rows.forEach((r, i) => { r.dataset.sortIndex = i; });
+  const aligns = ths.map(th => getComputedStyle(th).textAlign);
+  const shown = table.getClientRects().length;
   const hasThin = rows.some(isThin);
   let note = null;
 
@@ -82,16 +84,13 @@ function setupTable(table) {
     const wrap = table.parentElement && /\b(hbt-wrap|table-wrap)\b/.test(table.parentElement.className) ? table.parentElement : table;
     wrap.after(note);
   }
-  // In a closed <details> (All items) the note costs no layout shift, so it can go in now.
-  if (hasThin && !table.getClientRects().length) addNote();
-
   const buttons = [];
   function clear() {
     ths.forEach(th => th.removeAttribute("aria-sort"));
     buttons.forEach(b => { b.dataset.dir = ""; });
   }
 
-  ths.forEach((th, col) => {
+  const addButton = (th, col) => {
     if (th.classList.contains("col-bar") || th.hasAttribute("data-nosort") || !th.textContent.trim()) return;
     const numeric = col > 0 || th.hasAttribute("data-numeric");
     const thinLast = numeric && thinLastFor(th);
@@ -104,7 +103,7 @@ function setupTable(table) {
     mark.setAttribute("aria-hidden", "true");
     // Right-aligned columns get the arrow on the left, in the padding next to the column before,
     // so it never pokes out past the table's right edge.
-    const align = getComputedStyle(th).textAlign;
+    const align = aligns[col];
     if (align === "right" || align === "end") { mark.classList.add("before"); btn.prepend(mark); } else btn.append(mark);
     th.append(btn);
     th.classList.add("sortable");
@@ -120,19 +119,27 @@ function setupTable(table) {
       body.append(...keyed.map(k => k.r));
       if (thinLast) addNote();
     });
-  });
+  };
 
-  // The older tables' own Sort menu (site.js) reorders too: it wins and our arrows clear.
-  // A header sort blanks that menu, so it never claims an order the table no longer has.
-  const wrap = table.closest("[id]");
-  const tools = wrap && document.querySelector(`[data-tools="${wrap.id}"] select`);
-  if (tools) {
-    table.classList.add("has-tools");   // the menu already says "Sort": no second label on the phone chip row
-    tools.addEventListener("change", clear);
-    buttons.forEach(b => b.addEventListener("click", () => { tools.selectedIndex = -1; }));
-  }
+  return () => {
+    table.dataset.sortReady = "1";
+    rows.forEach((r, i) => { r.dataset.sortIndex = i; });
+    // In a closed <details> (All items) the note costs no layout shift, so it can go in now.
+    if (hasThin && !shown) addNote();
+    ths.forEach(addButton);
+
+    // The older tables' own Sort menu (site.js) reorders too: it wins and our arrows clear.
+    // A header sort blanks that menu, so it never claims an order the table no longer has.
+    const wrap = table.closest("[id]");
+    const tools = wrap && document.querySelector(`[data-tools="${wrap.id}"] select`);
+    if (tools) {
+      table.classList.add("has-tools");   // the menu already says "Sort": no second label on the phone chip row
+      tools.addEventListener("change", clear);
+      buttons.forEach(b => b.addEventListener("click", () => { tools.selectedIndex = -1; }));
+    }
+  };
 }
 
 if (typeof module !== "undefined") module.exports = { parseNum, cleanName, cellValue, isThin, compareRows, thinLastFor, SELECTOR };
 
-if (typeof document !== "undefined") document.querySelectorAll(SELECTOR).forEach(setupTable);
+if (typeof document !== "undefined") [...document.querySelectorAll(SELECTOR)].map(setupTable).forEach(write => write && write());
