@@ -101,12 +101,12 @@ def _footer(f: Fonts, d, scope: str, tag: str = "") -> None:
     """The rule and the small print under it, big enough to read at 400 px wide: scope, then the card's caveat
     on its own line when it has one."""
     x, right = 72, W - 72
-    d.line((x, 514 if tag else 520, right, 514 if tag else 520), fill=LINE, width=2)
+    d.line((x, 510 if tag else 520, right, 510 if tag else 520), fill=LINE, width=2)
     size = 30 if tag else 34
     sf, st = fit(d, scope, lambda s: f.body(s), size, right - x, 18)
-    d.text((x, 542 if tag else 558), st, font=sf, fill=HAZE, anchor="lm")
+    d.text((x, 537 if tag else 558), st, font=sf, fill=HAZE, anchor="lm")
     if tag:
-        d.text((x, 576), tag, font=f.body(size, 600), fill=GOLD, anchor="lm")
+        d.text((x, 571), tag, font=f.body(size, 600), fill=GOLD, anchor="lm")
 
 
 def render(facts: dict, scope: str, site: str, fonts: Path, target: Path) -> Path:
