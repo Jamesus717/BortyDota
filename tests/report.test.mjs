@@ -206,9 +206,9 @@ require2("../site/static/usual.js");   // sets enemiesMet
 const { parsePicks } = require2("../site/static/draft.js");
 const met = (start, enemies, won = false, hero = 8) => ({ start, enemies, won, hero });
 
-test("enemies met: 3+ only, most met first, a tie goes to the newest meeting", () => {
+test("enemies met: 3+ only, most lost to first", () => {
   const games = [met(5, [2, 3], true), met(4, [1, 3]), met(3, [1, 2, 4], true), met(2, [1, 2, 3, 4]), met(1, [1])];
-  assert.deepEqual(enemiesMet(games), [{ id: 1, n: 4, won: 1, hero: 8 }, { id: 2, n: 3, won: 2, hero: 8 }, { id: 3, n: 3, won: 1, hero: 8 }]);
+  assert.deepEqual(enemiesMet(games), [{ id: 1, n: 4, won: 1, hero: 8 }, { id: 3, n: 3, won: 1, hero: 8 }, { id: 2, n: 3, won: 2, hero: 8 }]);
   assert.deepEqual(enemiesMet(games.slice(0, 2)), []);
   assert.deepEqual(enemiesMet([]), []);
 });
@@ -245,7 +245,7 @@ test("enemy plan: the clear item, never a part, and nothing under 3 games", () =
 });
 
 test("enemy plan: too few buys, or a lift inside its noise or under the gap, names no item", () => {
-  for (const cell of [[30, 99], [6, 100], [4, 90000], [-30, 900]]) {
+  for (const cell of [[30, 99], [9, 100], [4, 90000], [-30, 900]]) {
     assert.equal(enemyPlan({ ...P, vs: { good: { 14: cell } } }, R, row), null, String(cell));
   }
 });
@@ -260,4 +260,19 @@ test("enemy plan: only founders get the bought count; an item bought late (and m
 test("enemies met: the hero you played most against them, a tie goes to the newest", () => {
   const games = [met(1, [1], false, 5), met(2, [1], false, 6), met(3, [1], false, 5), met(4, [1], false, 6), met(0, [1], false, 7)];
   assert.equal(enemiesMet(games)[0].hero, 6);
+});
+
+test("enemy plan: a part you keep (Force Staff) can be named, a cheap part cannot", () => {
+  const F = { ...P, items: { ...D.items, force_staff: ["Force Staff", "", 2200], yasha: ["Yasha", "", 2000] },
+    item_all: { ...D.item_all, force_staff: [20, 9000] },
+    hero: { 8: { ...D.hero[8], force_staff: [18, 400, 0, 0, 0, 16] } },
+    vs: { force_staff: { 14: [30, 900] }, yasha: { 14: [50, 900] } } };
+  const Q = { ...R, parts: { manta: ["yasha"], hurricane_pike: ["force_staff"] } };
+  assert.equal(enemyPlan(F, Q, row).key, "force_staff");
+});
+
+test("enemies met: order is losses, then lower win rate, not times met", () => {
+  const rec = (id, won, lost) => [...Array(won + lost)].map((_, i) => met(i, [id], i < won));
+  const games = [...rec(1, 8, 1), ...rec(2, 3, 3), ...rec(3, 0, 3), ...rec(4, 0, 2)];
+  assert.deepEqual(enemiesMet(games).map(r => [r.id, r.n, r.won]), [[3, 3, 0], [2, 6, 3], [1, 9, 8]]);
 });

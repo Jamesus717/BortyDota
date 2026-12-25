@@ -16,6 +16,8 @@
   const CITE_BUYS = 100;      // an enemy adjustment is only shown with this many buys behind it
   const LATE_MINUTES = 3;
   const DW_SD = 116;          // tenths: spread of one buy's ΔW; the noise of an enemy adjustment comes from it
+  const NOISE_TIMES = 3;      // the best of ~20 items is picked, so twice the noise passes by luck too often
+  const PART_MIN_COST = 2200; // an item that builds into another counts as one you keep from this price (Force Staff)
   const SAME_VISIT = 6 * 60 * 60;
 
   /* The player's core item buys in this game, in order. */
@@ -89,8 +91,8 @@
   }
 
   /* The item the data favours on your hero (row.hero) against one enemy (row {id, n, hero}), or null. It is the
-     biggest enemy lift that is clear: CITE_BUYS behind it, MIN_GAP or more, and over twice its noise (shrunk by
-     draft.json's k_enemy, as the lift is). Never an item that builds into another one. games (founders only) adds
+     biggest enemy lift that is clear: CITE_BUYS behind it, MIN_GAP or more, and over NOISE_TIMES its noise (shrunk by
+     draft.json's k_enemy, as the lift is). Never a cheap part of a bigger item. games (founders only) adds
      in how many of your games on that hero against them you bought it. */
   function enemyPlan(D, R, row, games) {
     if (row.n < 3 || !row.hero) return null;
@@ -98,8 +100,8 @@
     const lift = r => r.adj[0].v;
     const noise = r => DW_SD * Math.sqrt(r.adj[0].n) / (r.adj[0].n + D.method.k_enemy);
     const best = [...eligibleScores(D, R, row.hero, [row.id]).values()]
-      .filter(r => r.tier !== null && r.score > 0 && !parts.has(r.key)
-        && r.adj[0].n >= CITE_BUYS && lift(r) >= MIN_GAP && lift(r) > 2 * noise(r))
+      .filter(r => r.tier !== null && r.score > 0 && !(parts.has(r.key) && D.items[r.key][2] < PART_MIN_COST)
+        && r.adj[0].n >= CITE_BUYS && lift(r) >= MIN_GAP && lift(r) > NOISE_TIMES * noise(r))
       .sort((a, b) => lift(b) - lift(a))[0];
     if (!best) return null;
     const plan = { hero: row.hero, key: best.key };
