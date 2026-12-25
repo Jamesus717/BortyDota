@@ -1474,8 +1474,11 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                 "Win rate, not ΔW.", peek)))
         more_heroes = f'<section class="hbblock quiet" id="heroes"><h2>More heroes</h2>{hero_grid(neighbours)}</section>'
         more_heroes = role_tier_links(h["id"]) + hero_versus(h) + more_heroes
+        facts = card.share_facts(HB, build, pos) if card else None
+        image, image_alt = hero_share_image(base, name, facts)
         emit("", blocks, fit_title(f"{name}{role} Dota 2 build", f" {patch}", ": items, skills, timings", f" | {NAME}"),
-             fit(f"{name}{role} build, {sample}", lead, "Items, skills and timings."), more_heroes)
+             fit(f"{name}{role} build, {sample}", lead, "Items, skills and timings."), more_heroes,
+             image=image, image_alt=image_alt)
         if item_secs:
             emit("items/", item_secs, fit_title(f"{name}{role} Dota 2 items", f" {patch}", ": every item ranked by ΔW", f" | {NAME}"),
                  fit(f"Every item {name}{role} buys, {sample}", "Ranked by win chance added, not win rate.", lead))
@@ -1631,13 +1634,8 @@ Items under {MIN} buys on {e(h['name'])} are early signs only (see {gl("sample-s
 {ad('hero-bottom')}"""
     desc = fit(f"{h['name']}'s most bought first core item, {S['items'][main_item['key']]['name']}, changes win chance by "
                f"{hb.dwp(main_item['dw'])}.", f"Patch {S['scope']['patch']}.", f"Ranked {S['scope']['rank']}.")
-    facts = {"name": h["name"], "item": S["items"][main_item["key"]]["name"], "dw": main_item["dw"], "label": LABEL[mv],
-             "n": main_item["n"],
-             "best": (S["items"][best["key"]]["name"], best["dw"]) if best and best["key"] != main_item["key"] else None}
-    image = hero_share_image(h, facts)
     page(f"/heroes/{h['slug']}/", fit_title(f"{h['name']} Dota 2 first core item", f" {S['scope']['patch']}", f" | {NAME}"), desc, body,
-         active="heroes", extra_head=crumbs_ld(("Heroes", "/heroes/"), (h["name"], f"/heroes/{h['slug']}/")),
-         image=image, image_alt=f"{h['name']}: {facts['item']} {hb.dwp(facts['dw'])} win chance added, patch {S['scope']['patch']}")
+         active="heroes", extra_head=crumbs_ld(("Heroes", "/heroes/"), (h["name"], f"/heroes/{h['slug']}/")))
 
 
 def hero_roles(hero_id: str) -> list[str]:
@@ -2204,14 +2202,17 @@ def share_image(facts: dict) -> str:
     return url
 
 
-def hero_share_image(h: dict, facts: dict) -> str:
-    """Draw the hero's share card next to its page and return its URL, or "" if Pillow or the fonts are missing."""
-    if not SHARE_IMAGES or not share_card.available(FONTS):
-        return ""
-    url = f"/heroes/{h['slug']}/share-card.png"
-    scope = f"Patch {S['scope']['patch']} · {S['scope']['rank']} · {site_matches():,} ranked games"
-    share_card.cached("hero", facts, scope, NAME, FONTS, OUT / url.lstrip("/"), CARD_CACHE)
-    return url
+def hero_share_image(path: str, name: str, facts: dict | None) -> tuple[str, str]:
+    """Draw a hero build page's card next to it (facts from card.share_facts); returns (URL, alt text), or
+    ("", "") without a core order or Pillow."""
+    if not facts or not SHARE_IMAGES or not share_card.available(FONTS):
+        return "", ""
+    url = f"{path}share-card.png"
+    scope = f"patch {HB.meta['patch']}"
+    share_card.cached("hero", {"name": name, **facts}, scope, NAME, FONTS, OUT / url.lstrip("/"), CARD_CACHE)
+    order = ", then ".join(n if m is None else f"{n} (average {m} min)" for n, m in facts["items"])
+    return url, (f"{name} build, {facts['role'].lower()}: {order}. "
+                 f"{facts['games']:,} games with this order, {scope}.")
 
 
 def grades_section() -> str:

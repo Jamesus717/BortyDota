@@ -149,30 +149,32 @@ def render(facts: dict, scope: str, site: str, fonts: Path, target: Path) -> Pat
 
 
 def render_hero(facts: dict, scope: str, site: str, fonts: Path, target: Path) -> Path:
-    """Draw one hero's share card. facts: name, item (name), dw, label, n (buys), best (name, dw) or None.
-    Only the numbers already on the hero page: no match data."""
-    f, img, d = _frame(fonts, site, "Hero page")
+    """Draw one hero build page's card. facts: name, role, items ((name, average minute or None) in buy order, one
+    to 3, one per item), games (with this order); scope: the patch. Only what the page's quick build shows. Few words, all large,
+    so it reads at 400 px wide: no footer."""
+    f, img, d = _frame(fonts, site, "Hero build")
     x, right = 72, W - 72
-    nf, name = fit(d, facts["name"], lambda s: f.display(s, "Bold"), 84, right - x, 36)
-    d.text((x, 170), name, font=nf, fill=BONE, anchor="lt")
-    d.text((x, 280), "Most bought first core item", font=f.body(26), fill=HAZE, anchor="lt")
-    itf, it = fit(d, facts["item"], lambda s: f.display(s, "SemiBold"), 48, 640, 24)
-    d.text((x, 322), it, font=itf, fill=BONE, anchor="lt")
-    d.rounded_rectangle((760, 280, right, 440), radius=24, fill=PANEL_2, outline=GOLD, width=4)
-    d.text(((760 + right) // 2, 350), signed(facts["dw"]) + "%", font=f.display(64, "Bold"), fill=GOLD, anchor="mm")
-    d.text(((760 + right) // 2, 410), "win chance added", font=f.body(22, 600), fill=HAZE, anchor="mm")
-    d.text((x, 400), f"{facts['label']}, from {facts['n']:,} buys", font=f.body(24), fill=DUSK, anchor="lt")
-    if facts.get("best"):
-        bf, bt = fit(d, f"Clearest gain: {facts['best'][0]} {signed(facts['best'][1])}%", lambda s: f.body(s, 600), 26, right - x, 16)
-        d.text((x, 470), bt, font=bf, fill=BONE, anchor="lt")
-    d.line((72, 520, W - 72, 520), fill=LINE, width=2)
-    tag = "Not win rate: the win chance it adds"
-    tag_w = d.textlength(tag, font=f.body(22, 600))
-    sf, st = fit(d, scope, lambda s: f.body(s), 22, W - 144 - tag_w - 32, 14)
-    d.text((72, 556), st, font=sf, fill=DUSK, anchor="lm")
-    d.text((W - 72, 556), tag, font=f.body(22, 600), fill=GOLD, anchor="rm")
+    nf, name = fit(d, facts["name"], lambda s: f.display(s, "Bold"), 80, right - x, 36)
+    d.text((x, 166), name, font=nf, fill=BONE, anchor="lm")
+    d.text((x, 248), facts["role"], font=f.display(46, "SemiBold"), fill=GOLD, anchor="lm")
+    d.text((right, 248), f"{facts['games']:,} games, {scope}", font=f.body(34, 600), fill=HAZE, anchor="rm")
+    # three rows fill the space; fewer rows are taller and sit in the middle of it
+    n = len(facts["items"])
+    rh = 86 if n > 2 else 130
+    top = 292 + (282 - n * (rh + 12) + 12) // 2
+    for i, (item, minute) in enumerate(facts["items"]):
+        y = top + i * (rh + 12)
+        mid = y + rh // 2
+        d.rounded_rectangle((x, y, right, y + rh), radius=18, fill=PANEL_2)
+        d.text((x + 40, mid), str(i + 1), font=f.display(40, "Bold"), fill=GOLD, anchor="mm")
+        when = "" if minute is None else f"avg {minute} min"
+        wf = f.body(38, 600)
+        itf, it = fit(d, item, lambda s: f.display(s, "SemiBold"), 48, int(right - x - 130 - d.textlength(when, font=wf)), 28)
+        d.text((x + 80, mid), it, font=itf, fill=BONE, anchor="lm")
+        d.text((right - 24, mid), when, font=wf, fill=HAZE, anchor="rm")
     target.parent.mkdir(parents=True, exist_ok=True)
-    img.save(target, "PNG", optimize=True)
+    # 64 colours, as the timing card: there is one of these per hero and position
+    img.quantize(colors=64).save(target, "PNG", optimize=True)
     return target
 
 
