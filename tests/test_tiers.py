@@ -87,14 +87,11 @@ def test_nav_search_sitemap_and_methodology_link_to_tiers(out):
     assert 'href="/tiers/"' in (out / "how-dw-works" / "index.html").read_text(encoding="utf-8")
 
 
-def test_full_build_has_tiers_pages_in_sitemap_and_a11y_sample(tmp_path, monkeypatch):
-    monkeypatch.setattr(bs, "OUT", tmp_path)
-    monkeypatch.setattr(bs, "SHARE_IMAGES", False)
-    bs.main()
-    sitemap = (tmp_path / "sitemap.xml").read_text(encoding="utf-8")
+def test_full_build_has_tiers_pages_in_sitemap_and_a11y_sample(full_site):
+    sitemap = (full_site / "sitemap.xml").read_text(encoding="utf-8")
     for path in ("/tiers/", "/tiers/strength/", "/tiers/universal/"):
-        assert f"{bs.BASE}{path}</loc>" in sitemap and (tmp_path / path.strip("/") / "index.html").exists()
-    assert '["Hero tier list","/tiers/","Page"]' in (tmp_path / "assets" / "search-index.json").read_text(encoding="utf-8")
+        assert f"{bs.BASE}{path}</loc>" in sitemap and (full_site / path.strip("/") / "index.html").exists()
+    assert '["Hero tier list","/tiers/","Page"]' in (full_site / "assets" / "search-index.json").read_text(encoding="utf-8")
     js = (bs.ROOT / "web" / "scripts" / "check-a11y-mobile.mjs").read_text(encoding="utf-8")
     assert '"/tiers/"' in js
 

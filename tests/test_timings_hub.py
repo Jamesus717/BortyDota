@@ -8,14 +8,8 @@ import build_site as bs
 
 
 @pytest.fixture(scope="module")
-def site(tmp_path_factory):
-    out = tmp_path_factory.mktemp("timings")
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(bs, "OUT", out)
-        mp.setattr(bs, "SHARE_IMAGES", False)
-        mp.setattr("sys.argv", ["build_site.py"])
-        bs.main()
-    return out
+def site(full_site):
+    return full_site
 
 
 def read(site, path: str) -> str:

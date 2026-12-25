@@ -83,14 +83,11 @@ def test_pages_work_without_js_and_ship_aggregates_only(out, monkeypatch):
     assert data["heroes"][hs[3]["id"]][3] is None          # thin hero: no win rate shipped
 
 
-def test_nav_search_sitemap_and_a11y_sample_include_compare(tmp_path, monkeypatch):
-    monkeypatch.setattr(bs, "OUT", tmp_path)
-    monkeypatch.setattr(bs, "SHARE_IMAGES", False)
-    bs.main()
-    sitemap = (tmp_path / "sitemap.xml").read_text(encoding="utf-8")
+def test_nav_search_sitemap_and_a11y_sample_include_compare(full_site):
+    sitemap = (full_site / "sitemap.xml").read_text(encoding="utf-8")
     assert f"{bs.BASE}/compare/</loc>" in sitemap and len(re.findall(r"/compare/[a-z0-9_-]+-vs-[a-z0-9_-]+/</loc>", sitemap)) >= 1
-    assert '["Compare heroes","/compare/","Page"]' in (tmp_path / "assets" / "search-index.json").read_text(encoding="utf-8")
-    assert 'href="/compare/">Compare heroes</a>' in (tmp_path / "index.html").read_text(encoding="utf-8")  # footer (main nav has 4 tabs)
+    assert '["Compare heroes","/compare/","Page"]' in (full_site / "assets" / "search-index.json").read_text(encoding="utf-8")
+    assert 'href="/compare/">Compare heroes</a>' in (full_site / "index.html").read_text(encoding="utf-8")  # footer (main nav has 4 tabs)
     js = (bs.ROOT / "web" / "scripts" / "check-a11y-mobile.mjs").read_text(encoding="utf-8")
     assert '"/compare/"' in js
 

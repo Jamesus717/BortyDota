@@ -69,17 +69,14 @@ def test_search_index_and_footer_list_glossary(out):
     assert 'href="/glossary/">Glossary</a>' in read(out, "/x/")
 
 
-def test_full_build_has_glossary_in_sitemap_search_and_a11y_sample(tmp_path, monkeypatch):
-    monkeypatch.setattr(bs, "OUT", tmp_path)
-    monkeypatch.setattr(bs, "SHARE_IMAGES", False)
-    bs.main()
-    assert f"{bs.BASE}/glossary/</loc>" in (tmp_path / "sitemap.xml").read_text(encoding="utf-8")
-    assert '["Glossary","/glossary/","Page"]' in (tmp_path / "assets" / "search-index.json").read_text(encoding="utf-8")
-    assert "Glossary" in read(tmp_path, "/search/")
+def test_full_build_has_glossary_in_sitemap_search_and_a11y_sample(full_site):
+    assert f"{bs.BASE}/glossary/</loc>" in (full_site / "sitemap.xml").read_text(encoding="utf-8")
+    assert '["Glossary","/glossary/","Page"]' in (full_site / "assets" / "search-index.json").read_text(encoding="utf-8")
+    assert "Glossary" in read(full_site, "/search/")
     js = (bs.ROOT / "web" / "scripts" / "check-a11y-mobile.mjs").read_text(encoding="utf-8")
     assert '"/glossary/"' in js
     # every glossary link anywhere on the site points at a real anchor, and the page has no raw data
-    ids = set(re.findall(r'id="([a-z-]+)"', read(tmp_path, "/glossary/")))
-    for f in tmp_path.rglob("index.html"):
+    ids = set(re.findall(r'id="([a-z-]+)"', read(full_site, "/glossary/")))
+    for f in full_site.rglob("index.html"):
         assert anchors(f.read_text(encoding="utf-8")) <= ids, f
-    assert not re.search(r"match_id|account_id", read(tmp_path, "/glossary/"))
+    assert not re.search(r"match_id|account_id", read(full_site, "/glossary/"))
