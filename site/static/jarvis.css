@@ -462,6 +462,7 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
 .answer p { margin: 8px 0 0; }
 .build .rec:focus { outline: 2px solid var(--gold-text); outline-offset: 2px; }
 .build .rec { scroll-margin-block: 80px; }
+@media (max-width: 1023px) { .draft-lay + .out { scroll-margin-top: 72px; } }   /* clears the sticky top bar */
 .play summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 48px; cursor: pointer; }
 .play summary h3 { display: inline; margin: 0; }
 .play summary::after { content: "Change"; margin-left: auto; color: var(--gold-text); font-size: var(--fs-sm); font-weight: 700; }
@@ -505,7 +506,6 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
   .draft-lay + .out .rec.next > img { width: 56px; height: 40px; }
   .draft-lay + .out .rec.next .rnm b { font: 700 1.125rem/1.25 var(--body); }
   .draft-lay + .out .rec.next .rs b { font-size: 1.5rem; }
-  .draft-lay + .out { scroll-margin-top: 72px; }
   .draft #roles button:last-child { grid-column: span 2; }
   .draft input { scroll-margin-bottom: 120px; }
   .draft .go-row:has(#go:not(:disabled)) { box-shadow: 0 -1px 0 var(--line); }
