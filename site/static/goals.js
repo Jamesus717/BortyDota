@@ -93,8 +93,8 @@
 
   /* What to suggest, best first: the repeat habit item on the hero and position it is most often late on, then the
      biggest gaps over 3+ games. An item mostly bought on time on that hero and position is never in either list.
-     onTime: "hero:key" of those, for the form's own fallback. */
-  function suggestions(R, games, habit) {
+     onTime: "hero:key" of those, for the form's own fallback. out(hero, key): items never suggested. */
+  function suggestions(R, games, habit, out = () => false) {
     const groups = new Map(), habits = [], gaps = [], onTime = new Set();
     for (const g of games) {
       const id = `${g.hero}:${g.position}`;
@@ -124,7 +124,8 @@
     habits.sort((a, b) => b.late - a.late);
     gaps.sort((a, b) => b.gap - a.gap);
     // The habit's reason is the habit card's own counts, so the two agree.
-    return { list: [...habits.map(n => ({ ...n, why: why(habit) })), ...gaps.map(n => ({ ...n, why: why(n) }))], onTime };
+    const list = [...habits.map(n => ({ ...n, why: why(habit) })), ...gaps.map(n => ({ ...n, why: why(n) }))];
+    return { list: list.filter(s => !out(s.hero, s.key)), onTime };
   }
 
   /* The free card: one goal judged on one game. The repeat habit item when this game or data.target shows it late on
@@ -281,7 +282,10 @@
       if (state.edit == null && goals.length >= MAX) return el("p", "faint", `You have ${MAX} goals. Change or remove one to set another.`);
       if (!heroes.length) return el("p", "faint", "A goal needs a hero with a known typical item time. Play a few games and check back.");
       const taken = new Set(goals.map(g => g.key));
-      const { list, onTime } = suggestions(R, state.games, state.habit);
+      // Nothing the latest game's advice swaps out is pushed (report.js swappedOut). A goal already set stays.
+      const { swappedOut } = window.dotawpaReportMaths || require("./report.js");
+      const out = (hero, key) => state.latest.hero === hero && swappedOut(state.latest.buys, state.said, key);
+      const { list, onTime } = suggestions(R, state.games, state.habit, out);
       const ideas = list.filter(s => !taken.has(s.key) && heroes.includes(s.hero));
       // Until the form is touched it follows the best suggestion, also when the kept games arrive.
       if (state.auto) Object.assign(state, { hero: ideas[0]?.hero ?? heroes[0], key: null });
@@ -291,7 +295,7 @@
       if (idea) items[idea.key] = idea.minute;
       const keys = Object.keys(items).sort((a, b) => n.item(a).localeCompare(n.item(b)));
       if (!(state.key in items)) {
-        const key = idea?.key ?? keys.find(k => !taken.has(k) && !onTime.has(`${state.hero}:${k}`)) ?? keys[0];
+        const key = idea?.key ?? keys.find(k => !taken.has(k) && !onTime.has(`${state.hero}:${k}`) && !out(state.hero, k)) ?? keys[0];
         Object.assign(state, { key, minute: items[key] });
       }
       const field = (label, input, id) => {
@@ -370,7 +374,7 @@
   }
 
   let run = 0, redraw = null;
-  window.dotawpaGoalsSaid = said => redraw?.(said);   // report.js, once behind.js has drawn its line (free only)
+  window.dotawpaGoalsSaid = said => redraw?.(said);   // report.js, once behind.js has drawn its line
   window.dotawpaGoals = async ({ results, D, R, data, root, compareGame, kept }) => {
     const box = panel(root), mine = ++run, n = names(D), at = data.week?.at ?? Math.floor(Date.now() / 1000);
     const slim = r => ({ start: r.game.start, hero: r.game.hero, position: r.game.position, buys: r.buys });
@@ -385,16 +389,20 @@
     }
     let storage = null, saved = false;
     try { storage = window.localStorage; storage.getItem(KEY); saved = true; } catch { /* blocked */ }
-    const state = { storage, goals: loadGoals(storage), saved, games: results.map(slim), at, edit: null, auto: true, habit: data.habit };
+    const state = { storage, goals: loadGoals(storage), saved, games: results.map(slim), latest: slim(results[0]), at, edit: null, auto: true, habit: data.habit };
+    const again = () => {
+      const focus = box.contains(document.activeElement) && document.activeElement.id;
+      founder(n, D, R, box, state);
+      if (focus) box.querySelector(`#${focus}`)?.focus();
+    };
+    redraw = said => { state.said = said; again(); };
     founder(n, D, R, box, state);
     try {
       const reply = await kept;
       const history = reply?.ok ? await reply.clone().json() : null;
       if (mine !== run || !(history?.games?.length > results.length)) return;
       state.games = history.games.map(g => slim(compareGame(D, R, g)));
-      const focus = box.contains(document.activeElement) && document.activeElement.id;
-      founder(n, D, R, box, state);
-      if (focus) box.querySelector(`#${focus}`)?.focus();
+      again();
     } catch { /* offline or a hang: the latest games stay */ }
   };
 })();
