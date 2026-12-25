@@ -349,7 +349,7 @@
     };
   }
 
-  if (typeof module !== "undefined") module.exports = { changeRows, enemyPlan, swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText };
+  if (typeof module !== "undefined") module.exports = { changeRows, enemyPlan, swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText, jumpTo };
   if (typeof window === "undefined") return;
   window.dotawpaDate = date;   // reportcard.js, loaded after this file
   window.addEventListener("hashchange", () => openGame(document, location.hash));
@@ -371,6 +371,23 @@
   const dwText = v => el("b", v > 0 ? "dw helps" : v < 0 ? "dw hurts" : "dw", draft.signedTenths(v));
 
   let pairs = null;   // compare-data.json, asked for once, only when the enemies block shows
+  /* A heading over a group of boxes in the report. */
+  function groupHead(id, text) {
+    const h = el("h2", "rg-group", text);
+    h.dataset.g = id;
+    return h;
+  }
+
+  /* A jump link moves focus to its box's heading, so the keyboard carries on from there and not from the top. */
+  function jumpTo(doc, loc, hash) {
+    const box = doc.querySelector(hash), head = box?.querySelector("h2, h3, summary");
+    if (!head) return;
+    loc.hash = hash;
+    box.scrollIntoView();   // also when the hash is already this one
+    if (head.tagName !== "SUMMARY") head.tabIndex = -1;
+    head.focus({ preventScroll: true });
+  }
+
   function draw(D, R, root, data) {
     const H = new Map(D.heroes.map(h => [h[0], { name: h[1], img: h[3] }]));
     const hero = id => H.get(id) || { name: "Unknown hero", img: "data:," };
@@ -641,15 +658,16 @@
         const blocks = c.heroes.map(h => el("div", null, el("h4", null, hero(h.hero).name),
           el("ul", null, ...h.items.map(i => el("li", null, itemImg(i.key), el("span", null, el("b", null, item(i.key).name),
             `: ${draft.signedTenths(i.old)}\u00a0→\u00a0${draft.signedTenths(i.now)}\u00a0ΔW,\u00a0${i.way}`))))));
-        const rest = blocks.slice(5);
+        const rest = blocks.slice(2);
         const box = el("div", "rg-list rg-changes", el("h3", null, `Since ${c.since}: what changed for your heroes`),
           el("p", "faint", [c.patch, "These numbers are all-role averages from public games, not your own games.",
             !founder && "Founders see this for all the heroes they play."].filter(Boolean).join(" ")),
-          ...blocks.slice(0, 5),
+          ...blocks.slice(0, 2),
           rest.length > 0 && folded("", `Show ${rest.length} more ${rest.length === 1 ? "hero" : "heroes"}`, ...rest));
-        const after = games.querySelector(".rg-enemies") || games.querySelector(".rg-habit");
-        if (after) after.before(box);
+        const next = games.querySelector('[data-g="doing"], [data-g="games"]');
+        if (next) next.before(box);
         else games.append(box);
+        if (!games.querySelector('[data-g="work"]')) box.before(groupHead("work", "What to work on"));
         jumpLinks(root, games, founder);
       }).catch(() => {});
     }
@@ -657,7 +675,7 @@
     /* Free only: the games that aren't in the preview ("locked" from /api/games: hero, result, date and K/D/A,
        nothing else). The founder button is the locked box's, right under this list. */
     function otherGames(others) {
-      const SHOWN = 5;
+      const SHOWN = 3;
       const rows = others.map((g, i) => {
         const h = hero(g.hero);
         const li = el("li", null, img(h.img, 48, 27), el("b", "rg-other-hero", h.name),
@@ -751,6 +769,9 @@
     if (hint) hint.textContent = `${heroes} ${heroes === 1 ? "hero" : "heroes"}, item by item`;
     const sum = root.querySelector("[data-report-summary]"), games = root.querySelector("[data-report-games]");
     sum.replaceChildren();
+    // Held before the games are redrawn: arrange() moves these in under the latest game.
+    const about = [root.querySelector("[data-report-status]"), root.querySelector("[data-report-key]"),
+      root.querySelector(".rg-about") || root.querySelector(".head p")];
     games.replaceChildren(...results.map((r, i) => gameCard(r, false, i)));
     root.querySelector(".rg-play")?.remove();
     const play = playingLink(D, results);
@@ -814,13 +835,13 @@
       fold.append(...[...card.children].filter(c => c !== head && c !== note));
       card.append(fold);
     });
-    arrange(root, games, results, premium);
+    arrange(root, games, results, premium, about);
     changesBox();   // last: it must not hold up the report
   }
 
-  /* Latest game, then what to work on, then improving and hero pool, then history. Moved in the DOM, not by CSS,
-     so keyboard and screen reader order match what is seen. */
-  function arrange(root, games, results, premium) {
+  /* Latest game first, then what the report is, then three groups: what to work on, how you're doing, your games.
+     Moved in the DOM, not by CSS, so keyboard and screen reader order match what is seen. */
+  function arrange(root, games, results, premium, [status, key, about]) {
     root.querySelector(".rg-jump")?.remove();
     const latest = games.firstElementChild;
     if (!latest) return;
@@ -835,9 +856,16 @@
       const grade = season.querySelector(".rc-season-head > span")?.textContent;
       season = folded("rg-season", `Season card: average grade ${grade}`, season);
     }
-    const goals = find("[data-goals]"), progress = find("[data-progress]"), pool = find("[data-pool]");
-    const week = find(".rg-week");
-    latest.after(...[goals, progress, pool, earlier, season, week, find(".rg-enemies"), find(".rg-habit")].filter(Boolean));
+    about?.classList.add("rg-about");
+    latest.after(...[find(".rg-play"), status, key, about].filter(Boolean));
+    const group = (id, text, ...boxes) => {
+      const there = boxes.filter(Boolean);
+      games.append(...(there.some(b => !b.hidden) ? [groupHead(id, text)] : []), ...there);
+    };
+    group("work", "What to work on", find("[data-goals]"), find(".rg-habit"), find(".rg-enemies"));
+    group("doing", "How you're doing", find("[data-progress]"), find("[data-pool]"), find(".rg-week"),
+      season, find("[data-report-summary]"));
+    group("games", "Your games", earlier, find("[data-report-builds]"));
     jumpLinks(root, games, premium);
   }
 
@@ -845,20 +873,27 @@
   function jumpLinks(root, games, premium) {
     root.querySelector(".rg-jump")?.remove();
     const find = sel => root.querySelector(sel);
-    const links = [["goals", premium ? "Goals" : "Goal", find("[data-goals]")], ["improving", "Am I improving?", find("[data-progress]")],
+    const links = [["goals", premium ? "Goals" : "Goal", find("[data-goals]")], ["changes", "What changed", find(".rg-changes")], ["improving", "Am I improving?", find("[data-progress]")],
       ["pool", premium ? "Hero pool" : "Timing target", find("[data-pool]")], ["week", "Your week", find(".rg-week")],
-      ["changes", "What changed", find(".rg-changes")], ["earlier", "Earlier games", find(".rg-earlier")], ["others", "Other games", find(".rg-others")]]
+      ["earlier", "Earlier games", find(".rg-earlier")], ["others", "Other games", find(".rg-others")]]
       .filter(([, , box]) => box && !box.hidden)
       .map(([id, text, box]) => {
         box.id = `me-${id}`;
         const a = el("a", null, text);
         a.href = `#me-${id}`;
+        a.addEventListener("click", e => {
+          if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          jumpTo(document, location, a.hash);
+        });
         return a;
       });
     if (links.length < 2) return;
     const nav = el("nav", "jump rg-jump", ...links);
     nav.setAttribute("aria-label", "On this page");
-    games.before(nav);
+    const about = games.querySelector(".rg-about");
+    if (about) about.after(nav);
+    else games.before(nav);
   }
 
   window.dotawpaCompare = compareGame;   // /grade/ (grade.js) scores a typed-in game with it
@@ -944,7 +979,7 @@
     if (!root.querySelector(".rg-week[data-all-new]")) {
       const line = el("p", null, text);
       line.setAttribute("data-report-since", "");
-      root.querySelector("[data-report-status]").before(line);
+      root.querySelector("[data-report-games]").before(line);
     }
     if (data.plan !== "premium") return;
     for (const g of data.games) {

@@ -3431,11 +3431,11 @@ def build_me() -> None:
 <p><span class="me-plan" data-me-plan>Free plan</span> <a class="faint" data-me-steam href="https://steamcommunity.com/" rel="noopener">Steam profile</a>{_manage_link()}</p></div>
 <form method="post" action="/auth/logout"><button class="btn line" type="submit">Sign out</button></form>
 </div>
-{membership_block()}
 {report_block()}
 <div class="head gap"><h2 data-me-friends-title>Friends on {e(NAME)}</h2><p>Your Steam friends who have also signed in here.</p></div>
 <ul class="me-friends" data-me-friends aria-live="polite"></ul>
 <p class="me-empty muted" data-me-friends-empty role="status" hidden></p>
+{membership_block()}
 </div>
 </div></section>{pay_panel()}"""
     page(ME_PATH, f"Your profile | {NAME}", f"Sign in to {NAME} with Steam to see your own item buys scored by ΔW.", body,
