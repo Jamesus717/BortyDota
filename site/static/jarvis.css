@@ -99,14 +99,14 @@ main section.ans-wrap { padding: 14px 0 22px; border-top: 0; }
 .rail { grid-column: 1 / -1; display: flex; align-items: stretch; gap: 0; margin: 2px 0 0; padding: 14px 0 0; list-style: none; border-top: 1px solid var(--line); min-width: 0; }
 .rail li { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 0 12px 0 0; }
 .rail li + li { padding-left: 14px; }
-.rail li.r-core { min-width: auto; }   /* as wide as its one-line label, "Core 1 · ~14 min avg" */
+.rail li.r-core, .rail li.r-late { min-width: auto; }   /* as wide as the one-line label and the longest word of a name */
 .rail li + li::before { content: ""; position: absolute; left: 0; top: 22px; width: 8px; height: 8px; border-top: 1.5px solid var(--dusk); border-right: 1.5px solid var(--dusk); transform: translate(-50%, -50%) rotate(45deg); }
 .rail .r-k { font-size: var(--fs-cap); color: var(--haze); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rail .r-k b { color: var(--bone); font-weight: 600; }
 .rail .r-i { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--bone); text-decoration: none; font-weight: 600; font-size: 0.95rem; line-height: 1.2; }
 .rail a.r-i:hover .r-n { color: var(--gold-text); text-decoration: underline; }
 .rail .r-i .iicon { width: 40px; height: auto; flex: none; }
-.rail .r-n { overflow-wrap: anywhere; }
+.rail .r-n { overflow-wrap: normal; }
 .rail .r-icons { display: flex; flex-wrap: wrap; gap: 4px; }
 .rail .r-icons .iicon { width: 34px; height: auto; }
 .rail li.now .r-k b { color: var(--gold-text); }
@@ -132,14 +132,17 @@ main section.ans-wrap { padding: 14px 0 22px; border-top: 0; }
 @media (max-width: 1100px) {
   .ans { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 720px) {
-  .ans { padding: 16px 14px 12px; }
-  .ans-next .iicon { width: 56px; }
+/* too narrow for five steps side by side: one row each */
+@media (max-width: 1100px) {
   .rail { flex-direction: column; gap: 10px; }
   /* the ΔW chip and the late items' names sit under their items, not under the label */
   .rail li, .rail li + li { display: grid; grid-template-columns: 8rem minmax(0, 1fr); padding: 0; align-items: center; gap: 4px 10px; }
   .rail li > :not(.r-k) { grid-column: 2; justify-self: start; }
   .rail li + li::before { display: none; }
+}
+@media (max-width: 720px) {
+  .ans { padding: 16px 14px 12px; }
+  .ans-next .iicon { width: 56px; }
   .ev > div { padding: 4px 12px 4px 0; border-left: 0; }
   .gs li { padding: 6px 8px; }
 }
@@ -560,7 +563,7 @@ main:has(.hbnav-wrap) .hbl + section .more { margin: 0; }
   .ans .rail { gap: 4px; padding-top: 10px; }
   .ans .rail li, .ans .rail li + li { flex: none; grid-template-columns: 7.8rem minmax(0, 1fr) auto; gap: 2px 8px; min-height: 40px; }
   .ans .rail li > :not(.r-k) { grid-column: auto; }
-  .ans .rail li > .r-icons, .ans .rail li > .r-n { grid-column: 2 / -1; }
+  .ans .rail li > .r-icons, .ans .rail li > .r-n { grid-column: 1 / -1; }   /* Start and Late: under their label */
   .ans .rail .dwchip { align-self: center; justify-self: end; }
   .ans .rail .r-late .r-n { font-size: var(--fs-cap); }
   .ans .rail .r-i { gap: 6px; font-size: 0.875rem; }
