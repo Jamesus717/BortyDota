@@ -93,9 +93,9 @@
 
   /* What to suggest, best first: the repeat habit item on the hero and position it is most often late on, then the
      biggest gaps over 3+ games. An item mostly bought on time on that hero and position is never in either list.
-     onTime: "hero:key" of those, for the form's own fallback. out(hero, key): items never suggested. */
+     out(hero, key): items never suggested. */
   function suggestions(R, games, habit, out = () => false) {
-    const groups = new Map(), habits = [], gaps = [], onTime = new Set();
+    const groups = new Map(), habits = [], gaps = [];
     for (const g of games) {
       const id = `${g.hero}:${g.position}`;
       if (!groups.has(id)) groups.set(id, []);
@@ -114,8 +114,7 @@
         }
       }
       for (const n of seen.values()) {
-        if (n.late * 2 < n.of) onTime.add(`${hero}:${n.key}`);
-        else if (n.key === habit?.key) habits.push(n);
+        if (n.late * 2 >= n.of && n.key === habit?.key) habits.push(n);
       }
       for (const t of timingTargets(R.pos_minutes, hero, position, list.map(g => g.buys), LATE_MINUTES)) {
         if (t.late) gaps.push({ ...seen.get(t.key), gap: t.you - t.usual });
@@ -125,7 +124,7 @@
     gaps.sort((a, b) => b.gap - a.gap);
     // The habit's reason is the habit card's own counts, so the two agree.
     const list = [...habits.map(n => ({ ...n, why: why(habit) })), ...gaps.map(n => ({ ...n, why: why(n) }))];
-    return { list: list.filter(s => !out(s.hero, s.key)), onTime };
+    return list.filter(s => !out(s.hero, s.key));
   }
 
   /* The free card: one goal judged on one game. The repeat habit item when this game or data.target shows it late on
@@ -287,7 +286,7 @@
       const taken = new Set(goals.map(g => g.key));
       // Nothing the latest game's advice swaps out is suggested. A goal already set stays.
       const out = (hero, key) => state.latest.hero === hero && swapped(state.latest, state.said, key);
-      const { list, onTime } = suggestions(R, state.games, state.habit, out);
+      const list = suggestions(R, state.games, state.habit, out);
       const ideas = list.filter(s => !taken.has(s.key) && heroes.includes(s.hero));
       // Until the form is touched it follows the best suggestion, also when the kept games arrive.
       if (state.auto) Object.assign(state, { hero: ideas[0]?.hero ?? heroes[0], key: null });
@@ -296,9 +295,10 @@
       const idea = ideas.find(s => s.hero === state.hero);
       if (idea) items[idea.key] = idea.minute;
       const keys = Object.keys(items).sort((a, b) => n.item(a).localeCompare(n.item(b)));
-      if (!(state.key in items)) {
-        const key = idea?.key ?? keys.find(k => !taken.has(k) && !onTime.has(`${state.hero}:${k}`) && !out(state.hero, k)) ?? keys[0];
-        Object.assign(state, { key, minute: items[key] });
+      // No suggestion: the item and minute stay empty. "" is kept, so a minute already typed survives a redraw.
+      if (state.key !== "" && !(state.key in items)) {
+        const key = idea?.key ?? "";
+        Object.assign(state, { key, minute: items[key] ?? "" });
       }
       const field = (label, input, id) => {
         input.id = id;
@@ -317,8 +317,9 @@
       };
       const hero = select(heroes, n.hero, state.hero);
       hero.addEventListener("change", () => { Object.assign(state, { auto: false, hero: Number(hero.value), key: null }); redraw("#goal-hero"); });
-      const item = select(keys, n.item, state.key);
-      item.addEventListener("change", () => { state.auto = false; state.key = item.value; state.minute = items[item.value]; redraw("#goal-item"); });
+      const item = select(["", ...keys], k => (k ? n.item(k) : "Choose an item"), state.key);
+      item.required = true;
+      item.addEventListener("change", () => { state.auto = false; state.key = item.value; state.minute = items[item.value] ?? ""; redraw("#goal-item"); });
       const minute = el("input");
       minute.type = "number";
       minute.min = 1;
@@ -332,11 +333,11 @@
         field("Buy it by (minute)", minute, "goal-minute"), submit,
         state.edit == null ? null : button("Cancel", "Cancel the change", "goal-cancel", () => { Object.assign(state, { auto: true, edit: null }); redraw(AFTER); }),
         idea?.key === state.key ? el("p", "faint goal-why", idea.why) : null,
-        el("p", "faint goal-typical", `Typical on this hero: ${items[state.key]} min.`));
+        state.key ? el("p", "faint goal-typical", `Typical on this hero: ${items[state.key]} min.`) : null);
       f.addEventListener("submit", e => {
         e.preventDefault();
         const goal = { hero: state.hero, key: state.key, minute: state.minute };
-        if (!valid(goal)) return;
+        if (!state.key || !valid(goal)) return;
         if (state.edit == null) goals.push(goal);
         else goals[state.edit] = goal;
         Object.assign(state, { auto: true, edit: null });
