@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { changeRows, enemyLines, openGame, counterLink, playingLink, coreBuys, compareGame, enemyPlan, summarize, buildsByHero, paceText, timelineMarks, meta, swap } = createRequire(import.meta.url)("../site/static/report.js");
+const { changeRows, enemyLines, openGame, counterLink, playingLink, coreBuys, compareGame, enemyPlan, summarize, buildsByHero, paceText, timelineMarks, meta, swap, jumpTo } = createRequire(import.meta.url)("../site/static/report.js");
 
 // draft.json shape: item = [name, img, cost]; hero row = [base, buys, raw, wr, w0, typical minute].
 const D = {
@@ -336,4 +336,17 @@ test("changes: unknown items, empty lists, other heroes and a bad file give no b
     changes({ 8: { up: [], down: [] } }), changes({ 99: two.heroes[8] }),
     changes({ 8: { up: [["gone", 1, 40, 900, 900], null, ["blink", "1", 4]], down: 7 } })];
   for (const file of bad) assert.equal(changeRows(D, file, mine, true), null, JSON.stringify(file));
+});
+
+test("a jump link puts focus on the target box's heading, and a fold's summary as it is", () => {
+  const run = tagName => {
+    const seen = [], head = { tagName, focus: o => seen.push("focus", o.preventScroll) };
+    const loc = {}, box = { querySelector: () => head, scrollIntoView: () => seen.push("scroll") };
+    jumpTo({ querySelector: h => (h === "#me-week" ? box : null) }, loc, "#me-week");
+    assert.equal(loc.hash, "#me-week");
+    assert.deepEqual(seen, ["scroll", "focus", true]);
+    return head;
+  };
+  assert.equal(run("H3").tabIndex, -1);
+  assert.equal(run("SUMMARY").tabIndex, undefined);
 });
