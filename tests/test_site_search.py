@@ -51,6 +51,7 @@ def test_search_page_says_it_needs_js_above_the_list(built):
     page = (out / "search" / "index.html").read_text(encoding="utf-8")
     note = "<noscript><p>Search needs JavaScript."
     assert note in page and page.index(note) < page.index("<div data-search-page>")
+    assert "With JavaScript on, type a name below" in page  # the intro must not promise filtering with JS off
 
 
 def test_header_box_is_a_labelled_get_form_that_works_without_js(built):
