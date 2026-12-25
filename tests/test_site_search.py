@@ -64,6 +64,8 @@ def test_header_box_is_a_labelled_get_form_that_works_without_js(built):
     page = (out / "search" / "index.html").read_text(encoding="utf-8")
     assert 'role="search"' in page and 'action="/search/"' in page and 'method="get"' in page
     assert '<label for="hq">' in page and 'name="q"' in page and 'type="submit"' in page
+    # the submit button is clipped from view, so it stays out of the Tab order (Enter still submits)
+    assert '<button type="submit" tabindex="-1">Search</button>' in page
 
 
 def test_js_handles_keyboard():
