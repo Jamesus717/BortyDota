@@ -76,9 +76,9 @@ test("two games with a finding: summary under its heading, even when the latest 
   assert.equal(games.kids.at(-2).data.g, "work");
 });
 
-test("latest game swap names another item: both said, all games first", async () => {
+test("latest game swap names another item: both said, all players' games first", async () => {
   const { line } = await draw([game(1, -4200)], [{ key: "bought", swap: { key: "third" } }]);
-  assert.equal(text(line), "In all games: Third over Radiance." +
+  assert.equal(text(line), "All players' Juggernaut games: Third over Radiance." +
     "From this far behind (about 4k): Black King Bar (500 buys, all roles). Juggernaut build");
   assert.equal(line.kids[1].tag, "br");
 });
