@@ -3535,7 +3535,9 @@ account number. We keep a copy with your Steam ID so the page doesn't have to as
 length, result, your hero, role, kills, deaths, assists and item buys, and the enemy heroes. We don't keep other players' names or IDs.
 We fetch it at most every few hours. The copy is replaced as you play, and deleted if it goes 30 days without a refresh. Only you can see your report. If your match data
 isn't public in Dota 2, we get nothing.</p>
-<p>Premium members: we keep the games we fetch for your report (this patch, at most 200) so your hero pool grows; they're deleted after 30 days without a visit.</p>
+<p>Premium members: we keep the games we fetch for your report (this patch, at most 200) so your hero pool grows; they're deleted after 30 days without a visit.
+If your membership ends, no new games are kept. The ones we have stay in our database, hidden from you, and you see them again
+if you pay again. They're still deleted after 30 days without a visit, and games from an older patch are removed.</p>
 <h2>Why we can use it (UK GDPR)</h2>
 <p>We use your Steam ID and profile to run the account you asked for (contract), and the analytics totals to keep the site working
 and improve it (legitimate interests). We don't sell your data or share it with advertisers.</p>
