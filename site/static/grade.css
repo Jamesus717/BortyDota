@@ -36,6 +36,7 @@
 @media (min-width: 1100px) { #g-jump { display: none; } }
 #g-result { scroll-margin-top: 72px; }
 #g-empty { border: 1px dashed var(--line); border-radius: 12px; padding: 20px; margin: 0; color: var(--haze); }
+#g-retry { min-height: 44px; margin-top: 12px; }
 #g-card .rg { margin: 0; }
 .g-skipped { margin: 12px 0 0; font-size: 0.875rem; }
 #g-card .rg-key { margin: 14px 0; }

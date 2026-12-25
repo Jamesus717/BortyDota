@@ -280,7 +280,13 @@ function screenLock(wakeLock, doc, isOpen, store, refused) {
   };
 }
 
-if (typeof module !== "undefined") module.exports = { screenLock, myHeroes, recentPlay, habitLine, vsAverages, scoreDraft, itemTier, groupRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, POS_NAME,
+/* Back to /draft/: the answer is drawn after the page loads, too late for the browser to restore the scroll itself.
+   saved is [address query, scrollY] from when the page was left. A fresh visit or another lineup gets null. */
+function savedScroll(saved, search, nav) {
+  try { const [q, y] = JSON.parse(saved); return nav === "back_forward" && q === search && y > 0 ? y : null; } catch { return null; }
+}
+
+if (typeof module !== "undefined") module.exports = { savedScroll, screenLock, myHeroes, recentPlay, habitLine, vsAverages, scoreDraft, itemTier, groupRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, POS_NAME,
   applyState, stateWhy, enemyParts, otherRows, buyFirst, groupByMinute, stepMinute, loadGame, canRestore, mayAutoBuild, loadLast };
 
 if (typeof document !== "undefined" && document.getElementById("draft")) (async () => {   // /me/ loads this file for scoreDraft only
@@ -807,6 +813,8 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     // phones: the answer is below the fold. Only from the top of a fresh visit, so nothing moves under the reader.
     if (nav === "navigate" && !scrollY && matchMedia("(max-width: 639px)").matches) (spent ? limit : out).scrollIntoView({ behavior: "instant", block: spent ? "nearest" : "start" });
   }
+  const PLACE = "dwpa-draft-scroll";
+  addEventListener("pagehide", () => { try { sessionStorage.setItem(PLACE, JSON.stringify([location.search, scrollY])); } catch { /* private window */ } });
   if (!signedIn) { openLink(); unreserve(); }   // before the picks are unhidden: one paint
   ready();
   if (!mine && matchMedia("(pointer: fine)").matches) $("#q-mine").focus({ preventScroll: true });   // not on touch: the keyboard would cover the page
@@ -815,5 +823,8 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     if (signedIn) openLink();   // a founder's plan has to be known first
     unreserve();
     if (!prefilled && mine && pos && !out.childElementCount && canRestore(loadGame(savedGame(), picksKey()), lastPicks(), premium)) showBuild();
+    let y = null;
+    try { y = savedScroll(sessionStorage.getItem(PLACE), location.search, nav); } catch { /* private window */ }
+    if (y !== null) scrollTo({ top: y, behavior: "instant" });
   });
 })();
