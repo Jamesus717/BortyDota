@@ -204,6 +204,7 @@
       // The pool panel is still shown when the goal below is about another item.
       pool?.querySelector(".hpc-mark")?.remove();
       pool?.querySelector(".late")?.classList.remove("late");
+      note?.querySelector(".hpc-late")?.remove();   // no mark, so no "Late:" sentence either
     }
     const goal = game && freeGoal(R, data.target, game, data.habit);
     const link = el("a", null, "See what founders get");
