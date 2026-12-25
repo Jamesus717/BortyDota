@@ -3239,11 +3239,9 @@ def build_founders() -> None:
     gets = "".join(
         f'<li><b>{e(name)}</b> {go_premium.state(fid in live)}<span>{e(ex)} Free: {e(free.lower())}. Founders: {e(founder[0].lower() + founder[1:])}.</span></li>'
         for fid, name, ex, free, founder, _a in go_premium.FEATURES)
-    cta, where = founder_cta("founders"), f'<a href="{ME_PATH}">your profile</a>'
-    if f["url"]:   # signed out: sign in right here and come back; site.js swaps in the pay button once signed in
-        cta = (f'<a class="btn primary steam" href="/auth/steam/login?return={FOUNDERS_PATH}" data-fd-signin>{STEAM_SVG}'
-               f'<span>Sign in with Steam</span></a><span data-fd-pay hidden>{cta}</span>')
-        where = "the button at the top of this page"
+    # signed out: sign in right here and come back; site.js swaps in the pay button once signed in
+    cta = (f'<a class="btn primary steam" href="/auth/steam/login?return={FOUNDERS_PATH}" data-fd-signin>{STEAM_SVG}'
+           f'<span>Sign in with Steam</span></a><span data-fd-pay hidden>{founder_cta("founders")}</span>')
     body = f"""<section><div class="wrap fd"><div class="head"><h1 class="page-title">Become a founder</h1>
 <p class="lede">{e(price_line())}. It's early: {e(NAME)} is new, and founders keep it going while we build.</p></div>
 <div class="premium fd-cta"><div><h2>{e(founder_label())}</h2><p>Monthly. Cancel any time.</p></div>{cta}</div>
@@ -3259,7 +3257,7 @@ def build_founders() -> None:
 <h2>What's ready now?</h2>
 <p>The hero, item and draft pages are live and free. Your games report is on your profile: free accounts see one game, founders see up to 20 of them
 and the summary. Cancel any time.</p>
-<p>Sign in with Steam first ({where}) so we can link your founder plan to your account.
+<p>Sign in with Steam first (the button at the top of this page) so we can link your founder plan to your account.
 {how}</p>
 <p class="faint">See <a href="/premium/">what Premium includes</a> and <a href="{go_premium.PATH}">the founder features up close</a>.{manage}</p>
 </div></section>{panel}"""
