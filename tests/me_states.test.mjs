@@ -194,3 +194,13 @@ test("the ended line sits above the games report, not at the bottom", () => {
   assert.ok(build.indexOf("{ended_note()}") > 0);
   assert.ok(build.indexOf("{ended_note()}") < build.indexOf("{report_block()}"));
 });
+
+test("queue card states: no games or under 3 on every hero shows nothing, one hero shows one row", async () => {
+  const { createRequire } = await import("node:module");
+  const { queueHeroes } = createRequire(import.meta.url)("../site/static/report.js");
+  const games = n => Array.from({ length: n }, (_, i) => ({ hero: 8, won: true, start: i }));
+  const picks = list => queueHeroes({ items: {} }, {}, list, [], null, false);
+  assert.deepEqual(picks([]), []);
+  assert.deepEqual(picks(games(2)), []);
+  assert.equal(picks(games(3)).length, 1);
+});

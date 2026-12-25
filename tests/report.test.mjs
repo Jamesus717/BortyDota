@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
 
-const { changeRows, enemyLines, openGame, counterLink, playingLink, coreBuys, compareGame, enemyPlan, summarize, buildsByHero, paceText, timelineMarks, meta, swap, jumpTo } = createRequire(import.meta.url)("../site/static/report.js");
+const { queueHeroes, queueNote, changeRows, enemyLines, openGame, counterLink, playingLink, coreBuys, compareGame, enemyPlan, summarize, buildsByHero, paceText, timelineMarks, meta, swap, jumpTo } = createRequire(import.meta.url)("../site/static/report.js");
 
 // draft.json shape: item = [name, img, cost]; hero row = [base, buys, raw, wr, w0, typical minute].
 const D = {
@@ -380,4 +380,45 @@ test("changes.json is asked for only when the page says the build wrote it", asy
   assert.ok(without.includes("/api/games"));
   assert.ok(!without.includes("/data/changes.json"));
   assert.ok((await asked(["data-changes"])).includes("/data/changes.json"));
+});
+
+// "Before you queue": P is the enemy-plan data above ("good" is the item against hero 14 for hero 8 at pos 1).
+const Q = { ...R, pos_minutes: { "8:1:bkb": [22, 500] } };
+const played = (hero, n, won = 0, start = 0, buys = []) =>
+  Array.from({ length: n }, (_, i) => ({ hero, won: i < won, start: start + i, position: 1, buys, enemies: [] }));
+const lost = { id: 14, n: 4, won: 1, hero: 8, pos: 1 };
+const picks = (games, { rows = [], target = null, founder = true } = {}) => queueHeroes(P, Q, games, rows, target, founder);
+
+test("queue card: the 3 most played heroes with 3+ games, their games and wins", () => {
+  const games = [...played(1, 3, 1), ...played(2, 5, 2), ...played(3, 4, 4), ...played(4, 3), ...played(5, 2, 2)];
+  assert.deepEqual(picks(games).map(p => [p.hero, p.games, p.wins]), [[2, 5, 2], [3, 4, 4], [1, 3, 1]]);
+});
+
+test("queue card: the late item first, else the enemy, else nothing", () => {
+  const late = played(8, 3, 1, 0, [[2, 27 * 60]]), onTime = played(8, 3, 1, 0, [[2, 22 * 60]]);
+  const [a] = picks(late, { rows: [lost] });
+  assert.deepEqual([a.late.key, a.late.usual, a.late.you, a.enemy], ["bkb", 22, 27, undefined]);
+  const [b] = picks(onTime, { rows: [lost] });
+  assert.deepEqual(b.enemy, { id: 14, n: 4, lost: 3, key: "good" });
+  for (const rows of [[], [{ ...lost, won: 2 }], [{ ...lost, hero: 1 }]]) {
+    assert.deepEqual(picks(onTime, { rows }), [{ hero: 8, games: 3, wins: 1 }]);
+  }
+});
+
+test("queue card: free only uses the server's target, founders only their own games", () => {
+  const games = played(8, 3, 0, 0, [[2, 27 * 60]]);
+  const target = { hero: 8, pos: 1, key: "blink", usual: 14, you: 19, late: true };
+  assert.equal(picks(games, { target, founder: false })[0].late.key, "blink");
+  assert.equal(picks(games, { target })[0].late.key, "bkb");
+  assert.equal(picks(games, { founder: false })[0].late, undefined);
+  assert.equal(picks(games, { target: { ...target, late: false }, founder: false })[0].late, undefined);
+  assert.equal(picks(games, { target: { ...target, hero: 1 }, founder: false })[0].late, undefined);
+});
+
+test("queue card note: only free, not ended, and only when a hero has no line", () => {
+  const all = [{ late: {} }, { enemy: {} }], missing = [{ late: {} }, {}];
+  assert.equal(queueNote(missing, false, false), "Founders get a tip for each of these heroes when their games show one.");
+  assert.equal(queueNote(all, false, false), null);
+  assert.equal(queueNote(missing, false, true), null);
+  assert.equal(queueNote(missing, true, false), null);
 });
