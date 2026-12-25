@@ -292,16 +292,13 @@ def test_every_page_footer_links_to_how_dw_works(out):
     assert '<a href="/how-dw-works/">How ΔW works</a>' in footer
 
 
-def test_full_site_build_has_the_method_page_in_every_footer_and_the_sitemap(tmp_path, monkeypatch):
-    monkeypatch.setattr(bs, "OUT", tmp_path)
-    monkeypatch.setattr(bs, "SHARE_IMAGES", False)
-    bs.main()
-    assert (tmp_path / "how-dw-works" / "index.html").exists()
-    pages = list(tmp_path.rglob("*.html"))
+def test_full_site_build_has_the_method_page_in_every_footer_and_the_sitemap(full_site):
+    assert (full_site / "how-dw-works" / "index.html").exists()
+    pages = list(full_site.rglob("*.html"))
     assert len(pages) > 100
     missing = [p for p in pages if "embed" not in p.parts and '<a href="/how-dw-works/">How ΔW works</a>' not in p.read_text(encoding="utf-8").split("<footer>", 1)[-1]]
     assert not missing
-    assert "/how-dw-works/</loc>" in (tmp_path / "sitemap.xml").read_text(encoding="utf-8")
+    assert "/how-dw-works/</loc>" in (full_site / "sitemap.xml").read_text(encoding="utf-8")
 
 
 def test_how_dw_works_shows_a_big_and_a_small_sample_side_by_side(out):

@@ -6,7 +6,6 @@ from html.parser import HTMLParser
 
 import pytest
 
-import build_site as bs
 
 NAME_CLASSES = {"r-n", "hbname", "hbq-name", "sname", "ans-item"}
 MINUTE = re.compile(r"(?:~(\d+) min|\b(\d+)m\b)( avg)?")
@@ -114,14 +113,8 @@ def check(out) -> tuple[list[tuple[str, str, int, int, bool]], int]:
 
 
 @pytest.fixture(scope="module")
-def site(tmp_path_factory):
-    out = tmp_path_factory.mktemp("minutes")
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(bs, "OUT", out)
-        mp.setattr(bs, "SHARE_IMAGES", False)
-        mp.setattr("sys.argv", ["build_site.py"])
-        bs.main()
-    return out
+def site(full_site):
+    return full_site
 
 
 def test_minutes_match_the_chart_or_say_why(site):
