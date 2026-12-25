@@ -1,0 +1,125 @@
+"""Link-preview cards for hero build pages: the card says what the page's quick build says."""
+
+import html
+import re
+
+import pytest
+
+import build_site as bs
+import share_card
+
+pytestmark = pytest.mark.skipif(not bs.HB, reason="no 7.42a stats")
+
+RAIL = re.compile(r'<b>Core \d</b>(?: · ~(\d+) min)?.*?<span class="r-n">(.*?)</span>', re.S)
+GAMES = re.compile(r"<dt>Games, [^<]*order</dt><dd[^>]*>([\d,]+) of")
+
+
+@pytest.fixture
+def built(tmp_path, monkeypatch):
+    """Cards on but drawn by a stub (no Pillow or fonts needed); pages and card facts are recorded, not written."""
+    pages, facts, drawn = {}, {}, []
+
+    def draw(card_facts, scope, site, fonts, target):
+        drawn.append(target)
+        facts[target.parent.relative_to(tmp_path).as_posix()] = card_facts
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"png")
+        return target
+
+    monkeypatch.setattr(bs, "OUT", tmp_path)
+    monkeypatch.setattr(bs, "CARD_CACHE", tmp_path / "cache")
+    monkeypatch.setattr(bs, "SHARE_IMAGES", True)
+    monkeypatch.setattr(bs.share_card, "available", lambda fonts: True)
+    monkeypatch.setattr(bs.share_card, "render_hero", draw)
+    monkeypatch.setattr(bs.share_card, "render_matchups", draw)
+    monkeypatch.setattr(bs.share_card, "render_timing", draw)
+    monkeypatch.setattr(bs, "page", lambda path, title, desc, body, **kw: pages.update({path: (body, kw)}))
+    return pages, facts, drawn
+
+
+def heroes():
+    return [h for h in bs.S["heroes"] if bs.HB.hero(h["id"])]
+
+
+def build(h):
+    bs.build_hero_v2(h, [h], bs.hb_modules())
+
+
+def build_pages(pages, h):
+    """(path, body, page kwargs) of the hero's indexable build pages."""
+    return [(p, b, kw) for p, (b, kw) in pages.items()
+            if p.startswith(f"/heroes/{h['slug']}/") and '<ol class="rail"' in b and "noindex" not in kw["extra_head"]]
+
+
+def test_card_items_minutes_and_games_match_the_page(built):
+    pages, facts, _ = built
+    carded = 0
+    for h in heroes():
+        build(h)
+        for path, body, kw in build_pages(pages, h):
+            rail = [(html.unescape(name), int(m) if m else None) for m, name in RAIL.findall(body)]
+            if not rail:  # "not enough games": the site card, never another position's build
+                assert not kw["image"], path
+                continue
+            carded += 1
+            card = facts[path.strip("/")]
+            assert kw["image"] == path + "share-card.png" and (bs.OUT / kw["image"].lstrip("/")).exists()
+            assert card["items"] == rail, path
+            assert f"{card['games']:,}" == GAMES.search(body).group(1), path
+            assert card["name"] == h["name"]
+            for name, _m in card["items"]:
+                assert name in kw["image_alt"]
+            assert card["role"].lower() in kw["image_alt"]
+    assert carded
+
+
+def test_thin_role_pages_keep_the_site_card(built):
+    pages, facts, _ = built
+    for h in heroes():
+        build(h)
+    thin = [(p, kw) for p, (_b, kw) in pages.items() if "noindex" in kw.get("extra_head", "")]
+    for path, kw in thin:
+        assert not kw.get("image") and path.strip("/") not in facts
+
+
+def test_no_order_no_card(built, monkeypatch):
+    pages, _facts, drawn = built
+    monkeypatch.setattr(bs.hb, "best_path", lambda build: None)
+    h = heroes()[0]
+    build(h)
+    assert not pages[f"/heroes/{h['slug']}/"][1]["image"]
+    assert not (bs.OUT / "heroes" / h["slug"] / "share-card.png").exists()
+
+
+def test_unchanged_cards_are_not_redrawn_and_changed_ones_are(built, monkeypatch):
+    _pages, _facts, drawn = built
+    h = heroes()[0]
+    build(h)
+    first = len(drawn)
+    build(h)
+    assert len(drawn) == first
+    monkeypatch.setitem(bs.HB.meta, "patch", "9.99")
+    build(h)
+    assert len(drawn) > first
+
+
+def test_card_hash_follows_facts_and_scope():
+    a = share_card.card_hash("hero", {"games": 1}, "s", "n")
+    assert a == share_card.card_hash("hero", {"games": 1}, "s", "n")
+    assert a != share_card.card_hash("hero", {"games": 2}, "s", "n")
+    assert a != share_card.card_hash("item", {"games": 1}, "s", "n")
+
+
+def test_no_pillow_means_a_plain_preview(built, monkeypatch):
+    monkeypatch.setattr(bs.share_card, "available", lambda fonts: False)
+    assert bs.hero_share_image("/heroes/x/", "X", {"role": "Mid", "games": 1, "items": [("Blink", 9)]}) == ("", "")
+
+
+def test_card_renders_a_small_1200x630_png(tmp_path):
+    if not share_card.available(bs.FONTS):
+        pytest.skip("needs Pillow and web/node_modules fonts")
+    facts = {"name": "Keeper of the Light", "role": "Soft support", "games": 12345,
+             "items": [("Eul's Scepter of Divinity", 14), ("Aghanim's Scepter", 24), ("Refresher Orb", None)]}
+    png = share_card.render_hero(facts, "patch 7.42a", "DotaWPA", bs.FONTS, tmp_path / "c.png").read_bytes()
+    assert png[:8] == b"\x89PNG\r\n\x1a\n" and len(png) < 100_000
+    assert int.from_bytes(png[16:20], "big") == 1200 and int.from_bytes(png[20:24], "big") == 630

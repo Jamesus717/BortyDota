@@ -419,6 +419,19 @@ def answer_bar(stats: Stats, build: dict, pos: str, back: str, pages: set | None
             f'</div></div></section>')
 
 
+def share_facts(stats: Stats, build: dict, pos: str) -> dict | None:
+    """What the page's share card says: the quick build's core order with each item's average minute, and the games
+    behind it. None where the page names no order (the same rule as preview)."""
+    path = data.best_path(build)
+    most = data.most_played_path(build)
+    if (not path or not path.get("path") or (most or path)["n"] < data.SHOWN
+            or data.is_thin_role(pos, build.get("games"))):
+        return None
+    mins = [_at(path.get("avg_min"), i) for i in range(len(path["path"]))]
+    return {"role": POS_NAME.get(pos, "All roles"), "games": path.get("n", 0),
+            "items": [(stats.item_name(k), None if m is None else round(m)) for k, m in zip(path["path"], mins)]}
+
+
 ATTR_KEY = "special_bonus_attributes"
 MAX_LEVELS = 16
 
