@@ -7,7 +7,7 @@
 "use strict";
 (() => {
   if (typeof require === "function") require("./usual.js");
-  const draft = typeof scoreDraft === "function" ? { scoreDraft, signedTenths, myHeroes, enemyParts } : require("./draft.js");
+  const draft = typeof scoreDraft === "function" ? { scoreDraft, signedTenths, myHeroes, enemyParts, groupRows, topItems } : require("./draft.js");
 
   const PART_SECONDS = 180;   // a part built straight into its bigger item shows as the bigger item (site rule)
   const MIN_GAP = 5;          // tenths: a smaller difference isn't worth pointing out
@@ -15,20 +15,27 @@
   const MINUTE_RANGE = 5;     // ...that players on this hero usually buy around then, for a similar job
   const CITE_BUYS = 100;      // an enemy adjustment is only shown with this many buys behind it
   const LATE_MINUTES = 3;
+  const DW_SD = 116;          // tenths: spread of one buy's ΔW; the noise of an enemy adjustment comes from it
+  const NOISE_TIMES = 3;      // the best of ~20 items is picked, so twice the noise passes by luck too often
+  // Items that build into another but that players finish and use as they are. Any other such item is never named.
+  const KEEP_PARTS = new Set(["ancient_janggo", "armlet", "basher", "blink", "cyclone", "diffusal_blade", "dragon_lance",
+    "echo_sabre", "force_staff", "heavens_halberd", "helm_of_the_dominator", "invis_sword", "lesser_crit", "maelstrom",
+    "mekansm", "meteor_hammer", "orchid", "phylactery", "rod_of_atos", "specialists_array", "travel_boots",
+    "ultimate_scepter", "vanguard", "veil_of_discord", "vladmir", "witch_blade"]);
   const SAME_VISIT = 6 * 60 * 60;
 
   /* The player's core item buys in this game, in order. */
   function coreBuys(D, R, game) {
     const buys = game.buys
-      .map(([id, t]) => ({ key: R.ids[String(id)], t }))
+      .map(([id, t], i) => ({ key: R.ids[String(id)], t, lead: game.leads?.[i] }))
       .filter(b => b.key && D.items[b.key]);
     return buys.filter(b => !buys.some(big =>
       (R.parts[big.key] || []).includes(b.key) && big.t >= b.t && big.t - b.t <= PART_SECONDS));
   }
 
   /* Hero + item scores against these enemies, only where the sample is big enough. */
-  function eligibleScores(D, R, hero, enemies) {
-    return new Map(draft.scoreDraft(D, hero, enemies)
+  function eligibleScores(D, R, hero, enemies, pos) {
+    return new Map(draft.scoreDraft(D, hero, enemies, pos)
       .filter(r => r.n >= R.min_hero_buys && (D.item_all[r.key] || [0, 0])[1] >= R.min_item_buys)
       .map(r => [r.key, r]));
   }
@@ -85,6 +92,27 @@
     const worst = compared.filter(b => b.swap).sort((a, b) => b.swap.gap - a.swap.gap)[0] || null;
     const top = compared.slice().sort((a, b) => b.score - a.score)[0] || null;
     return { game, buys, compared, worst, best: top && top !== worst && top.score > 0 ? top : null };
+  }
+
+  /* The item the data favours on your hero and role (row.hero, row.pos) against one enemy (row {id, n, hero, pos}),
+     or null. Scored as the counter build page does for those picks, and only from its top 3, so the two agree: the first
+     there whose enemy lift is clear (CITE_BUYS behind it, MIN_GAP or more, over NOISE_TIMES its noise, shrunk by
+     draft.json's k_enemy as the lift is). Never a part of a bigger item unless it is in KEEP_PARTS. No role, or no
+     per-role numbers (D.roles), names nothing. games (founders only) adds in how many of your games on that hero
+     against them you bought it. */
+  function enemyPlan(D, R, row, games) {
+    if (row.n < 3 || !row.hero || !row.pos || !D.roles) return null;
+    const parts = new Set(Object.values(R.parts).flat());
+    const lift = r => r.adj[0].v;
+    const noise = r => DW_SD * Math.sqrt(r.adj[0].n) / (r.adj[0].n + D.method.k_enemy);
+    const page = draft.groupRows(draft.scoreDraft(D, row.hero, [row.id], String(row.pos))).best;
+    const best = draft.topItems(page).find(r => (!parts.has(r.key) || KEEP_PARTS.has(r.key))
+      && r.adj[0].n >= CITE_BUYS && lift(r) >= MIN_GAP && lift(r) > NOISE_TIMES * noise(r));
+    if (!best) return null;
+    const plan = { hero: row.hero, key: best.key };
+    if (!games) return plan;
+    const mine = games.filter(g => g.hero === row.hero && g.enemies?.includes(row.id) && g.buys.length);
+    return { ...plan, of: mine.length, bought: mine.filter(g => g.buys.some(([id]) => R.ids[String(id)] === best.key)).length };
   }
 
   const mean = list => (list.length ? list.reduce((s, v) => s + v, 0) / list.length : 0);
@@ -177,7 +205,7 @@
      buys close together stack instead of overlapping (as many lanes as it takes). gap is in % of the track: 10% of
      the narrowest one (about 550px) is wider than the widest label. */
   function timelineMarks(game, buys, gap = 10) {
-    const end = Math.max(game.duration / 60, ...buys.map(b => b.minute), 1);
+    const end = Math.max((game.duration || 0) / 60, ...buys.map(b => b.minute), 1);
     const lanes = [];
     return buys.map(b => {
       const x = Math.min(100, (b.minute / end) * 100);
@@ -291,6 +319,43 @@
     })).filter(w => !w.cut && w.games);
   }
 
+  /* "Before you queue": the 3 most played heroes (3+ games; a tie goes to the newest) and one thing to do on each:
+     the item furthest behind its usual minute (usual.js timingTargets, as the goal and hero pool boxes), else the item
+     against an enemy from the enemy box (rows) lost to more than beaten, else neither. games: newest first.
+     target: the free plan's one target (data.target); founders pass null and it is worked out here. */
+  function queueHeroes(D, R, games, rows, target, founder) {
+    const heroes = new Map();
+    for (const g of games) {
+      const h = heroes.get(g.hero) || { hero: g.hero, games: 0, wins: 0 };
+      heroes.set(g.hero, h);
+      h.games += 1;
+      h.wins += g.won ? 1 : 0;
+    }
+    return [...heroes.values()].filter(h => h.games >= 3).sort((a, b) => b.games - a.games).slice(0, 3).map(h => {
+      const own = games.filter(g => g.hero === h.hero);
+      // The role played most on this hero, ties as the hero pool orders its rows. Free: locked rows carry none.
+      const roles = [1, 2, 3, 4, 5].map(pos => { const at = own.filter(g => g.position === pos);
+        return { pos, n: at.length, won: at.filter(g => g.won).length }; }).sort((a, b) => b.n - a.n || b.won - a.won);
+      h.pos = target?.hero === h.hero ? target.pos : roles[0].n ? roles[0].pos : null;
+      const late = (founder ? [...new Set(own.map(g => g.position).filter(Boolean))].flatMap(pos =>
+        timingTargets(R.pos_minutes, h.hero, pos, own.filter(g => g.position === pos).map(g =>
+          coreBuys(D, R, g).map(({ key, t }) => ({ key, minute: Math.max(0, t / 60) }))), LATE_MINUTES))
+        : target?.hero === h.hero ? [target] : [])
+        .filter(t => t.late && D.items[t.key]).sort((a, b) => (b.you - b.usual) - (a.you - a.usual))[0];
+      if (late) return { ...h, late };
+      for (const row of rows) {
+        if (row.hero !== h.hero || row.n - row.won <= row.won) continue;
+        const plan = enemyPlan(D, R, row);
+        if (plan) return { ...h, enemy: { id: row.id, n: row.n, lost: row.n - row.won, key: plan.key } };
+      }
+      return h;
+    });
+  }
+
+  // Under the queue card: free only, when a hero has no line. An ended member has the note above the report instead.
+  const queueNote = (picks, founder, ended) => !founder && !ended && picks.some(p => !p.late && !p.enemy)
+    ? "Founders get a tip for each of these heroes when their games show one." : null;
+
   /* A box redrawn from the longer history takes the old one's place, open state and id (the jump link's target). */
   function swap(box, next) {
     next.id = box.id;
@@ -298,8 +363,32 @@
     box.replaceWith(next);
   }
 
-  if (typeof module !== "undefined") module.exports = { swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText };
+  /* /data/changes.json (site/changes.py) for the player's own heroes, most played first (a tie: newest game).
+     Free gets the most played one that has changes. null = no box: none of theirs, or not the expected file. */
+  function changeRows(D, changes, games, founder) {
+    if (!/^\d{4}-\d\d-\d\d$/.test(changes?.old) || !changes.heroes) return null;
+    const played = new Map();
+    [...games].sort((a, b) => b.start - a.start).forEach(g => played.set(g.hero, (played.get(g.hero) || 0) + 1));
+    const heroes = [...played].sort((a, b) => b[1] - a[1]).flatMap(([hero]) => {
+      const items = ["up", "down"].flatMap(way => {
+        const list = changes.heroes[hero]?.[way];
+        return (Array.isArray(list) ? list : []).filter(c => Array.isArray(c) && D.items[c[0]] && Number.isFinite(c[1]) && Number.isFinite(c[2]))
+          .map(([key, old, now]) => ({ key, old, now, way }));
+      });
+      return items.length ? [{ hero, items }] : [];
+    });
+    if (!heroes.length) return null;
+    const [from, to] = Array.isArray(changes.patch) ? changes.patch : [];
+    return {
+      since: new Date(changes.old).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }),
+      patch: from && to && from !== to ? `Patch ${from} to ${to}.` : "",
+      heroes: founder ? heroes : heroes.slice(0, 1),
+    };
+  }
+
+  if (typeof module !== "undefined") module.exports = { queueHeroes, queueNote, changeRows, enemyPlan, swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, eligibleScores, swapFor, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText, jumpTo };
   if (typeof window === "undefined") return;
+  window.dotawpaReportMaths = { coreBuys, eligibleScores, swapFor };   // behind.js, loaded after this file
   window.dotawpaDate = date;   // reportcard.js, loaded after this file
   window.addEventListener("hashchange", () => openGame(document, location.hash));
 
@@ -320,6 +409,23 @@
   const dwText = v => el("b", v > 0 ? "dw helps" : v < 0 ? "dw hurts" : "dw", draft.signedTenths(v));
 
   let pairs = null;   // compare-data.json, asked for once, only when the enemies block shows
+  /* A heading over a group of boxes in the report. */
+  function groupHead(id, text) {
+    const h = el("h2", "rg-group", text);
+    h.dataset.g = id;
+    return h;
+  }
+
+  /* A jump link moves focus to its box's heading, so the keyboard carries on from there and not from the top. */
+  function jumpTo(doc, loc, hash) {
+    const box = doc.querySelector(hash), head = box?.querySelector("h2, h3, summary");
+    if (!head) return;
+    loc.hash = hash;
+    box.scrollIntoView();   // also when the hash is already this one
+    if (head.tagName !== "SUMMARY") head.tabIndex = -1;
+    head.focus({ preventScroll: true });
+  }
+
   function draw(D, R, root, data) {
     const H = new Map(D.heroes.map(h => [h[0], { name: h[1], img: h[3] }]));
     const hero = id => H.get(id) || { name: "Unknown hero", img: "data:," };
@@ -393,7 +499,8 @@
        later, grey dashed when there's too little data to compare. Text in each mark, so it reads without colour. */
     function timeline(r) {
       if (!r.buys.length) return null;
-      const g = r.game, end = Math.round(g.duration / 60), name = hero(g.hero).name;
+      // No duration from the game: the line ends at the last buy.
+      const g = r.game, end = Math.round((g.duration || Math.max(...r.buys.map(b => b.minute)) * 60) / 60), name = hero(g.hero).name;
       const marks = timelineMarks(g, r.buys);
       const lanes = Math.max(...marks.map(m => m.lane)) + 1;
       const track = el("ol", "tl-track", ...marks.map((m, i) => {
@@ -430,7 +537,7 @@
       const enemies = el("span", "rg-vs", el("span", "faint", "vs"), ...g.enemies.map(id => img(hero(id).img, 36, 20, hero(id).name)));
       const head = el("div", "rg-head", el("span", `rg-result ${g.won ? "won" : "lost"}`, g.won ? "Won" : "Lost"), img(h.img, 64, 36),
         el("div", "rg-who", el("h3", null, h.name),
-          el("span", "faint", meta(g.start, `${Math.round(g.duration / 60)} min`, g.kda.join("/"), g.position && `pos ${g.position}`))),
+          el("span", "faint", meta(g.start, g.duration && `${Math.round(g.duration / 60)} min`, g.kda.join("/"), g.position && `pos ${g.position}`))),
         enemies);
       const card = el("article", "rg", head, timeline(r), callouts(r));
       card.id = `game-${g.id}`;
@@ -504,6 +611,38 @@
       return box;
     }
 
+    /* "Before you queue" (queueHeroes), above the latest game. Hidden when no hero has 3+ games. */
+    function queueBox(full) {
+      const founder = data.plan === "premium";
+      const games = [...full, ...(data.locked || [])].sort((a, b) => b.start - a.start);
+      const rows = founder ? enemiesMet(full).slice(0, 5) : data.enemies?.top || [];
+      const picks = queueHeroes(D, R, games, rows, data.target, founder);
+      if (!picks.length) return null;
+      const list = el("ul", null, ...picks.map(p => {
+        const h = hero(p.hero), slug = D.heroes.find(x => x[0] === p.hero)?.[2];
+        const text = el("span", null, el("b", null, h.name),
+          el("span", "faint", `${gamesWord(p.games)}, ${p.wins} won`));
+        if (p.late) {
+          text.append(el("span", null, `${item(p.late.key).name} by ${Math.round(p.late.usual)} min. You're usually at ${p.late.you}.`));
+        } else if (p.enemy) {
+          text.append(el("span", null, `Buy ${item(p.enemy.key).name} against ${hero(p.enemy.id).name}. ` +
+            `You've lost ${p.enemy.lost} of ${p.enemy.n} games against them.`));
+        }
+        if (slug) {
+          const role = R.role_strength?.[`${p.hero}:${p.pos}`];   // none: no role page, so don't name the role
+          const a = el("a", "rg-counter", `${h.name} ${role ? `pos ${p.pos} ` : ""}build`);
+          a.href = roleHref(R, slug, p.hero, p.pos);
+          text.append(a);
+        }
+        return el("li", null, img(h.img, 48, 27), text);
+      }));
+      const box = el("div", "rg-list rg-queue", el("h3", null, "Before you queue"),
+        el("p", "faint", `In your last ${gamesWord(games.length)}.`), list);
+      const note = queueNote(picks, founder, document.querySelector("[data-me-ended]")?.hidden === false);   // me.js sets it first
+      if (note) box.append(el("p", "faint", note));
+      return box;
+    }
+
     /* "Your week". Free: counted on the server (data.week). Founders: counted here, first from the latest games,
        then from the kept ones when /api/history answers. */
     function weekBox(games) {
@@ -552,19 +691,27 @@
       const fill = C => list.replaceChildren(...enemyLines(D, C, rows, [...games, ...(data.locked || [])]).map(r => {
         const h = hero(r.id), b = r.best;
         const text = el("span", null, el("b", null, h.name), `: met ${r.n} times`,
-          founder ? `, you won ${r.won} and lost ${r.n - r.won}` : "",
+          `, you won ${r.won} and lost ${r.n - r.won}`,
           C && el("span", "faint", b
             ? `Best of your recent heroes into them: ${hero(b.id).name}, ${b.wr.toFixed(1)}% in public games (usual ${b.usual.toFixed(1)}%).`
             : "Your recent heroes into them: too few games."));
-        if (r.href) {
+        const plan = enemyPlan(D, R, r, founder && games);
+        if (plan) {
+          const mine = hero(plan.hero).name;
+          text.append(el("span", null, `On your ${mine}, against ${h.name} the data favours ${item(plan.key).name}.`,
+            plan.of > 0 && ` You bought it in ${plan.bought} of ${plan.of} ${mine} ${plan.of === 1 ? "game" : "games"} against them.`));
+        }
+        // With an item named, the link opens the same hero, role and enemy it was scored for.
+        const href = plan ? counterLink(D, { hero: plan.hero, position: r.pos, enemies: [r.id] }) : r.href;
+        if (href) {
           const a = el("a", "rg-counter", `Counter build vs ${h.name}`);
-          a.href = r.href;
+          a.href = href;
           text.append(a);
         }
         return el("li", null, img(h.img, 48, 27), text);
       }));
       fill(null);
-      pairs ||= fetch("/assets/compare-data.json").then(r => (r.ok ? r.json() : null)).catch(() => null);
+      pairs ||= fetch("/assets/compare-data.json", { signal: AbortSignal.timeout(10000) }).then(r => (r.ok ? r.json() : null)).catch(() => null);
       pairs.then(C => C && fill(C));
       const note = el("p", "faint", `In your last ${founder ? games.length : data.enemies.of} games.`);
       return founder
@@ -572,10 +719,35 @@
         : el("div", "rg-list rg-enemies", el("h3", null, "Enemies you keep meeting"), note, list);
     }
 
+    /* "What changed for your heroes". No file is the normal case. Fetched after the report is drawn, and any
+       failure just means no box. */
+    function changesBox() {
+      if (!root.hasAttribute("data-changes")) return;   // this build wrote no file
+      const founder = data.plan === "premium";
+      fetch("/data/changes.json", { signal: AbortSignal.timeout(10000) }).then(r => (r.ok ? r.json() : null)).then(changes => {
+        const c = changeRows(D, changes, [...data.games, ...(data.locked || [])], founder);
+        if (!c || !games.children.length) return;
+        const blocks = c.heroes.map(h => el("div", null, el("h4", null, hero(h.hero).name),
+          el("ul", null, ...h.items.map(i => el("li", null, itemImg(i.key), el("span", null, el("b", null, item(i.key).name),
+            `: ${draft.signedTenths(i.old)}\u00a0→\u00a0${draft.signedTenths(i.now)}\u00a0ΔW,\u00a0${i.way}`))))));
+        const rest = blocks.slice(2);
+        const box = el("div", "rg-list rg-changes", el("h3", null, `Since ${c.since}: what changed for your heroes`),
+          el("p", "faint", [c.patch, "These numbers are all-role averages from public games, not your own games.",
+            !founder && "Founders see this for all the heroes they play."].filter(Boolean).join(" ")),
+          ...blocks.slice(0, 2),
+          rest.length > 0 && folded("", `Show ${rest.length} more ${rest.length === 1 ? "hero" : "heroes"}`, ...rest));
+        const next = games.querySelector('[data-g="doing"], [data-g="games"]');
+        if (next) next.before(box);
+        else games.append(box);
+        if (!games.querySelector('[data-g="work"]')) box.before(groupHead("work", "What to work on"));
+        jumpLinks(root, games, founder);
+      }).catch(() => {});
+    }
+
     /* Free only: the games that aren't in the preview ("locked" from /api/games: hero, result, date and K/D/A,
        nothing else). The founder button is the locked box's, right under this list. */
     function otherGames(others) {
-      const SHOWN = 5;
+      const SHOWN = 3;
       const rows = others.map((g, i) => {
         const h = hero(g.hero);
         const li = el("li", null, img(h.img, 48, 27), el("b", "rg-other-hero", h.name),
@@ -591,18 +763,8 @@
         el("p", "faint", "For each of these, the founder report adds your item timings, any item for the same job that was linked to a bigger ΔW, and takeaways."),
         list);
       if (rows.length > SHOWN) {
-        const all = `Show all ${rows.length}`;
-        const more = el("button", "btn line", all);
-        more.type = "button";
-        more.setAttribute("aria-controls", list.id);
-        more.setAttribute("aria-expanded", "false");
-        more.addEventListener("click", () => {
-          const open = more.getAttribute("aria-expanded") !== "true";
-          more.setAttribute("aria-expanded", open);
-          more.textContent = open ? "Show fewer" : all;
-          rows.forEach((li, i) => { li.hidden = !open && i >= SHOWN; });
-        });
-        box.append(more);
+        box.append(foldButton(list.id, `Show all ${rows.length}`, "Show fewer",
+          open => rows.forEach((li, i) => { li.hidden = !open && i >= SHOWN; })));
       }
       return box;
     }
@@ -669,6 +831,9 @@
     if (hint) hint.textContent = `${heroes} ${heroes === 1 ? "hero" : "heroes"}, item by item`;
     const sum = root.querySelector("[data-report-summary]"), games = root.querySelector("[data-report-games]");
     sum.replaceChildren();
+    // Held before the games are redrawn: arrange() moves these in under the latest game.
+    const about = [root.querySelector("[data-report-status]"), root.querySelector("[data-report-key]"),
+      root.querySelector(".rg-about") || root.querySelector(".head p")];
     games.replaceChildren(...results.map((r, i) => gameCard(r, false, i)));
     root.querySelector(".rg-play")?.remove();
     const play = playingLink(D, results);
@@ -678,7 +843,7 @@
       games.before(el("p", "more rg-play", a));
     }
     // One /api/history request, shared with the hero pool coach. 403, 500 or a hang: the latest games stay.
-    const kept = data.plan === "premium" ? fetch("/api/history", { credentials: "same-origin", signal: AbortSignal.timeout(20000) }) : null;
+    const kept = data.plan === "premium" ? fetch("/api/history", { credentials: "same-origin", signal: AbortSignal.timeout(10000) }) : null;
     kept?.catch(() => {});
     root.querySelector(".rg-week")?.remove();
     const week = data.week && weekBox(data.games);
@@ -732,12 +897,26 @@
       fold.append(...[...card.children].filter(c => c !== head && c !== note));
       card.append(fold);
     });
-    arrange(root, games, results, premium);
+    arrange(root, games, results, premium, about);
+    // Before the list, not in it: behind.js takes the list's first child as the latest game.
+    root.querySelector(".rg-queue")?.remove();
+    const queue = queueBox(data.games);
+    if (queue) games.before(queue);
+    if (queue && data.plan === "premium") {
+      kept?.then(r => (r.ok ? r.clone().json() : null)).then(h => {
+        if (!(h?.games?.length > data.games.length)) return;
+        const next = queueBox(h.games);
+        if (next) swap(queue, next);
+      }).catch(() => {});
+    }
+    // "Behind or ahead?" (behind.js). Like the box below, it arrives late and must not hold up or break the report.
+    window.dotawpaBehind?.({ D, R, data, games, el, img, folded, groupHead })?.catch(e => console.error("[behind]", e));
+    changesBox();   // last: it must not hold up the report
   }
 
-  /* Latest game, then what to work on, then improving and hero pool, then history. Moved in the DOM, not by CSS,
-     so keyboard and screen reader order match what is seen. */
-  function arrange(root, games, results, premium) {
+  /* Latest game first, then what the report is, then three groups: what to work on, how you're doing, your games.
+     Moved in the DOM, not by CSS, so keyboard and screen reader order match what is seen. */
+  function arrange(root, games, results, premium, [status, key, about]) {
     root.querySelector(".rg-jump")?.remove();
     const latest = games.firstElementChild;
     if (!latest) return;
@@ -752,23 +931,44 @@
       const grade = season.querySelector(".rc-season-head > span")?.textContent;
       season = folded("rg-season", `Season card: average grade ${grade}`, season);
     }
-    const goals = find("[data-goals]"), progress = find("[data-progress]"), pool = find("[data-pool]");
-    const week = find(".rg-week"), others = find(".rg-others");
-    latest.after(...[goals, progress, pool, earlier, season, week, find(".rg-enemies"), find(".rg-habit")].filter(Boolean));
-    const links = [["goals", premium ? "Goals" : "Goal", goals], ["improving", "Am I improving?", progress],
-      ["pool", premium ? "Hero pool" : "Timing target", pool], ["week", "Your week", week],
-      ["earlier", "Earlier games", earlier], ["others", "Other games", others]]
+    about?.classList.add("rg-about");
+    latest.after(...[find(".rg-play"), status, key, about].filter(Boolean));
+    const group = (id, text, ...boxes) => {
+      const there = boxes.filter(Boolean);
+      games.append(...(there.some(b => !b.hidden) ? [groupHead(id, text)] : []), ...there);
+    };
+    group("work", "What to work on", find("[data-goals]"), find(".rg-habit"), find(".rg-enemies"));
+    group("doing", "How you're doing", find("[data-progress]"), find("[data-pool]"), find(".rg-week"),
+      season, find("[data-report-summary]"));
+    group("games", "Your games", earlier, find("[data-report-builds]"));
+    jumpLinks(root, games, premium);
+  }
+
+  /* "On this page". Drawn again when a box arrives late, so there is a link only for a box that is there. */
+  function jumpLinks(root, games, premium) {
+    root.querySelector(".rg-jump")?.remove();
+    const find = sel => root.querySelector(sel);
+    const links = [["goals", premium ? "Goals" : "Goal", find("[data-goals]")], ["changes", "What changed", find(".rg-changes")], ["improving", "Am I improving?", find("[data-progress]")],
+      ["pool", premium ? "Hero pool" : "Timing target", find("[data-pool]")], ["week", "Your week", find(".rg-week")],
+      ["earlier", "Earlier games", find(".rg-earlier")], ["others", "Other games", find(".rg-others")]]
       .filter(([, , box]) => box && !box.hidden)
       .map(([id, text, box]) => {
         box.id = `me-${id}`;
         const a = el("a", null, text);
         a.href = `#me-${id}`;
+        a.addEventListener("click", e => {
+          if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          jumpTo(document, location, a.hash);
+        });
         return a;
       });
     if (links.length < 2) return;
     const nav = el("nav", "jump rg-jump", ...links);
     nav.setAttribute("aria-label", "On this page");
-    games.before(nav);
+    const about = games.querySelector(".rg-about");
+    if (about) about.after(nav);
+    else games.before(nav);
   }
 
   window.dotawpaCompare = compareGame;   // /grade/ (grade.js) scores a typed-in game with it
@@ -854,7 +1054,7 @@
     if (!root.querySelector(".rg-week[data-all-new]")) {
       const line = el("p", null, text);
       line.setAttribute("data-report-since", "");
-      root.querySelector("[data-report-status]").before(line);
+      root.querySelector("[data-report-games]").before(line);
     }
     if (data.plan !== "premium") return;
     for (const g of data.games) {
@@ -878,9 +1078,10 @@
     try { if (user?.steam_id) seen = visit(localStorage.getItem(seenKey), now); } catch { /* blocked */ }
     let canRetry = true, signedOut = false;
     status.textContent = "Loading your games… your report appears here.";
+    const limit = () => ({ signal: AbortSignal.timeout(10000) });
     try {
       const [d, r, g] = await Promise.all([
-        fetch("/data/draft.json"), fetch("/data/report.json"), fetch(seen?.prev ? `/api/games?since=${seen.prev.newest}` : "/api/games", { credentials: "same-origin", signal: AbortSignal.timeout(60000) }),
+        fetch("/data/draft.json", limit()), fetch("/data/report.json", limit()), fetch(seen?.prev ? `/api/games?since=${seen.prev.newest}` : "/api/games", { credentials: "same-origin", signal: AbortSignal.timeout(18000) }),   // the server waits up to 15 s for STRATZ
       ]);
       const data = await g.json();
       if (!g.ok) {
@@ -899,7 +1100,9 @@
       }
       if (!d.ok || !r.ok) throw new Error("data");
       const D = await d.json();
-      D.all = await fetch("/data/draft-roles.json").then(x => x.json()).then(j => j.all).catch(() => null);   // buy shares
+      const split = await fetch("/data/draft-roles.json", limit()).then(x => x.json()).catch(() => null);
+      D.all = split?.all;   // buy shares
+      D.roles = split?.roles;   // per-role numbers, for the enemy box
       draw(D, await r.json(), root, data);
       if (seen) showSince(root, D, data, seen.prev, now);
       // Only a fresh report with games counts as seen, so a saved or empty one doesn't use up the new games.

@@ -65,14 +65,11 @@ def test_skipped_without_matchups(out, monkeypatch):
     assert bs.build_counter([]) == []
 
 
-def test_full_build_has_sitemap_search_a11y_and_no_new_data_file(tmp_path, monkeypatch):
-    monkeypatch.setattr(bs, "OUT", tmp_path)
-    monkeypatch.setattr(bs, "SHARE_IMAGES", False)
-    bs.main()
-    assert f"{bs.BASE}/counter/</loc>" in (tmp_path / "sitemap.xml").read_text(encoding="utf-8")
-    assert '["Counter picks","/counter/","Page"]' in (tmp_path / "assets" / "search-index.json").read_text(encoding="utf-8")
-    assert not (tmp_path / "assets" / "counter-data.json").exists()   # reuses compare-data.json
-    assert "match_id" not in (tmp_path / "assets" / "compare-data.json").read_text(encoding="utf-8")
+def test_full_build_has_sitemap_search_a11y_and_no_new_data_file(full_site):
+    assert f"{bs.BASE}/counter/</loc>" in (full_site / "sitemap.xml").read_text(encoding="utf-8")
+    assert '["Counter picks","/counter/","Page"]' in (full_site / "assets" / "search-index.json").read_text(encoding="utf-8")
+    assert not (full_site / "assets" / "counter-data.json").exists()   # reuses compare-data.json
+    assert "match_id" not in (full_site / "assets" / "compare-data.json").read_text(encoding="utf-8")
     assert '"/counter/"' in (bs.ROOT / "web" / "scripts" / "check-a11y-mobile.mjs").read_text(encoding="utf-8")
     assert "data-counter" in (bs.ROOT / "site" / "static" / "site.js").read_text(encoding="utf-8")
-    json.loads((tmp_path / "assets" / "compare-data.json").read_text(encoding="utf-8"))
+    json.loads((full_site / "assets" / "compare-data.json").read_text(encoding="utf-8"))

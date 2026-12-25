@@ -173,7 +173,7 @@ def hero_list(stats: Stats, item: dict, key: str) -> str:
 
 
 def first_line(stats: Stats, key: str, full: bool = True) -> str:
-    """One line under the h1: usual buy minute, minutes it helps, who buys it most and the hero it helps most.
+    """One line under the h1: usual buy minute, minutes it helps and who buys it most.
     Each part is a number the page shows below; a part without data is left out. "" when there are none.
     full: False on a page without the all-heroes table, so only heroes in its "when to buy" tables are named."""
     item = stats.item_file(key)
@@ -198,9 +198,6 @@ def first_line(stats: Stats, key: str, full: bool = True) -> str:
         # a hero left out of the tables may have more buys: then say which heroes are compared
         lead = "Most buys" if [r["n"] for r in most] == [r["n"] for r in top(every)] else "Most buys of the heroes below"
         parts.append(f"{lead}: {e(', '.join(name(r) for r in most))}.")
-    best = clear_heroes(stats, item, key, k=1)
-    if best and name(best[0]):
-        parts.append(f"Works best on {e(name(best[0]))}.")
     return f'<p class="ifirst">{" ".join(parts)}</p>' if parts else ""
 
 

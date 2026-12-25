@@ -43,6 +43,11 @@ pub fn chunk_dir(dir: &Path) -> Result<(Vec<PathBuf>, HashSet<String>), String> 
 /// Deletes the outputs of an earlier or a failed run.
 pub fn remove_outputs(paths: &[PathBuf]) {
     for path in paths {
+        // a pipe holds no old result, and /dev/fd/N cannot be removed
+        #[cfg(unix)]
+        if std::fs::metadata(path).is_ok_and(|m| std::os::unix::fs::FileTypeExt::is_fifo(&m.file_type())) {
+            continue;
+        }
         if let Err(e) = std::fs::remove_file(path) {
             assert!(e.kind() == std::io::ErrorKind::NotFound, "{}: {e}", path.display());
         }

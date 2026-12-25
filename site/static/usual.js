@@ -4,6 +4,17 @@
 globalThis.usualRow = (posMinutes, hero, position, key) =>
   position ? (posMinutes || {})[`${hero}:${position}:${key}`] : undefined;
 
+/* The hero page tab for a role (the hero pool and the "Before you queue" card on /me/). build_site.py writes
+   /heroes/<slug>/pos-<n>/ for every role with an export block except the hero's default (home) role, whose build is
+   /heroes/<slug>/ itself. A role_strength row means the role has an export block (both need 300+ games from the same
+   hero file), and its home flag mirrors herobuild default_position, so only a row that isn't home links to pos-<n>.
+   Anything else (home, a thin role, a role with no games, a hero with no role data) goes to /heroes/<slug>/, which
+   always exists: never a 404. */
+globalThis.roleHref = (R, slug, hero, pos) => {
+  const row = pos && (R.role_strength || {})[`${hero}:${pos}`];
+  return row && !row[4] ? `/heroes/${slug}/pos-${pos}/` : `/heroes/${slug}/`;
+};
+
 /* One hero + position's timing targets: core items bought in MIN+ of these games that have a usual minute, ordered
    by it. games: each game's core buys [{key, minute}], newest first. you = the player's median minute; late = lateAt+
    whole minutes after the usual one. recent / earlier: the same median in the last 5 games against the ones before,
@@ -54,17 +65,50 @@ globalThis.weekSummary = (games, at, full, patch, count) => {
            habit: { last: item(last), before: before.cut ? undefined : item(before) } };
 };
 
-/* "Enemies you keep meeting" (report.js, functions/api/games.ts): enemy hero ids met in 3+ of these games, most met
-   first (a tie goes to the one met more recently), with the player's wins in those games. */
+/* "Enemies you keep meeting" (report.js, functions/api/games.ts): enemy hero ids met in 3+ of these games, most lost to
+   first (then the lower win rate, then the one met more recently), with the player's wins in those games and the hero they played
+   most in them (a tie goes to the one played more recently), and the role they had most on it there (pos, left out when none is known). */
 globalThis.enemiesMet = games => {
   const met = new Map();
   for (const g of games) for (const id of new Set(g.enemies || [])) {
-    const m = met.get(id) || { id, n: 0, won: 0, last: 0 };
+    const m = met.get(id) || { id, n: 0, won: 0, last: 0, mine: new Map() };
     met.set(id, m);
+    const h = m.mine.get(g.hero) || { n: 0, last: 0, roles: new Map() };
+    m.mine.set(g.hero, h);
+    h.n += 1;
+    h.last = Math.max(h.last, g.start);
+    if (g.position) {
+      const p = h.roles.get(g.position) || { n: 0, last: 0 };
+      h.roles.set(g.position, { n: p.n + 1, last: Math.max(p.last, g.start) });
+    }
     m.n += 1;
     m.won += g.won ? 1 : 0;
     m.last = Math.max(m.last, g.start);
   }
-  return [...met.values()].filter(m => m.n >= 3).sort((a, b) => b.n - a.n || b.last - a.last || a.id - b.id)
-    .map(({ id, n, won }) => ({ id, n, won }));
+  return [...met.values()].filter(m => m.n >= 3).sort((a, b) => (b.n - b.won) - (a.n - a.won) || a.won / a.n - b.won / b.n || b.last - a.last || a.id - b.id)
+    .map(({ id, n, won, mine }) => {
+      const most = map => [...map].sort(([, a], [, b]) => b.n - a.n || b.last - a.last)[0];
+      const [hero, { roles }] = most(mine), pos = most(roles)?.[0];
+      return { id, n, won, hero, ...(pos && { pos }) };
+    });
+};
+
+/* The /me/ "show the rest" button: a real button that keeps aria-expanded and its words. toggle(open) shows or
+   hides what it controls. Used by the other games (report.js), the hero pool and the goal form. */
+globalThis.foldButton = (id, more, less, toggle, open = false) => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "btn line fold";
+  b.setAttribute("aria-controls", id);
+  const set = on => {
+    b.setAttribute("aria-expanded", String(on));
+    b.textContent = on ? less : more;
+  };
+  set(open);
+  b.addEventListener("click", () => {
+    const on = b.getAttribute("aria-expanded") !== "true";
+    set(on);
+    toggle(on);
+  });
+  return b;
 };

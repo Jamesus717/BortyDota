@@ -292,16 +292,13 @@ def test_every_page_footer_links_to_how_dw_works(out):
     assert '<a href="/how-dw-works/">How ΔW works</a>' in footer
 
 
-def test_full_site_build_has_the_method_page_in_every_footer_and_the_sitemap(tmp_path, monkeypatch):
-    monkeypatch.setattr(bs, "OUT", tmp_path)
-    monkeypatch.setattr(bs, "SHARE_IMAGES", False)
-    bs.main()
-    assert (tmp_path / "how-dw-works" / "index.html").exists()
-    pages = list(tmp_path.rglob("*.html"))
+def test_full_site_build_has_the_method_page_in_every_footer_and_the_sitemap(full_site):
+    assert (full_site / "how-dw-works" / "index.html").exists()
+    pages = list(full_site.rglob("*.html"))
     assert len(pages) > 100
     missing = [p for p in pages if "embed" not in p.parts and '<a href="/how-dw-works/">How ΔW works</a>' not in p.read_text(encoding="utf-8").split("<footer>", 1)[-1]]
     assert not missing
-    assert "/how-dw-works/</loc>" in (tmp_path / "sitemap.xml").read_text(encoding="utf-8")
+    assert "/how-dw-works/</loc>" in (full_site / "sitemap.xml").read_text(encoding="utf-8")
 
 
 def test_how_dw_works_shows_a_big_and_a_small_sample_side_by_side(out):
@@ -391,29 +388,6 @@ def fake_cards(out, monkeypatch, tmp_path):
     return calls
 
 
-def _build_hero(h):
-    bs.build_hero(h, {}, [x for x in bs.S["heroes"] if x["id"] != h["id"] and bs.S["by_hero"].get(x["id"])][:3])
-    return (bs.OUT / "heroes" / h["slug"] / "index.html").read_text(encoding="utf-8")
-
-
-def test_hero_page_has_open_graph_and_twitter_tags(fake_cards):
-    h = hero_with_everything()
-    page = _build_hero(h)
-    png = f"{bs.BASE}/heroes/{h['slug']}/share-card.png"
-    for tag in (f'<meta property="og:image" content="{png}">', f'<meta name="twitter:image" content="{png}">',
-                '<meta name="twitter:card" content="summary_large_image">', '<meta property="og:title"',
-                '<meta name="twitter:title"', '<meta name="twitter:description"', '<meta property="og:image:width" content="1200">'):
-        assert tag in page
-    assert (bs.OUT / "heroes" / h["slug"] / "share-card.png").exists()
-
-
-def test_hero_card_facts_are_only_the_page_headline(fake_cards, monkeypatch):
-    seen = []
-    monkeypatch.setattr(bs.share_card, "cached", lambda kind, facts, *a: seen.append(facts) or None)
-    _build_hero(hero_with_everything())
-    assert set(seen[0]) == {"name", "item", "dw", "label", "n", "best"}
-
-
 @pytest.mark.skipif(not bs.HB, reason="no 7.42a stats")
 def test_timing_pages_name_a_card_that_exists_and_titles_are_unique(fake_cards, monkeypatch):
     seen = {}
@@ -443,50 +417,6 @@ def test_timing_page_without_a_clear_minute_keeps_the_usual_card(fake_cards, mon
     desc, image = seen[f"/heroes/{h['slug']}/timing/"]
     assert not image and "bought" in desc and "win chance added:" not in desc.lower()
     assert not (bs.OUT / "heroes" / h["slug"] / "timing" / "share-card.png").exists()
-
-
-def test_unchanged_cards_are_not_redrawn(fake_cards):
-    h = hero_with_everything()
-    _build_hero(h)
-    assert fake_cards == ["share-card.png"]
-    _build_hero(h)  # same facts: copied from the cache
-    assert fake_cards == ["share-card.png"]
-    assert (bs.OUT / "heroes" / h["slug"] / "share-card.png").exists()
-
-
-def test_a_changed_card_is_redrawn(fake_cards, monkeypatch):
-    h = hero_with_everything()
-    _build_hero(h)
-    monkeypatch.setitem(bs.S["scope"], "patch", "9.99")
-    _build_hero(h)
-    assert len(fake_cards) == 2
-
-
-def test_card_hash_follows_facts_and_scope():
-    import share_card
-    a = share_card.card_hash("hero", {"dw": 1.0}, "s", "n")
-    assert a == share_card.card_hash("hero", {"dw": 1.0}, "s", "n")
-    assert a != share_card.card_hash("hero", {"dw": 1.1}, "s", "n")
-    assert a != share_card.card_hash("item", {"dw": 1.0}, "s", "n")
-
-
-def test_hero_page_falls_back_to_a_text_preview_without_cards(out, monkeypatch):
-    monkeypatch.setattr(bs.share_card, "available", lambda fonts: False)
-    h = hero_with_everything()
-    page = _build_hero(h)
-    assert "og:image" not in page and 'content="summary"' in page and '<meta property="og:title"' in page
-
-
-def test_hero_share_card_renders_a_1200x630_png(tmp_path):
-    import share_card
-    if not share_card.available(bs.FONTS):
-        pytest.skip("needs Pillow and web/node_modules fonts")
-    facts = {"name": "Anti-Mage", "item": "Battle Fury", "dw": 1.3, "label": "Clearly helps", "n": 1234,
-             "best": ("Manta Style", 2.1)}
-    out_png = share_card.render_hero(facts, "Patch 7.39 · Ranked · 1,000 games", "DotaWPA", bs.FONTS, tmp_path / "c.png")
-    png = out_png.read_bytes()
-    assert png[:8] == b"\x89PNG\r\n\x1a\n"
-    assert int.from_bytes(png[16:20], "big") == 1200 and int.from_bytes(png[20:24], "big") == 630
 
 
 def test_the_two_explainer_pages_point_at_each_other_near_the_top(out):

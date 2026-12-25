@@ -13,12 +13,6 @@
   .founder-tag, .newbadge, .sub, .six-n, .six-name, .six-i .sub, .hbname, .hbctag, .hbnext-l, .badge, .hbt .pstep .sname,
   .ctx .cl, .ctx b, .ctx b span,.tl-label span, .tl-n, .tl-item .dwchip, .tl-item .latebadge, .tm-item span, .gchip,
   .hblvl .hbchip, .hblvl .hbchip.stats, .rg-small, .rg-tag, .rg-result, .aicon.hbchip, .aicon.talent { font-size: 0.875rem; }
-  /* Premium compare table: the header row is hidden on phones, so name the two columns in each card. */
-  .plans-wrap.table-wrap tbody tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .plans-wrap.table-wrap td:first-child { grid-column: 1 / -1; font-weight: 600; }
-  .plans.plans td:not(:first-child) { text-align: left; }
-  .plans td:nth-child(2)::before { content: "Free: "; color: var(--dusk); }
-  .plans td:nth-child(3)::before { content: "Premium: "; color: var(--gold-text); }
 }
 
 /* Touch: 44px targets. */
@@ -157,7 +151,7 @@
   .items-list .table-wrap :is(.col-bar, .col-wr, .col-dw br, .col-dw .range) { display: none; }
   .items-list .table-wrap .col-n { text-align: right; }
   .items-list .table-wrap .item { align-items: center; }
-  .items-list .table-wrap .item .name { min-height: 0; padding: 0; }
+  .items-list .table-wrap .item .name { min-height: 0; padding: 5px 0 0; margin-top: -5px; } /* 24px tap height clear of the grade chip */
   .items-list .table-wrap .item .name::after { content: ""; position: absolute; inset: 0; }
   .items-list .table-wrap .gchip { position: relative; z-index: 1; margin-block: -3px; } /* 24px box, 18px row */
   .items-list .table-wrap .gchip::after { inset: -10px; } /* still a 44px target */

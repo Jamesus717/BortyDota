@@ -18,7 +18,7 @@
   const OFF_DW = 5;           // ...and the curve where it was bought this far (tenths) under the peak
   const CITE_BUYS = 100;      // both curve points need this many buys (same floor as report.js timing())
   const DROP_LATE = 2;        // this many late buys → one letter lower
-  const SUBTITLE = "Grades your item choices against the data, not how you played.";
+  const SUBTITLE = "Grades your item choices against the data, not how you played or who won.";
 
   const mean = list => list.reduce((s, v) => s + v, 0) / list.length;
   const n = v => Number(v).toLocaleString("en-GB");
@@ -62,20 +62,23 @@
              usual: u, small: buy.small };
   }
 
-  /* The card for one compareGame() result: { grade, average, compared, late, misses, lines }.
-     grade is null with fewer than MIN_GRADED compared buys. Lines: the biggest timing miss, the biggest
+  /* The card for one compareGame() result: { grade, average, compared, late, misses, drop, lines }.
+     drop says why the letter is one lower than the average gives (null: it isn't). grade is null with fewer than MIN_GRADED compared buys. Lines: the biggest timing miss, the biggest
      same-job swap (report.js worst), the strongest buy (report.js best). */
   function gradeCard(D, R, r) {
     const hero = heroName(D, r.game.hero);
     const misses = r.compared.map(b => timingMiss(R, r.game, b)).filter(Boolean).sort((a, b) => b.gap - a.gap || b.off - a.off);
     const late = misses.filter(m => m.late).length;
     const average = r.compared.length ? mean(r.compared.map(b => b.score)) : null;
-    let grade = null;
+    let grade = null, drop = null;
     if (r.compared.length >= MIN_GRADED) {
       grade = letter(average);
-      if (late >= DROP_LATE) grade = LETTERS[Math.min(LETTERS.length - 1, LETTERS.indexOf(grade) + 1)];
     }
     const item = key => (D.items[key] || [key])[0];
+    if (grade && grade !== "F" && late >= DROP_LATE) {
+      grade = LETTERS[LETTERS.indexOf(grade) + 1];
+      drop = `${grade}, one letter down: ${late} items bought late.`;
+    }
     const heroBuys = key => ((D.hero[r.game.hero] || {})[key] || [0, 0])[1];
     const lines = [];
     const vs = r.game.enemies.length ? " against these heroes" : "";   // /grade/ can be filled in without enemies
@@ -94,7 +97,7 @@
       lines.push({ kind: "swap", small: w.small || w.swap.small,
         head: `${item(w.swap.key)} over ${item(w.key)}`,
         text: `You bought ${item(w.key)} at ${min(w.minute)}, linked to ${draft.signedTenths(w.score)}${vs}` +
-          ` (${n(w.n)} buys on ${hero}). ${item(w.swap.key)} does the same job and was linked to ${draft.signedTenths(w.swap.score)}` +
+          ` (${n(w.n)} buys on ${hero}). ${item(w.swap.key)} does the same job and was linked to ${draft.signedTenths(w.swap.score)}${vs}` +
           ` (${n(heroBuys(w.swap.key))} buys).` });
     }
     if (r.best) {
@@ -103,7 +106,7 @@
         head: `Strongest buy: ${item(b.key)}`,
         text: `At ${min(b.minute)}, linked to ${draft.signedTenths(b.score)}${vs} (${n(b.n)} buys on ${hero}).` });
     }
-    return { grade, average, compared: r.compared.length, late, misses, vs, lines: lines.slice(0, 3) };
+    return { grade, average, compared: r.compared.length, late, misses, vs, drop, lines: lines.slice(0, 3) };
   }
 
   /* The Season card numbers over the graded games: the average grade by letter points (A 4 … F 0). */
@@ -151,7 +154,7 @@
     const b = el("span", gradeClass(card.grade), card.grade || "–");
     b.title = card.grade
       ? `Grade ${card.grade}: ${card.compared} item buys compared, average ${draft.signedTenths(Math.round(card.average))} ΔW${card.vs}`
-        + (card.late >= DROP_LATE ? `, one letter lower for ${card.late} late buys` : "")
+        + (card.drop ? `, one letter lower for ${card.late} late buys` : "")
       : "Not enough data: fewer than 2 item buys in this game could be compared";
     b.setAttribute("aria-label", card.grade ? `Item grade ${card.grade}` : "No item grade: not enough data");
     return b;
@@ -162,6 +165,7 @@
     box.append(el("p", "rc-sub faint", card.grade
       ? `${SUBTITLE} Based on ${card.compared} item buys compared.`
       : `${SUBTITLE} Not enough data: fewer than 2 item buys in this game could be compared.`));
+    if (card.drop) box.append(el("p", "rc-drop", card.drop));
     if (card.lines.length) {
       box.append(el("ul", "rc-lines", ...card.lines.map(l => el("li", `rc-line rc-${l.kind}`,
         TAG[l.kind] ? el("span", "rc-tag", TAG[l.kind]) : null, el("b", null, l.head, ". "), l.text, l.small ? " " : null, l.small ? smallTag() : null))));

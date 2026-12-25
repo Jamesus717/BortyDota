@@ -55,9 +55,10 @@ if [ "$MODE" = full ]; then
   games=$(wc -l < "$DATA/full/list.txt")
   [ "$games" -ge 228000 ] || die "list.txt has $games games, expected at least 228000"
   for c in "$DATA"/full/chunk-*.tar.zst; do [ -s "$c" ] || die "empty chunk $c"; done
-  # Peak disk is ~33 GiB (snapshots.csv 15 + matrix 18, later matrix + state rows 11 + scores), extrapolated.
+  # Peak disk is ~24 GiB, extrapolated from the 3k slice: matrix 18 + tables, scores, tar and export ~5
+  # (state rows, 2 compressed, are gone by then). Plus 3 GiB margin. Table: RUNBOOK.md.
   have=$(( $(df --output=avail -k "$RUN" | tail -1) + $(du -sk "$RUN" | cut -f1) ))
-  [ "$have" -ge $((34 * 1024 * 1024)) ] || die "need 34 GB for $RUN (free + already used), have $((have / 1024 / 1024)) GB"
+  [ "$have" -ge $((27 * 1024 * 1024)) ] || die "need 27 GB for $RUN (free + already used), have $((have / 1024 / 1024)) GB"
   need=3; [ -z "$HQ" ] || need=5
   avail=$(awk '/^MemAvailable/ {print int($2 / 1048576)}' /proc/meminfo)
   [ "$avail" -ge "$need" ] || die "need $need GB available RAM, have $avail GB (free -m)"
@@ -74,7 +75,7 @@ step() {
   local name=$1; shift
   if [ -f "$RUN/done/$name" ]; then echo "-- $name: done earlier, skipped"; return; fi
   echo "-- $name: start $(date '+%T')"
-  /usr/bin/time -o "$RUN/done/$name.time" -f "%e %M" "$@" || die "step $name failed (see $RUN/run.log)"
+  /usr/bin/time -o "$RUN/done/$name.time" -f "%e %M" "$@" || die "step $name failed (see $RUN/run.log); the same command restarts at step $name"
   read -r secs kb < "$RUN/done/$name.time"
   echo "-- $name: ${secs} s, peak RSS $((kb / 1024)) MB" | tee -a "$RUN/timing.txt"
   mv "$RUN/done/$name.time" "$RUN/done/$name"
@@ -98,21 +99,21 @@ if [ "$MODE" = slice ]; then
     rm -rf "$out/tmp"' _ "$N" "$DATA/full/chunk-000.tar.zst" "$CHUNKS"
 fi
 C=(--constants-dir "$RUN/constants")
-if [ ! -f "$RUN/done/matrix" ]; then
-  step snapshots "$BIN/snapshots" --chunks-dir "$CHUNKS" "${C[@]}" --output "$RUN/snapshots.csv" \
-    --manifest "$RUN/snapshot_manifest.jsonl" --threads 2
-fi
 rm_and() { rm -rf "$1"; shift; "$@"; }
 export -f rm_and
-step matrix bash -c 'rm_and "$@"' _ "$RUN/matrix" "$BIN/snap2mat" --snapshots "$RUN/snapshots.csv" --out "$RUN/matrix"
-# Full size only: 15 GB the disk cannot spare. The calibration check needs it again (see the end message).
-[ "$MODE" = slice ] || rm -f "$RUN/snapshots.csv"
+# The snapshot rows (15 GB at full size) go through a pipe into the matrix and are never on disk.
+# So a stopped "matrix" step builds both again. The calibration check needs the file (see the end message).
+step matrix bash -c 'set -o pipefail
+  matrix=$1 snap2mat=$2; shift 2
+  rm -rf "$matrix"
+  "$@" --output /dev/fd/3 3>&1 >&2 | "$snap2mat" --snapshots /dev/stdin --out "$matrix"' _ "$RUN/matrix" "$BIN/snap2mat" \
+  "$BIN/snapshots" --chunks-dir "$CHUNKS" "${C[@]}" --manifest "$RUN/snapshot_manifest.jsonl" --threads 2
 step actions "$BIN/actions" --chunks-dir "$CHUNKS" "${C[@]}" --output "$RUN/wpa/actions.csv" \
   --diagnostics "$RUN/wpa/diagnostics.json"
 step state_requests "$PY" src/state_rows.py --output "$RUN/state_requests.txt"
 if [ ! -f "$RUN/done/crossfit" ]; then
   step state_rows bash -c 'rm_and "$@"' _ "$RUN/state_rows" "$BIN/snapshots" --requests "$RUN/state_requests.txt" \
-    --chunks-dir "$CHUNKS" "${C[@]}" --output "$RUN/state_rows" --threads 2
+    --chunks-dir "$CHUNKS" "${C[@]}" --output "$RUN/state_rows" --compress --threads 2
 fi
 
 if [ "$MODE" = full ] && [ -z "$HQ" ]; then

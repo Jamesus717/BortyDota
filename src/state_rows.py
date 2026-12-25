@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -34,6 +35,9 @@ def write_requests(actions: pd.DataFrame, output: Path) -> int:
             times = " ".join(map(str, sorted(action_state_times(group))))
             handle.write(f"{int(match_id)} {times}\n")
     return groups.ngroups
+
+
+ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
 
 
 class StateRows:
@@ -71,7 +75,10 @@ class StateRows:
         return [int(t) for t in times.split()], chunk
 
     def frame(self, chunks: list[bytes], times: list[int]) -> pd.DataFrame:
-        frame = pd.read_csv(io.BytesIO(self._header + b"".join(chunks)),
+        data = b"".join(chunks)
+        if data.startswith(ZSTD_MAGIC):  # snapshots --compress: one frame per match
+            data = subprocess.run(["zstd", "-dcq"], input=data, stdout=subprocess.PIPE, check=True).stdout
+        frame = pd.read_csv(io.BytesIO(self._header + data),
                             low_memory=False, **EXACT_FLOATS)
         if not np.array_equal(frame["snapshot_time"].to_numpy(), times):
             raise ValueError("state rows do not match their index: rebuild them")

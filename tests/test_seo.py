@@ -8,13 +8,8 @@ import seo_audit
 
 
 @pytest.fixture(scope="module")
-def dist(tmp_path_factory):
-    out = tmp_path_factory.mktemp("seo")
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(bs, "OUT", out)
-        mp.setattr(bs, "SHARE_IMAGES", False)
-        bs.main()
-    return out
+def dist(full_site):
+    return full_site
 
 
 def test_no_page_breaks_a_search_rule(dist):

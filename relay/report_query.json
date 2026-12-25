@@ -10,7 +10,7 @@
     "  mine: player(steamAccountId: $id) {",
     "    steamAccount { isAnonymous }",
     "    matches(request: {take: $take, isParsed: true, lobbyTypeIds: [7], gameModeIds: [22], startDateTime: $since}) {",
-    "      id startDateTime durationSeconds didRadiantWin",
+    "      id startDateTime durationSeconds didRadiantWin radiantNetworthLeads",
     "      players(steamAccountId: $id) { heroId isRadiant position kills deaths assists stats { itemPurchases { time itemId } } }",
     "    }",
     "  }",

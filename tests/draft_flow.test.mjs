@@ -42,11 +42,11 @@ class Node {
   closest() { return null; } focus() { Node.active = this; } select() {} scrollIntoView() { this.scrolled = true; }
   getBoundingClientRect() { return { bottom: 0 }; }
   all() { return this.kids.flatMap(k => [k, ...k.all()]); }
-  matches(sel) { return sel[0] === "#" ? this.id === sel.slice(1) : sel[0] === "." ? this.className.split(" ").includes(sel.slice(1)) : this.tag === sel; }
+  matches(sel) { return sel[0] === "[" ? sel.slice(1, -1) in this.attrs : sel[0] === "#" ? this.id === sel.slice(1) : sel[0] === "." ? this.className.split(" ").includes(sel.slice(1)) : this.tag === sel; }
   querySelectorAll(sel) {
     const parts = sel.split(" ");
     const up = (n, i) => i < 0 || (!!n && (n.matches(parts[i]) ? up(n.parentNode, i - 1) : up(n.parentNode, i)));
-    return this.all().filter(n => n.matches(parts.at(-1).split("[")[0]) && up(n.parentNode, parts.length - 2));
+    return this.all().filter(n => n.matches(parts.at(-1).split("[")[0] || parts.at(-1)) && up(n.parentNode, parts.length - 2));
   }
   querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
 }
@@ -58,27 +58,36 @@ const DATA = {
   vs: {},
 };
 
-async function open(search, { store = {}, blocked = false, session = {}, split = null } = {}) {
-  const body = new Node("body");
-  const add = (parent, tag, id, cls = "") => { const n = new Node(tag); n.id = id; n.className = cls; parent.append(n); return n; };
-  const lay = add(body, "div", "", "draft-lay loading full");
-  const root = add(lay, "div", "draft", "draft");
-  Object.assign(root.dataset, { free: "3" });
-  const minePick = add(root, "div", "", "pick");
-  add(minePick, "div", "mine", "chips");
-  add(add(minePick, "div", "mine-box"), "input", "q-mine"); add(minePick, "ul", "r-mine");
-  const roles = add(add(root, "div", "role-box"), "div", "roles");
-  for (const p of "12345") add(roles, "button", "").dataset.pos = p;
-  add(root, "p", "role-note");
-  const enemyPick = add(root, "div", "", "pick");
-  const h3 = add(enemyPick, "h3", ""); h3.append("Enemy heroes "); add(h3, "span", "ecount");
-  add(enemyPick, "div", "enemies", "chips");
-  add(add(enemyPick, "div", "enemy-box"), "input", "q-enemy"); add(enemyPick, "ul", "r-enemy");
-  const row = add(root, "div", "", "go-row");
-  for (const id of ["go", "clear", "quota"]) add(row, "button", id);
-  for (const id of ["share-row", "share", "share-url", "share-status"]) add(root, "p", id);
-  add(root, "p", "", "draft-from");
-  add(body, "div", "out"); add(body, "div", "limit").hidden = true;
+// The generator's own /draft/ markup, so the test cannot drift from the page. {...} are Python fields.
+const BUILD = readFileSync(new URL("../site/build_site.py", import.meta.url), "utf8");
+function page() {
+  const from = BUILD.indexOf('<div class="draft-lay">');
+  let html = BUILD.slice(from, BUILD.indexOf("{ad('draft-bottom')}", from))
+    .replace("{draft_example(d, roles, d_all)}", '<aside class="draft-eg"></aside>').replace("{free}", "3").replace("{role_buttons}", [..."12345"].map(p => `<button data-pos="${p}"></button>`).join(""))
+    .replace(/<script>.*?<\/script>/s, "");
+  while (/\{[^{}]*\}/.test(html)) html = html.replace(/\{[^{}]*\}/g, "");
+  const body = new Node("body"), open = [body];
+  for (const [, close, tag, attrs, text] of html.matchAll(/<(\/?)([a-z0-9]+)([^>]*)>|([^<]+)/g)) {
+    if (text) { if (text.trim()) open.at(-1).append(text); continue; }
+    if (close) { if (open.at(-1).tag === tag) open.pop(); continue; }
+    const n = new Node(tag);
+    for (const [, k, v = ""] of attrs.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) {
+      n.attrs[k] = v;
+      if (k === "id") n.id = v;
+      if (k === "class") n.className = v;
+      if (k === "hidden") n.hidden = true;
+      if (k.startsWith("data-")) n.dataset[k.slice(5)] = v;
+    }
+    open.at(-1).append(n);
+    if (tag !== "input" && tag !== "img") open.push(n);
+  }
+  return body;
+}
+
+async function open(search, { store = {}, blocked = false, session = {}, split = null, data = DATA, ing = null, nav = "navigate", founder = false } = {}) {
+  const body = page();
+  const lay = body.querySelector(".draft-lay"), roles = body.querySelector("#roles");
+  lay.className = "draft-lay loading full";   // what the inline script does for a full link
 
   const url = { search, pathname: "/draft/", origin: "https://x", href: `https://x/draft/${search}` };
   const storage = s => ({ getItem: k => s[k] ?? null, setItem: (k, v) => { s[k] = String(v); }, removeItem: k => { delete s[k]; } });
@@ -87,28 +96,36 @@ async function open(search, { store = {}, blocked = false, session = {}, split =
   const ctx = {
     console, URLSearchParams, AbortSignal, setTimeout, navigator: {}, location: url,
     history: { replaceState: (_, __, to) => { url.search = to.startsWith("?") ? to : ""; } },
-    document: { referrer: "", cookie: "", body, visibilityState: "visible", getElementById: id => body.querySelector(`#${id}`),
+    document: { referrer: "", cookie: founder ? "wpa_hint=1" : "", body, visibilityState: "visible", getElementById: id => body.querySelector(`#${id}`),
       querySelector: s => body.querySelector(s), querySelectorAll: s => body.querySelectorAll(s), createElement: t => new Node(t), addEventListener() {}, get activeElement() { return Node.active; } },
     localStorage: blocked ? { getItem: locked, setItem: locked, removeItem: locked } : storage(store),
     sessionStorage: storage(session),
-    performance: { getEntriesByType: () => [{ type: "navigate" }] },
+    performance: { getEntriesByType: () => [{ type: nav }] },
     matchMedia: q => ({ matches: q.includes("max-width") }), scrollY: 0, innerHeight: 667,
     addEventListener() {}, MutationObserver: class { observe() {} },
     combo: (input, list, o) => { combos[input.id] = o; }, heroRow() {},
-    fetch: async u => u === "/data/draft-roles.json" && split
-      ? { ok: true, json: async () => split } : { ok: u === "/data/draft.json", json: async () => ({ ...DATA }) },
+    fetch: async u => {
+      if (u === "/api/me") return { ok: true, json: async () => ({ signedIn: true, user: { plan: "premium" } }) };
+      const extra = u === "/data/draft-roles.json" ? split : u === "/data/ingame/8.json" ? ing : null;
+      return extra ? { ok: true, json: async () => extra } : { ok: u === "/data/draft.json", json: async () => ({ ...data }) };
+    },
   };
   ctx.window = ctx;
   ctx.dotawpaGuide = ({ out }) => { const b = new Node("div"); b.className = "dg"; out.append(b); guides.push(b); };
   vm.runInNewContext(SRC, ctx);
   await new Promise(r => setTimeout(r, 10));
   const $ = s => body.querySelector(s);
-  return { $, body, url, store, guides, combos, lay,
+  return { $, body, url, store, guides, combos, lay, focused: () => Node.active,
     built: () => !!$("#out").childElementCount, pos: () => roles.kids.find(b => b.attrs["aria-pressed"] === "true")?.dataset.pos,
     button: text => body.all().find(n => n.tag === "button" && n.textContent === text) };
 }
 const LAST = { "dwpa-draft-last": '{"h":8,"p":"3"}' };
 const spent = () => JSON.stringify({ d: new Date().toISOString().slice(0, 10), n: 3, k: "other" });
+
+test("a shared ?hero=&vs= link on the built page's markup doesn't crash", async () => {
+  const p = await open("?hero=juggernaut&vs=axe");
+  assert.match(p.$("#draft").kids[0].textContent, /^Against: 1 of 5Axe×/);
+});
 
 test("?vs= puts the enemy first as an Against chip that can be removed", async () => {
   const p = await open("?vs=axe");
@@ -168,7 +185,7 @@ test("a full link with no free builds left shows the limit box at once", async (
   assert.equal((await open("?vs=axe", { store: { "dwpa-draft-uses": spent() } })).$("#limit").hidden, true);
 });
 
-test("the guide box sits under the first list and three redraws leave one", async () => {
+test("the guide box sits under the lists and three redraws leave one", async () => {
   const p = await open("?hero=juggernaut&pos=1&vs=axe");
   assert.equal(p.built(), true);
   const kids = () => p.$(".build").kids.map(k => k.className);
@@ -181,7 +198,7 @@ test("the guide box sits under the first list and three redraws leave one", asyn
   }
   assert.equal(p.$("#out").querySelectorAll(".dg").length, 1);
   assert.equal(p.guides.length, 1);
-  assert.equal(kids().indexOf("dg-slot"), kids().indexOf("recs") + 1);
+  assert.equal(kids().indexOf("dg-slot"), kids().lastIndexOf("recs") + 1);
 });
 
 const GUIDE = readFileSync(new URL("../site/static/guide.js", import.meta.url), "utf8");
@@ -219,7 +236,82 @@ test("guide box: how to install starts closed and stays open across a new build"
   assert.equal((await draw()).querySelector("details").open, true);
 });
 
-test("the guide box sits right under Core items, above the lineup list", async () => {
+test("the guide box sits after the Core and lineup lists", async () => {
   const p = await open("?hero=juggernaut&pos=1&vs=axe", { split: { all: { 8: { g: 100, i: { bkb: 90 } } } } });
-  assert.deepEqual(p.$(".build").kids.slice(0, 4).map(k => (k.tag === "h3" ? k.textContent : k.className)), ["Core on Juggernaut", "recs", "dg-slot", "Best against this lineup"]);
+  assert.deepEqual(p.$(".build").kids.slice(0, 5).map(k => (k.tag === "h3" ? k.textContent : k.className)), ["faint", "Core on Juggernaut", "recs", "Best against this lineup", "recs"]);
+  assert.equal(p.$(".build").kids[5].className, "dg-slot");
+});
+
+const ITEMS = { a: ["Aaa", "a.png"], b: ["Bbb", "b.png"], c: ["Ccc", "c.png"], d: ["Ddd", "d.png"] };
+const four = rows => ({ ...DATA, items: ITEMS, hero: { 8: rows } });
+const FOUR = four({ a: [40, 400, 0, 0, 0, 22], b: [30, 400, 0, 0, 0, 12], c: [20, 400, 0, 0, 0, 0], d: [10, 400, 0, 0, 0, 30] });
+const LINK = "?hero=juggernaut&pos=1&vs=axe";
+const strip = p => p.$(".answer").querySelectorAll("button").map(b => b.textContent);
+const listed = p => p.$(".build").querySelectorAll(".got b").map(b => b.textContent);
+
+test("answer strip: the top three of the list in the list's order, and a tap goes to the row", async () => {
+  const p = await open(LINK, { data: FOUR });
+  assert.equal(p.$("#out").kids[0].textContent, "Juggernaut carry against Axe");
+  assert.equal(p.$(".foe-names").textContent, " against Axe");
+  assert.deepEqual(strip(p), ["Aaa ~22 min+4.0%", "Bbb ~12 min+3.0%", "Ccc+2.0%"]);
+  assert.deepEqual(listed(p), ["Aaa", "Bbb", "Ccc", "Ddd"]);
+  await p.$(".answer").querySelectorAll("button")[1].click();
+  const row = p.$(".build").querySelectorAll(".rec")[1];
+  assert.equal(Node.active, row);
+  assert.equal(row.scrolled, true);
+});
+
+test("answer strip: Behind re-ranks the strip and the list together, and the folded panel shows the choice", async () => {
+  const ing = { all: { a: [40, { behind: [500, -10] }], d: [10, { behind: [500, 90] }] } };
+  const p = await open(LINK, { data: FOUR, ing });
+  await p.$(".states").kids[0].click();
+  await new Promise(r => setTimeout(r, 10));
+  assert.deepEqual(listed(p).slice(0, 3), ["Ddd", "Bbb", "Ccc"]);
+  assert.deepEqual(strip(p).map(t => t.slice(0, 3)), ["Ddd", "Bbb", "Ccc"]);
+  assert.match(p.$(".play").kids[0].textContent, /^Playing nowBehind$/);
+});
+
+test("answer strip: fewer than three, or none clearly good, is said plainly with no filler", async () => {
+  const one = await open(LINK, { data: four({ a: [40, 400, 0, 0, 0, 22], b: [30, 40, 0, 0, 0, 12], c: [-20, 400, 0, 0, 0, 0] }) });
+  assert.equal(strip(one).length, 1);
+  assert.match(one.$(".answer").textContent, /Only 1 item clearly helps against this lineup\./);
+  const none = await open(LINK, { data: four({ a: [-4, 400, 0, 0, 0, 22] }) });
+  assert.equal(strip(none).length, 0);
+  assert.equal(none.$(".answer").textContent, "No item clearly helps against this lineup. The full list is below.");
+});
+
+// The fourth view: three free ones used, a new lineup in the address.
+const FOURTH = { store: { "dwpa-draft-uses": spent() }, data: { ...DATA, pairs: ["axe-vs-juggernaut"] } };
+test("at the limit the hero, role and enemy stay, with a locked panel and no ranking", async () => {
+  for (const nav of ["navigate", "reload", "back_forward"]) {
+    const p = await open(LINK, { ...FOURTH, nav });
+    assert.equal(p.$("#limit-h").textContent, "Juggernaut vs Axe", nav);
+    assert.match(p.$("#mine").textContent + p.$("#enemies").textContent, /Juggernaut.*Axe/);
+    assert.equal(p.pos(), "1");
+    assert.equal(p.url.search, LINK);
+    assert.equal(p.built(), false);
+    assert.doesNotMatch(p.body.textContent, /Black King Bar|Blink Dagger/);
+    assert.match(p.$("#limit-what").textContent, /^You've used today's 3 free builds, so the lineup in this link is locked: 2 items ranked for Juggernaut carry against this lineup/);
+    assert.equal(p.focused(), p.$("#limit-h"), nav);
+    assert.equal(p.$("#limit-h").attrs["aria-describedby"], "limit-what limit-back");
+    assert.match(p.$("#limit-back").textContent, /3 free builds come back at \d\d:\d\d your time/);
+    assert.deepEqual(p.$("#limit-free").querySelectorAll("a").map(a => a.href), ["/heroes/juggernaut/", "/compare/axe-vs-juggernaut/"]);
+  }
+});
+
+test("at the limit the example shows only after its button, and Recommend keeps the locked panel", async () => {
+  const p = await open(LINK, FOURTH), eg = p.$(".draft-eg");
+  await p.$("#go").click();
+  assert.equal(eg.hidden, true);
+  assert.equal(p.$("#limit").hidden, false);
+  assert.equal(p.built(), false);
+  await p.$("#limit-eg").click();
+  assert.equal(eg.hidden, false);
+});
+
+test("a founder has no limit", async () => {
+  const p = await open(LINK, { ...FOURTH, founder: true });
+  assert.equal(p.built(), true);
+  assert.equal(p.$("#limit").hidden, true);
+  assert.match(p.$("#quota").textContent, /unlimited/);
 });

@@ -39,10 +39,12 @@ from datetime import date
 from pathlib import Path
 
 import brand
+import changes
 import draft_roles
 import go_premium
 import guide_data
 import insights
+import item_stats
 import out_dir
 import proof_page
 import report_data
@@ -68,7 +70,7 @@ from sitekit.chrome import (  # noqa: F401 - re-exported
 )
 from sitekit.hero import (  # noqa: F401 - re-exported
     BUILD_SLOT_ROWS, BUY_AGAINST_MIN_BUYS, BUY_AGAINST_MIN_TENTHS, BUY_AGAINST_SD, BUY_AGAINST_Z, CORE_CONFIG, DRAFT_CONF,
-    DRAFT_EXAMPLE, DRAFT_ROLES, DRAFT_TOP_JS, GRADES, GRADE_DEFAULTS, GUIDE_CSS, HB_ASSETS, HB_KEY, HB_PARTS, HERO_LIST,
+    DRAFT_CARD_EXAMPLE, DRAFT_EXAMPLE, DRAFT_ROLES, DRAFT_TOP_JS, GRADES, GRADE_DEFAULTS, GUIDE_CSS, HB_ASSETS, HB_KEY, HB_PARTS, HERO_LIST,
     HERO_SUBS, ITEM_STATES, METHOD_PATH, NEW_BADGE, PEEK_ROWS, PROOF_CSS, ROLE_ITEM_ROWS, SITE_CARD_PATH, VERSUS_LINKS,
     article, curve_verdict, draft_try, fit_title, five_min_scale, fold, grade_cutoffs, hb_block, hb_fold, hb_modules,
     hb_path, hb_relink, hero_nav, hero_role_links, ingame_slim, item_title, jump_links, matchup_card_rows, matchup_peek,
@@ -86,7 +88,7 @@ from sitekit.compare import (  # noqa: F401 - re-exported
 from sitekit.members import (  # noqa: F401 - re-exported
     CSS_COMMENT, FOUNDERS_PATH, GRADE_PATH, GUIDES, ITEM_ROLES, ITEM_TIERS, ITEM_TIER_A, ITEM_TIER_S, ME_PATH,
     PATCH_WINDOW, PAY_SCRIPT, STATIC_ASSETS, STEAM_SVG, TIER_MAKER_PATH, _founders_foot, _manage_link, cancel_how,
-    founder_box, founder_cta, founder_label, founders_cfg, item_tier, membership_block, minify_css, pay_panel,
+    founder_box, founder_cta, founder_label, founders_cfg, item_tier, ended_note, membership_block, minify_css, pay_panel,
     payments_privacy, premium, price_line, publishable_key,
 )
 
@@ -248,11 +250,16 @@ def stories() -> list[dict]:
     return insights.stories(heroes, HB.const["items"], HB.item_name)
 
 
+HOOK_SCRIPTS = ('<script src="/assets/sort.js" defer></script>\n'
+                '<script src="/assets/itemtip.js" defer></script>')
+
+
 def page(path: str, title: str, desc: str, body: str, active: str = "", extra_head: str = "",
-         image: str = "", image_alt: str = "", scope: str | None = None, body_class: str = "", overlay: str = "") -> None:
+         image: str = "", image_alt: str = "", scope: str | None = None, body_class: str = "", overlay: str = "", hooks: bool = True) -> None:
     """image: a site path to a 1200x630 PNG for link previews (og:image); without one, a plain text preview.
     body_class: a page-wide hook for CSS (e.g. "pg-wide": a wider column on big screens, scope bar and footer included).
-    overlay: fixed layers outside the page column, last in <body> (the home's first-visit intro)."""
+    overlay: fixed layers outside the page column, last in <body> (the home's first-visit intro).
+    hooks: False on a page with no sortable table and no item picture, which then skips sort.js and itemtip.js."""
     url = f"{BASE}{path}"
     for spare in (f" | {NAME}", f", patch {S['scope']['patch']}", f", patch {HB.meta['patch'] if HB else ''}",  # they differ on patch day
                   ": win chance added"):  # search results cut a title off at about 70
@@ -294,8 +301,7 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
 <link rel="preload" href="/assets/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/ibm-plex-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site.css"><link rel="stylesheet" href="/assets/sort.css">
-<script src="/assets/site.js" defer></script><script src="/assets/sort.js" defer></script>
-<script src="/assets/itemtip.js" defer></script>
+<script src="/assets/site.js" defer></script>{HOOK_SCRIPTS if hooks else ""}
 {ANALYTICS}{extra_head}<link rel="stylesheet" href="/assets/fix.css"><link rel="stylesheet" href="/assets/jarvis.css">
 </head><body{f' class="{e(body_class)}"' if body_class else ""}>
 <a class="skip" href="#main">Skip to content</a>
@@ -328,7 +334,7 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
 <main id="main">{body}</main>
 <footer><div class="wrap">
 <span><span translate="no">{e(NAME)}</span> ranks Dota 2 items by the win chance they add. Ranked All Pick, {e(S['scope']['rank'])}, patch {e(S['scope']['patch'])}.</span>
-<span><a href="/how-it-works/">How it works</a> · <a href="/how-dw-works/">How ΔW works</a> · <a href="/tiers/">Hero tiers</a> · <a href="/compare/">Compare heroes</a> · <a href="/compare-items/">Compare items</a> · <a href="/counter/">Counter picks</a> · <a href="/glossary/">Glossary</a>{f' · <a href="{insights.PATH}">Insights</a>' if stories() else ""} · <a href="/draft/">Counter build</a> · <a href="{GRADE_PATH}">Grade a game</a> · <a href="/premium/">{"Free vs Founder" if founders_cfg()["enabled"] else "Premium"}</a>{_founders_foot()} · <a href="/privacy/">Privacy</a></span>
+<span><a href="/how-it-works/">How it works</a> · <a href="/how-dw-works/">How ΔW works</a> · <a href="/tiers/">Hero tiers</a>{timings_foot()} · <a href="/compare/">Compare heroes</a> · <a href="/compare-items/">Compare items</a> · <a href="/counter/">Counter picks</a> · <a href="/glossary/">Glossary</a>{f' · <a href="{insights.PATH}">Insights</a>' if stories() else ""} · <a href="/draft/">Counter build</a> · <a href="{GRADE_PATH}">Grade a game</a> · <a href="/premium/">{"Free vs Founder" if founders_cfg()["enabled"] else "Premium"}</a>{_founders_foot()} · <a href="/privacy/">Privacy</a></span>
 <span class="credit">Powered by <a href="https://stratz.com/" rel="noopener">STRATZ</a> and <a href="https://www.opendota.com/" rel="noopener">OpenDota</a>. Dota 2 and its art belong to Valve. Not affiliated with Valve.</span>
 </div></footer>
 </div>
@@ -418,6 +424,7 @@ def search_index(heroes: list[dict]) -> list[list]:
     rows.append(["Compare items", ICOMPARE_PATH, "Page"])
     rows.append(["Counter picks", COUNTER_PATH, "Page"])
     rows.append(["Glossary", GLOSSARY_PATH, "Page"])
+    rows += item_stats.search_rows(stat_rankings())
     aliases = search_aliases()
     return [[*r, aliases[r[0]]] if r[0] in aliases else r for r in rows]
 
@@ -432,9 +439,10 @@ def build_search(heroes: list[dict]) -> None:
                         for n, u, k, *a in idx if k == kind)
         return f'<h2>{title}</h2><ul class="plain-list">{links}</ul>'
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Search</h1>
-<p>Every hero and item page. Type a name below to jump to it, or press Search to filter this list.</p>
+<p>Every hero and item page. <span id="search-how">Type a name below to jump to it, or press Search to filter this list.</span></p>
 {home_search("page", "Search heroes and items")}</div>
 <p id="search-note" class="faint" role="status" aria-live="polite"></p>{SEARCH_BOOT}
+<noscript><p>Search needs JavaScript. The full list is below, and your browser's find on page works.</p><style>#search-how {{ display: none; }}</style></noscript>
 <div data-search-page>{block("Hero", "Heroes")}{block("Item", "Items")}{block("Page", "Pages")}</div></div></section>"""
     page("/search/", f"Search heroes and items | {NAME}", "Find a Dota 2 hero or item page.", body,
          extra_head='<meta name="robots" content="noindex,follow">')
@@ -482,6 +490,18 @@ def hero_grid(heroes: list[dict]) -> str:
 def home_pages() -> set[str]:
     """Item keys that have a page: the old-shape items, the export-only ones and the new 7.42 items."""
     return {s["key"] for s in S["overall"]} | set(EXPORT_ONLY) | {r["key"] for r in new_items()}
+
+
+def link_item_tips() -> None:
+    """The built item-tips.json: "u" = the page's slug, on the tips of items that have a page (itemtip.js links it)."""
+    path = OUT / "assets" / "item-tips.json"
+    tips = json.loads(path.read_text(encoding="utf-8"))
+    for key in sorted(home_pages()):
+        img = (S["items"].get(key) or {}).get("img") or (HB.item(key).get("img") if HB else "") or ""
+        base = img.split("/")[-1].split("?")[0].rsplit(".", 1)[0] or key  # what make_item_tips.py keys on
+        if base in tips and (base == key or "u" not in tips[base]):
+            tips[base]["u"] = item_url(key).split("/")[-2]
+    path.write_text(json.dumps(tips, ensure_ascii=False, separators=(",", ":")), encoding="utf-8", newline="\n")
 
 
 def home_board(pages: set[str], limit: int = 6) -> str:
@@ -1189,7 +1209,7 @@ def matchups_answer(h: dict) -> str:
     rows = matchup_rows(h["id"])
     usual = (f'<p class="faint">Edge is against {e(h["name"])}&#8217;s usual {rows[0]["base"]:.1f}% win rate. '
              f'{OWN_USUAL} Win rate, not ΔW: a hint, not a rule.</p>') if rows else ""
-    return (f'<div class="mu-answer">{matchup_peek_html(h, "#matchups", worst_first=True)}{usual}'
+    return (f'<div class="mu-answer"><h2 class="sr-only">Matchups at a glance</h2>{matchup_peek_html(h, "#matchups", worst_first=True)}{usual}'
             f'<a class="btn primary" href="/draft/?vs={h["slug"]}">Counter build against {e(h["name"])}</a></div>')
 
 
@@ -1490,9 +1510,12 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                 "Only enemies where the whole likely range is above or below this hero's usual win rate. "
                 "Win rate, not ΔW.", peek)))
         more_heroes = f'<section class="hbblock quiet" id="heroes"><h2>More heroes</h2>{hero_grid(neighbours)}</section>'
-        more_heroes = hero_versus(h) + more_heroes
+        more_heroes = role_tier_links(h["id"]) + hero_versus(h) + more_heroes
+        facts = card.share_facts(HB, build, pos) if card else None
+        image, image_alt = hero_share_image(base, name, facts)
         emit("", blocks, fit_title(f"{name}{role} Dota 2 build", f" {patch}", ": items, skills, timings", f" | {NAME}"),
-             fit(f"{name}{role} build, {sample}", lead, "Items, skills and timings."), more_heroes)
+             fit(f"{name}{role} build, {sample}", lead, "Items, skills and timings."), more_heroes,
+             image=image, image_alt=image_alt)
         if item_secs:
             emit("items/", item_secs, fit_title(f"{name}{role} Dota 2 items", f" {patch}", ": every item ranked by ΔW", f" | {NAME}"),
                  fit(f"Every item {name}{role} buys, {sample}", "Ranked by win chance added, not win rate.", lead))
@@ -1512,7 +1535,8 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                     image = timing_share_image(slug, {"name": name, **top})
                     image_alt = f"{name} item timings: {said}" if image else ""
             first = f"When to buy {name}{role} items, patch {patch}."
-            emit("timing/", [("timing", "When to buy", mods["timing"].render(HB, h["id"], pos, curves=curves))],
+            emit("timing/", [("timing", "When to buy", mods["timing"].render(HB, h["id"], pos, curves=curves)
+                              + f'<p class="more"><a href="{TIMINGS_PATH}">Item timings for every hero</a></p>')],
                  fit_title(f"{name}{role} Dota 2 item timings", ": when to buy", f" {patch}", f" | {NAME}"),
                  fit(first, said) if said else
                  fit(f"When to buy {name}{role} items, {sample}", "Win chance added by the minute bought."),
@@ -1648,13 +1672,8 @@ Items under {MIN} buys on {e(h['name'])} are early signs only (see {gl("sample-s
 {ad('hero-bottom')}"""
     desc = fit(f"{h['name']}'s most bought first core item, {S['items'][main_item['key']]['name']}, changes win chance by "
                f"{hb.dwp(main_item['dw'])}.", f"Patch {S['scope']['patch']}.", f"Ranked {S['scope']['rank']}.")
-    facts = {"name": h["name"], "item": S["items"][main_item["key"]]["name"], "dw": main_item["dw"], "label": LABEL[mv],
-             "n": main_item["n"],
-             "best": (S["items"][best["key"]]["name"], best["dw"]) if best and best["key"] != main_item["key"] else None}
-    image = hero_share_image(h, facts)
     page(f"/heroes/{h['slug']}/", fit_title(f"{h['name']} Dota 2 first core item", f" {S['scope']['patch']}", f" | {NAME}"), desc, body,
-         active="heroes", extra_head=crumbs_ld(("Heroes", "/heroes/"), (h["name"], f"/heroes/{h['slug']}/")),
-         image=image, image_alt=f"{h['name']}: {facts['item']} {hb.dwp(facts['dw'])} win chance added, patch {S['scope']['patch']}")
+         active="heroes", extra_head=crumbs_ld(("Heroes", "/heroes/"), (h["name"], f"/heroes/{h['slug']}/")))
 
 
 def hero_roles(hero_id: str) -> list[str]:
@@ -1728,6 +1747,81 @@ def role_items_section(role: str) -> str:
 
 def hb_has_positions() -> bool:
     return bool(HB) and any(h.get("positions") for h in HB.index.get("heroes", []))
+
+
+TIMINGS_PATH = "/timings/"
+
+
+def has_timings() -> bool:
+    """The hub lists the split hero pages' timing pages, so it needs what builds those."""
+    return bool(HB and hb_mod("timing") and hb_mod("card"))
+
+
+def timings_foot() -> str:
+    return f' · <a href="{TIMINGS_PATH}">Item timings</a>' if has_timings() else ""
+
+
+def timing_core(hero_id: str) -> tuple[str, list[tuple[str, float]]]:
+    """(position, [(item key, usual buy minute)]) of a hero's /timing/ page: its best core order, each item with the
+    "median buy" minute of its card there. No items when that page has too few of the hero's own games to chart."""
+    hero = HB.hero(hero_id)
+    pos = hb.default_position(hero)
+    build = (hero.get("positions") or {}).get(pos) or {}
+    curves = (BUILD or {}).get("curves", {}).get("hero_item")
+    srcs = hb_mod("timing")._sources(HB, hero_id, build, "", None if pos == "all" else pos, curves)
+    if all("all heroes" in source for _k, _i, source in srcs):
+        return pos, []
+    cards = {k for k, _i, _s in srcs}
+    mins = {r["key"]: r.get("median_min") for r in build.get("items", []) if r.get("key")}
+    path = (hb.best_path(build) or {}).get("path", [])
+    return pos, [(k, mins[k]) for k in dict.fromkeys(path) if k in cards and mins.get(k) is not None]
+
+
+def build_timings(heroes: list[dict]) -> list[str]:
+    """/timings/: every hero's core items and usual minutes, linking to the hero timing pages. Returns sitemap paths."""
+    if not has_timings():
+        return []
+    rows = []
+    for h in sorted((h for h in heroes if HB.hero(h["id"])), key=lambda h: h["name"]):
+        pos, core = timing_core(h["id"])
+        # filed under every role whose tier list has the hero; the text says which of them the minutes are for
+        roles = tier_roles(h["id"])
+        v = " ".join(roles)
+        if pos == "all":
+            role = ", ".join(hb.POS_NAME[p].lower() for p in roles).capitalize() or "All roles"
+        else:
+            also = ", ".join(hb.POS_NAME[p].lower() for p in roles if p != pos)
+            role = hb.POS_NAME[pos] + (f'<br><span class="faint thub-also">also {also}</span>' if also else "")
+        items = "".join(f'<li>{e(HB.item_name(k))} <b class="num">{hb.minute(m)}</b></li>' for k, m in core)
+        cell = f"<ul>{items}</ul>" if core else '<span class="faint">Few games</span>'
+        rows.append(f'<tr data-v="{v}" data-az="{len(rows)}" data-n="{hero_games(h)}" {name_attrs(h["name"])}>'
+                    f'<th scope="row"><a href="/heroes/{h["slug"]}/timing/"><img src="{e(h["img"])}" alt="" width="44" '
+                    f'height="25" loading="lazy"><span>{e(h["name"])}</span></a></th><td>{role}</td><td>{cell}</td></tr>')
+    chips = [("all", "All")] + [(p, hb.POS_NAME[p]) for p, *_ in POS_TIERS]
+    buttons = "".join(f'<button type="button" data-v="{v}" aria-pressed="{str(v == "all").lower()}">{label}</button>'
+                      for v, label in chips)
+    patch = HB.meta["patch"]
+    body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Dota 2 item timings by hero, patch {e(patch)}</h1>
+<p>The minute after each item is when that hero usually buys it (the middle buy) in our ranked games. It shows what players did,
+not proof that buying then wins. Open a hero to see how the minute changes its win chance added (ΔW).</p>
+<p>The minutes are not for the positions marked “also”. A list such as “Carry, mid” means the minutes are over all roles.</p></div>
+<div class="tools" data-tools="timing-hub" hidden><label class="tool-search"><span class="sr">Find a hero</span><input type="search" placeholder="Find your hero" autocomplete="off"></label>
+<div class="tool-chips" role="group" aria-label="Filter by position">{buttons}</div>
+<label><span class="sr">Sort</span><select><option value="az:-1">A to Z</option><option value="n:1">Most games</option></select></label>
+<span class="faint num" data-count aria-live="polite"></span></div><script>document.currentScript.previousElementSibling.hidden = false</script>
+<table class="thub" id="timing-hub"><thead><tr><th scope="col">Hero</th><th scope="col">Position</th><th scope="col">Core items and median minute bought</th></tr></thead>
+<tbody>{"".join(rows)}</tbody></table></div></section>"""
+    page(TIMINGS_PATH, fit_title("Dota 2 item timings by hero", f", patch {patch}", f" | {NAME}"),
+         f"When each Dota 2 hero usually buys its core items, patch {patch}, {HB.meta['rank_floor']} ranked games.",
+         body, active="items", extra_head=crumbs_ld(("Item timings", TIMINGS_PATH)), scope=hb_scope())
+    return [TIMINGS_PATH]
+
+
+def role_tier_links(hero_id: str) -> str:
+    """Links from a hero page to every position tier list that lists this hero."""
+    roles = tier_roles(hero_id)
+    links = " · ".join(f'<a href="{pos_tier_path(p)}">{label} tier list</a>' for p, _, label in POS_TIERS if p in roles)
+    return f'<p class="more">{links}</p>' if links else ""
 
 
 def build_heroes_pos(ix) -> list[str]:
@@ -1848,6 +1942,27 @@ or Drum, Vanguard, Veil, Distiller or Mekansm, 5 minutes after the buy. The core
 {item_rows(first, five_min_scale(first), blurbs=True, table_id='items-table-first', dw_label=DW5)}</div>"""
 
 
+@functools.cache
+def stat_rankings() -> dict:
+    """item_stats.collect on this build's items. {} without 7.42a stats."""
+    if not HB:
+        return {}
+    tips = json.loads((SITE / "static" / "item-tips.json").read_text(encoding="utf-8"))
+    return item_stats.collect(HB.const["items"], tips)
+
+
+def build_item_stats() -> list[str]:
+    """/items/by-stat/ and its stat pages. Returns the paths written."""
+    if not HB:
+        return []
+    won = {r["key"]: hb.dw_chip(r) for r in items_now()}
+
+    def name(k: str) -> str:
+        return (S["items"].get(k) or {}).get("name") or HB.item_name(k)
+
+    return item_stats.build(page, stat_rankings(), HB.const["items"], home_pages(), name, won, HB.meta["patch"], NAME, hb_scope())
+
+
 def build_items() -> None:
     rows = sort_rows(S["overall"])
     now = items_now()
@@ -1858,7 +1973,8 @@ def build_items() -> None:
     below = [("why", "Why not win rate?")] + [(a, t) for a, t, part in (("new-h", "New items", new), ("myths", "Where win rate lies", myths)) if part]
     body = f"""<section><div class="wrap items-page"><div class="head"><h1 class="page-title">{"Every item" if now else "Every first core item"}</h1>
 <p>All heroes together, ranked by the win chance each item added{"" if now else " as a first core item"}. Compare it with the win rate:
-the two disagree more often than you'd think.</p></div>
+the two disagree more often than you'd think.{f' <a href="{TIMINGS_PATH}">Item timings by hero</a>.' if has_timings() else ""}</p></div>
+{f'<p><a href="{item_stats.PATH}">Best items by stat: attack speed, mana regen, armor and more</a></p>' if stat_rankings() else ""}
 {jump_links(below)}<div class="spacer"></div><div class="items-list">{item_list_views(rows)}</div>
 <div id="why">{explainer(five)}</div>{new}<div id="myths">{myths}</div></div></section>{premium()}{ad('items-bottom')}"""
     page("/items/", fit_title(f"Dota 2 {kind} ranked by win chance added", f", patch {S['scope']['patch']}", f" | {NAME}"),
@@ -2108,7 +2224,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
 {table_tools('item-table', 'heroes', search=True) if len(rows) > 8 else ''}
 {table_html}</div></section></details>
 {'' if top else f'<section><div class="wrap">{explainer(five)}</div></section>'}
-{premium()}"""
+{item_stats.item_line(stat_rankings(), key)}{premium()}"""
     new = card_facts_new(key)  # the headline's row, also for items under the core cost
     shown = new["row"] if new else overall
     helped = [(s["n"] >= HOME_MIN_BUYS, s["dw"], h["name"]) for h, s in named if verdict(s) == "helps"]  # 500+ buys first
@@ -2147,14 +2263,17 @@ def share_image(facts: dict) -> str:
     return url
 
 
-def hero_share_image(h: dict, facts: dict) -> str:
-    """Draw the hero's share card next to its page and return its URL, or "" if Pillow or the fonts are missing."""
-    if not SHARE_IMAGES or not share_card.available(FONTS):
-        return ""
-    url = f"/heroes/{h['slug']}/share-card.png"
-    scope = f"Patch {S['scope']['patch']} · {S['scope']['rank']} · {site_matches():,} ranked games"
-    share_card.cached("hero", facts, scope, NAME, FONTS, OUT / url.lstrip("/"), CARD_CACHE)
-    return url
+def hero_share_image(path: str, name: str, facts: dict | None) -> tuple[str, str]:
+    """Draw a hero build page's card next to it (facts from card.share_facts); returns (URL, alt text), or
+    ("", "") without a core order or Pillow."""
+    if not facts or not SHARE_IMAGES or not share_card.available(FONTS):
+        return "", ""
+    url = f"{path}share-card.png"
+    scope = f"patch {HB.meta['patch']}"
+    share_card.cached("hero", {"name": name, **facts}, scope, NAME, FONTS, OUT / url.lstrip("/"), CARD_CACHE)
+    order = ", then ".join(n if m is None else f"{n} (average {m} min)" for n, m in facts["items"])
+    return url, (f"{name} build, {facts['role'].lower()}: {order}. "
+                 f"{facts['games']:,} games with this order, {scope}.")
 
 
 def grades_section() -> str:
@@ -2353,10 +2472,10 @@ def build_insights() -> list[str]:
             share_card.cached("story", {k: s[k] for k in ("question", "big", "caption")}, when.split(". Updated")[0],
                               NAME, FONTS, OUT / image.lstrip("/"), CARD_CACHE)
         page(s["path"], f"{s['question']} | {NAME}", s["answer"], insights.body(s, when), extra_head=insights.CSS,
-             image=image, image_alt=f"{s['big']}. {s['caption']}" if image else "")
+             image=image, image_alt=f"{s['big']}. {s['caption']}" if image else "", hooks=False)
     page(insights.PATH, f"Dota 2 questions answered with match data | {NAME}",
          "Positions and items in Dota 2, checked against ranked matches, with sample sizes and limits.",
-         insights.index_body(found), extra_head=insights.CSS)
+         insights.index_body(found), extra_head=insights.CSS, hooks=False)
     return [insights.PATH] + [s["path"] for s in found]
 
 
@@ -2446,15 +2565,70 @@ def draft_example(d: dict, roles: dict, d_all: dict) -> str:
             'three for plenty, two for a fair sample, one for an early sign.</p></aside>')
 
 
+def draft_share_image() -> tuple[str, str]:
+    """The card for /draft/ and /counter/: the top pick against one 5-hero lineup, scored by draft.js.
+    ("", "") if the data can't answer it (the page then shows the site card)."""
+    if not SHARE_IMAGES or not share_card.available(FONTS) or not DRAFT.exists():
+        return "", ""
+    d = hb.read_json(DRAFT)
+    ids = {h[1]: h[0] for h in d["heroes"]}
+    hero, pos, vs = DRAFT_CARD_EXAMPLE
+    if hero not in ids or any(v not in ids for v in vs):
+        return "", ""
+    roles = draft_roles.draft_roles(d, HB.hero) if HB and not HB.mock else {"roles": {}, "all": {}}
+    query = {"D": {**d, "roles": roles["roles"], "all": roles["all"]}, "hero": ids[hero], "enemies": [ids[v] for v in vs], "pos": pos}
+    rows = json.loads(subprocess.run(["node", "-e", DRAFT_TOP_JS, str(SITE / "static" / "draft.js")],
+                                     input=json.dumps(query), capture_output=True, text=True, check=True).stdout)
+    if not rows or rows[0]["up"] <= 0:
+        return "", ""
+    top = rows[0]
+    facts = {"tag": "Counter build", "question": "Enemy picked 5 heroes? See what to buy",
+             "big": f"{hb.level_name(top['key'], d['items'][top['key']][0])} {top['score']}",
+             "caption": f"Win chance added on {hero} against {', '.join(vs)}. {top['buys']} buys."}
+    url = "/draft/share-card.png"
+    scope = f"Patch {S['scope']['patch']} · {S['scope']['rank']} · {d['totals']['matches']:,} ranked games"
+    share_card.cached("story", facts, scope, NAME, FONTS, OUT / url.lstrip("/"), CARD_CACHE)
+    return url, f"{facts['question']}. {facts['big']}: {facts['caption']}"
+
+
+def build_changes(new: dict) -> None:
+    """data/changes.json: what moved since the export in DOTAWPA_PREVIOUS (a copy of the last published
+    web/public/stats). Not set, no readable draft.json there, or not older than this data: no file."""
+    out = OUT / "data" / "changes.json"
+    out.unlink(missing_ok=True)
+    previous = os.environ.get("DOTAWPA_PREVIOUS")
+    if not previous:
+        return
+    old = Path(previous) / "draft.json"
+    if not old.exists():
+        print(f"No {old}; no data/changes.json")
+        return
+    try:
+        was = hb.read_json(old)
+    except (OSError, ValueError):
+        was = None
+    if not changes.readable(was):
+        print(f"WARNING: {old} is broken or not a draft.json; no data/changes.json")
+        return
+    found = changes.diff(was, new, BUY_AGAINST_SD, json.loads(CORE_CONFIG.read_text(encoding="utf-8")))
+    if found is None:
+        print(f"{old} is not older than this data; no data/changes.json")
+        return
+    out.write_text(json.dumps(found, separators=(",", ":")), encoding="utf-8")
+
+
 def build_draft() -> None:
     if not DRAFT.exists():
         print("No draft.json (run src/export_draft.py); skipping the draft page")
         return
     (OUT / "data").mkdir(parents=True, exist_ok=True)
     d = hb.read_json(DRAFT)
+    # which hero pair pages exist, so the locked panel only links to real ones
+    d["pairs"] = [f"{a['slug']}-vs-{b['slug']}" for a, b, _ in compare_pairs(S["heroes"])] if MATCHUPS else []
     for key, item in d["items"].items():
         item[0] = hb.level_name(key, item[0])
     (OUT / "data" / "draft.json").write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
+    build_changes(d)
     roles, d_all = {}, {}
     if HB and not HB.mock:   # per-role item numbers for the role picker; without them the page falls back to all-role numbers
         data = draft_roles.draft_roles(d, HB.hero)
@@ -2474,13 +2648,13 @@ adjusted for each enemy.</p></div>
 <noscript><p>Counter build needs JavaScript. Without it, each <a href="/heroes/">hero page</a> has its own build, all items and matchups.</p>
 <style>#draft {{ display: none; }}</style></noscript>
 <div class="draft-lay"><script>if (location.search) document.currentScript.parentNode.classList.add("loading"); if (["hero", "pos", "vs"].every(k => new URLSearchParams(location.search).get(k))) document.currentScript.parentNode.classList.add("full")</script><div class="draft" id="draft" data-free="{free}" data-founders="{FOUNDERS_PATH if founders_cfg()["enabled"] else "/premium/"}">
-<div class="pick"><h3>Your hero</h3><div id="mine" class="chips"></div>
+<div class="pick"><h2>Your hero</h2><div id="mine" class="chips"></div>
 <div class="search" id="mine-box"><label class="sr-only" for="q-mine">Search your hero</label>
 <input id="q-mine" type="search" placeholder="Like Sniper" autocomplete="off"><ul id="r-mine"></ul></div>{draft_try(d)}</div>
-<div class="pick" id="role-box"><h3>Your role <span class="faint">(needed)</span></h3>
+<div class="pick" id="role-box"><h2>Your role <span class="faint">(needed)</span></h2>
 <div class="tool-chips" id="roles" role="group" aria-label="Your role">{role_buttons}</div>
 <p class="faint" id="role-note" role="status"></p></div>
-<div class="pick"><h3>Enemy heroes <span class="faint" id="ecount">0 of 5</span></h3><div id="enemies" class="chips"></div>
+<div class="pick"><h2 data-enemy-title>Enemy heroes <span class="faint" id="ecount">0 of 5</span></h2><div id="enemies" class="chips"></div>
 <div class="search" id="enemy-box"><label class="sr-only" for="q-enemy">Add an enemy</label>
 <input id="q-enemy" type="search" placeholder="Like Phantom Assassin" autocomplete="off"><ul id="r-enemy"></ul></div></div>
 <div class="go-row"><button id="go" class="btn primary" type="button" disabled>Recommend items</button><button id="clear" class="btn line" type="button" hidden>Clear</button><span class="faint" id="quota"></span></div>
@@ -2488,14 +2662,18 @@ adjusted for each enemy.</p></div>
 <p class="faint draft-from">Numbers come from {d['totals']['buys']:,} core-item buys in {d['totals']['matches']:,} ranked games with a scored buy, a slightly different sample from the rest of the site.</p>
 </div>{draft_example(d, roles, d_all)}</div>
 <div id="out" class="out" aria-live="polite"></div>
-<div id="limit" class="premium" hidden><div><h2>That's today's free counter builds</h2>
-<p>You get {free} free counter builds a day. {FOUNDER_BADGE} gives unlimited counter builds, your full games report and no ads, ever. {e(price_line())}.</p></div>
-{f'<a class="btn" href="{FOUNDERS_PATH}">{e(founder_label())}</a>' if founders_cfg()["enabled"] else '<a class="btn" href="/premium/">See Premium</a>'}</div>
+<div id="limit" class="premium" hidden><div><h2 id="limit-h" tabindex="-1" aria-describedby="limit-what limit-back">That's today's free counter builds</h2>
+<p id="limit-what"></p><p id="limit-back"></p>
+<p>{FOUNDER_BADGE} gives unlimited counter builds, your full games report and no ads, ever. {e(price_line())}.</p></div>
+{f'<a class="btn" href="{FOUNDERS_PATH}">{e(founder_label())}</a>' if founders_cfg()["enabled"] else '<a class="btn" href="/premium/">See Premium</a>'}
+<div class="limit-more"><h3>Free on this matchup</h3><ul id="limit-free"></ul>
+<button id="limit-eg" class="btn line" type="button">See an example</button></div></div>
 </div></section>{ad('draft-bottom')}
 <script src="/assets/usual.js" defer></script><script src="/assets/draft.js" defer></script><script src="/assets/guide.js" defer></script>{GUIDE_CSS}"""
+    image, image_alt = draft_share_image()
     page("/draft/", f"Dota 2 counter build: what to buy against their team | {NAME}",
          "Put in your Dota 2 hero, your role and the five enemy heroes. Get items ranked by the win chance they add against that lineup, with honest sample sizes.",
-         body, active="draft")
+         body, active="draft", image=image, image_alt=image_alt)
 
 
 def tier_rows() -> list[dict]:
@@ -2666,15 +2844,23 @@ def role_tag_note(role: str) -> str:
             f'By the position actually played: {links}.</p>')
 
 
+def tier_roles(hero_id: str) -> list[str]:
+    """The positions whose tier list has this hero: POS_SHARE% or more of its games there. The one rule for the tier
+    pages, the /timings/ role filter and the hero pages' tier list links."""
+    if not any(h["id"] == hero_id for h in S["heroes"]):
+        return []
+    blocks = (HB.hero(hero_id) or {}).get("positions") or {}
+    return [p for p, *_ in POS_TIERS if p in blocks and (blocks[p].get("share") or 0) >= POS_SHARE]
+
+
 def pos_tier_rows(pos: str) -> list[dict]:
-    """Heroes with at least POS_SHARE% of their games in this position, ranked by the low end of the 95% range.
-    'thin' under MIN games there."""
+    """The heroes tier_roles puts in this position, ranked by the low end of the 95% range. 'thin' under MIN games there."""
     ix = hb_mod("indexpage")
     rows = []
     for h in S["heroes"]:
-        b = ((HB.hero(h["id"]) or {}).get("positions") or {}).get(pos)
-        if not b or (b.get("share") or 0) < POS_SHARE:
+        if pos not in tier_roles(h["id"]):
             continue
+        b = HB.hero(h["id"])["positions"][pos]
         n, wr, lo, hi = b.get("games") or 0, b.get("wr"), b.get("lo"), b.get("hi")
         thin = n < MIN or None in (wr, lo, hi)
         tier = "thin" if thin else "above" if lo > TIER_AVG else "below" if hi < TIER_AVG else "unsure"
@@ -2963,8 +3149,9 @@ Otherwise it says {gl("not-sure-yet", "Not sure yet")}.</p>
 <h2>Every hero&#8217;s matchups</h2><p class="faint">With JavaScript on, the form above combines your picks. Without it, each link jumps to that hero&#8217;s best and worst matchups.</p>
 <ul class="plain-list">{plain}</ul>
 </div></section>"""
+    image, image_alt = draft_share_image()
     page(COUNTER_PATH, f"Dota 2 counter picks: best heroes against your enemy team, patch {S['scope']['patch']} | {NAME}",
-         f"Pick up to {COUNTER_MAX} enemy heroes and see which Dota 2 heroes have the best combined matchups against them. 95% ranges, {MIN}+ games, patch {S['scope']['patch']}.", body, active="counter")
+         f"Pick up to {COUNTER_MAX} enemy heroes and see which Dota 2 heroes have the best combined matchups against them. 95% ranges, {MIN}+ games, patch {S['scope']['patch']}.", body, active="counter", image=image, image_alt=image_alt)
     return [COUNTER_PATH]
 
 
@@ -3079,40 +3266,54 @@ def build_premium() -> None:
     p = cfg["premium"]
     free = int(p.get("free_draft_uses_per_day", 3))
     def row(name: str, f: str, pr: str) -> str:
-        paid = "Founder" if founders_cfg()["enabled"] else "Premium"   # phones hide the header row
-        return f"<tr><td>{name}</td><td class='r' data-l='Free'>{f}</td><td class='r' data-l='{paid}'>{pr}</td></tr>"
+        return f"<tr><th scope='row'>{name}</th><td class='r'>{f}</td><td class='r'>{pr}</td></tr>"
 
     yes, no = '<span class="v helps">Yes</span>', '<span class="dash">–</span>'
     f = founders_cfg()
     on = f["enabled"]
     tail = " Founders keep every Premium feature at the founder price." if on else " Coming soon: no payments are taken yet."
     live = go_premium.live_features(SITE / "static")
+    short = {  # table cells only, so three columns fit a phone; the note under the table has what gets cut
+        "card": ("Latest game", "Up to 20 games + season card"),
+        "pool": ("Example row", "Your heroes, up to 200 games"),
+        "build": ("Standard build", "+ items vs your 5 enemies"),
+        "goals": ("1 suggested, latest game", "Up to 3 of your own, weekly"),
+        "progress": ("Not included", "All heroes or 1 of your top 3"),
+    }
     feature_rows = "\n".join(
-        row(f'{e(name)} {go_premium.state(fid in live)}<span class="pl-ex">{e(ex)}'
-            + (f' <a href="{go_premium.PATH}#{anchor}">See an example</a>' if on else "") + '</span>', e(free), e(founder))
-        for fid, name, ex, free, founder, anchor in go_premium.FEATURES)
-    # the founder features, easy to find: a left rail on desktop, pills on phones, each linking to its section on /go-premium/
-    fnav = go_premium.feature_nav(live, base=go_premium.PATH, foot=f'<a href="{go_premium.PATH}">See all {len(go_premium.FEATURES)} up close</a>') if on else ""
+        row((f'<a href="{go_premium.PATH}#{anchor}">{e(name)}</a>' if on else e(name)) + f' {go_premium.state(fid in live)}',
+            *map(e, short[fid]))
+        for fid, name, _ex, _free, _founder, anchor in go_premium.FEATURES)
+    # phone screen one: what it is, the price as it stands, the button. Then a sample of /me/, then the table.
+    cta = (f'<a class="btn primary" href="{FOUNDERS_PATH}">{e(founder_label())}</a>' if on
+           else '<button class="btn" type="button" disabled>Coming soon</button>')
+    sample = (f"""<div class="head gap"><h2>What your profile shows</h2>
+<p>Free accounts see their latest game like this. Founders get up to 20 games.</p></div>
+{go_premium.profile_sample()}""" if GAMES_REPORT_LIVE else "")
+    more = f'<p class="more"><a href="{go_premium.PATH}">See all {len(go_premium.FEATURES)} up close</a></p>' if on else ""
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">{"Free vs Founder" if on else "Premium"}</h1>
-<p>{e(p['pitch'])} {e(price_line())}.{tail}</p></div>
-<div class="pl-body{" pl-nav" if fnav else ""}">{fnav}<div class="pl-main">
-<div class="table-wrap plans-wrap"><table class="plans"><thead><tr><th scope="col">What you get</th><th scope="col" class="r">Free</th><th scope="col" class="r">{FOUNDER_BADGE if on else "Premium"}</th></tr></thead><tbody>
-{row("Hero, item, tier and compare pages", yes, yes)}
-{row("Item timings: win chance by the minute you buy it", yes, yes)}
-{row("Counter picks", yes, yes)}
+<p>{e(p['pitch'])}</p>
+<p><strong>{e(price_line())}.</strong>{tail}</p>
+<p>{cta}</p></div>
+{sample}
+<div class="head gap"><h2>{"Free and founder, side by side" if on else "Free and Premium, side by side"}</h2></div>
+<div class="plans-wrap"><table class="plans"><thead><tr><th scope="col">What you get</th><th scope="col" class="r">Free</th><th scope="col" class="r">{FOUNDER_BADGE if on else "Premium"}</th></tr></thead><tbody>
 {row("Counter build: what to buy against these enemies", f"{free} a day", "Unlimited")}
 {row("Your games report: your own buys scored by ΔW", "1 game", "Up to 20 games + summary")}
 {feature_rows}
 {row("Ads", "None yet", "None, ever")}
 {row(f"Price locked at {e(f['price'])}", no, yes)}
+{row("Hero, item, tier and compare pages, item timings and counter picks", yes, yes)}
 </tbody></table></div>
+<p class="faint plans-note">Build to Dota 2: {"founders get" if on else "Premium gets"} the standard build plus the items that gain most against your 5 enemies. Timing goals: free is one suggested goal, checked on your latest game; {"founders' goals" if on else "Premium goals"} run week by week. Week by week progress: grades by week.</p>
+{more}
 <div class="premium gap"><div><h2>What about Premium?</h2><p>Premium comes later at {e(p['price'])}. Some things that are free today, like item timings and counter picks, may move into it. Founders keep them.</p></div>
-{f'<a class="btn primary" href="{FOUNDERS_PATH}">{e(founder_label())}</a>' if on else '<button class="btn" type="button" disabled>Coming soon</button>'}</div>
+{cta}</div>
 {f'<p class="faint">{cancel_how()}</p>' if on else ''}
-</div></div></div></section>"""
+</div></section>"""
     page("/premium/", f"{'Free vs Founder' if on else 'Premium'}: what you get | {NAME}",
          f"What's free on {NAME} and what founders get: unlimited counter builds and your full games report. {price_line()}.", body, active="premium",
-         body_class="pg-wide")
+         extra_head=go_premium.CSS, body_class="pg-wide", hooks=False)
 
 
 def build_founders() -> None:
@@ -3129,9 +3330,13 @@ def build_founders() -> None:
     gets = "".join(
         f'<li><b>{e(name)}</b> {go_premium.state(fid in live)}<span>{e(ex)} Free: {e(free.lower())}. Founders: {e(founder[0].lower() + founder[1:])}.</span></li>'
         for fid, name, ex, free, founder, _a in go_premium.FEATURES)
+    # signed out: sign in right here and come back; site.js swaps in the pay button once signed in
+    cta = (f'<a class="btn primary steam" href="/auth/steam/login?return={FOUNDERS_PATH}" data-fd-signin>{STEAM_SVG}'
+           f'<span>Sign in with Steam</span></a><span data-fd-pay hidden>{founder_cta("founders")}</span>')
     body = f"""<section><div class="wrap fd"><div class="head"><h1 class="page-title">Become a founder</h1>
 <p class="lede">{e(price_line())}. It's early: {e(NAME)} is new, and founders keep it going while we build.</p></div>
-<div class="premium fd-cta"><div><h2>{e(founder_label())}</h2><p>Monthly. Cancel any time.</p></div>{founder_cta("founders")}</div>
+<div class="premium fd-cta"><div><h2>{e(founder_label())}</h2><p>Monthly. Cancel any time.</p></div>{cta}</div>
+{age_notice(data_window(S))}
 <h2>What founders get</h2>
 <ul class="fd-gets">
 <li><b>Your games report</b> {go_premium.state(True)}<span>Your item buys in up to 20 of your latest analysed ranked games, scored by ΔW against the heroes you faced. <a href="{ME_PATH}">On your profile</a>.</span></li>
@@ -3141,15 +3346,16 @@ def build_founders() -> None:
 <li><b>The price locked</b><span>At {e(f['price'])} for as long as you stay, even when Premium costs more. Everything Premium gets arrives at your price. Item timings and counter picks are free for everyone today.</span></li>
 </ul>
 <h2>What's ready now?</h2>
-<p>The hero, item and draft pages are live and free. Your games report is on your profile: free accounts see one game, founders see all of them
+<p>The hero, item and draft pages are live and free. Your games report is on your profile: free accounts see one game, founders see up to 20 of them
 and the summary. Cancel any time.</p>
-<p>Sign in with Steam first (<a href="{ME_PATH}">your profile</a>) so we can link your founder plan to your account.
+<p>Sign in with Steam first (the button at the top of this page) so we can link your founder plan to your account.
 {how}</p>
 <p class="faint">See <a href="/premium/">what Premium includes</a> and <a href="{go_premium.PATH}">the founder features up close</a>.{manage}</p>
 </div></section>{panel}"""
     page(FOUNDERS_PATH, f"Become a founder: {f['price']}, first {f['limit']} | {NAME}",
          f"Back {NAME} early: {f['price']} for the first {f['limit']} founders. Your games report, no ads, price locked.",
-         body, active="founders", extra_head=PAY_SCRIPT if panel else "")
+         body, active="founders", extra_head=PAY_SCRIPT if panel else "",
+         scope=scope_bar(S, threshold=10**6))   # the old-data line sits under the pitch here, not above it
 
 
 def build_go_premium() -> None:
@@ -3212,7 +3418,8 @@ def report_block() -> str:
     live = go_premium.live_features(SITE / "static")
     more = "".join(f"<li><b>{e(name)}:</b> {e(founder)}.</li>\n"   # the card and hero pool have their own lines below
                    for fid, name, _ex, _free, founder, _a in go_premium.FEATURES if fid in live - {"card", "pool"})
-    return f"""<div class="report" data-report data-min-item="{report_data.MIN_ITEM_BUYS}" data-min-hero="{report_data.MIN_HERO_BUYS}">
+    changes_attr = " data-changes" if (OUT / "data" / "changes.json").exists() else ""   # most builds have no file
+    return f"""<div class="report" data-report{changes_attr} data-min-item="{report_data.MIN_ITEM_BUYS}" data-min-hero="{report_data.MIN_HERO_BUYS}">
 <div class="head gap"><h2>Your games report</h2>
 <p class="faint">Your item buys in up to 20 of your latest analysed ranked All Pick games on patch {patch}, next to what the data links those items to against the same enemy heroes.</p></div>
 <p class="muted" data-report-status role="status"></p>
@@ -3282,17 +3489,18 @@ def build_me() -> None:
 <p><span class="me-plan" data-me-plan>Free plan</span> <a class="faint" data-me-steam href="https://steamcommunity.com/" rel="noopener">Steam profile</a>{_manage_link()}</p></div>
 <form method="post" action="/auth/logout"><button class="btn line" type="submit">Sign out</button></form>
 </div>
-{membership_block()}
+{ended_note()}
 {report_block()}
-<div class="head gap"><h2>Friends on {e(NAME)}</h2><p>Your Steam friends who have also signed in here.</p></div>
+<div class="head gap"><h2 data-me-friends-title>Friends on {e(NAME)}</h2><p>Your Steam friends who have also signed in here.</p></div>
 <ul class="me-friends" data-me-friends aria-live="polite"></ul>
-<p class="me-empty muted" data-me-friends-empty hidden></p>
+<p class="me-empty muted" data-me-friends-empty role="status" hidden></p>
+{membership_block()}
 </div>
 </div></section>{pay_panel()}"""
     page(ME_PATH, f"Your profile | {NAME}", f"Sign in to {NAME} with Steam to see your own item buys scored by ΔW.", body,
          active="me", extra_head='<meta name="robots" content="noindex"><script src="/assets/draft.js" defer></script>'
                                  '<script src="/assets/usual.js" defer></script><script src="/assets/report.js" defer></script>'
-                                 '<script src="/assets/reportcard.js" defer></script>'
+                                 '<script src="/assets/reportcard.js" defer></script><script src="/assets/behind.js" defer></script>'
                                  '<script src="/assets/heropool.js" defer></script>'
                                  '<script src="/assets/goals.js" defer></script><link rel="stylesheet" href="/assets/goals.css">'
                                  '<script src="/assets/progress.js" defer></script><link rel="stylesheet" href="/assets/progress.css">'
@@ -3313,7 +3521,7 @@ def build_grade() -> str:
 <p>Put in your hero and the items you bought. You get an A to F grade on the item choices, with the reasons. No sign-in.</p></div>
 <noscript><p>Grading a game needs JavaScript.</p></noscript>
 <p class="muted" id="g-status" role="status"></p>
-<div class="gr-lay"><div id="grade" hidden>
+<div class="gr-lay g-loading"><div id="grade" hidden>
 <div class="g-row"><button class="btn line" type="button" id="g-example">Fill in an example game</button><button class="btn line" type="button" id="g-clear">Clear</button></div>
 <div class="pick"><h2>Your hero</h2><div id="g-hero" class="chips"></div>
 <div class="search"><label class="sr-only" for="g-q">Search your hero</label><input id="g-q" type="search" placeholder="Like Sniper…" autocomplete="off" spellcheck="false"><ul id="g-r"></ul></div></div>
@@ -3328,6 +3536,7 @@ def build_grade() -> str:
 </div>
 <div id="g-result" aria-live="polite">
 <p id="g-empty">Your grade shows here once you've added a hero and an item. Two items or more get a letter.</p>
+<button class="btn line" type="button" id="g-retry" hidden>Try again</button>
 <div id="g-card" hidden>
 <div data-report><div data-report-games></div></div>
 <p class="rg-key"><b>Reading ΔW:</b> how much win chance moved in the 5 minutes after a buy, in other players' games on your hero. <b class="num">+2.0%</b> means about 2 points more. A link, not proof. <a href="{METHOD_PATH}">How ΔW works</a></p>
@@ -3377,7 +3586,7 @@ public display name and avatar from Steam. We store:</p>
 </ul>
 <p>To show which friends also use {e(NAME)}, we ask Steam for your friends list when you open your profile. We don't store the list;
 we only match it against people who have signed in. A private friends list just shows nothing.</p>
-<p>A sign-in cookie (<code>wpa_session</code>) keeps you signed in for 30 days, plus a small flag cookie so pages know to show your name.
+<p>A sign-in cookie (<code>wpa_session</code>) keeps you signed in for 30 days, plus a small flag cookie so pages know to show your name. If you start signing in from the founders page, a 10-minute cookie (<code>wpa_return</code>) brings you back there.
 Both are needed for sign-in to work, and signing out deletes them.</p>
 {payments_privacy()}<h2>Your games report</h2>
 <p>When you're signed in and open your profile, we ask STRATZ (a public Dota 2 stats service) for your recent ranked games, sending it your
@@ -3385,7 +3594,9 @@ account number. We keep a copy with your Steam ID so the page doesn't have to as
 length, result, your hero, role, kills, deaths, assists and item buys, and the enemy heroes. We don't keep other players' names or IDs.
 We fetch it at most every few hours. The copy is replaced as you play, and deleted if it goes 30 days without a refresh. Only you can see your report. If your match data
 isn't public in Dota 2, we get nothing.</p>
-<p>Premium members: we keep the games we fetch for your report (this patch, at most 200) so your hero pool grows; they're deleted after 30 days without a visit.</p>
+<p>Premium members: we keep the games we fetch for your report (this patch, at most 200) so your hero pool grows; they're deleted after 30 days without a visit.
+If your membership ends, no new games are kept. The ones we have stay in our database, hidden from you, and you see them again
+if you pay again. They're still deleted after 30 days without a visit, and games from an older patch are removed.</p>
 <h2>Why we can use it (UK GDPR)</h2>
 <p>We use your Steam ID and profile to run the account you asked for (contract), and the analytics totals to keep the site working
 and improve it (legitimate interests). We don't sell your data or share it with advertisers.</p>
@@ -3425,7 +3636,7 @@ def build_extras(paths: list[str]) -> None:
     page("/404.html", f"Page not found | {NAME}", "This page doesn't exist.",
          '<section><div class="wrap"><div class="head"><h1 class="page-title">That page doesn\'t exist</h1>'
          '<p class="muted">Search for the hero or item you wanted, or try the <a href="/heroes/">hero list</a> or the <a href="/">home page</a>.</p></div>'
-         f'{home_search("nf", "Search heroes and items")}</div></section>')
+         f'{home_search("nf", "Search heroes and items")}</div></section>', hooks=False)
 
 
 def item_tier_rows() -> dict[str, list[dict]]:
@@ -3559,6 +3770,7 @@ def main() -> None:
         f.write_text(minify_css(f.read_text(encoding="utf-8")), encoding="utf-8")
     for f in FONT_FILES:
         shutil.copy(FONTS / f, OUT / "assets" / "fonts" / Path(f).name)
+    link_item_tips()
     # Only the fallback hero blurb reads these, so a laptop without data/ still builds.
     meta = {}
     if HERO_CONSTANTS.exists():
@@ -3631,7 +3843,7 @@ def main() -> None:
     if MATCHUPS:
         paths += [tier_path(a) for a in [""] + [a for a, _ in ATTR_PAGES]]
         paths += [f"{TIERS_PATH}role/{role_slug(r)}/" for r in site_roles(heroes)]
-    paths += build_pos_tiers() + build_new_items()
+    paths += build_pos_tiers() + build_new_items() + build_item_stats() + build_timings(by_data)
     paths += grade_paths + compare_paths + tier_list_paths + [new_hero_path] + build_insights()
     build_extras(paths)
     web_images.use_webp(OUT, SITE / "static", IMG_CACHE)

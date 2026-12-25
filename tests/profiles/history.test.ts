@@ -3,6 +3,9 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { onRequestGet as history } from "../../functions/api/history";
 import { onRequestGet as games } from "../../functions/api/games";
+import { onRequestPost as webhook } from "../../functions/api/stripe-webhook";
+import { FOUNDER_PRICE } from "../../functions/_lib/billing";
+import { signStripePayload } from "../../functions/_lib/stripe";
 import { HISTORY_MAX, parseRows, pruneHistory, saveHistory } from "../../functions/_lib/history";
 import { makeSession } from "../../functions/_lib/session";
 import { DEV_STEAM_ID } from "../../functions/_lib/dev";
@@ -117,6 +120,29 @@ describe("GET /api/history", () => {
     await saveHistory(db, ID, [game(1, since + 1)], since);   // e.g. kept from when they were premium
     const r = await ask(history, db);
     expect(r).toEqual({ status: 403, body: { error: "premium" } });
+  });
+  it("membership ends: 403 and the games stay; pays again: the same games come back", async () => {
+    const { db, raw } = sqliteD1();
+    raw.prepare("INSERT INTO users (steam_id, plan, stripe_customer_id) VALUES (?1, 'premium', 'cus_1')").run(ID);
+    await saveHistory(db, ID, [game(1, since + 1), game(2, since + 2)], since);
+    const WHSEC = "whsec_test_" + "a".repeat(24);
+    const stripeSays = async (type: string, status: string) => {
+      const object = { customer: "cus_1", status, items: { data: [{ price: { id: FOUNDER_PRICE } }] } };
+      const body = JSON.stringify({ id: "evt", type, data: { object } });
+      const r = await webhook({ request: new Request("https://x.test/api/stripe-webhook", {
+        method: "POST", body, headers: { "stripe-signature": await signStripePayload(body, WHSEC) },
+      }), env: env(db, { STRIPE_WEBHOOK_SECRET: WHSEC }) } as never);
+      expect(r.status).toBe(200);
+    };
+    const before = (await ask(history, db)).body.games;
+
+    await stripeSays("customer.subscription.deleted", "canceled");
+    expect((await ask(history, db)).status).toBe(403);
+    expect(count(raw)).toBe(2);
+
+    await stripeSays("customer.subscription.updated", "active");
+    expect((await ask(history, db)).body.games).toEqual(before);
+    expect(before).toHaveLength(2);
   });
   it("premium → their games this patch, newest first, nobody else's", async () => {
     const { db, raw } = sqliteD1();

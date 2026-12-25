@@ -1,5 +1,5 @@
-import { callbackUrl, notConfigured, redirect, type Handler } from "../../_lib/env";
-import { hintCookie, makeSession, sessionCookie } from "../../_lib/session";
+import { callbackUrl, notConfigured, redirect, returnCookie, returnPath, RETURN_COOKIE, type Handler } from "../../_lib/env";
+import { getCookie, hintCookie, makeSession, sessionCookie } from "../../_lib/session";
 import { getPlayerSummary, logSteamError, verifySteamCallback } from "../../_lib/steam";
 
 // GET /auth/steam/callback: Steam sends the user back here. Verify with Steam, save the profile, set the cookie.
@@ -19,5 +19,5 @@ export const onRequestGet: Handler = async ({ request, env }) => {
     return redirect("/me/?error=steam");
   }
   const token = await makeSession(env.SESSION_SECRET, steamId);
-  return redirect("/me/", [sessionCookie(token), hintCookie]);
+  return redirect(returnPath(getCookie(request, RETURN_COOKIE)), [sessionCookie(token), hintCookie, returnCookie("", 0)]);
 };

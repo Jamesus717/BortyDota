@@ -36,7 +36,8 @@ function combo(input, list, { options, draw, choose, empty = "No match" }) {
     const text = input.value.trim().toLowerCase();
     close();
     if (!text) return;
-    shown = options(text).slice(0, 7);
+    const hits = options(text);
+    shown = hits.slice(0, hits.max || 7);
     if (!shown.length) {
       const li = document.createElement("li");
       li.className = "none"; li.textContent = empty;
@@ -90,8 +91,16 @@ function searchRank(name, aliases, q) {
 function searchMatches(options, text) {
   const q = searchNorm(text);
   if (!q) return [];
-  return options.map(o => [searchRank(o.name, o.aliases || [], q), o]).filter(([rank]) => rank >= 0)
+  const rank = o => searchRank(o.name, o.aliases || [], q);
+  // A page's short name ("as", "int") never outranks a hero or item: it goes after them, as an extra row on top of the 7.
+  const short = options.filter(o => o.kind === "Page" && rank(o) === 1);
+  const found = options.filter(o => !short.includes(o)).map(o => [rank(o), o]).filter(([r]) => r >= 0)
     .sort((a, b) => a[0] - b[0]).map(([, o]) => o);
+  let at = found.length;
+  while (at && found[at - 1].kind === "Page") at--;
+  found.splice(Math.min(at, 7), 0, ...short);
+  found.max = 7 + short.length;  // rows the box shows
+  return found;
 }
 /* end search ranking */
 
@@ -123,6 +132,9 @@ function listAddress(href, view) {
 const listQuery = params => [...(params.get("q") || "")].slice(0, 50).join("");   // by code point: no half emoji
 /* end list address */
 
+/* A row's data-v can list several values ("1 2", a hero played in two positions): it shows under each. */
+const rowHas = (row, v) => row.dataset.v.split(" ").includes(v);
+
 /* Filter chips, name search and sort for a table the build marked data-tools. */
 function tableTools(tools) {
   const body = document.getElementById(tools.dataset.tools).querySelector("tbody");
@@ -143,7 +155,7 @@ function tableTools(tools) {
     const term = text ? searchNorm(text.value) : "";
     let seen = 0;
     rows.forEach(row => {
-      const show = (verdict === "all" || row.dataset.v === verdict) && (!term || searchRank(row.dataset.name, (row.dataset.alias || "").split(" "), term) >= 0);
+      const show = (verdict === "all" || rowHas(row, verdict)) && (!term || searchRank(row.dataset.name, (row.dataset.alias || "").split(" "), term) >= 0);
       row.hidden = !show;
       seen += show;
     });
@@ -160,7 +172,7 @@ function tableTools(tools) {
   }
   // A filter that would leave the table empty is not offered.
   function offer() {
-    chips.forEach(c => { c.hidden = c.dataset.v !== "all" && !rows.some(r => r.dataset.v === c.dataset.v); });
+    chips.forEach(c => { c.hidden = c.dataset.v !== "all" && !rows.some(r => rowHas(r, c.dataset.v)); });
     const on = chips.find(c => c.dataset.v === verdict);
     if (on && on.hidden) chips[0].click();
   }
@@ -703,13 +715,15 @@ function tagFounderLinks(user) {
   const link = document.querySelector("[data-signin]");
   if (!/(?:^|;\s*)wpa_hint=1/.test(document.cookie)) return;
   let user = null;
+  const fdSignin = document.querySelector("[data-fd-signin]");
   try {
-    const c = JSON.parse(sessionStorage.getItem("dotawpa-me") || "null");
+    // /founders/ asks afresh: a remembered answer could be another account's, and a payment is tagged with it.
+    const c = fdSignin ? null : JSON.parse(sessionStorage.getItem("dotawpa-me") || "null");
     if (c && Date.now() - c.t < 5 * 60 * 1000) user = c.user;
   } catch { /* storage off */ }
   if (!user) {
     try {
-      const r = await fetch("/api/me", { credentials: "same-origin" });
+      const r = await fetch("/api/me", { credentials: "same-origin", signal: AbortSignal.timeout(10000) });
       const d = await r.json();
       if (!d.signedIn) return;
       user = d.user;
@@ -717,6 +731,10 @@ function tagFounderLinks(user) {
     } catch { return; }
   }
   tagFounderLinks(user);
+  if (fdSignin) {   // /founders/: signed in, so the pay button takes the sign-in button's place
+    fdSignin.hidden = true;
+    document.querySelector("[data-fd-pay]").hidden = false;
+  }
   // Home: signed-in visitors go straight to their games, not back through Steam.
   document.querySelectorAll("a[data-games-cta]").forEach(a => {
     a.href = "/me/";

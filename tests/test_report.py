@@ -54,7 +54,7 @@ def test_role_strength_keeps_positions_with_enough_games():
 
 
 def test_role_strength_rows_match_the_pos_pages_the_site_builds():
-    """heropool.js roleHref links a row to /heroes/<slug>/pos-<n>/ unless it is home. That page exists only for an
+    """usual.js roleHref links a row to /heroes/<slug>/pos-<n>/ unless it is home. That page exists only for an
     export role that isn't herobuild default_position, so every row must be an export role and home must be the
     default (the hero page itself)."""
     from herobuild import data as hbd
@@ -130,3 +130,10 @@ def test_privacy_page_says_what_the_report_keeps(out):
     for must in ("Your games report", "STRATZ", "30 days"):
         assert must in page
     assert "so your hero pool grows" in page and "at most 200" in page
+
+
+def test_report_asks_for_changes_only_when_the_build_wrote_the_file(out):
+    assert "data-changes" not in bs.report_block()
+    (out / "data").mkdir()
+    (out / "data" / "changes.json").write_text("{}", encoding="utf-8")
+    assert " data-report data-changes " in bs.report_block()

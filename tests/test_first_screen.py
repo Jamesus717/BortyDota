@@ -27,7 +27,7 @@ def split_names(s):
 
 
 def test_item_line_sits_before_the_first_h2_and_matches_the_tables(dist):
-    seen = dict.fromkeys(("minute", "window", "most", "best"), 0)
+    seen = dict.fromkeys(("minute", "window", "most"), 0)
     for f in (dist / "items").glob("*/index.html"):
         page = f.read_text(encoding="utf-8")
         m = re.search(r'<p class="ifirst">(.*?)</p>', page)
@@ -41,7 +41,7 @@ def test_item_line_sits_before_the_first_h2_and_matches_the_tables(dist):
         if said := re.search(r"helps bought (\d+) to (\d+) min\.", line):
             seen["window"] += 1
             assert f'between <b class="num">{said[1]} and {said[2]} min</b>' in page, f
-        if said := re.search(r"Most buys( of the heroes below)?: (.*?)\.(?: Works|$)", line):
+        if said := re.search(r"Most buys( of the heroes below)?: (.*?)\.$", line):
             seen["most"] += 1
             names = split_names(said[2])
             assert 1 <= len(names) <= 3, f
@@ -54,10 +54,6 @@ def test_item_line_sits_before_the_first_h2_and_matches_the_tables(dist):
             rows = {text(n): int(b) for b, n in
                     re.findall(r'data-n="(\d+)".*?<a class="name" href="/heroes/[^"]*">([^<]*)</a>', table, re.S)}
             assert [rows[n] for n in names] == sorted(rows.values(), reverse=True)[:len(names)], f
-        if said := re.search(r"Works best on (.*?)\.", line):
-            seen["best"] += 1
-            first = re.search(r'<ul class="iclear"><li>(.*?)<span class="dwchip', page, re.S)
-            assert first and text(first[1]).strip() == said[1], f
     if bs.HB:
         assert all(seen.values()), seen
 

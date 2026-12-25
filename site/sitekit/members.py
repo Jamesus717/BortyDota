@@ -4,8 +4,9 @@ from __future__ import annotations
 import os
 import re
 
+import go_premium
 from herobuild import data as hb
-from .config import NAME, ROOT, cfg, e
+from .config import NAME, ROOT, SITE, cfg, e
 from .markup import FOUNDER_BADGE
 
 
@@ -101,7 +102,9 @@ STEAM_SVG = ('<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"
 def founder_box() -> str:
     if not founders_cfg()["enabled"]:
         return ""
-    return (f'<div class="premium gap"><div><h2>{e(founder_label())}</h2><p>Your full games report, unlimited counter builds, no ads, and the price '
+    live = go_premium.live_features(SITE / "static")
+    gets = "".join(f"<li>{e(name)} {go_premium.state(fid in live)}</li>" for fid, name, *_ in go_premium.FEATURES)
+    return (f'<div class="premium gap"><div><h2>{e(founder_label())}</h2><ul>{gets}</ul><p>Also unlimited counter builds, no ads, and the price '
             f'locked. {e(price_line())}. <a href="{FOUNDERS_PATH}">What founders get</a></p></div>{founder_cta("me")}</div>')
 
 
@@ -109,6 +112,13 @@ def _manage_link() -> str:
     """Founders' 'Manage or cancel' link on /me/ (Stripe customer portal). me.js unhides it for premium users."""
     m = founders_cfg()["manage"]
     return f' <a class="faint" data-me-manage href="{e(m)}" rel="noopener" hidden>Manage or cancel your plan</a>' if m else ""
+
+
+def ended_note() -> str:
+    """The line for a lapsed founder on /me/, above the report. me.js unhides it."""
+    if not founders_cfg()["enabled"]:
+        return ""
+    return f"""<p class="explain" data-me-ended hidden>Your founder membership ended. Your free account still works. Your kept games from this patch are still saved: they come back if you rejoin, and are deleted after 30 days without a visit. Just rejoined? It can take a few minutes to show here. <a href="{FOUNDERS_PATH}">See founder membership</a></p>"""
 
 
 def membership_block() -> str:
@@ -179,7 +189,7 @@ def item_tier(r: dict) -> str:
 
 
 # site/static files copied into /assets/. A script a page asks for must be listed, or it 404s.
-STATIC_ASSETS = ["site.css", "site.js", "draft.js", "usual.js", "report.js", "reportcard.js", "reportcard.css", "heropool.js", "heropool.css", "goals.js", "goals.css", "progress.js", "progress.css",
+STATIC_ASSETS = ["site.css", "site.js", "draft.js", "usual.js", "report.js", "reportcard.js", "behind.js", "reportcard.css", "heropool.js", "heropool.css", "goals.js", "goals.css", "progress.js", "progress.css",
                  "me.js", "founders.js", "tiermaker.js", "itemtip.js", "intro.js", "intro.css",
                  "item-tips.json", "secretleague.png", "bortydota-wordmark.svg", "bortydota-wordmark-light.svg", "fix.css", "jarvis.css", "sort.js", "sort.css", "guide.js", "guide.css", "gopremium.css", "grade.js", "grade.css",
                  "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"]

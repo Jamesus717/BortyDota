@@ -356,6 +356,7 @@ DRAFT_ROLES = (("1", "Carry"), ("2", "Mid"), ("3", "Offlane"), ("4", "Support"),
 DRAFT_CONF = {"solid": "Plenty of games", "fair": "Fair sample", "early": "Early sign"}   # draft.js confidence()
 # The empty Counter build page shows the real answer for one lineup, the same one "Load ..." opens.
 DRAFT_EXAMPLE = ("Juggernaut", "1", ("Axe", "Lion"))   # hero, role, enemies
+DRAFT_CARD_EXAMPLE = ("Juggernaut", "1", ("Axe", "Lion", "Pudge", "Sniper", "Storm Spirit"))   # the share image
 # Runs draft.js's own scoring and formatting, so the box can't differ from what the link gives.
 DRAFT_TOP_JS = """
 const d = require(process.argv[1]), q = JSON.parse(require("fs").readFileSync(0, "utf8"));
