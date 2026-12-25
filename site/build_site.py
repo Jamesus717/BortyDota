@@ -1462,11 +1462,12 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             top = (cp.get("quick", "") + play + get + cp.get("situational", "")) if sub == "" else key
             # the quick guide explains ΔW itself, with an example: no long method copy under it as well
             why = "" if sub == "" else explainer()
-            answer = with_draft(cp.get("answer", ""), h, "" if pos == default else pos) if sub == "" else ""
+            answer = (with_draft(cp.get("answer", ""), h, "" if pos == default else pos)
+                      + f'<div class="wrap">{way_on()}</div>') if sub == "" else ""
             head = cp.get("head", "")
             if sub == "matchups/":  # the title asks who counters this hero: answer under it, before the quick build
                 at = '<p class="hbanswer' if '<p class="hbanswer' in head else "</div></section>"
-                head = head.replace(at, matchups_answer(h) + at, 1)
+                head = head.replace(at, matchups_answer(h) + way_on() + at, 1)
                 head = head.replace("</h1>", "</h1>" + counters_line(h, bool(buy_against(h["id"])[0])), 1)
             end = "" if sub == "" else (f'<section><div class="wrap">{why}<p class="more"><a href="/draft/?hero={slug}">'
                                        f'Counter build with {e(name)}</a></p></div></section>')
@@ -1593,6 +1594,7 @@ def build_thin_roles(h: dict, hero: dict, neighbours: list[dict], mods: dict, al
         body = f"""{tp["head"]}
 {nav}
 {with_draft(tp.get("answer", ""), h, pos)}
+<div class="wrap">{way_on()}</div>
 {tp["quick"]}
 <div class="wrap"><p class="more hbthin-more"><a href="{all_base}">Full all-roles build for {e(name)}</a>: items, skills and timings from every role.</p></div>
 {ad('hero-top')}
@@ -1653,6 +1655,7 @@ def build_hero(h: dict, meta: dict, neighbours: list[dict]) -> None:
 <h1>{e(h['name'])}: {'core items' if five else 'first core items'} that win</h1>
 <p class="answer num">{answer}</p>
 <p>{playing_link(h)}</p>
+{way_on()}
 {hero_role_links(role_list)}<p class="faint">{blurb} {total:,} first core items scored at {e(S['scope']['rank'])}, patch {e(S['scope']['patch'])}.</p>
 {jump}</div></div>
 </div></section>
@@ -1827,6 +1830,14 @@ not proof that buying then wins. Open a hero to see how the minute changes its w
          f"When each Dota 2 hero usually buys its core items, patch {patch}, {HB.meta['rank_floor']} ranked games.",
          body, active="items", extra_head=crumbs_ld(("Item timings", TIMINGS_PATH)), scope=hb_scope())
     return [TIMINGS_PATH]
+
+
+def way_on() -> str:
+    """The one quiet line under a landing page's main answer: what free sign-in gives. Empty while the report is off."""
+    if not GAMES_REPORT_LIVE:
+        return ""
+    return (f'<p class="faint wayon"><a href="{ME_PATH}">Sign in with Steam</a>: '
+            'your latest analysed ranked game graded A to F, free.</p>')
 
 
 def role_tier_links(hero_id: str) -> str:
@@ -2811,6 +2822,7 @@ def build_tiers() -> None:
         jumps = jump_links([(k, f"{t} ({fc[k]})") for k, t, *_ in TIER_DEFS] + ([("thin", f"Not enough games ({len(thin)})")] if thin else []))
         body = f"""<section><div class="wrap"><div class="head tiers-head"><h1 class="page-title">{pre}Dota 2 hero tier list, patch {e(S['scope']['patch'])}</h1>
 {tier_answer(rows, kind, label, roles)}
+{way_on()}
 <p>Heroes ranked by overall win rate in {site_matches():,} ranked games ({e(S['scope']['rank'])}). Each win rate has a 95% likely range.
 A hero only moves out of "about average" when the whole range is above or below 50%. What is a {gl("tier", "tier")}? What is a {gl("wilson-range", "Wilson range")}?
 {who}: {fc['above']} clearly above, {fc['below']} clearly below, {fc['avg']} about average and {fc['thin']} without {MIN}+ games yet.</p>
@@ -2897,7 +2909,7 @@ def build_pos_tiers() -> list[str]:
             table = tier_table(part, start, v) if part else ""
             none = "" if part else " No hero is here yet."
             sections.append(f'<section><div class="wrap"><div class="head" id="{key}"><h2>{title} <span class="faint">({len(part)})</span></h2>'
-                            f'<p>{rule}{none}</p></div>{table}</div></section>')
+                            f'<p>{rule}{none}</p></div>{table}{"" if sections else way_on()}</div></section>')
             start += len(part)
         thin = [r for r in rows if r["tier"] == "thin"]
         if thin:
@@ -3474,8 +3486,9 @@ def build_founders() -> None:
         how = "When you're signed in, the pay button passes your Steam ID to the payment page for exactly that."
     live = go_premium.live_features(SITE / "static")
     gets = "".join(
-        f'<li><b>{e(name)}</b> {go_premium.state(fid in live)}<span>{e(ex)} Free: {e(free.lower())}. Founders: {e(founder[0].lower() + founder[1:])}.</span></li>'
-        for fid, name, ex, free, founder, _a in go_premium.FEATURES)
+        f'<li><b>{e(name)}</b> {go_premium.state(fid in live)}<span>{e(ex)} Free: {e(free.lower())}. Founders: {e(founder[0].lower() + founder[1:])}. '
+        f'<a href="{go_premium.PATH}#{anchor}" aria-label="See an example: {e(name)}">See an example</a></span></li>'
+        for fid, name, ex, free, founder, anchor in go_premium.FEATURES)
     # signed out: sign in right here and come back; site.js swaps in the pay button once signed in
     cta = (f'<a class="btn primary steam" href="/auth/steam/login?return={FOUNDERS_PATH}" data-fd-signin>{STEAM_SVG}'
            f'<span>Sign in with Steam</span></a><span data-fd-pay hidden>{founder_cta("founders")}</span>')

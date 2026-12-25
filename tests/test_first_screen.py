@@ -96,3 +96,22 @@ def test_matchups_link_and_description_promise_items_only_with_a_better_one(dist
         assert ('<a href="#buy-against" class="mu-jump">What to buy against' in page) == better, f
         if better:
             assert page.index('id="buy-against"') < page.index('id="matchups"'), f
+
+
+def test_sign_in_line_sits_once_under_the_main_answer(dist):
+    """Hero, matchup and tier pages say once what free sign-in gives, after the answer and never above it."""
+    hero = next(p for p in sorted((dist / "heroes").glob("*/matchups/index.html"))).parent.parent
+    pages = {hero / "index.html": 'class="ans', hero / "matchups" / "index.html": 'class="mu-answer"',
+             dist / "tiers" / "index.html": 'class="qa"', dist / "tiers" / "role" / "carry" / "index.html": 'class="qa"'}
+    pages.update({dist / "tiers" / slug / "index.html": "<table" for _pos, slug, _label in bs.POS_TIERS
+                  if (dist / "tiers" / slug / "index.html").exists()})
+    for path, answer in pages.items():
+        page = path.read_text(encoding="utf-8")
+        assert page.count('class="faint wayon"') == 1, path
+        assert '<a href="/me/">Sign in with Steam</a>: your latest analysed ranked game graded A to F, free.' in page
+        assert page.index(answer) < page.index('class="faint wayon"'), path
+
+
+def test_no_sign_in_line_while_the_games_report_is_off(monkeypatch):
+    monkeypatch.setattr(bs, "GAMES_REPORT_LIVE", False)
+    assert bs.way_on() == ""

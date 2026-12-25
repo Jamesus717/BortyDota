@@ -144,3 +144,16 @@ def test_founders_path_signs_in_on_the_page_and_lists_the_same_features(out, mon
     box = pages["me"].split('<div class="premium gap">')[1].split("</div></div>")[0]
     for _id, name, *_ in bs.go_premium.FEATURES:
         assert name in box and name in page and name in pages["premium"]
+
+
+def test_each_founder_feature_links_to_its_example(out, monkeypatch):
+    founders(monkeypatch)
+    bs.build_founders()
+    bs.build_go_premium()
+    page = (out / "founders" / "index.html").read_text(encoding="utf-8")
+    examples = (out / "go-premium" / "index.html").read_text(encoding="utf-8")
+    assert page.count(">See an example</a>") == len(bs.go_premium.FEATURES)
+    for *_, anchor in bs.go_premium.FEATURES:
+        assert f'href="{bs.go_premium.PATH}#{anchor}"' in page
+        section = examples.split(f'id="{anchor}"')[1].split("</section>")[0]
+        assert "gp-ex" in section, anchor  # the labelled example preview
