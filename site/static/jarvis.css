@@ -229,9 +229,8 @@ main section.ans-wrap { padding: 14px 0 22px; border-top: 0; }
 .st.live { color: var(--helps-text); border: 1px solid currentColor; }
 .st.soon { color: var(--haze); border: 1px dashed var(--fog); }
 h2 > .st { position: relative; top: -0.15em; }
-.pl-ex { display: block; margin-top: 3px; max-width: 46ch; font-size: var(--fs-sm); color: var(--haze); white-space: normal; }
 
-/* ---- Founder feature nav (/go-premium/ and /premium/): the 3 features, Live or Coming soon in words on each.
+/* ---- Founder feature nav (/go-premium/): the 3 features, Live or Coming soon in words on each.
    Desktop (1180+): a sticky left rail beside the content, the feature in view marked (gold bar + aria-current, site.js).
    Narrower: one row of pills; on /go-premium/ the row sticks under the header while the features scroll past. ---- */
 .pg-wide .wrap { max-width: 1320px; }
@@ -259,9 +258,6 @@ h2 > .st { position: relative; top: -0.15em; }
 /* a jump lands with the feature's heading level with the top of the rail (the section's own top padding scrolls off) */
 .gp-feat { scroll-margin-top: calc(20px - clamp(36px, 6vw, 72px)); }
 .gp-feat:focus { outline: none; } /* focus lands here after a nav jump, so Tab carries on from the feature */
-/* /premium/: rail + plans table */
-.pl-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
-.pl-main { min-width: 0; }
 
 @media (min-width: 1180px) {
   .gp-body { grid-template-columns: 252px minmax(0, 1fr); column-gap: clamp(28px, 3vw, 52px); }
@@ -271,8 +267,6 @@ h2 > .st { position: relative; top: -0.15em; }
   .gp-feats .gp-row { grid-template-columns: minmax(0, 1fr); }
   .gp-feats .gp-text { max-width: 62ch; }
   .gp-feats .gp-mock { max-width: 640px; }
-  .pl-nav { grid-template-columns: 252px minmax(0, 1fr); column-gap: clamp(28px, 3vw, 52px); }
-  .pl-nav > .fnav { position: sticky; top: 20px; align-self: start; }
 }
 @media (min-width: 1400px) {
   .gp-feats .gp-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: clamp(24px, 3vw, 44px); }
@@ -299,11 +293,6 @@ h2 > .st { position: relative; top: -0.15em; }
     background: var(--glass); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
   .fnav-here .fnav-h, .fnav-here .fnav-foot { display: none; }
   .gp-feat { scroll-margin-top: calc(76px - clamp(36px, 6vw, 72px)); }
-}
-@media (max-width: 1179px) {
-  /* /premium/: all five features stacked, none hidden off to the side */
-  .pl-nav > .fnav ol { flex-direction: column; overflow: visible; margin: 0; padding: 0; -webkit-mask-image: none; mask-image: none; }
-  .pl-nav > .fnav li > a { border-radius: 12px; white-space: normal; }
 }
 @media (max-width: 1023px) {
   .fnav-here { top: 61px; } /* under the sticky phone header */

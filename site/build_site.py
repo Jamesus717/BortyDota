@@ -3232,31 +3232,38 @@ def build_premium() -> None:
     tail = " Founders keep every Premium feature at the founder price." if on else " Coming soon: no payments are taken yet."
     live = go_premium.live_features(SITE / "static")
     feature_rows = "\n".join(
-        row(f'{e(name)} {go_premium.state(fid in live)}<span class="pl-ex">{e(ex)}'
-            + (f' <a href="{go_premium.PATH}#{anchor}">See an example</a>' if on else "") + '</span>', e(free), e(founder))
-        for fid, name, ex, free, founder, anchor in go_premium.FEATURES)
-    # the founder features, easy to find: a left rail on desktop, pills on phones, each linking to its section on /go-premium/
-    fnav = go_premium.feature_nav(live, base=go_premium.PATH, foot=f'<a href="{go_premium.PATH}">See all {len(go_premium.FEATURES)} up close</a>') if on else ""
+        row((f'<a href="{go_premium.PATH}#{anchor}">{e(name)}</a>' if on else e(name)) + f' {go_premium.state(fid in live)}',
+            e(free), e(founder))
+        for fid, name, _ex, free, founder, anchor in go_premium.FEATURES)
+    # phone screen one: what it is, the price as it stands, the button. Then a sample of /me/, then the table.
+    cta = (f'<a class="btn primary" href="{FOUNDERS_PATH}">{e(founder_label())}</a>' if on
+           else '<button class="btn" type="button" disabled>Coming soon</button>')
+    sample = (f"""<div class="head gap"><h2>What your profile shows</h2>
+<p>Free accounts see their latest game like this. Founders get up to 20 games.</p></div>
+{go_premium.profile_sample()}""" if GAMES_REPORT_LIVE else "")
+    more = f'<p class="more"><a href="{go_premium.PATH}">See all {len(go_premium.FEATURES)} up close</a></p>' if on else ""
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">{"Free vs Founder" if on else "Premium"}</h1>
-<p>{e(p['pitch'])} {e(price_line())}.{tail}</p></div>
-<div class="pl-body{" pl-nav" if fnav else ""}">{fnav}<div class="pl-main">
+<p>{e(p['pitch'])}</p>
+<p><strong>{e(price_line())}.</strong>{tail}</p>
+<p>{cta}</p></div>
+{sample}
+<div class="head gap"><h2>{"Free and founder, side by side" if on else "Free and Premium, side by side"}</h2></div>
 <div class="table-wrap plans-wrap"><table class="plans"><thead><tr><th scope="col">What you get</th><th scope="col" class="r">Free</th><th scope="col" class="r">{FOUNDER_BADGE if on else "Premium"}</th></tr></thead><tbody>
-{row("Hero, item, tier and compare pages", yes, yes)}
-{row("Item timings: win chance by the minute you buy it", yes, yes)}
-{row("Counter picks", yes, yes)}
 {row("Counter build: what to buy against these enemies", f"{free} a day", "Unlimited")}
 {row("Your games report: your own buys scored by ΔW", "1 game", "Up to 20 games + summary")}
 {feature_rows}
 {row("Ads", "None yet", "None, ever")}
 {row(f"Price locked at {e(f['price'])}", no, yes)}
+{row("Hero, item, tier and compare pages, item timings and counter picks", yes, yes)}
 </tbody></table></div>
+{more}
 <div class="premium gap"><div><h2>What about Premium?</h2><p>Premium comes later at {e(p['price'])}. Some things that are free today, like item timings and counter picks, may move into it. Founders keep them.</p></div>
-{f'<a class="btn primary" href="{FOUNDERS_PATH}">{e(founder_label())}</a>' if on else '<button class="btn" type="button" disabled>Coming soon</button>'}</div>
+{cta}</div>
 {f'<p class="faint">{cancel_how()}</p>' if on else ''}
-</div></div></div></section>"""
+</div></section>"""
     page("/premium/", f"{'Free vs Founder' if on else 'Premium'}: what you get | {NAME}",
          f"What's free on {NAME} and what founders get: unlimited counter builds and your full games report. {price_line()}.", body, active="premium",
-         body_class="pg-wide", hooks=False)
+         extra_head=go_premium.CSS, body_class="pg-wide", hooks=False)
 
 
 def build_founders() -> None:

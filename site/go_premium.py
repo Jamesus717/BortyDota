@@ -44,19 +44,38 @@ def state(on: bool) -> str:
     return '<span class="st live">Live</span>' if on else '<span class="st soon">Coming soon</span>'
 
 
-def feature_nav(live: set[str], *, base: str = "", foot: str = "") -> str:
+def feature_nav(live: set[str], *, foot: str = "") -> str:
     """The founder features (FEATURES) as one nav, each with Live or Coming soon in words. Desktop: a left rail; under 1180px a
-    row of pills. On this page (base "") the entries jump to the sections: site.js scrolls there (instant under reduced
-    motion) and marks the feature in view with aria-current. From /premium/ (base PATH) they link to the sections here.
+    row of pills. The entries jump to the sections: site.js scrolls there (instant under reduced motion) and marks the
+    feature in view with aria-current.
     foot: a closing link under the list (desktop only)."""
-    here = not base
     items = "".join(
-        f'<li><a href="{base}#{anchor}"><span class="fn-n" aria-hidden="true">{i}</span>'
+        f'<li><a href="#{anchor}"><span class="fn-n" aria-hidden="true">{i}</span>'
         f'<span class="fn-t"><b>{e(name)}</b>{state(fid in live)}</span><span class="fn-d">{e(founder)}</span></a></li>'
         for i, (fid, name, _ex, _free, founder, anchor) in enumerate(FEATURES, 1))
-    return (f'<nav class="fnav{" fnav-here" if here else ""}" aria-labelledby="fnav-h"{" data-fnav" if here else ""}>'
+    return (f'<nav class="fnav fnav-here" aria-labelledby="fnav-h" data-fnav>'
             f'<p class="fnav-h" id="fnav-h">Founder features</p><ol>{items}</ol>'
             + (f'<p class="fnav-foot">{foot}</p>' if foot else "") + '</nav>')
+
+
+def profile_sample() -> str:
+    """/premium/: the top of today's /me/ for a free account (latest game, repeat habit, timing goal) as a made-up
+    sample, in the hero page's answer card. Sentences follow reportcard.js, report.js habitBox and goals.js."""
+    return """<div class="ans hud pl-sample" role="group" aria-labelledby="pl-sample-cap">
+<div><p class="ans-k"><span id="pl-sample-cap" class="gp-ex">Sample with a made-up game and made-up numbers</span></p>
+<p class="ans-k"><b>Latest game</b></p>
+<div class="gp-card-head"><span class="gp-g up" role="img" aria-label="Item grade B"><b>B</b></span>
+<p class="gp-mock-title">Juggernaut, pos 1<br><span class="faint">Won, 34 min</span></p></div>
+<p class="gp-sub faint">Grades your item choices against the data, not how you played or who won. Based on 5 item buys compared.</p>
+<ul class="gp-lines">
+<li class="gp-line best"><strong>Strongest buy: Black King Bar.</strong> At 28 min, linked to +2.4% against these heroes (3,920 buys on Juggernaut).</li>
+</ul></div>
+<div class="ans-side"><div><p class="ans-k"><b>Your repeat habit</b></p>
+<p><strong>Battle Fury</strong>: later than usual in 6 of 9 games, about 5 min later on average in those.</p></div>
+<div><p class="ans-k"><b>Timing goal</b></p>
+<p><strong>Battle Fury on Juggernaut by 15 min</strong></p>
+<p>Battle Fury at 21 min. Goal 15 min: 6 min late.</p></div></div>
+</div>"""
 
 
 # The hero strip: one made-up season of 8 games. grade, hero, won.
