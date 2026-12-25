@@ -67,7 +67,7 @@
     if (f && swap?.key !== f.favours) {
       const far = `${Math.round(Math.abs(f.lead) / 1000)}k`;
       const line = el("p", "rg-call rg-state", ...(swap
-        ? [`In all games: ${name(swap.key)} over ${name(f.bought)}.`, el("br"),
+        ? [`All players' ${hero(f.hero)?.[1] || "hero"} games: ${name(swap.key)} over ${name(f.bought)}.`, el("br"),
            `From this far ${f.state} (about ${far}): ${name(f.favours)} (${buys(f)}).`]
         : [`You were about ${far} ${f.state} when you bought ${name(f.bought)}. ` +
            `From ${f.state}, our games favour ${name(f.favours)} here (${buys(f)}).`]));

@@ -451,4 +451,11 @@ test("queue card: the pool's swap for the late item, founders only", () => {
   assert.equal(poolFix(S, games.map(g => compareGame(D2, S, g)), 8, "x"), null, "fix row on another item");
   assert.equal(card({ ...S, roles: {} }).fix, undefined, "no fix row");
   assert.equal(card(S, false, { hero: 8, pos: 1, key: "blink", usual: 14, you: 20, late: true }).fix, undefined, "free");
+
+  // Free gets one full game. "X over Blink" there and "buy Blink sooner" on the card would be two answers.
+  const target = { hero: 8, pos: 1, key: "blink", usual: 14, you: 20, late: true };
+  const free = (R, list = games) => queueHeroes(D2, R, list, [], target, false).find(p => p.hero === 8).late;
+  assert.equal(free(S), undefined, "latest game swaps Blink out");
+  assert.equal(free({ ...S, roles: {} }), target, "latest game has no swap");
+  assert.equal(free(S, [...played(9, 1, 0, 9), ...games]), target, "latest game is another hero");
 });

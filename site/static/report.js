@@ -323,7 +323,8 @@
      the item furthest behind its usual minute (usual.js timingTargets, as the goal and hero pool boxes), else the item
      against an enemy from the enemy box (rows) lost to more than beaten, else neither. games: newest first.
      target: the free plan's one target (data.target); founders pass null and it is worked out here.
-     fix (founders): the hero pool says to swap the late item, so the card says that and not "buy it sooner". */
+     fix (founders): the hero pool says to swap the late item, so the card says that and not "buy it sooner".
+    Free: an item the latest game (the one full game they get) swaps out gets no "buy it sooner" either. */
   function queueHeroes(D, R, games, rows, target, founder) {
     const heroes = new Map();
     for (const g of games) {
@@ -332,6 +333,7 @@
       h.games += 1;
       h.wins += g.won ? 1 : 0;
     }
+    const latest = !founder && games[0];
     return [...heroes.values()].filter(h => h.games >= 3).sort((a, b) => b.games - a.games).slice(0, 3).map(h => {
       const own = games.filter(g => g.hero === h.hero);
       // The role played most on this hero, ties as the hero pool orders its rows. Free: locked rows carry none.
@@ -342,7 +344,9 @@
         timingTargets(R.pos_minutes, h.hero, pos, own.filter(g => g.position === pos).map(g =>
           coreBuys(D, R, g).map(({ key, t }) => ({ key, minute: Math.max(0, t / 60) }))), LATE_MINUTES))
         : target?.hero === h.hero ? [target] : [])
-        .filter(t => t.late && D.items[t.key]).sort((a, b) => (b.you - b.usual) - (a.you - a.usual))[0];
+        .filter(t => t.late && D.items[t.key]
+          && !(latest?.hero === h.hero && compareGame(D, R, latest).buys.some(b => b.key === t.key && b.swap)))
+        .sort((a, b) => (b.you - b.usual) - (a.you - a.usual))[0];
       const pool = typeof window === "undefined" ? require("./heropool.js") : window.dotawpaPoolMaths;
       const fix = founder && late && pool?.poolFix(R, own.map(g => compareGame(D, R, g)), h.hero, late.key);
       if (late) return fix ? { ...h, late, fix } : { ...h, late };
