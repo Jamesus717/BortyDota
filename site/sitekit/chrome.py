@@ -150,7 +150,7 @@ def home_search(prefix: str = "home", label: str = "Find a hero or item", button
     button: yellow there is for the hero build."""
     return f"""<form class="search home-search" role="search" aria-label="{label}" action="/search/" method="get" data-site-search>
 <label for="{prefix}-q">{label}</label>
-<div class="hs-row"><input id="{prefix}-q" name="q" type="search" placeholder="Try Bex &amp; Bogg or Rapier…" autocomplete="off">
+<div class="hs-row"><input id="{prefix}-q" name="q" type="search" placeholder="Try Bogg or Rapier" autocomplete="off">
 <button class="{button}" type="submit">Search</button></div>
 <ul id="{prefix}-qres" aria-label="Search results"></ul>
 </form>"""
