@@ -59,26 +59,21 @@ def test_in_sitemap(site):
     assert f"<loc>{bs.BASE}/timings/</loc>" in (site / "sitemap.xml").read_text(encoding="utf-8")
 
 
-def test_hero_page_links_the_tier_lists_that_list_it(site):
-    pages = [read(site, href.removesuffix("timing/")) for href, _ in rows(site)]
-    links = {x for p in pages for x in re.findall(r'href="(/tiers/[a-z-]+/)">[A-Za-z ]+ tier list</a>', p)}
-    assert links
-    for href in links:
-        assert (site / href.strip("/") / "index.html").exists(), href
+def test_each_role_filter_holds_exactly_that_tier_lists_heroes(site):
+    """Both directions, all five roles. A tier list's "Not enough games" heroes are on the list, so they are in the
+    filter too. A hub row that says "Few games" (no minutes) is still filed under its roles."""
+    table = rows(site)
+    for pos, slug, label in bs.POS_TIERS:
+        page = read(site, f"/tiers/{slug}/")
+        thin = page.partition('id="thin"')[2].partition("</ul>")[0]
+        listed = set(re.findall(r'class="name" href="/heroes/([^/"]+)/', page)) | set(re.findall(r'href="/heroes/([^/"]+)/', thin))
+        hub = {href.split("/")[2] for href, row in table if pos in re.search(r'<tr data-v="([^"]*)"', row)[1].split()}
+        assert listed and hub == listed, label
 
 
-def test_a_mixed_role_hero_shows_under_each_of_its_roles_only(site):
-    by_slug = {c["slug"]: hid for hid, c in bs.HB.const["heroes"].items()}
-    by_slug.update({h["slug"]: h["id"] for h in bs.S["heroes"]})
-    mixed = 0
+def test_hero_page_links_exactly_its_roles(site):
+    paths = {pos: f"/tiers/{slug}/" for pos, slug, _ in bs.POS_TIERS}
     for href, row in rows(site):
-        hero = bs.HB.hero(by_slug[href.split("/")[2]])
-        pos = bs.hb.default_position(hero)
-        listed = re.search(r'<tr data-v="([^"]*)"', row)[1].split()
-        if pos != "all":
-            assert listed == [pos], href
-            continue
-        mixed += 1
-        played = [p for p in "12345" if ((hero["positions"].get(p) or {}).get("share") or 0) >= bs.POS_SHARE]
-        assert listed == played, href
-    assert mixed
+        page = read(site, href.removesuffix("timing/"))
+        links = re.findall(r'href="(/tiers/[a-z-]+/)">[A-Za-z ]+ tier list</a>', page)
+        assert links == [paths[p] for p in re.search(r'<tr data-v="([^"]*)"', row)[1].split()], href

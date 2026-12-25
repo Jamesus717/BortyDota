@@ -1036,6 +1036,7 @@ main section.tight { padding: 0 0 clamp(28px, 4vw, 48px); border-top: 0; }
 .thub th, .thub td { text-align: left; vertical-align: top; padding: 9px 8px; border-bottom: 1px solid var(--line); }
 .thub th a { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; }
 .thub th img { border-radius: 4px; }
+.thub-also { font-size: 0.8rem; }
 .thub ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .thub tr[hidden] { display: none; }
 @media (max-width: 600px) {

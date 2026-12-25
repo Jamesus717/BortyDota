@@ -1473,7 +1473,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                 "Only enemies where the whole likely range is above or below this hero's usual win rate. "
                 "Win rate, not ΔW.", peek)))
         more_heroes = f'<section class="hbblock quiet" id="heroes"><h2>More heroes</h2>{hero_grid(neighbours)}</section>'
-        more_heroes = role_tier_links(hero, pos) + hero_versus(h) + more_heroes
+        more_heroes = role_tier_links(h["id"]) + hero_versus(h) + more_heroes
         emit("", blocks, fit_title(f"{name}{role} Dota 2 build", f" {patch}", ": items, skills, timings", f" | {NAME}"),
              fit(f"{name}{role} build, {sample}", lead, "Items, skills and timings."), more_heroes)
         if item_secs:
@@ -1748,11 +1748,14 @@ def build_timings(heroes: list[dict]) -> list[str]:
     rows = []
     for h in sorted((h for h in heroes if HB.hero(h["id"])), key=lambda h: h["name"]):
         pos, core = timing_core(h["id"])
-        # a mixed-role hero (all-roles minutes) is filed under every role whose tier list lists it
-        blocks = HB.hero(h["id"]).get("positions") or {}
-        roles = [pos] if pos != "all" else [p for p, *_ in POS_TIERS if ((blocks.get(p) or {}).get("share") or 0) >= POS_SHARE]
+        # filed under every role whose tier list has the hero; the text says which of them the minutes are for
+        roles = tier_roles(h["id"])
         v = " ".join(roles)
-        role = ", ".join(hb.POS_NAME[p].lower() for p in roles).capitalize() or "All roles"
+        if pos == "all":
+            role = ", ".join(hb.POS_NAME[p].lower() for p in roles).capitalize() or "All roles"
+        else:
+            also = ", ".join(hb.POS_NAME[p].lower() for p in roles if p != pos)
+            role = hb.POS_NAME[pos] + (f'<br><span class="faint thub-also">also {also}</span>' if also else "")
         items = "".join(f'<li>{e(HB.item_name(k))} <b class="num">{hb.minute(m)}</b></li>' for k, m in core)
         cell = f"<ul>{items}</ul>" if core else '<span class="faint">Few games</span>'
         rows.append(f'<tr data-v="{v}" data-az="{len(rows)}" data-n="{hero_games(h)}" {name_attrs(h["name"])}>'
@@ -1765,7 +1768,7 @@ def build_timings(heroes: list[dict]) -> list[str]:
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Dota 2 item timings by hero, patch {e(patch)}</h1>
 <p>The minute after each item is when that hero usually buys it (the middle buy) in our ranked games. It shows what players did,
 not proof that buying then wins. Open a hero to see how the minute changes its win chance added (ΔW).</p>
-<p>Where a hero lists more than one position, its minutes are over all its roles.</p></div>
+<p>The minutes are not for the positions marked “also”. A list such as “Carry, mid” means the minutes are over all roles.</p></div>
 <div class="tools" data-tools="timing-hub" hidden><label class="tool-search"><span class="sr">Find a hero</span><input type="search" placeholder="Find your hero" autocomplete="off"></label>
 <div class="tool-chips" role="group" aria-label="Filter by position">{buttons}</div>
 <label><span class="sr">Sort</span><select><option value="az:-1">A to Z</option><option value="n:1">Most games</option></select></label>
@@ -1778,11 +1781,10 @@ not proof that buying then wins. Open a hero to see how the minute changes its w
     return [TIMINGS_PATH]
 
 
-def role_tier_links(hero: dict, pos: str) -> str:
-    """Links from a hero page to the position tier lists that list this hero in the page's role(s)."""
-    blocks = hero.get("positions") or {}
-    links = " · ".join(f'<a href="{pos_tier_path(p)}">{label} tier list</a>' for p, _, label in POS_TIERS
-                       if pos in ("all", p) and ((blocks.get(p) or {}).get("share") or 0) >= POS_SHARE)
+def role_tier_links(hero_id: str) -> str:
+    """Links from a hero page to every position tier list that lists this hero."""
+    roles = tier_roles(hero_id)
+    links = " · ".join(f'<a href="{pos_tier_path(p)}">{label} tier list</a>' for p, _, label in POS_TIERS if p in roles)
     return f'<p class="more">{links}</p>' if links else ""
 
 
@@ -2721,15 +2723,23 @@ def role_tag_note(role: str) -> str:
             f'By the position actually played: {links}.</p>')
 
 
+def tier_roles(hero_id: str) -> list[str]:
+    """The positions whose tier list has this hero: POS_SHARE% or more of its games there. The one rule for the tier
+    pages, the /timings/ role filter and the hero pages' tier list links."""
+    if not any(h["id"] == hero_id for h in S["heroes"]):
+        return []
+    blocks = (HB.hero(hero_id) or {}).get("positions") or {}
+    return [p for p, *_ in POS_TIERS if p in blocks and (blocks[p].get("share") or 0) >= POS_SHARE]
+
+
 def pos_tier_rows(pos: str) -> list[dict]:
-    """Heroes with at least POS_SHARE% of their games in this position, ranked by the low end of the 95% range.
-    'thin' under MIN games there."""
+    """The heroes tier_roles puts in this position, ranked by the low end of the 95% range. 'thin' under MIN games there."""
     ix = hb_mod("indexpage")
     rows = []
     for h in S["heroes"]:
-        b = ((HB.hero(h["id"]) or {}).get("positions") or {}).get(pos)
-        if not b or (b.get("share") or 0) < POS_SHARE:
+        if pos not in tier_roles(h["id"]):
             continue
+        b = HB.hero(h["id"])["positions"][pos]
         n, wr, lo, hi = b.get("games") or 0, b.get("wr"), b.get("lo"), b.get("hi")
         thin = n < MIN or None in (wr, lo, hi)
         tier = "thin" if thin else "above" if lo > TIER_AVG else "below" if hi < TIER_AVG else "unsure"
