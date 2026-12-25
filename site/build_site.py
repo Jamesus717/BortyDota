@@ -2620,7 +2620,7 @@ adjusted for each enemy.</p></div>
 <div id="out" class="out" aria-live="polite"></div>
 <div id="limit" class="premium" hidden><div><h2 id="limit-h" tabindex="-1">That's today's free counter builds</h2>
 <p id="limit-what"></p><p id="limit-back"></p>
-<p>You get {free} free counter builds a day. {FOUNDER_BADGE} gives unlimited counter builds, your full games report and no ads, ever. {e(price_line())}.</p></div>
+<p>{FOUNDER_BADGE} gives unlimited counter builds, your full games report and no ads, ever. {e(price_line())}.</p></div>
 {f'<a class="btn" href="{FOUNDERS_PATH}">{e(founder_label())}</a>' if founders_cfg()["enabled"] else '<a class="btn" href="/premium/">See Premium</a>'}
 <div class="limit-more"><h3>Free on this matchup</h3><ul id="limit-free"></ul>
 <button id="limit-eg" class="btn line" type="button">See an example</button></div></div>
