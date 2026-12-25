@@ -65,3 +65,20 @@ def test_hero_page_links_the_tier_lists_that_list_it(site):
     assert links
     for href in links:
         assert (site / href.strip("/") / "index.html").exists(), href
+
+
+def test_a_mixed_role_hero_shows_under_each_of_its_roles_only(site):
+    by_slug = {c["slug"]: hid for hid, c in bs.HB.const["heroes"].items()}
+    by_slug.update({h["slug"]: h["id"] for h in bs.S["heroes"]})
+    mixed = 0
+    for href, row in rows(site):
+        hero = bs.HB.hero(by_slug[href.split("/")[2]])
+        pos = bs.hb.default_position(hero)
+        listed = re.search(r'<tr data-v="([^"]*)"', row)[1].split()
+        if pos != "all":
+            assert listed == [pos], href
+            continue
+        mixed += 1
+        played = [p for p in "12345" if ((hero["positions"].get(p) or {}).get("share") or 0) >= bs.POS_SHARE]
+        assert listed == played, href
+    assert mixed

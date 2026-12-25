@@ -1748,19 +1748,24 @@ def build_timings(heroes: list[dict]) -> list[str]:
     rows = []
     for h in sorted((h for h in heroes if HB.hero(h["id"])), key=lambda h: h["name"]):
         pos, core = timing_core(h["id"])
-        v, role = ("mix", "All roles") if pos == "all" else (pos, hb.POS_NAME[pos])
+        # a mixed-role hero (all-roles minutes) is filed under every role whose tier list lists it
+        blocks = HB.hero(h["id"]).get("positions") or {}
+        roles = [pos] if pos != "all" else [p for p, *_ in POS_TIERS if ((blocks.get(p) or {}).get("share") or 0) >= POS_SHARE]
+        v = " ".join(roles)
+        role = ", ".join(hb.POS_NAME[p].lower() for p in roles).capitalize() or "All roles"
         items = "".join(f'<li>{e(HB.item_name(k))} <b class="num">{hb.minute(m)}</b></li>' for k, m in core)
         cell = f"<ul>{items}</ul>" if core else '<span class="faint">Few games</span>'
         rows.append(f'<tr data-v="{v}" data-az="{len(rows)}" data-n="{hero_games(h)}" {name_attrs(h["name"])}>'
                     f'<th scope="row"><a href="/heroes/{h["slug"]}/timing/"><img src="{e(h["img"])}" alt="" width="44" '
                     f'height="25" loading="lazy"><span>{e(h["name"])}</span></a></th><td>{role}</td><td>{cell}</td></tr>')
-    chips = [("all", "All")] + [(p, hb.POS_NAME[p]) for p, *_ in POS_TIERS] + [("mix", "Several roles")]
+    chips = [("all", "All")] + [(p, hb.POS_NAME[p]) for p, *_ in POS_TIERS]
     buttons = "".join(f'<button type="button" data-v="{v}" aria-pressed="{str(v == "all").lower()}">{label}</button>'
                       for v, label in chips)
     patch = HB.meta["patch"]
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Dota 2 item timings by hero, patch {e(patch)}</h1>
 <p>The minute after each item is when that hero usually buys it (the middle buy) in our ranked games. It shows what players did,
-not proof that buying then wins. Open a hero to see how the minute changes its win chance added (ΔW).</p></div>
+not proof that buying then wins. Open a hero to see how the minute changes its win chance added (ΔW).</p>
+<p>Where a hero lists more than one position, its minutes are over all its roles.</p></div>
 <div class="tools" data-tools="timing-hub" hidden><label class="tool-search"><span class="sr">Find a hero</span><input type="search" placeholder="Find your hero" autocomplete="off"></label>
 <div class="tool-chips" role="group" aria-label="Filter by position">{buttons}</div>
 <label><span class="sr">Sort</span><select><option value="az:-1">A to Z</option><option value="n:1">Most games</option></select></label>
