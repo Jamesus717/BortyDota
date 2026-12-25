@@ -44,6 +44,7 @@ import draft_roles
 import go_premium
 import guide_data
 import insights
+import item_stats
 import out_dir
 import proof_page
 import report_data
@@ -1922,6 +1923,24 @@ or Drum, Vanguard, Veil, Distiller or Mekansm, 5 minutes after the buy. The core
 {item_rows(first, five_min_scale(first), blurbs=True, table_id='items-table-first', dw_label=DW5)}</div>"""
 
 
+@functools.cache
+def stat_rankings() -> dict:
+    """item_stats.collect on this build's items. {} without 7.42a stats."""
+    if not HB:
+        return {}
+    tips = json.loads((SITE / "static" / "item-tips.json").read_text(encoding="utf-8"))
+    return item_stats.collect(HB.const["items"], tips, home_pages())
+
+
+def build_item_stats() -> list[str]:
+    """/items/by-stat/ and its stat pages. Returns the paths written."""
+    if not HB:
+        return []
+    won = {r["key"]: hb.dw_chip(r) for r in items_now()}
+    name = lambda k: (S["items"].get(k) or {}).get("name") or HB.item_name(k)
+    return item_stats.build(page, stat_rankings(), HB.const["items"], home_pages(), name, won, HB.meta["patch"], NAME, hb_scope())
+
+
 def build_items() -> None:
     rows = sort_rows(S["overall"])
     now = items_now()
@@ -1933,6 +1952,7 @@ def build_items() -> None:
     body = f"""<section><div class="wrap items-page"><div class="head"><h1 class="page-title">{"Every item" if now else "Every first core item"}</h1>
 <p>All heroes together, ranked by the win chance each item added{"" if now else " as a first core item"}. Compare it with the win rate:
 the two disagree more often than you'd think.{f' <a href="{TIMINGS_PATH}">Item timings by hero</a>.' if has_timings() else ""}</p></div>
+{f'<p><a href="{item_stats.PATH}">Best items by stat: attack speed, mana regen, armor and more</a></p>' if stat_rankings() else ""}
 {jump_links(below)}<div class="spacer"></div><div class="items-list">{item_list_views(rows)}</div>
 <div id="why">{explainer(five)}</div>{new}<div id="myths">{myths}</div></div></section>{premium()}{ad('items-bottom')}"""
     page("/items/", fit_title(f"Dota 2 {kind} ranked by win chance added", f", patch {S['scope']['patch']}", f" | {NAME}"),
@@ -2181,7 +2201,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
 {table_tools('item-table', 'heroes', search=True) if len(rows) > 8 else ''}
 {table_html}</div></section></details>
 {'' if top else f'<section><div class="wrap">{explainer(five)}</div></section>'}
-{premium()}"""
+{item_stats.item_line(stat_rankings(), key)}{premium()}"""
     new = card_facts_new(key)  # the headline's row, also for items under the core cost
     shown = new["row"] if new else overall
     helped = [(s["n"] >= HOME_MIN_BUYS, s["dw"], h["name"]) for h, s in named if verdict(s) == "helps"]  # 500+ buys first
@@ -3799,7 +3819,7 @@ def main() -> None:
     if MATCHUPS:
         paths += [tier_path(a) for a in [""] + [a for a, _ in ATTR_PAGES]]
         paths += [f"{TIERS_PATH}role/{role_slug(r)}/" for r in site_roles(heroes)]
-    paths += build_pos_tiers() + build_new_items() + build_timings(by_data)
+    paths += build_pos_tiers() + build_new_items() + build_item_stats() + build_timings(by_data)
     paths += grade_paths + compare_paths + tier_list_paths + [new_hero_path] + build_insights()
     build_extras(paths)
     web_images.use_webp(OUT, SITE / "static", IMG_CACHE)
