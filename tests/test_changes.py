@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 
 import pytest
+
 import build_site as bs
 import changes
 
@@ -110,7 +111,7 @@ def test_draft_build_is_byte_identical_without_a_usable_previous(tmp_path, monke
     assert "data/draft.json" in plain and "data/changes.json" not in plain
     assert built("missing", tmp_path / "nowhere") == plain
     assert built("same-date", bs.DRAFT.parent) == plain
-    older = tmp_path / "older"
+    older = tmp_path / "old-export"
     older.mkdir()
     old = {**json.loads(bs.DRAFT.read_text(encoding="utf-8")), "generated": "2000-01-01"}
     (older / "draft.json").write_text(json.dumps(old), encoding="utf-8")
