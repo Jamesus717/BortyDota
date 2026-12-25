@@ -7,6 +7,7 @@ import pytest
 
 import build_site as bs
 import share_card
+from herobuild import card
 
 pytestmark = pytest.mark.skipif(not bs.HB, reason="no 7.42a stats")
 
@@ -64,13 +65,31 @@ def test_card_items_minutes_and_games_match_the_page(built):
             carded += 1
             card = facts[path.strip("/")]
             assert kw["image"] == path + "share-card.png" and (bs.OUT / kw["image"].lstrip("/")).exists()
-            assert card["items"] == rail, path
+            assert card["items"] == one_per_item(rail), path
             assert f"{card['games']:,}" == GAMES.search(body).group(1), path
             assert card["name"] == h["name"]
             for name, _m in card["items"]:
                 assert name in kw["image_alt"]
             assert card["role"].lower() in kw["image_alt"]
     assert carded
+
+
+def one_per_item(rail):
+    """The page's rail with each item once: its first minute, "Dagon" for several levels, a count for repeat buys."""
+    groups = {}
+    for name, minute in rail:
+        groups.setdefault(re.sub(r" \d$", "", name), []).append((name, minute))
+    return [(got[0][0] if len(got) == 1 else f"{got[0][0]} ×{len(got)}" if len({n for n, _ in got}) == 1 else base,
+             got[0][1]) for base, got in groups.items()]
+
+
+def test_levels_of_one_item_take_one_row():
+    blink = ("Blink Dagger", 20)
+    assert card._one_row_per_item([("Dagon 1", 11), ("Dagon 2", 14), ("Dagon 3", 16)]) == [("Dagon", 11)]
+    assert card._one_row_per_item([("Dagon 1", 11), blink, ("Dagon 2", 24)]) == [("Dagon", 11), blink]
+    assert card._one_row_per_item([("Aghanim's Scepter", 15), ("Aghanim's Scepter", 23)]) == [("Aghanim's Scepter ×2", 15)]
+    two = [("Aghanim's Scepter", 15), ("Aghanim's Blessing", 30)]
+    assert card._one_row_per_item(two) == two
 
 
 def test_thin_role_pages_keep_the_site_card(built):

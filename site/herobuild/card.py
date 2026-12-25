@@ -5,6 +5,8 @@ render(stats, hero_id, pos) -> HTML. Every number comes from the data; a block w
 """
 from __future__ import annotations
 
+import re
+
 from html import escape as e
 from itertools import groupby
 
@@ -419,6 +421,21 @@ def answer_bar(stats: Stats, build: dict, pos: str, back: str, pages: set | None
             f'</div></div></section>')
 
 
+def _one_row_per_item(rows: list[tuple[str, int | None]]) -> list[tuple[str, int | None]]:
+    """Levels of one item ("Dagon 1", "Dagon 2") become one row, "Dagon", and a repeat buy gets a count as in the
+    page's quick build line. Each keeps its first minute."""
+    groups: dict = {}
+    for name, minute in rows:
+        groups.setdefault(re.sub(r" \d$", "", name), []).append((name, minute))
+    out = []
+    for base, got in groups.items():
+        name, minute = got[0]
+        if len(got) > 1:
+            name = f"{name} ×{len(got)}" if len({n for n, _m in got}) == 1 else base
+        out.append((name, minute))
+    return out
+
+
 def share_facts(stats: Stats, build: dict, pos: str) -> dict | None:
     """What the page's share card says: the quick build's core order with each item's average minute, and the games
     behind it. None where the page names no order (the same rule as preview)."""
@@ -429,7 +446,8 @@ def share_facts(stats: Stats, build: dict, pos: str) -> dict | None:
         return None
     mins = [_at(path.get("avg_min"), i) for i in range(len(path["path"]))]
     return {"role": POS_NAME.get(pos, "All roles"), "games": path.get("n", 0),
-            "items": [(stats.item_name(k), None if m is None else round(m)) for k, m in zip(path["path"], mins)]}
+            "items": _one_row_per_item([(stats.item_name(k), None if m is None else round(m))
+                                        for k, m in zip(path["path"], mins)])}
 
 
 ATTR_KEY = "special_bonus_attributes"

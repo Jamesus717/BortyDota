@@ -149,8 +149,8 @@ def render(facts: dict, scope: str, site: str, fonts: Path, target: Path) -> Pat
 
 
 def render_hero(facts: dict, scope: str, site: str, fonts: Path, target: Path) -> Path:
-    """Draw one hero build page's card. facts: name, role, items ((name, average minute or None) in buy order, up
-    to 3), games (with this order); scope: the patch. Only what the page's quick build shows. Few words, all large,
+    """Draw one hero build page's card. facts: name, role, items ((name, average minute or None) in buy order, one
+    to 3, one per item), games (with this order); scope: the patch. Only what the page's quick build shows. Few words, all large,
     so it reads at 400 px wide: no footer."""
     f, img, d = _frame(fonts, site, "Hero build")
     x, right = 72, W - 72
@@ -158,15 +158,20 @@ def render_hero(facts: dict, scope: str, site: str, fonts: Path, target: Path) -
     d.text((x, 166), name, font=nf, fill=BONE, anchor="lm")
     d.text((x, 248), facts["role"], font=f.display(46, "SemiBold"), fill=GOLD, anchor="lm")
     d.text((right, 248), f"{facts['games']:,} games, {scope}", font=f.body(34, 600), fill=HAZE, anchor="rm")
+    # three rows fill the space; fewer rows are taller and sit in the middle of it
+    n = len(facts["items"])
+    rh = 86 if n > 2 else 130
+    top = 292 + (282 - n * (rh + 12) + 12) // 2
     for i, (item, minute) in enumerate(facts["items"]):
-        y = 292 + i * 98
-        d.rounded_rectangle((x, y, right, y + 86), radius=18, fill=PANEL_2)
-        d.text((x + 40, y + 43), str(i + 1), font=f.display(40, "Bold"), fill=GOLD, anchor="mm")
+        y = top + i * (rh + 12)
+        mid = y + rh // 2
+        d.rounded_rectangle((x, y, right, y + rh), radius=18, fill=PANEL_2)
+        d.text((x + 40, mid), str(i + 1), font=f.display(40, "Bold"), fill=GOLD, anchor="mm")
         when = "" if minute is None else f"avg {minute} min"
         wf = f.body(38, 600)
         itf, it = fit(d, item, lambda s: f.display(s, "SemiBold"), 48, int(right - x - 130 - d.textlength(when, font=wf)), 28)
-        d.text((x + 80, y + 43), it, font=itf, fill=BONE, anchor="lm")
-        d.text((right - 24, y + 43), when, font=wf, fill=HAZE, anchor="rm")
+        d.text((x + 80, mid), it, font=itf, fill=BONE, anchor="lm")
+        d.text((right - 24, mid), when, font=wf, fill=HAZE, anchor="rm")
     target.parent.mkdir(parents=True, exist_ok=True)
     # 64 colours, as the timing card: there is one of these per hero and position
     img.quantize(colors=64).save(target, "PNG", optimize=True)
