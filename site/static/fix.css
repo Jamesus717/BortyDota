@@ -157,7 +157,7 @@
   .items-list .table-wrap :is(.col-bar, .col-wr, .col-dw br, .col-dw .range) { display: none; }
   .items-list .table-wrap .col-n { text-align: right; }
   .items-list .table-wrap .item { align-items: center; }
-  .items-list .table-wrap .item .name { min-height: 0; padding: 0; }
+  .items-list .table-wrap .item .name { min-height: 0; padding: 5px 0 0; margin-top: -5px; } /* 24px tap height clear of the grade chip */
   .items-list .table-wrap .item .name::after { content: ""; position: absolute; inset: 0; }
   .items-list .table-wrap .gchip { position: relative; z-index: 1; margin-block: -3px; } /* 24px box, 18px row */
   .items-list .table-wrap .gchip::after { inset: -10px; } /* still a 44px target */
