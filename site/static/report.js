@@ -319,13 +319,16 @@
     })).filter(w => !w.cut && w.games);
   }
 
+  /* Does this game's advice swap the item out? A buy with a same-job swap, or `said`: the item its "behind or ahead"
+     line (behind.js) favours another one over. Such an item is neither praised nor pushed. */
+  const swappedOut = (buys, said, key) => key === said || buys.some(b => b.key === key && b.swap);
+
   /* "Before you queue": the 3 most played heroes (3+ games; a tie goes to the newest) and one thing to do on each:
      the item furthest behind its usual minute (usual.js timingTargets, as the goal and hero pool boxes), else the item
      against an enemy from the enemy box (rows) lost to more than beaten, else neither. games: newest first.
      target: the free plan's one target (data.target); founders pass null and it is worked out here.
      fix (founders): the hero pool says to swap the late item, so the card says that and not "buy it sooner".
-    Free: an item the latest game (the one full game they get) swaps out gets no "buy it sooner" either, nor does `said`: the
-    item its "behind or ahead" line (behind.js) favours another one over. */
+     An item the latest game swaps out (swappedOut) gets no "buy it sooner" either, unless fix already says the swap. */
   function queueHeroes(D, R, games, rows, target, founder, said) {
     const heroes = new Map();
     for (const g of games) {
@@ -334,22 +337,24 @@
       h.games += 1;
       h.wins += g.won ? 1 : 0;
     }
-    const latest = !founder && games[0];
+    const latest = games[0];
+    let latestBuys;   // worked out only when a late item needs them
+    const pool = typeof window === "undefined" ? require("./heropool.js") : window.dotawpaPoolMaths;
     return [...heroes.values()].filter(h => h.games >= 3).sort((a, b) => b.games - a.games).slice(0, 3).map(h => {
       const own = games.filter(g => g.hero === h.hero);
       // The role played most on this hero, ties as the hero pool orders its rows. Free: locked rows carry none.
       const roles = [1, 2, 3, 4, 5].map(pos => { const at = own.filter(g => g.position === pos);
         return { pos, n: at.length, won: at.filter(g => g.won).length }; }).sort((a, b) => b.n - a.n || b.won - a.won);
+      const fixFor = key => founder && pool?.poolFix(R, own.map(g => compareGame(D, R, g)), h.hero, key);
       h.pos = target?.hero === h.hero ? target.pos : roles[0].n ? roles[0].pos : null;
       const late = (founder ? [...new Set(own.map(g => g.position).filter(Boolean))].flatMap(pos =>
         timingTargets(R.pos_minutes, h.hero, pos, own.filter(g => g.position === pos).map(g =>
           coreBuys(D, R, g).map(({ key, t }) => ({ key, minute: Math.max(0, t / 60) }))), LATE_MINUTES))
         : target?.hero === h.hero ? [target] : [])
         .filter(t => t.late && D.items[t.key]
-          && !(latest?.hero === h.hero && (t.key === said || compareGame(D, R, latest).buys.some(b => b.key === t.key && b.swap))))
+          && !(latest.hero === h.hero && swappedOut(latestBuys ||= compareGame(D, R, latest).buys, said, t.key) && !fixFor(t.key)))
         .sort((a, b) => (b.you - b.usual) - (a.you - a.usual))[0];
-      const pool = typeof window === "undefined" ? require("./heropool.js") : window.dotawpaPoolMaths;
-      const fix = founder && late && pool?.poolFix(R, own.map(g => compareGame(D, R, g)), h.hero, late.key);
+      const fix = late && fixFor(late.key);
       if (late) return fix ? { ...h, late, fix } : { ...h, late };
       for (const row of rows) {
         if (row.hero !== h.hero || row.n - row.won <= row.won) continue;
@@ -401,9 +406,9 @@
     return { box: el("div", "rg-list rg-week", body, button), body };
   }
 
-  if (typeof module !== "undefined") module.exports = { weekFrame, queueHeroes, queueNote, changeRows, enemyPlan, swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, eligibleScores, swapFor, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText, jumpTo };
+  if (typeof module !== "undefined") module.exports = { weekFrame, queueHeroes, queueNote, changeRows, enemyPlan, swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, eligibleScores, swapFor, compareGame, summarize, buildsByHero, swappedOut, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText, jumpTo };
   if (typeof window === "undefined") return;
-  window.dotawpaReportMaths = { coreBuys, eligibleScores, swapFor };   // behind.js, loaded after this file
+  window.dotawpaReportMaths = { coreBuys, eligibleScores, swapFor, swappedOut };   // reportcard.js and behind.js, loaded after this file
   window.dotawpaDate = date;   // reportcard.js, loaded after this file
   window.addEventListener("hashchange", () => openGame(document, location.hash));
 
@@ -945,24 +950,27 @@
     arrange(root, games, results, premium, about);
     // Before the list, not in it: behind.js takes the list's first child as the latest game.
     root.querySelector(".rg-queue")?.remove();
-    const queue = queueBox(data.games);
+    let queue = queueBox(data.games), queued = data.games, told;   // told: behind.js's item, once it has answered
     if (queue) games.before(queue);
+    const redrawQueue = () => {
+      const next = queue && queueBox(queued, told);
+      if (next) { swap(queue, next); queue = next; }
+    };
     if (queue && data.plan === "premium") {
       kept?.then(r => (r.ok ? r.clone().json() : null)).then(h => {
         if (!(h?.games?.length > data.games.length)) return;
-        const next = queueBox(h.games);
-        if (next) swap(queue, next);
+        queued = h.games;
+        redrawQueue();
       }).catch(() => {});
     }
     // "Behind or ahead?" (behind.js). Like the box below, it arrives late and must not hold up or break the report.
     window.dotawpaBehind?.({ D, R, data, games, buys: results[0]?.buys, el, img, folded, groupHead })?.then(said => {
-      // The latest card drops its "past its best time" line for the item that line is about.
+      // The latest card and the queue card neither praise nor push the item that line is about.
       if (!said) return;
       window.dotawpaCardSaid?.(said);
-      // Free: the queue card and timing goal are drawn again without a "buy it sooner" for it.
-      if (data.plan === "premium") return;
-      if (queue) swap(queue, queueBox(data.games, said));
-      window.dotawpaGoalsSaid?.(said);
+      told = said;
+      redrawQueue();
+      if (data.plan !== "premium") window.dotawpaGoalsSaid?.(said);   // free: the timing goal drops it too
     }).catch(e => console.error("[behind]", e));
     changesBox();   // last: it must not hold up the report
   }

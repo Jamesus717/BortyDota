@@ -473,4 +473,20 @@ test("queue card: the pool's swap for the late item, founders only", () => {
   assert.equal(behind("blink"), undefined, "line is about Blink");
   assert.equal(behind("x"), target, "line is about another item");
   assert.equal(behind("blink", [...played(9, 1, 0, 9), ...games]), target, "latest game is another hero");
+
+  // Founders: the same, unless the pool's swap words are what the card says.
+  const own = (R, list, said) => queueHeroes(D2, R, list, [], null, true, said)[0];
+  // A hero the pool doesn't call "Fix the build" (mostly good buys, only the latest game swaps Blink out): no words
+  // to say the swap, so no target.
+  const G = { ...D2, items: { ...D2.items, y: ["Y", "", 3000] }, item_all: { ...D2.item_all, y: [0, 9000] },
+    hero: { 8: { ...D2.hero[8], y: [300, 900, 0, 0, 0, 19] } } };
+  const T = { ...S, ids: { ...S.ids, 7: "y", 8: "x" } };
+  const good = [[7, 25 * 60]], once = [{ ...games[0], buys: [...games[0].buys, ...good] },
+    ...games.slice(1).map(g => ({ ...g, buys: [...g.buys, [8, 19 * 60], ...good] }))];
+  const late = (R, said) => queueHeroes(G, R, once, [], null, true, said)[0].late;
+  assert.equal(poolFix(T, once.map(g => compareGame(G, T, g)), 8, "blink"), null);
+  assert.equal(late(T), undefined, "latest game swaps Blink out");
+  assert.equal(late({ ...T, roles: {} }).key, "blink", "no swap, no line");
+  assert.equal(late({ ...T, roles: {} }, "blink"), undefined, "line is about Blink");
+  assert.equal(own(S, games, "blink").fix.other, "x", "the card already says the swap");
 });

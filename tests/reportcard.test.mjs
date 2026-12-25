@@ -197,3 +197,17 @@ test("no timing line for an item the advice swaps out; the grade and late count 
   assert.deepEqual(gradeCard(D, R, result([bf(), buy("manta", 22, 3)]), "bfury").lines, []);
   assert.deepEqual(gradeCard(D, R, result([bf(), buy("manta", 22, 3)]), "manta").lines, plain.lines);
 });
+
+test("a swapped-out item is not the strongest buy: the next one is, or there is no such line", () => {
+  const bf = buy("bfury", 19.2, 30), manta = buy("manta", 22, 3);
+  const best = (r, said) => gradeCard(D, R, r, said).lines.filter(l => l.kind === "best").map(l => l.head);
+  assert.deepEqual(best(result([bf, manta], { best: bf })), ["Strongest buy: Battle Fury"]);
+  // the "behind or ahead" line favours another item over it
+  assert.deepEqual(best(result([bf, manta], { best: bf }), "bfury"), ["Strongest buy: Manta Style"]);
+  assert.deepEqual(best(result([bf], { best: bf }), "bfury"), []);
+  assert.deepEqual(best(result([bf, buy("manta", 22, -3)], { best: bf }), "bfury"), []);
+  // a same-job swap on it that is not the game's biggest gap
+  const swap = { key: "butterfly", score: 40, gap: 10, typical: 19, small: false };
+  const swapped = buy("bfury", 19.2, 30, { swap }), worst = buy("echo_sabre", 10, -9, { swap: { ...swap, gap: 20 } });
+  assert.deepEqual(best(result([swapped, manta, worst], { best: swapped, worst })), ["Strongest buy: Manta Style"]);
+});

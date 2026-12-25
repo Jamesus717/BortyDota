@@ -9,6 +9,7 @@
 "use strict";
 (() => {
   const draft = typeof signedTenths === "function" ? { signedTenths } : require("./draft.js");
+  const { swappedOut } = typeof window === "undefined" ? require("./report.js") : window.dotawpaReportMaths;
 
   const GRADES = [[15, "A"], [8, "B"], [0, "C"], [-8, "D"]];   // average ΔW (tenths) at or above → letter, else F
   const LETTERS = ["A", "B", "C", "D", "F"];
@@ -65,8 +66,8 @@
   /* The card for one compareGame() result: { grade, average, compared, late, misses, drop, lines }.
      drop says why the letter is one lower than the average gives (null: it isn't). grade is null with fewer than MIN_GRADED compared buys. Lines: the biggest timing miss, the biggest
      same-job swap (report.js worst), the strongest buy (report.js best).
-     No timing line for an item the game's advice swaps out (a buy with a swap, or `said`: the item its "behind or
-     ahead" line favours another one over), so no card says both "sooner" and "buy something else". */
+     An item the game's advice swaps out (report.js swappedOut; `said` is behind.js's) gets no timing line and is not the
+     strongest buy (the next one is, if any), so no card says both "sooner" or "strongest" and "buy something else". */
   function gradeCard(D, R, r, said) {
     const hero = heroName(D, r.game.hero);
     const misses = r.compared.map(b => timingMiss(R, r.game, b)).filter(Boolean).sort((a, b) => b.gap - a.gap || b.off - a.off);
@@ -84,7 +85,8 @@
     const heroBuys = key => ((D.hero[r.game.hero] || {})[key] || [0, 0])[1];
     const lines = [];
     const vs = r.game.enemies.length ? " against these heroes" : "";   // /grade/ can be filled in without enemies
-    const m = misses.find(x => x.key !== said && !r.compared.some(b => b.key === x.key && b.swap));
+    const out = key => swappedOut(r.compared, said, key);
+    const m = misses.find(x => !out(x.key));
     if (m) {
       const u = m.usual;
       lines.push({ kind: "timing", small: m.small,
@@ -102,8 +104,9 @@
           ` (${n(w.n)} buys on ${hero}). ${item(w.swap.key)} does the same job and was linked to ${draft.signedTenths(w.swap.score)}${vs}` +
           ` (${n(heroBuys(w.swap.key))} buys).` });
     }
-    if (r.best) {
-      const b = r.best;
+    const b = r.best && !out(r.best.key) ? r.best
+      : r.best && r.compared.filter(x => x.score > 0 && !out(x.key)).sort((x, y) => y.score - x.score)[0];
+    if (b) {
       lines.push({ kind: "best", small: b.small,
         head: `Strongest buy: ${item(b.key)}`,
         text: `At ${min(b.minute)}, linked to ${draft.signedTenths(b.score)}${vs} (${n(b.n)} buys on ${hero}).` });
