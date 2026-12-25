@@ -39,6 +39,7 @@ from datetime import date
 from pathlib import Path
 
 import brand
+import changes
 import draft_roles
 import go_premium
 import guide_data
@@ -2546,6 +2547,23 @@ def draft_share_image() -> tuple[str, str]:
     return url, f"{facts['question']}. {facts['big']}: {facts['caption']}"
 
 
+def build_changes(new: dict) -> None:
+    """data/changes.json: what moved since the export in DOTAWPA_PREVIOUS (a copy of the last published
+    web/public/stats). Not set, no draft.json there, or not older than this data: no file."""
+    previous = os.environ.get("DOTAWPA_PREVIOUS")
+    if not previous:
+        return
+    old = Path(previous) / "draft.json"
+    if not old.exists():
+        print(f"No {old}; no data/changes.json")
+        return
+    found = changes.diff(hb.read_json(old), new, BUY_AGAINST_SD, json.loads(CORE_CONFIG.read_text(encoding="utf-8")))
+    if found is None:
+        print(f"{old} is not older than this data; no data/changes.json")
+        return
+    (OUT / "data" / "changes.json").write_text(json.dumps(found, separators=(",", ":")), encoding="utf-8")
+
+
 def build_draft() -> None:
     if not DRAFT.exists():
         print("No draft.json (run src/export_draft.py); skipping the draft page")
@@ -2555,6 +2573,7 @@ def build_draft() -> None:
     for key, item in d["items"].items():
         item[0] = hb.level_name(key, item[0])
     (OUT / "data" / "draft.json").write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
+    build_changes(d)
     roles, d_all = {}, {}
     if HB and not HB.mock:   # per-role item numbers for the role picker; without them the page falls back to all-role numbers
         data = draft_roles.draft_roles(d, HB.hero)
