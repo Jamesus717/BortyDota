@@ -97,6 +97,18 @@ def _frame(fonts: Path, site: str, tag: str):
     return f, img, d
 
 
+def _footer(f: Fonts, d, scope: str, tag: str = "") -> None:
+    """The rule and the small print under it, big enough to read at 400 px wide: scope, then the card's caveat
+    on its own line when it has one."""
+    x, right = 72, W - 72
+    d.line((x, 510 if tag else 520, right, 510 if tag else 520), fill=LINE, width=2)
+    size = 30 if tag else 34
+    sf, st = fit(d, scope, lambda s: f.body(s), size, right - x, 18)
+    d.text((x, 537 if tag else 558), st, font=sf, fill=HAZE, anchor="lm")
+    if tag:
+        d.text((x, 571), tag, font=f.body(size, 600), fill=GOLD, anchor="lm")
+
+
 def render(facts: dict, scope: str, site: str, fonts: Path, target: Path) -> Path:
     """Draw one item's report card to target (a .png). facts is build_site.card_facts(key);
     scope is a line like 'Patch 7.39 · Ranked Legend+ · 120,000 games'; site the site's name and URL."""
@@ -135,13 +147,7 @@ def render(facts: dict, scope: str, site: str, fonts: Path, target: Path) -> Pat
     heroes("Helps most", facts["best"], 436, "no hero clearly yet")
     heroes("Hurts most", facts["worst"], 476, "no hero clearly")
 
-    # footer
-    d.line((72, 520, W - 72, 520), fill=LINE, width=2)
-    tag = "Not win rate: the win chance it adds"
-    tag_w = d.textlength(tag, font=f.body(22, 600))
-    sf, st = fit(d, scope, lambda s: f.body(s), 22, W - 144 - tag_w - 32, 14)
-    d.text((72, 556), st, font=sf, fill=DUSK, anchor="lm")
-    d.text((W - 72, 556), tag, font=f.body(22, 600), fill=GOLD, anchor="rm")
+    _footer(f, d, scope, "Not win rate: the win chance it adds")
 
     target.parent.mkdir(parents=True, exist_ok=True)
     img.save(target, "PNG", optimize=True)
@@ -196,12 +202,7 @@ def render_matchups(facts: dict, scope: str, site: str, fonts: Path, target: Pat
             ef, et = fit(d, enemy, lambda s: f.body(s, 600), 36, int(cw - 60 - d.textlength(value, font=vf)), 22)
             d.text((cx + 22, y), et, font=ef, fill=BONE, anchor="lm")
             d.text((cx + cw - 22, y), value, font=vf, fill=color, anchor="rm")
-    d.line((x, 520, right, 520), fill=LINE, width=2)
-    tag = "Win rate vs their usual"
-    tag_w = d.textlength(tag, font=f.body(26, 600))
-    sf, st = fit(d, scope, lambda s: f.body(s), 26, int(right - x - tag_w - 32), 16)
-    d.text((x, 556), st, font=sf, fill=HAZE, anchor="lm")
-    d.text((right, 556), tag, font=f.body(26, 600), fill=GOLD, anchor="rm")
+    _footer(f, d, scope, "Win rate vs their usual")
     target.parent.mkdir(parents=True, exist_ok=True)
     img.save(target, "PNG", optimize=True)
     return target
@@ -233,12 +234,7 @@ def render_tiers(facts: dict, scope: str, site: str, fonts: Path, target: Path) 
         d.text((x + 140, y), ht, font=hf, fill=BONE, anchor="lm")
     line("Highest", facts["top"], 436)
     line("Lowest", facts["bottom"], 476)
-    d.line((72, 520, W - 72, 520), fill=LINE, width=2)
-    tag = "Win rate, not the win chance an item adds"
-    tag_w = d.textlength(tag, font=f.body(22, 600))
-    sf, st = fit(d, scope, lambda s: f.body(s), 22, W - 144 - tag_w - 32, 14)
-    d.text((72, 556), st, font=sf, fill=DUSK, anchor="lm")
-    d.text((W - 72, 556), tag, font=f.body(22, 600), fill=GOLD, anchor="rm")
+    _footer(f, d, scope, "Win rate, not the win chance an item adds")
     target.parent.mkdir(parents=True, exist_ok=True)
     img.save(target, "PNG", optimize=True)
     return target
@@ -272,9 +268,7 @@ def render_timing(facts: dict, scope: str, site: str, fonts: Path, target: Path)
     d.rounded_rectangle((740, 292, right, 492), radius=24, fill=PANEL_2, outline=GOLD, width=4)
     d.text(((740 + right) // 2, 374), facts["dw"], font=f.display(68, "Bold"), fill=GOLD, anchor="mm")
     d.text(((740 + right) // 2, 448), "win chance added", font=f.body(30, 600), fill=HAZE, anchor="mm")
-    d.line((x, 520, right, 520), fill=LINE, width=2)
-    sf, st = fit(d, scope, lambda s: f.body(s), 26, right - x, 16)
-    d.text((x, 556), st, font=sf, fill=HAZE, anchor="lm")
+    _footer(f, d, scope)
     target.parent.mkdir(parents=True, exist_ok=True)
     # 64 colours: flat shapes and text look the same, and each file is about a third of the size
     img.quantize(colors=64).save(target, "PNG", optimize=True)
@@ -290,9 +284,7 @@ def render_site(facts: dict, scope: str, site: str, fonts: Path, target: Path) -
     tf, t = fit(d, facts["tagline"], lambda s: f.body(s), 30, right - x, 18)
     d.text((x, 366), t, font=tf, fill=HAZE, anchor="lt")
     d.text((x, 424), "Every number shows how many games it comes from.", font=f.body(26), fill=DUSK, anchor="lt")
-    d.line((x, 520, right, 520), fill=LINE, width=2)
-    sf, st = fit(d, scope, lambda s: f.body(s), 22, right - x, 14)
-    d.text((x, 556), st, font=sf, fill=DUSK, anchor="lm")
+    _footer(f, d, scope)
     target.parent.mkdir(parents=True, exist_ok=True)
     img.save(target, "PNG", optimize=True)
     return target
@@ -324,9 +316,7 @@ def render_story(facts: dict, scope: str, site: str, fonts: Path, target: Path) 
     cf = f.body(30, 600)
     for i, text in enumerate(wrap(d, facts["caption"], cf, right - x, 2)):
         d.text((x, 420 + i * 42), text, font=cf, fill=HAZE, anchor="lt")
-    d.line((x, 520, right, 520), fill=LINE, width=2)
-    sf, st = fit(d, scope, lambda s: f.body(s), 24, right - x, 14)
-    d.text((x, 556), st, font=sf, fill=DUSK, anchor="lm")
+    _footer(f, d, scope)
     target.parent.mkdir(parents=True, exist_ok=True)
     img.quantize(colors=64).save(target, "PNG", optimize=True)
     return target

@@ -42,11 +42,11 @@ class Node {
   closest() { return null; } focus() { Node.active = this; } select() {} scrollIntoView() { this.scrolled = true; }
   getBoundingClientRect() { return { bottom: 0 }; }
   all() { return this.kids.flatMap(k => [k, ...k.all()]); }
-  matches(sel) { return sel[0] === "#" ? this.id === sel.slice(1) : sel[0] === "." ? this.className.split(" ").includes(sel.slice(1)) : this.tag === sel; }
+  matches(sel) { return sel[0] === "[" ? sel.slice(1, -1) in this.attrs : sel[0] === "#" ? this.id === sel.slice(1) : sel[0] === "." ? this.className.split(" ").includes(sel.slice(1)) : this.tag === sel; }
   querySelectorAll(sel) {
     const parts = sel.split(" ");
     const up = (n, i) => i < 0 || (!!n && (n.matches(parts[i]) ? up(n.parentNode, i - 1) : up(n.parentNode, i)));
-    return this.all().filter(n => n.matches(parts.at(-1).split("[")[0]) && up(n.parentNode, parts.length - 2));
+    return this.all().filter(n => n.matches(parts.at(-1).split("[")[0] || parts.at(-1)) && up(n.parentNode, parts.length - 2));
   }
   querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
 }
@@ -58,27 +58,36 @@ const DATA = {
   vs: {},
 };
 
+// The generator's own /draft/ markup, so the test cannot drift from the page. {...} are Python fields.
+const BUILD = readFileSync(new URL("../site/build_site.py", import.meta.url), "utf8");
+function page() {
+  const from = BUILD.indexOf('<div class="draft-lay">');
+  let html = BUILD.slice(from, BUILD.indexOf("{ad('draft-bottom')}", from))
+    .replace("{free}", "3").replace("{role_buttons}", [..."12345"].map(p => `<button data-pos="${p}"></button>`).join(""))
+    .replace(/<script>.*?<\/script>/s, "");
+  while (/\{[^{}]*\}/.test(html)) html = html.replace(/\{[^{}]*\}/g, "");
+  const body = new Node("body"), open = [body];
+  for (const [, close, tag, attrs, text] of html.matchAll(/<(\/?)([a-z0-9]+)([^>]*)>|([^<]+)/g)) {
+    if (text) { if (text.trim()) open.at(-1).append(text); continue; }
+    if (close) { if (open.at(-1).tag === tag) open.pop(); continue; }
+    const n = new Node(tag);
+    for (const [, k, v = ""] of attrs.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) {
+      n.attrs[k] = v;
+      if (k === "id") n.id = v;
+      if (k === "class") n.className = v;
+      if (k === "hidden") n.hidden = true;
+      if (k.startsWith("data-")) n.dataset[k.slice(5)] = v;
+    }
+    open.at(-1).append(n);
+    if (tag !== "input" && tag !== "img") open.push(n);
+  }
+  return body;
+}
+
 async function open(search, { store = {}, blocked = false, session = {}, split = null, data = DATA, ing = null } = {}) {
-  const body = new Node("body");
-  const add = (parent, tag, id, cls = "") => { const n = new Node(tag); n.id = id; n.className = cls; parent.append(n); return n; };
-  const lay = add(body, "div", "", "draft-lay loading full");
-  const root = add(lay, "div", "draft", "draft");
-  Object.assign(root.dataset, { free: "3" });
-  const minePick = add(root, "div", "", "pick");
-  add(minePick, "div", "mine", "chips");
-  add(add(minePick, "div", "mine-box"), "input", "q-mine"); add(minePick, "ul", "r-mine");
-  const roles = add(add(root, "div", "role-box"), "div", "roles");
-  for (const p of "12345") add(roles, "button", "").dataset.pos = p;
-  add(root, "p", "role-note");
-  const enemyPick = add(root, "div", "", "pick");
-  const h3 = add(enemyPick, "h3", ""); h3.append("Enemy heroes "); add(h3, "span", "ecount");
-  add(enemyPick, "div", "enemies", "chips");
-  add(add(enemyPick, "div", "enemy-box"), "input", "q-enemy"); add(enemyPick, "ul", "r-enemy");
-  const row = add(root, "div", "", "go-row");
-  for (const id of ["go", "clear", "quota"]) add(row, "button", id);
-  for (const id of ["share-row", "share", "share-url", "share-status"]) add(root, "p", id);
-  add(root, "p", "", "draft-from");
-  add(body, "div", "out"); add(body, "div", "limit").hidden = true;
+  const body = page();
+  const lay = body.querySelector(".draft-lay"), roles = body.querySelector("#roles");
+  lay.className = "draft-lay loading full";   // what the inline script does for a full link
 
   const url = { search, pathname: "/draft/", origin: "https://x", href: `https://x/draft/${search}` };
   const storage = s => ({ getItem: k => s[k] ?? null, setItem: (k, v) => { s[k] = String(v); }, removeItem: k => { delete s[k]; } });
@@ -111,6 +120,11 @@ async function open(search, { store = {}, blocked = false, session = {}, split =
 }
 const LAST = { "dwpa-draft-last": '{"h":8,"p":"3"}' };
 const spent = () => JSON.stringify({ d: new Date().toISOString().slice(0, 10), n: 3, k: "other" });
+
+test("a shared ?hero=&vs= link on the built page's markup doesn't crash", async () => {
+  const p = await open("?hero=juggernaut&vs=axe");
+  assert.match(p.$("#draft").kids[0].textContent, /^Against: 1 of 5Axe×/);
+});
 
 test("?vs= puts the enemy first as an Against chip that can be removed", async () => {
   const p = await open("?vs=axe");
@@ -223,8 +237,8 @@ test("guide box: how to install starts closed and stays open across a new build"
 
 test("the guide box sits after the Core and lineup lists", async () => {
   const p = await open("?hero=juggernaut&pos=1&vs=axe", { split: { all: { 8: { g: 100, i: { bkb: 90 } } } } });
-  assert.deepEqual(p.$(".build").kids.slice(0, 4).map(k => (k.tag === "h3" ? k.textContent : k.className)), ["Core on Juggernaut", "recs", "Best against this lineup", "recs"]);
-  assert.equal(p.$(".build").kids[4].className, "dg-slot");
+  assert.deepEqual(p.$(".build").kids.slice(0, 5).map(k => (k.tag === "h3" ? k.textContent : k.className)), ["faint", "Core on Juggernaut", "recs", "Best against this lineup", "recs"]);
+  assert.equal(p.$(".build").kids[5].className, "dg-slot");
 });
 
 const ITEMS = { a: ["Aaa", "a.png"], b: ["Bbb", "b.png"], c: ["Ccc", "c.png"], d: ["Ddd", "d.png"] };
@@ -236,8 +250,8 @@ const listed = p => p.$(".build").querySelectorAll(".got b").map(b => b.textCont
 
 test("answer strip: the top three of the list in the list's order, and a tap goes to the row", async () => {
   const p = await open(LINK, { data: FOUR });
-  assert.equal(p.$("#out").kids[0].textContent, "Juggernaut carry against ");
-  assert.deepEqual(p.$(".foes").kids.slice(1).map(i => i.alt), ["Axe "]);
+  assert.equal(p.$("#out").kids[0].textContent, "Juggernaut carry against Axe");
+  assert.equal(p.$(".foe-names").textContent, " against Axe");
   assert.deepEqual(strip(p), ["Aaa ~22 min+4.0%", "Bbb ~12 min+3.0%", "Ccc+2.0%"]);
   assert.deepEqual(listed(p), ["Aaa", "Bbb", "Ccc", "Ddd"]);
   await p.$(".answer").querySelectorAll("button")[1].click();
