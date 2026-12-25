@@ -4,8 +4,9 @@ from __future__ import annotations
 import os
 import re
 
+import go_premium
 from herobuild import data as hb
-from .config import NAME, ROOT, cfg, e
+from .config import NAME, ROOT, SITE, cfg, e
 from .markup import FOUNDER_BADGE
 
 
@@ -101,7 +102,9 @@ STEAM_SVG = ('<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"
 def founder_box() -> str:
     if not founders_cfg()["enabled"]:
         return ""
-    return (f'<div class="premium gap"><div><h2>{e(founder_label())}</h2><p>Your full games report, unlimited counter builds, no ads, and the price '
+    live = go_premium.live_features(SITE / "static")
+    gets = "".join(f"<li>{e(name)} {go_premium.state(fid in live)}</li>" for fid, name, *_ in go_premium.FEATURES)
+    return (f'<div class="premium gap"><div><h2>{e(founder_label())}</h2><ul>{gets}</ul><p>Also unlimited counter builds, no ads, and the price '
             f'locked. {e(price_line())}. <a href="{FOUNDERS_PATH}">What founders get</a></p></div>{founder_cta("me")}</div>')
 
 

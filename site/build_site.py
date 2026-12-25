@@ -3239,9 +3239,15 @@ def build_founders() -> None:
     gets = "".join(
         f'<li><b>{e(name)}</b> {go_premium.state(fid in live)}<span>{e(ex)} Free: {e(free.lower())}. Founders: {e(founder[0].lower() + founder[1:])}.</span></li>'
         for fid, name, ex, free, founder, _a in go_premium.FEATURES)
+    cta, where = founder_cta("founders"), f'<a href="{ME_PATH}">your profile</a>'
+    if f["url"]:   # signed out: sign in right here and come back; site.js swaps in the pay button once signed in
+        cta = (f'<a class="btn primary steam" href="/auth/steam/login?return={FOUNDERS_PATH}" data-fd-signin>{STEAM_SVG}'
+               f'<span>Sign in with Steam</span></a><span data-fd-pay hidden>{cta}</span>')
+        where = "the button at the top of this page"
     body = f"""<section><div class="wrap fd"><div class="head"><h1 class="page-title">Become a founder</h1>
 <p class="lede">{e(price_line())}. It's early: {e(NAME)} is new, and founders keep it going while we build.</p></div>
-<div class="premium fd-cta"><div><h2>{e(founder_label())}</h2><p>Monthly. Cancel any time.</p></div>{founder_cta("founders")}</div>
+<div class="premium fd-cta"><div><h2>{e(founder_label())}</h2><p>Monthly. Cancel any time.</p></div>{cta}</div>
+{age_notice(data_window(S))}
 <h2>What founders get</h2>
 <ul class="fd-gets">
 <li><b>Your games report</b> {go_premium.state(True)}<span>Your item buys in up to 20 of your latest analysed ranked games, scored by ΔW against the heroes you faced. <a href="{ME_PATH}">On your profile</a>.</span></li>
@@ -3251,15 +3257,16 @@ def build_founders() -> None:
 <li><b>The price locked</b><span>At {e(f['price'])} for as long as you stay, even when Premium costs more. Everything Premium gets arrives at your price. Item timings and counter picks are free for everyone today.</span></li>
 </ul>
 <h2>What's ready now?</h2>
-<p>The hero, item and draft pages are live and free. Your games report is on your profile: free accounts see one game, founders see all of them
+<p>The hero, item and draft pages are live and free. Your games report is on your profile: free accounts see one game, founders see up to 20 of them
 and the summary. Cancel any time.</p>
-<p>Sign in with Steam first (<a href="{ME_PATH}">your profile</a>) so we can link your founder plan to your account.
+<p>Sign in with Steam first ({where}) so we can link your founder plan to your account.
 {how}</p>
 <p class="faint">See <a href="/premium/">what Premium includes</a> and <a href="{go_premium.PATH}">the founder features up close</a>.{manage}</p>
 </div></section>{panel}"""
     page(FOUNDERS_PATH, f"Become a founder: {f['price']}, first {f['limit']} | {NAME}",
          f"Back {NAME} early: {f['price']} for the first {f['limit']} founders. Your games report, no ads, price locked.",
-         body, active="founders", extra_head=PAY_SCRIPT if panel else "")
+         body, active="founders", extra_head=PAY_SCRIPT if panel else "",
+         scope=scope_bar(S, threshold=10**6))   # the old-data line sits under the pitch here, not above it
 
 
 def build_go_premium() -> None:
@@ -3488,7 +3495,7 @@ public display name and avatar from Steam. We store:</p>
 </ul>
 <p>To show which friends also use {e(NAME)}, we ask Steam for your friends list when you open your profile. We don't store the list;
 we only match it against people who have signed in. A private friends list just shows nothing.</p>
-<p>A sign-in cookie (<code>wpa_session</code>) keeps you signed in for 30 days, plus a small flag cookie so pages know to show your name.
+<p>A sign-in cookie (<code>wpa_session</code>) keeps you signed in for 30 days, plus a small flag cookie so pages know to show your name. If you start signing in from the founders page, a 10-minute cookie (<code>wpa_return</code>) brings you back there.
 Both are needed for sign-in to work, and signing out deletes them.</p>
 {payments_privacy()}<h2>Your games report</h2>
 <p>When you're signed in and open your profile, we ask STRATZ (a public Dota 2 stats service) for your recent ranked games, sending it your

@@ -121,3 +121,41 @@ describe("friends lookup", () => {
     expect(calls.map((c) => c.length)).toEqual([100, 100, 50]);
   });
 });
+
+describe("where sign-in lands", () => {
+  const evil = ["//evil.com", "https://evil.com", "https:", "\\\\evil", "/\\evil.com", "%2F%2Fevil.com", "/founders/../me/", "/founders/?x=1", "/draft/", ""];
+  const ok = () => vi.stubGlobal("fetch", vi.fn(async (u: string) => new Response(String(u).includes("openid") ? "is_valid:true\n" : "{}")));
+  const signIn = (cookie: string) => {
+    const back = "https://x.test/auth/steam/callback";
+    const q = new URLSearchParams({
+      "openid.mode": "id_res", "openid.op_endpoint": "https://steamcommunity.com/openid/login", "openid.return_to": back,
+      "openid.claimed_id": `https://steamcommunity.com/openid/id/${ID}`, "openid.identity": `https://steamcommunity.com/openid/id/${ID}`,
+      "openid.signed": "op_endpoint,claimed_id,identity,return_to,response_nonce", "openid.response_nonce": `${new Date().toISOString().slice(0, 19)}Zabc`,
+    });
+    return call(callback, new Request(`${back}?${q}`, { headers: { cookie } }), envWith());
+  };
+  const loginWith = (query: string) => call(login, new Request(`https://x.test/auth/steam/login${query}`), envWith());
+
+  it("/founders/ is remembered and used after sign-in", async () => {
+    const l = await loginWith("?return=/founders/");
+    expect(l.headers.get("set-cookie")).toContain("wpa_return=/founders/; Path=/auth/steam; HttpOnly");
+    expect(new URL(l.headers.get("location")!).searchParams.get("openid.return_to")).toBe("https://x.test/auth/steam/callback");
+    ok();
+    const r = await signIn("wpa_return=/founders/");
+    expect(r.headers.get("location")).toBe("/founders/");
+    expect(r.headers.get("set-cookie")).toContain("wpa_return=; Path=/auth/steam; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
+  });
+  it("a plain sign-in clears an abandoned return and lands on /me/", async () => {
+    expect((await loginWith("")).headers.get("set-cookie")).toContain("wpa_return=; ");
+    ok();
+    expect((await signIn("")).headers.get("location")).toBe("/me/");
+  });
+  it("anything else falls back to /me/, as a query or a forged cookie", async () => {
+    ok();
+    for (const v of evil) {
+      for (const query of [`?return=${v}`, `?return=${encodeURIComponent(v)}`])
+        expect((await loginWith(query)).headers.get("set-cookie"), v).toContain("wpa_return=; ");
+      expect((await signIn(`wpa_return=${v}`)).headers.get("location"), v).toBe("/me/");
+    }
+  });
+});

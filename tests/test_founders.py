@@ -128,3 +128,19 @@ def test_every_script_the_founder_pages_ask_for_is_copied_into_assets(out, monke
         for name in re.findall(r'src="/assets/([\w.-]+\.js)', page):
             assert name in bs.STATIC_ASSETS + bs.HB_ASSETS, name
             assert (bs.SITE / "static" / name).exists(), name
+
+
+def test_founders_path_signs_in_on_the_page_and_lists_the_same_features(out, monkeypatch):
+    founders(monkeypatch, "https://buy.example.com/abc")
+    monkeypatch.setattr(bs, "age_notice", lambda w, today=None, threshold=None: '' if threshold else '<div class="stale-note">old</div>')
+    bs.build_founders()
+    bs.build_me()
+    bs.build_premium()
+    pages = {p: (out / p / "index.html").read_text(encoding="utf-8") for p in ("founders", "me", "premium")}
+    page = pages["founders"]
+    assert 'href="/auth/steam/login?return=/founders/" data-fd-signin' in page and "<span data-fd-pay hidden>" in page
+    assert "founders see all of them" not in page and "founders see up to 20 of them" in page
+    assert page.count('class="stale-note"') == 1 and page.index("data-fd-signin") < page.index('class="stale-note"')
+    box = pages["me"].split('<div class="premium gap">')[1].split("</div></div>")[0]
+    for _id, name, *_ in bs.go_premium.FEATURES:
+        assert name in box and name in page and name in pages["premium"]
