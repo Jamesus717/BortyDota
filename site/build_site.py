@@ -3438,6 +3438,7 @@ def build_grade() -> str:
 </div>
 <div id="g-result" aria-live="polite">
 <p id="g-empty">Your grade shows here once you've added a hero and an item. Two items or more get a letter.</p>
+<button class="btn line" type="button" id="g-retry" hidden>Try again</button>
 <div id="g-card" hidden>
 <div data-report><div data-report-games></div></div>
 <p class="rg-key"><b>Reading ΔW:</b> how much win chance moved in the 5 minutes after a buy, in other players' games on your hero. <b class="num">+2.0%</b> means about 2 points more. A link, not proof. <a href="{METHOD_PATH}">How ΔW works</a></p>
