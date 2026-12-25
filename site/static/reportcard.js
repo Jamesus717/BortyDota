@@ -64,8 +64,10 @@
 
   /* The card for one compareGame() result: { grade, average, compared, late, misses, drop, lines }.
      drop says why the letter is one lower than the average gives (null: it isn't). grade is null with fewer than MIN_GRADED compared buys. Lines: the biggest timing miss, the biggest
-     same-job swap (report.js worst), the strongest buy (report.js best). */
-  function gradeCard(D, R, r) {
+     same-job swap (report.js worst), the strongest buy (report.js best).
+     No timing line for an item the game's advice swaps out (a buy with a swap, or `said`: the item its "behind or
+     ahead" line favours another one over), so no card says both "sooner" and "buy something else". */
+  function gradeCard(D, R, r, said) {
     const hero = heroName(D, r.game.hero);
     const misses = r.compared.map(b => timingMiss(R, r.game, b)).filter(Boolean).sort((a, b) => b.gap - a.gap || b.off - a.off);
     const late = misses.filter(m => m.late).length;
@@ -82,7 +84,7 @@
     const heroBuys = key => ((D.hero[r.game.hero] || {})[key] || [0, 0])[1];
     const lines = [];
     const vs = r.game.enemies.length ? " against these heroes" : "";   // /grade/ can be filled in without enemies
-    const m = misses[0];
+    const m = misses.find(x => x.key !== said && !r.compared.some(b => b.key === x.key && b.swap));
     if (m) {
       const u = m.usual;
       lines.push({ kind: "timing", small: m.small,
@@ -323,7 +325,8 @@
       title: hero,
       meta: [g.duration && `${Math.round(g.duration / 60)} min`, g.kda && g.kda.join("/"), enemies && `vs ${enemies}`]
         .filter(Boolean).join(" · ") || "Items typed in by hand",
-      lines: card.lines.length ? card.lines : [{ kind: "best", head: "No clear misses", text: "No timing miss or same-job swap stood out in this game." }],
+      // A miss left out above (the advice swaps the item) is no reason to say there was none.
+      lines: card.lines.length || card.misses.length ? card.lines : [{ kind: "best", head: "No clear misses", text: "No timing miss or same-job swap stood out in this game." }],
       foot: `${SUBTITLE} ${card.compared} buys compared.`,
       key: dwKey(D),
     };
@@ -367,15 +370,22 @@
     if (!root) return;
     const articles = root.querySelectorAll("[data-report-games] > .rg");
     const cards = results.map(r => gradeCard(D, R, r));
+    const shareCard = (r, card) => shareButton("Share card", gameModel(D, r, card),
+      `${FILE_SLUG}-${slug(heroName(D, r.game.hero))}-${r.game.id}.png`);
+    // report.js calls this once behind.js has drawn its line in the latest game.
+    window.dotawpaCardSaid = said => {
+      const old = articles[0]?.querySelector(".rc-box");
+      if (!old) return;
+      const card = gradeCard(D, R, results[0], said), box = linesBox(card);
+      if (card.grade) box.append(shareCard(results[0], card));
+      old.replaceWith(box);
+    };
     results.forEach((r, i) => {
       const art = articles[i], card = cards[i];
       if (!art) return;
       art.querySelector(".rg-head").prepend(badge(card));
       const box = linesBox(card);
-      if (card.grade) {
-        const name = `${FILE_SLUG}-${slug(heroName(D, r.game.hero))}-${r.game.id}.png`;
-        box.append(shareButton("Share card", gameModel(D, r, card), name));
-      }
+      if (card.grade) box.append(shareCard(r, card));
       const calls = art.querySelector(".rg-calls");
       art.querySelector(".rg-head").after(box);   // grade and result, then the takeaways, then the timeline
       // The card's lines carry the same swap and strongest buy as these callouts: show them once.

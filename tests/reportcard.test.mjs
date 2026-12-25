@@ -184,3 +184,16 @@ test("both numbers in the swap line are said to be against these heroes", () => 
   const [line] = gradeCard(D, R, result([manta], { worst: manta })).lines;
   assert.equal(line.text.match(/against these heroes/g).length, 2);
 });
+
+test("no timing line for an item the advice swaps out; the grade and late count stay", () => {
+  const bf = extra => buy("bfury", 19.2, 5, { timing: onCurve("bfury", 19.2), ...extra });
+  const swapped = bf({ swap: { key: "butterfly", score: 21, gap: 16, typical: 19, small: false } });
+  const plain = gradeCard(D, R, result([bf(), buy("manta", 22, 3)]));
+  const card = gradeCard(D, R, result([swapped, buy("manta", 22, 3)], { worst: swapped }));
+  assert.deepEqual(plain.lines.map(l => l.kind), ["timing"]);
+  assert.deepEqual(card.lines.map(l => l.head), ["Butterfly over Battle Fury"]);
+  assert.deepEqual([card.grade, card.late, card.misses], [plain.grade, plain.late, plain.misses]);
+  // the "behind or ahead" line names the item
+  assert.deepEqual(gradeCard(D, R, result([bf(), buy("manta", 22, 3)]), "bfury").lines, []);
+  assert.deepEqual(gradeCard(D, R, result([bf(), buy("manta", 22, 3)]), "manta").lines, plain.lines);
+});
