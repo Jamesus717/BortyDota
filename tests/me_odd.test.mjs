@@ -35,7 +35,7 @@ async function page(api) {
       },
       replaceChildren(...k) { this.kids = []; this.append(...k); },
       cloneNode() { return make(tag); },
-      matches(s) { return s[0] === "." ? this.className.split(" ").includes(s.slice(1)) : s[0] === "[" && s.slice(1, -1) in this.attrs; },
+      matches(s) { return s === tag || (s[0] === "." ? this.className.split(" ").includes(s.slice(1)) : s[0] === "[" && s.slice(1, -1) in this.attrs); },
       querySelectorAll(s) { return this.children.flatMap(c => [...(c.matches(s) ? [c] : []), ...c.querySelectorAll(s)]); },
       querySelector(s) { return this.querySelectorAll(s)[0] || null; },
       setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; }, hasAttribute(k) { return k in this.attrs; },
@@ -46,6 +46,8 @@ async function page(api) {
   };
   doc.body = doc.activeElement = make("body");
   const root = make("div"), slot = name => { const n = make("div"); n.setAttribute(name, ""); root.append(n); return n; };
+  const head = make("h2");
+  root.append(head);
   const status = slot("data-report-status");
   slot("data-report-summary");
   slot("data-report-games");
@@ -66,7 +68,7 @@ async function page(api) {
   const run = () => window.dotawpaReport({ plan: "free" });
   await run();
   const find = (label, n = root) => n.children.find(c => c.textContent === label) || n.children.map(c => find(label, c)).find(Boolean);
-  return { doc, root, status, run, find };
+  return { doc, root, head, status, run, find };
 }
 
 const failing = () => [false, { error: "x" }];
@@ -79,13 +81,27 @@ test("Try again that fails again keeps keyboard focus on the new button", async 
   await retryClick(p, old);
   const fresh = p.find("Try again");
   assert.notEqual(fresh, old);
-  assert.equal(p.doc.activeElement, fresh);
+  assert.ok(p.doc.activeElement === fresh, "wrong element has focus");
 });
+
+for (const [name, data] of [["a report", { games: [{ id: 1, hero: 8, enemies: [], won: false, buys: [], kda: [0, 5, 0], start: 1, duration: 900 }], total: 1, fetched_at: 1 }],
+  ["no games", { games: [], total: 0 }]]) {
+  test(`Try again that gets ${name} moves focus to the report heading`, async () => {
+    let calls = 0;
+    const p = await page(() => (calls++ ? [true, { plan: "free", ...data }] : failing()));
+    const old = p.find("Try again");
+    old.focus();
+    await retryClick(p, old);
+    assert.equal(p.find("Try again"), undefined);
+    assert.ok(p.doc.activeElement === p.head, "wrong element has focus");
+    assert.equal(p.head.tabIndex, -1);
+  });
+}
 
 test("a retry does not take focus when it wasn't on Try again", async () => {
   const p = await page(failing);
   await retryClick(p, p.find("Try again"));
-  assert.equal(p.doc.activeElement, p.doc.body);
+  assert.ok(p.doc.activeElement === p.doc.body, "wrong element has focus");
 });
 
 for (const [name, data] of [["private matches", { private: true, total: 0 }], ["no games", { total: 0 }]]) {

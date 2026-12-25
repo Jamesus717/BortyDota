@@ -9,7 +9,7 @@
 "use strict";
 (() => {
   const draft = typeof signedTenths === "function" ? { signedTenths } : require("./draft.js");
-  const { swappedOut } = typeof window === "undefined" ? require("./report.js") : window.dotawpaReportMaths;
+  const { swappedOut, timelineMarks } = typeof window === "undefined" ? require("./report.js") : window.dotawpaReportMaths;
 
   const GRADES = [[15, "A"], [8, "B"], [0, "C"], [-8, "D"]];   // average ΔW (tenths) at or above → letter, else F
   const LETTERS = ["A", "B", "C", "D", "F"];
@@ -107,11 +107,15 @@
     const b = r.best && !out(r.best.key) ? r.best
       : r.best && r.compared.filter(x => x.score > 0 && !out(x.key)).sort((x, y) => y.score - x.score)[0];
     if (b) {
+      // Late as the buy timeline on the same card judges it: the number stays, but an ember "+N" buy isn't praised.
+      const after = timelineMarks(r.game, [b])[0].pace === "late" ? ", later than usual," : ",";
       lines.push({ kind: "best", small: b.small,
         head: `Strongest buy: ${item(b.key)}`,
-        text: `At ${min(b.minute)}, linked to ${draft.signedTenths(b.score)}${vs} (${n(b.n)} buys on ${hero}).` });
+        text: `At ${min(b.minute)}${after} linked to ${draft.signedTenths(b.score)}${vs} (${n(b.n)} buys on ${hero}).` });
     }
-    return { grade, average, compared: r.compared.length, late, misses, vs, drop, lines: lines.slice(0, 3) };
+    const noData = grade ? null : r.buys.length ? "Not enough data: fewer than 2 item buys in this game could be compared."
+      : "No core item buys recorded in this game.";
+    return { grade, noData, average, compared: r.compared.length, late, misses, vs, drop, lines: lines.slice(0, 3) };
   }
 
   /* The Season card numbers over the graded games: the average grade by letter points (A 4 … F 0). */
@@ -160,8 +164,8 @@
     b.title = card.grade
       ? `Grade ${card.grade}: ${card.compared} item buys compared, average ${draft.signedTenths(Math.round(card.average))} ΔW${card.vs}`
         + (card.drop ? `, one letter lower for ${card.late} late buys` : "")
-      : "Not enough data: fewer than 2 item buys in this game could be compared";
-    b.setAttribute("aria-label", card.grade ? `Item grade ${card.grade}` : "No item grade: not enough data");
+      : card.noData;
+    b.setAttribute("aria-label", card.grade ? `Item grade ${card.grade}` : `No item grade. ${card.noData}`);
     return b;
   }
 
@@ -169,7 +173,7 @@
     const box = el("div", "rc-box");
     box.append(el("p", "rc-sub faint", card.grade
       ? `${SUBTITLE} Based on ${card.compared} item buys compared.`
-      : `${SUBTITLE} Not enough data: fewer than 2 item buys in this game could be compared.`));
+      : `${SUBTITLE} ${card.noData}`));
     if (card.drop) box.append(el("p", "rc-drop", card.drop));
     if (card.lines.length) {
       box.append(el("ul", "rc-lines", ...card.lines.map(l => el("li", `rc-line rc-${l.kind}`,

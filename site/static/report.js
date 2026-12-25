@@ -408,7 +408,7 @@
 
   if (typeof module !== "undefined") module.exports = { weekFrame, queueHeroes, queueNote, changeRows, enemyPlan, swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, eligibleScores, swapFor, compareGame, summarize, buildsByHero, swappedOut, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText, jumpTo };
   if (typeof window === "undefined") return;
-  window.dotawpaReportMaths = { coreBuys, eligibleScores, swapFor, swappedOut };   // reportcard.js and behind.js, loaded after this file
+  window.dotawpaReportMaths = { coreBuys, eligibleScores, swapFor, swappedOut, timelineMarks };   // reportcard.js and behind.js, loaded after this file
   window.dotawpaDate = date;   // reportcard.js, loaded after this file
   window.addEventListener("hashchange", () => openGame(document, location.hash));
 
@@ -1190,8 +1190,12 @@
     } finally {
       if (!root.querySelector("[data-report-games] > *")) root.rgClear = noGames(root, status, canRetry && (() => window.dotawpaReport(user)), signedOut, premium);
       root.classList.remove("rg-loading");
-      // Failed again: back to the new "Try again", unless focus has moved elsewhere meanwhile.
-      if (refocus && canRetry && document.activeElement === document.body) status.nextElementSibling?.focus();
+      // Focus was on "Try again": to the new one, else to the heading over what came, unless it has moved meanwhile.
+      if (refocus && document.activeElement === document.body) {
+        const next = canRetry ? status.nextElementSibling : root.querySelector("h2");
+        if (next && !canRetry) next.tabIndex = -1;
+        next?.focus({ preventScroll: !canRetry });
+      }
       openGame(document, location.hash);   // the games weren't there when the browser looked for the anchor
       if (locked.hidden && !premium && !root.querySelector("[data-report-games] > *")) locked.hidden = false;
     }

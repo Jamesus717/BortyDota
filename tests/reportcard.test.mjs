@@ -211,3 +211,18 @@ test("a swapped-out item is not the strongest buy: the next one is, or there is 
   const swapped = buy("bfury", 19.2, 30, { swap }), worst = buy("echo_sabre", 10, -9, { swap: { ...swap, gap: 20 } });
   assert.deepEqual(best(result([swapped, manta, worst], { best: swapped, worst })), ["Strongest buy: Manta Style"]);
 });
+
+test("a late strongest buy keeps its number and says it was late", () => {
+  const best = minute => {
+    const b = buy("bfury", minute, 20);
+    return gradeCard(D, R, result([b, buy("yasha", 18, 1)], { best: b })).lines.find(l => l.kind === "best").text;
+  };
+  // Usual on pos 1 is 14.6 (15 shown): 3+ whole minutes past it is late, as on the timing cards.
+  assert.match(best(18), /^At 18 min, later than usual, linked to \+2\.0% /);
+  assert.match(best(17), /^At 17 min, linked to \+2\.0% /);   // 2 min: the timeline doesn't call it late either
+});
+
+test("no grade: no buys says so, too few comparable buys says not enough data", () => {
+  assert.equal(gradeCard(D, R, result([])).noData, "No core item buys recorded in this game.");
+  assert.match(gradeCard(D, R, result([buy("manta", 22, 30)])).noData, /^Not enough data: fewer than 2/);
+});
