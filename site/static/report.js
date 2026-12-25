@@ -956,8 +956,11 @@
     }
     // "Behind or ahead?" (behind.js). Like the box below, it arrives late and must not hold up or break the report.
     window.dotawpaBehind?.({ D, R, data, games, buys: results[0]?.buys, el, img, folded, groupHead })?.then(said => {
-      // Free: the queue card and timing goal are drawn again without a "buy it sooner" for the item that line is about.
-      if (!said || data.plan === "premium") return;
+      // The latest card drops its "past its best time" line for the item that line is about.
+      if (!said) return;
+      window.dotawpaCardSaid?.(said);
+      // Free: the queue card and timing goal are drawn again without a "buy it sooner" for it.
+      if (data.plan === "premium") return;
       if (queue) swap(queue, queueBox(data.games, said));
       window.dotawpaGoalsSaid?.(said);
     }).catch(e => console.error("[behind]", e));
