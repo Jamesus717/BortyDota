@@ -227,7 +227,6 @@ footer .wrap { display: grid; gap: 6px; }
 .ac img { width: 28px; height: 16px; object-fit: cover; border-radius: 4px; }
 .ac.helps { color: var(--arcane); border-color: color-mix(in srgb, var(--arcane) 50%, transparent); } .ac.hurts { color: var(--ember); border-color: color-mix(in srgb, var(--ember) 50%, transparent); }
 .ac.weak { color: var(--dusk); border-style: dashed; } .ac.weak img { opacity: 0.55; }
-.plans td:first-child { color: var(--bone); }
 
 /* mobile: tabs move to a bottom bar */
 @media (max-width: 640px) {
@@ -254,7 +253,12 @@ tbody tr:hover td { background: var(--slate-2); }
 tr.thin .item img { opacity: 0.6; }
 tr.thin .dw { color: var(--haze); }
 .table-wrap { border: 1px solid var(--line); border-radius: 12px; padding: 14px 6px 4px; background: var(--slate); -webkit-overflow-scrolling: touch; }
-.plans th:first-child { width: 40%; }
+.plans-wrap { border: 1px solid var(--line); border-radius: 12px; padding: 14px 6px 4px; background: var(--slate); }
+.plans thead th:first-child { width: 40%; }
+.plans tbody th { font-size: inherit; font-weight: 400; color: var(--bone); padding: 10px; vertical-align: middle; }
+.plans tbody tr:last-child th { border-bottom: 0; }
+.plans-note { margin-top: 10px; max-width: 75ch; }
+@media (max-width: 640px) { .plans th, .plans td, .plans tbody th { padding: 8px 5px; font-size: 0.875rem; } .plans thead th { vertical-align: bottom; } }
 .btn[disabled] { opacity: 0.6; cursor: not-allowed; }
 .tile { transition: none; }
 .tile:hover { outline: 1px solid var(--gold-dim); }
@@ -335,10 +339,6 @@ footer a { color: var(--haze); }
   .table-wrap.games .col-n::after { content: " games"; }
   .table-wrap .col-wr br { display: none; }
   .table-wrap .col-wr .range::before { content: " · "; }
-  .plans-wrap.table-wrap tbody tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: none; }
-  .plans-wrap.table-wrap td:first-child { grid-column: 1 / -1; }
-  .plans-wrap.table-wrap td:not(:first-child) { text-align: left; }
-  .plans-wrap.table-wrap td[data-l]::before { content: attr(data-l); display: block; font-size: 0.75rem; font-weight: 700; color: var(--haze); }
   .tool-search { max-width: none; flex-basis: 100%; }
   .table-wrap .item { align-items: flex-start; }
   .table-wrap .item img { margin-top: 2px; }

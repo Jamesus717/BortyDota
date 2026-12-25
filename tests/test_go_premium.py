@@ -117,3 +117,11 @@ def test_premium_page_leads_with_price_and_button_then_a_marked_sample(out, monk
     assert "Sample with a made-up game" in page and "gopremium.css" in page
     js = (bs.SITE / "static" / "reportcard.js").read_text(encoding="utf-8")
     assert re.search(r'const SUBTITLE = "([^"]+)"', js).group(1) in gp.profile_sample()
+
+
+def test_plans_table_has_scope_headers_and_the_samples_match_the_report(out):
+    bs.build_premium()
+    page = (out / "premium" / "index.html").read_text(encoding="utf-8")
+    table = page[page.index('<table class="plans">'):page.index("</table>")]
+    assert "<th scope='row'>" in table and "<td>" not in table
+    assert "Based on 5 item buys compared." in gp.card_preview()

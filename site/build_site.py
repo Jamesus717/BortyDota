@@ -3223,18 +3223,24 @@ def build_premium() -> None:
     p = cfg["premium"]
     free = int(p.get("free_draft_uses_per_day", 3))
     def row(name: str, f: str, pr: str) -> str:
-        paid = "Founder" if founders_cfg()["enabled"] else "Premium"   # phones hide the header row
-        return f"<tr><td>{name}</td><td class='r' data-l='Free'>{f}</td><td class='r' data-l='{paid}'>{pr}</td></tr>"
+        return f"<tr><th scope='row'>{name}</th><td class='r'>{f}</td><td class='r'>{pr}</td></tr>"
 
     yes, no = '<span class="v helps">Yes</span>', '<span class="dash">–</span>'
     f = founders_cfg()
     on = f["enabled"]
     tail = " Founders keep every Premium feature at the founder price." if on else " Coming soon: no payments are taken yet."
     live = go_premium.live_features(SITE / "static")
+    short = {  # table cells only, so three columns fit a phone; the note under the table has what gets cut
+        "card": ("Latest game", "Up to 20 games + season card"),
+        "pool": ("Example row", "Your heroes, up to 200 games"),
+        "build": ("Standard build", "+ items vs your 5 enemies"),
+        "goals": ("1 suggested, latest game", "Up to 3 of your own, weekly"),
+        "progress": ("Not included", "All heroes or 1 of your top 3"),
+    }
     feature_rows = "\n".join(
         row((f'<a href="{go_premium.PATH}#{anchor}">{e(name)}</a>' if on else e(name)) + f' {go_premium.state(fid in live)}',
-            e(free), e(founder))
-        for fid, name, _ex, free, founder, anchor in go_premium.FEATURES)
+            *map(e, short[fid]))
+        for fid, name, _ex, _free, _founder, anchor in go_premium.FEATURES)
     # phone screen one: what it is, the price as it stands, the button. Then a sample of /me/, then the table.
     cta = (f'<a class="btn primary" href="{FOUNDERS_PATH}">{e(founder_label())}</a>' if on
            else '<button class="btn" type="button" disabled>Coming soon</button>')
@@ -3248,7 +3254,7 @@ def build_premium() -> None:
 <p>{cta}</p></div>
 {sample}
 <div class="head gap"><h2>{"Free and founder, side by side" if on else "Free and Premium, side by side"}</h2></div>
-<div class="table-wrap plans-wrap"><table class="plans"><thead><tr><th scope="col">What you get</th><th scope="col" class="r">Free</th><th scope="col" class="r">{FOUNDER_BADGE if on else "Premium"}</th></tr></thead><tbody>
+<div class="plans-wrap"><table class="plans"><thead><tr><th scope="col">What you get</th><th scope="col" class="r">Free</th><th scope="col" class="r">{FOUNDER_BADGE if on else "Premium"}</th></tr></thead><tbody>
 {row("Counter build: what to buy against these enemies", f"{free} a day", "Unlimited")}
 {row("Your games report: your own buys scored by ΔW", "1 game", "Up to 20 games + summary")}
 {feature_rows}
@@ -3256,6 +3262,7 @@ def build_premium() -> None:
 {row(f"Price locked at {e(f['price'])}", no, yes)}
 {row("Hero, item, tier and compare pages, item timings and counter picks", yes, yes)}
 </tbody></table></div>
+<p class="faint plans-note">Build to Dota 2: founders get the standard build plus the items that gain most against your 5 enemies. Timing goals: free is one suggested goal, checked on your latest game; founders' goals run week by week. Week by week progress: grades by week.</p>
 {more}
 <div class="premium gap"><div><h2>What about Premium?</h2><p>Premium comes later at {e(p['price'])}. Some things that are free today, like item timings and counter picks, may move into it. Founders keep them.</p></div>
 {cta}</div>
@@ -3368,7 +3375,8 @@ def report_block() -> str:
     live = go_premium.live_features(SITE / "static")
     more = "".join(f"<li><b>{e(name)}:</b> {e(founder)}.</li>\n"   # the card and hero pool have their own lines below
                    for fid, name, _ex, _free, founder, _a in go_premium.FEATURES if fid in live - {"card", "pool"})
-    return f"""<div class="report" data-report data-min-item="{report_data.MIN_ITEM_BUYS}" data-min-hero="{report_data.MIN_HERO_BUYS}">
+    changes_attr = " data-changes" if (OUT / "data" / "changes.json").exists() else ""   # most builds have no file
+    return f"""<div class="report" data-report{changes_attr} data-min-item="{report_data.MIN_ITEM_BUYS}" data-min-hero="{report_data.MIN_HERO_BUYS}">
 <div class="head gap"><h2>Your games report</h2>
 <p class="faint">Your item buys in up to 20 of your latest analysed ranked All Pick games on patch {patch}, next to what the data links those items to against the same enemy heroes.</p></div>
 <p class="muted" data-report-status role="status"></p>

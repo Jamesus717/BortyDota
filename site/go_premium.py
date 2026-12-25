@@ -103,7 +103,7 @@ def card_preview() -> str:
     return """<figure class="gp-mock" aria-labelledby="gp-card-cap">
 <div class="gp-card-head"><span class="gp-g up"><b>B</b></span>
 <div><p class="gp-mock-title">Juggernaut, pos 1</p><p class="faint">Won, 34 min, vs Lion, Pudge, Sniper, Axe, Storm Spirit</p></div></div>
-<p class="gp-sub faint">Grades your item choices against the data, not how you played or who won.</p>
+<p class="gp-sub faint">Grades your item choices against the data, not how you played or who won. Based on 5 item buys compared.</p>
 <ul class="gp-lines">
 <li class="gp-line late"><strong>Battle Fury 6 min past its best time.</strong> You bought it at 21 min. On Juggernaut, all roles, it's linked to the most ΔW around 15 min (+2.1% vs +0.4%). 2,310 buys.</li>
 <li class="gp-line swap"><strong>Maelstrom over Mask of Madness.</strong> You bought Mask of Madness at 14 min, linked to −0.3% against these heroes (1,120 buys on Juggernaut). Maelstrom does the same job and was linked to +1.2% against these heroes (1,480 buys).</li>
