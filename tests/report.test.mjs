@@ -236,8 +236,9 @@ test("a box redrawn from the longer history keeps its id and open state, so its 
 });
 
 // enemyPlan: "good" is +30 against hero 14 on 900 buys, well over its noise.
-const P = { ...D, method: { k_enemy: 250 }, vs: { good: { 14: [30, 900] }, yasha: { 14: [50, 900] } } };
-const row = { id: 14, n: 3, hero: 8 };
+const P = { ...D, method: { k_enemy: 250 }, roles: {}, vs: { good: { 14: [30, 900] }, yasha: { 14: [50, 900] } } };
+P.hero = { 8: Object.fromEntries(["good", "yasha", "manta", "bkb"].map(k => [k, D.hero[8][k]])) };   // so good is in the page's top 3
+const row = { id: 14, n: 3, hero: 8, pos: 1 };
 
 test("enemy plan: the clear item, never a part, and nothing under 3 games", () => {
   assert.deepEqual(enemyPlan(P, R, row), { hero: 8, key: "good" });   // yasha builds into manta
@@ -276,4 +277,28 @@ test("enemies met: order is losses, then lower win rate, not times met", () => {
   const rec = (id, won, lost) => [...Array(won + lost)].map((_, i) => met(i, [id], i < won));
   const games = [...rec(1, 8, 1), ...rec(2, 3, 3), ...rec(3, 0, 3), ...rec(4, 0, 2)];
   assert.deepEqual(enemiesMet(games).map(r => [r.id, r.n, r.won]), [[3, 3, 0], [2, 6, 3], [1, 9, 8]]);
+});
+
+test("enemy plan: no role, or no per-role numbers, names no item", () => {
+  assert.equal(enemyPlan(P, R, { ...row, pos: undefined }), null);
+  assert.equal(enemyPlan({ ...P, roles: undefined }, R, row), null);
+});
+
+test("enemy plan: scored for the role, and only from the page's top 3", () => {
+  const keys = ["a", "b", "c", "x"];
+  const Q = (lift, roles = {}) => ({ ...P, roles, items: Object.fromEntries(keys.map(k => [k, [k, "", 5000]])),
+    item_all: {}, hero: { 8: Object.fromEntries(keys.map(k => [k, [k === "x" ? 0 : 100, 400, 0, 0, 0, 16]])) },
+    vs: Object.fromEntries(keys.map(k => [k, { 14: [lift[k] || 0, 900] }])) });
+  const S = { ...R, parts: {} };
+  assert.equal(enemyPlan(Q({ x: 40 }), S, row), null);   // the only clear lift is 4th on the page
+  assert.equal(enemyPlan(Q({ x: 200 }), S, row).key, "x");
+  const five = { 8: { 5: { g: 9000, i: { x: [500, 900] } } } };
+  assert.equal(enemyPlan(Q({ x: 40 }, five), S, { ...row, pos: 5 }).key, "x");
+  assert.equal(enemyPlan(Q({ x: 40 }, five), S, row), null);
+});
+
+test("enemies met: the role you had most on that hero against them, left out when unknown", () => {
+  const games = [1, 5, 5, null].map((position, i) => ({ ...met(i, [1]), position }));
+  assert.equal(enemiesMet(games)[0].pos, 5);
+  assert.equal("pos" in enemiesMet(games.map(g => ({ ...g, position: null })))[0], false);
 });

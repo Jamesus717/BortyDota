@@ -146,10 +146,10 @@ describe("/api/games", () => {
     for (const row of body.locked) expect(Object.keys(row).sort()).toEqual(["hero", "kda", "start", "won"]);
   });
 
-  it("counts a free account's most met enemy on the server: id, counts and own hero only", async () => {
+  it("counts a free account's most met enemy on the server: id, counts, own hero and role only", async () => {
     stratz(match(3, 300, []), match(2, 200), match(1, 100));
     const { body } = await call(env(fakeDb("free").db));
-    expect(body.enemies).toEqual({ of: 3, top: [{ id: 14, n: 3, won: 3, hero: 8 }] });
+    expect(body.enemies).toEqual({ of: 3, top: [{ id: 14, n: 3, won: 3, hero: 8, pos: 1 }] });
     for (const row of body.locked) expect(row).not.toHaveProperty("enemies");
   });
 

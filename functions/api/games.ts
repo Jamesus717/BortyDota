@@ -11,8 +11,8 @@ import { fetchHistory, GAMES, StratzError, type Game, type History, type Source 
 //   { plan, total, games, locked?, private, fetched_at, stale, habit?, target?, since?, week? }
 // week (not when stale): free gets the last two weeks as counts (usual.js weekSummary); premium gets only the clock
 // and coverage, and the page counts from its games.
-// enemies (free only, when one was met 3+ times): { of: games counted, top: [{ id, n, won, hero }] }, the one enemy most lost to
-// (hero: the player's own hero in most of those games).
+// enemies (free only, when one was met 3+ times): { of: games counted, top: [{ id, n, won, hero, pos? }] }, the one enemy most lost to
+// (hero, pos: the player's own hero in most of those games, and the role on it).
 // Counted here because locked rows carry no enemies. Founders count from their games on the page.
 // target (free only) is one timing target, picked here (_lib/habit.ts freeTarget): no buys or match ids.
 // ?since=<unix seconds> (the start of the newest game the browser last showed) adds since: { games, won, habit?: { late, of } },
@@ -43,7 +43,7 @@ const since: number = patch.min_start_time;
 let prunedAt = 0;   // when this isolate last pruned game_history
 declare const weekSummary: (games: Game[], at: number, full: boolean, patch: number,
   count?: (list: Game[]) => { late: number; of: number } | undefined) => object;
-declare const enemiesMet: (games: Game[]) => { id: number; n: number; won: number; hero: number }[];
+declare const enemiesMet: (games: Game[]) => { id: number; n: number; won: number; hero: number; pos?: number }[];
 
 function parse(row: Row | null): Cached | null {
   if (!row?.data) return null;
@@ -126,10 +126,10 @@ async function habitFor(env: Env, request: Request, games: Game[], premium: bool
   }
 }
 
-/** The free plan's one most lost to enemy: id, counts and the player's usual hero into it, nothing about which games. */
+/** The free plan's one most lost to enemy: id, counts and the player's usual hero and role into it, nothing about which games. */
 function freeEnemy(games: Game[]) {
   const [top] = enemiesMet(games);
-  return top ? { of: games.length, top: [{ id: top.id, n: top.n, won: top.won, hero: top.hero }] } : undefined;
+  return top ? { of: games.length, top: [{ id: top.id, n: top.n, won: top.won, hero: top.hero, pos: top.pos }] } : undefined;
 }
 
 /** The habit and the week, plus the since block when the request asked for it. */

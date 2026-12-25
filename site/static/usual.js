@@ -56,18 +56,28 @@ globalThis.weekSummary = (games, at, full, patch, count) => {
 
 /* "Enemies you keep meeting" (report.js, functions/api/games.ts): enemy hero ids met in 3+ of these games, most lost to
    first (then the lower win rate, then the one met more recently), with the player's wins in those games and the hero they played
-   most in them (a tie goes to the one played more recently). */
+   most in them (a tie goes to the one played more recently), and the role they had most on it there (pos, left out when none is known). */
 globalThis.enemiesMet = games => {
   const met = new Map();
   for (const g of games) for (const id of new Set(g.enemies || [])) {
     const m = met.get(id) || { id, n: 0, won: 0, last: 0, mine: new Map() };
     met.set(id, m);
-    const h = m.mine.get(g.hero) || { n: 0, last: 0 };
-    m.mine.set(g.hero, { n: h.n + 1, last: Math.max(h.last, g.start) });
+    const h = m.mine.get(g.hero) || { n: 0, last: 0, roles: new Map() };
+    m.mine.set(g.hero, h);
+    h.n += 1;
+    h.last = Math.max(h.last, g.start);
+    if (g.position) {
+      const p = h.roles.get(g.position) || { n: 0, last: 0 };
+      h.roles.set(g.position, { n: p.n + 1, last: Math.max(p.last, g.start) });
+    }
     m.n += 1;
     m.won += g.won ? 1 : 0;
     m.last = Math.max(m.last, g.start);
   }
   return [...met.values()].filter(m => m.n >= 3).sort((a, b) => (b.n - b.won) - (a.n - a.won) || a.won / a.n - b.won / b.n || b.last - a.last || a.id - b.id)
-    .map(({ id, n, won, mine }) => ({ id, n, won, hero: [...mine].sort(([, a], [, b]) => b.n - a.n || b.last - a.last)[0][0] }));
+    .map(({ id, n, won, mine }) => {
+      const most = map => [...map].sort(([, a], [, b]) => b.n - a.n || b.last - a.last)[0];
+      const [hero, { roles }] = most(mine), pos = most(roles)?.[0];
+      return { id, n, won, hero, ...(pos && { pos }) };
+    });
 };

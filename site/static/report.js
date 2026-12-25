@@ -7,7 +7,7 @@
 "use strict";
 (() => {
   if (typeof require === "function") require("./usual.js");
-  const draft = typeof scoreDraft === "function" ? { scoreDraft, signedTenths, myHeroes, enemyParts } : require("./draft.js");
+  const draft = typeof scoreDraft === "function" ? { scoreDraft, signedTenths, myHeroes, enemyParts, groupRows, topItems } : require("./draft.js");
 
   const PART_SECONDS = 180;   // a part built straight into its bigger item shows as the bigger item (site rule)
   const MIN_GAP = 5;          // tenths: a smaller difference isn't worth pointing out
@@ -94,19 +94,20 @@
     return { game, buys, compared, worst, best: top && top !== worst && top.score > 0 ? top : null };
   }
 
-  /* The item the data favours on your hero (row.hero) against one enemy (row {id, n, hero}), or null. It is the
-     biggest enemy lift that is clear: CITE_BUYS behind it, MIN_GAP or more, and over NOISE_TIMES its noise (shrunk by
-     draft.json's k_enemy, as the lift is). Never a part of a bigger item unless it is in KEEP_PARTS. games (founders only) adds
-     in how many of your games on that hero against them you bought it. */
+  /* The item the data favours on your hero and role (row.hero, row.pos) against one enemy (row {id, n, hero, pos}),
+     or null. Scored as the counter build page does for those picks, and only from its top 3, so the two agree: the first
+     there whose enemy lift is clear (CITE_BUYS behind it, MIN_GAP or more, over NOISE_TIMES its noise, shrunk by
+     draft.json's k_enemy as the lift is). Never a part of a bigger item unless it is in KEEP_PARTS. No role, or no
+     per-role numbers (D.roles), names nothing. games (founders only) adds in how many of your games on that hero
+     against them you bought it. */
   function enemyPlan(D, R, row, games) {
-    if (row.n < 3 || !row.hero) return null;
+    if (row.n < 3 || !row.hero || !row.pos || !D.roles) return null;
     const parts = new Set(Object.values(R.parts).flat());
     const lift = r => r.adj[0].v;
     const noise = r => DW_SD * Math.sqrt(r.adj[0].n) / (r.adj[0].n + D.method.k_enemy);
-    const best = [...eligibleScores(D, R, row.hero, [row.id]).values()]
-      .filter(r => r.tier !== null && r.score > 0 && (!parts.has(r.key) || KEEP_PARTS.has(r.key))
-        && r.adj[0].n >= CITE_BUYS && lift(r) >= MIN_GAP && lift(r) > NOISE_TIMES * noise(r))
-      .sort((a, b) => lift(b) - lift(a))[0];
+    const page = draft.groupRows(draft.scoreDraft(D, row.hero, [row.id], String(row.pos))).best;
+    const best = draft.topItems(page).find(r => (!parts.has(r.key) || KEEP_PARTS.has(r.key))
+      && r.adj[0].n >= CITE_BUYS && lift(r) >= MIN_GAP && lift(r) > NOISE_TIMES * noise(r));
     if (!best) return null;
     const plan = { hero: row.hero, key: best.key };
     if (!games) return plan;
@@ -589,9 +590,11 @@
           text.append(el("span", null, `On your ${mine}, against ${h.name} the data favours ${item(plan.key).name}.`,
             plan.of > 0 && ` You bought it in ${plan.bought} of ${plan.of} ${mine} ${plan.of === 1 ? "game" : "games"} against them.`));
         }
-        if (r.href) {
+        // With an item named, the link opens the same hero, role and enemy it was scored for.
+        const href = plan ? counterLink(D, { hero: plan.hero, position: r.pos, enemies: [r.id] }) : r.href;
+        if (href) {
           const a = el("a", "rg-counter", `Counter build vs ${h.name}`);
-          a.href = r.href;
+          a.href = href;
           text.append(a);
         }
         return el("li", null, img(h.img, 48, 27), text);
@@ -933,7 +936,9 @@
       }
       if (!d.ok || !r.ok) throw new Error("data");
       const D = await d.json();
-      D.all = await fetch("/data/draft-roles.json", limit()).then(x => x.json()).then(j => j.all).catch(() => null);   // buy shares
+      const split = await fetch("/data/draft-roles.json", limit()).then(x => x.json()).catch(() => null);
+      D.all = split?.all;   // buy shares
+      D.roles = split?.roles;   // per-role numbers, for the enemy box
       draw(D, await r.json(), root, data);
       if (seen) showSince(root, D, data, seen.prev, now);
       // Only a fresh report with games counts as seen, so a saved or empty one doesn't use up the new games.
