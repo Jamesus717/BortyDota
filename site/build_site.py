@@ -315,7 +315,7 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
 <form class="hsearch" role="search" action="/search/" method="get" data-site-search>
 <label for="hq">Search heroes and items</label>
 <input id="hq" name="q" type="search" placeholder="Search heroes, items" autocomplete="off">
-<button type="submit">Search</button>
+<button type="submit" tabindex="-1">Search</button>
 <ul id="hqres" aria-label="Search results"></ul>
 </form>
 <nav aria-label="Main">{nav}</nav>
