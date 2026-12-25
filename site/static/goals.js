@@ -166,6 +166,9 @@
       `your middle minute is ${target.you}${plain ? "" : ` (${target.late ? "late" : "on time"})`}.${trend}`;
   }
 
+  /* report.js swappedOut over the latest game: such an item is never pushed. */
+  const swapped = (game, said, key) => (window.dotawpaReportMaths || require("./report.js")).swappedOut(game.buys, said, key);
+
   if (typeof module !== "undefined") module.exports = { loadGoals, saveGoals, tally, goalWeeks, streak, heroItems, freeGoal, suggestions, judge, targetFact };
   if (typeof window === "undefined") return;
 
@@ -198,10 +201,10 @@
   }
   const goalTitle = (n, g) => el("b", "goal-title", `${n.item(g.key)} on ${n.hero(g.hero)} by ${g.minute} min`);
 
-  /* said: the item the "behind or ahead" line (behind.js) favours another one over. Its minutes stay, the goal and
-     the "Late" go, so the page doesn't answer twice. note: the pool panel's note on "usual" and "late". */
+  /* said: the item the "behind or ahead" line (behind.js) favours another one over. For it, and for an item the game
+     has a same-job swap for, the minutes stay, the goal and the "Late" go, so the page doesn't answer twice. note: the pool panel's note on "usual" and "late". */
   function free(n, R, box, data, game, pool, note, said) {
-    if (said && data.target?.key === said && data.target.hero === game?.hero) {
+    if (data.target && data.target.hero === game?.hero && swapped(game, said, data.target.key)) {
       // The pool panel is still shown when the goal below is about another item.
       pool?.querySelector(".hpc-mark")?.remove();
       pool?.querySelector(".late")?.classList.remove("late");
@@ -211,7 +214,7 @@
     const link = el("a", null, "See what founders get");
     link.href = "/premium/";
     const locked = el("p", "faint goal-locked", "Founders pick up to 3 goals of their own, kept week by week with a streak, and see whether their item grades are improving. ", link);
-    const plain = !!goal && goal.key === said;
+    const plain = !!goal && swapped(game, said, goal.key);
     const parts = [el("h3", "hpc-title", plain ? "Your timing target" : "Timing goal")];
     if (plain) {
       const fact = targetFact(data.target, goal, true);
@@ -282,9 +285,8 @@
       if (state.edit == null && goals.length >= MAX) return el("p", "faint", `You have ${MAX} goals. Change or remove one to set another.`);
       if (!heroes.length) return el("p", "faint", "A goal needs a hero with a known typical item time. Play a few games and check back.");
       const taken = new Set(goals.map(g => g.key));
-      // Nothing the latest game's advice swaps out is pushed (report.js swappedOut). A goal already set stays.
-      const { swappedOut } = window.dotawpaReportMaths || require("./report.js");
-      const out = (hero, key) => state.latest.hero === hero && swappedOut(state.latest.buys, state.said, key);
+      // Nothing the latest game's advice swaps out is suggested. A goal already set stays.
+      const out = (hero, key) => state.latest.hero === hero && swapped(state.latest, state.said, key);
       const { list, onTime } = suggestions(R, state.games, state.habit, out);
       const ideas = list.filter(s => !taken.has(s.key) && heroes.includes(s.hero));
       // Until the form is touched it follows the best suggestion, also when the kept games arrive.

@@ -307,3 +307,13 @@ test("founder: an item the latest game swaps out is not suggested; a goal alread
   const kept = await drawPick([{ hero: 8, key: "bfury", minute: 15 }], HABIT, () => window.dotawpaGoalsSaid("bfury"), swapped);
   assert.match(kept.text, /Battle Fury on Juggernaut by 15 min/);
 });
+
+test("free: a same-job swap on the latest game drops the goal and Late, keeps the minutes", async () => {
+  const game = { ...pickGame([]), buys: [{ key: "bfury", minute: 20, swap: {} }] };
+  const box = new El("div");
+  await window.dotawpaGoals({ results: [{ game, buys: game.buys }], R: PICK_R, compareGame: null, kept: null,
+    D: { heroes: [[8, "Juggernaut"]], items: { bfury: ["Battle Fury"] } }, root: { querySelector: s => (s === "[data-goals]" ? box : null) },
+    data: { plan: "free", target: { hero: 8, pos: 1, key: "bfury", games: 5, usual: 15, you: 20, late: true } } });
+  assert.match(box.text, /Your timing target.*Battle Fury at 20 min/);
+  assert.doesNotMatch(box.text, /Timing goal|\(late\)|by 15 min/);
+});
