@@ -46,3 +46,11 @@ def test_tip_stays_open_while_hovered_and_scrolls_inside():
     assert "BRIDGE = 150" in js and 'tip.addEventListener("pointerenter"' in js and 'tip.addEventListener("pointerleave"' in js
     css = (ROOT / "site/static/site.css").read_text(encoding="utf-8")
     assert "overscroll-behavior: contain" in css and "overflow-y: auto" in css
+
+
+def test_every_slug_in_the_built_data_is_a_built_item_page(full_site):
+    tips = json.loads((full_site / "assets" / "item-tips.json").read_text(encoding="utf-8"))
+    linked = {k: t["u"] for k, t in tips.items() if "u" in t}
+    assert linked["blink"] == "blink" and linked["black_king_bar"] == "black-king-bar"
+    missing = [u for u in linked.values() if not (full_site / "items" / u / "index.html").exists()]
+    assert not missing

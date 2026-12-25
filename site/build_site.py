@@ -484,6 +484,18 @@ def home_pages() -> set[str]:
     return {s["key"] for s in S["overall"]} | set(EXPORT_ONLY) | {r["key"] for r in new_items()}
 
 
+def link_item_tips() -> None:
+    """The built item-tips.json: "u" = the page's slug, on the tips of items that have a page (itemtip.js links it)."""
+    path = OUT / "assets" / "item-tips.json"
+    tips = json.loads(path.read_text(encoding="utf-8"))
+    for key in sorted(home_pages()):
+        img = (S["items"].get(key) or {}).get("img") or (HB.item(key).get("img") if HB else "") or ""
+        base = img.split("/")[-1].split("?")[0].rsplit(".", 1)[0] or key  # what make_item_tips.py keys on
+        if base in tips and (base == key or "u" not in tips[base]):
+            tips[base]["u"] = item_url(key).split("/")[-2]
+    path.write_text(json.dumps(tips, ensure_ascii=False, separators=(",", ":")), encoding="utf-8", newline="\n")
+
+
 def home_board(pages: set[str], limit: int = 6) -> str:
     """The first thing on the site: items adding the most win chance right now (v1.2 export, 5-minute ΔW).
     Only items with SOLID+ buys whose likely range stays above zero, so the list never shows a thin number."""
@@ -3653,6 +3665,7 @@ def main() -> None:
         f.write_text(minify_css(f.read_text(encoding="utf-8")), encoding="utf-8")
     for f in FONT_FILES:
         shutil.copy(FONTS / f, OUT / "assets" / "fonts" / Path(f).name)
+    link_item_tips()
     # Only the fallback hero blurb reads these, so a laptop without data/ still builds.
     meta = {}
     if HERO_CONSTANTS.exists():

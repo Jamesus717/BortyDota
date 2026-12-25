@@ -726,6 +726,7 @@ html.pay-open { overflow: hidden; }
 .it-cd::before { content: "⟳ "; color: var(--haze); }
 .it-mc::before, .it-hc::before { content: ""; display: inline-block; width: 0.65em; height: 0.65em; margin-right: 4px; border-radius: 2px; background: #3f86e8; }
 .it-hc::before { background: #d64545; }
+.it-go { position: sticky; bottom: 0; display: flex; align-items: center; min-height: 44px; padding: 4px 12px; background: var(--slate-2); color: var(--gold-text); font-weight: 600; }
 .it-notes { padding: 8px 12px 10px; color: var(--haze); font-size: 0.8rem; }
 img[tabindex="0"]:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 @media (max-width: 600px) { .itemtip { max-height: 50vh; font-size: 0.82rem; } }
