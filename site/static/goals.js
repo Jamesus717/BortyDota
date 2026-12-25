@@ -157,12 +157,12 @@
   }
 
   /* The hero pool's free timing target (data.target) when it is about the goal's item, as one sentence; else null.
-     The goal card then says it, so the item isn't named in two panels. */
-  function targetFact(target, goal) {
+     The goal card then says it, so the item isn't named in two panels. plain: the minutes without the verdict. */
+  function targetFact(target, goal, plain) {
     if (!goal || !target || target.hero !== goal.hero || target.key !== goal.key) return null;
     const trend = target.recent != null ? ` Last 5 games ${target.recent}, earlier ${target.earlier}.` : "";
     return `Over your ${target.games} games at pos ${target.pos}: others usually buy it at ${target.usual} min, ` +
-      `your middle minute is ${target.you} (${target.late ? "late" : "on time"}).${trend}`;
+      `your middle minute is ${target.you}${plain ? "" : ` (${target.late ? "late" : "on time"})`}.${trend}`;
   }
 
   if (typeof module !== "undefined") module.exports = { loadGoals, saveGoals, tally, goalWeeks, streak, heroItems, freeGoal, suggestions, judge, targetFact };
@@ -197,20 +197,34 @@
   }
   const goalTitle = (n, g) => el("b", "goal-title", `${n.item(g.key)} on ${n.hero(g.hero)} by ${g.minute} min`);
 
-  function free(n, R, box, data, game, pool) {
+  /* said: the item the "behind or ahead" line (behind.js) favours another one over. Its minutes stay, the goal and
+     the "Late" go, so the page doesn't answer twice. note: the pool panel's note on "usual" and "late". */
+  function free(n, R, box, data, game, pool, note, said) {
+    if (said && data.target?.key === said && data.target.hero === game?.hero) {
+      // The pool panel is still shown when the goal below is about another item.
+      pool?.querySelector(".hpc-mark")?.remove();
+      pool?.querySelector(".late")?.classList.remove("late");
+    }
     const goal = game && freeGoal(R, data.target, game, data.habit);
     const link = el("a", null, "See what founders get");
     link.href = "/premium/";
     const locked = el("p", "faint goal-locked", "Founders pick up to 3 goals of their own, kept week by week with a streak, and see whether their item grades are improving. ", link);
-    const parts = [el("h3", "hpc-title", "Timing goal")];
-    if (goal) {
+    const plain = !!goal && goal.key === said;
+    const parts = [el("h3", "hpc-title", plain ? "Your timing target" : "Timing goal")];
+    if (plain) {
+      const fact = targetFact(data.target, goal, true);
+      parts.push(el("b", "goal-title", `${n.item(goal.key)} on ${n.hero(goal.hero)}`),
+        el("p", "goal-result", `${n.item(goal.key)} at ${Math.round(goal.bought)} min in the game in your free report. ` +
+          (fact || `Others usually buy it at ${goal.minute} min.`)), fact && note);
+      if (fact && pool) pool.hidden = true;
+    } else if (goal) {
       parts.push(el("p", "faint hpc-lead", `A suggested goal, checked against the full game in your free report (${n.hero(goal.hero)}).`),
         goalTitle(n, goal), goal.why && el("p", "faint goal-why", goal.why), el("p", "goal-result", judge(n.item(goal.key), goal)),
         el("p", "faint hpc-note", `The goal is the typical time others buy it. ${ABOUT}`));
       const fact = targetFact(data.target, goal);
       if (fact) {
         // The pool panel goes; its note saying what "usual" and "late" mean moves here with the fact.
-        parts.splice(-1, 0, el("p", "goal-result", fact), pool?.querySelector(".hpc-note"));
+        parts.splice(-1, 0, el("p", "goal-result", fact), note);
         if (pool) pool.hidden = true;
       }
     } else {
@@ -354,13 +368,20 @@
     return box;
   }
 
-  let run = 0;
+  let run = 0, redraw = null;
+  window.dotawpaGoalsSaid = said => redraw?.(said);   // report.js, once behind.js has drawn its line (free only)
   window.dotawpaGoals = async ({ results, D, R, data, root, compareGame, kept }) => {
     const box = panel(root), mine = ++run, n = names(D), at = data.week?.at ?? Math.floor(Date.now() / 1000);
     const slim = r => ({ start: r.game.start, hero: r.game.hero, position: r.game.position, buys: r.buys });
     box.hidden = !results.length;
+    redraw = null;
     if (!results.length) return;
-    if (data.plan !== "premium") { free(n, R, box, data, results[0] && slim(results[0]), root.querySelector("[data-pool]")); return; }
+    if (data.plan !== "premium") {
+      const pool = root.querySelector("[data-pool]"), note = pool?.querySelector(".hpc-note");
+      redraw = said => free(n, R, box, data, slim(results[0]), pool, note, said);
+      redraw();
+      return;
+    }
     let storage = null, saved = false;
     try { storage = window.localStorage; storage.getItem(KEY); saved = true; } catch { /* blocked */ }
     const state = { storage, goals: loadGoals(storage), saved, games: results.map(slim), at, edit: null, auto: true, habit: data.habit };

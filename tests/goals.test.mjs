@@ -15,6 +15,8 @@ class El {
   get text() { return this.kids.map(k => (k instanceof El ? k.text : String(k))).join(""); }
   querySelector(s) { return this.all.find(x => x !== this && x.className?.split(" ").includes(s.slice(1))) ?? null; }
   contains() { return false; }
+  get classList() { return { remove: c => { this.className = this.className.split(" ").filter(x => x !== c).join(" "); } }; }
+  remove() { this.kids = []; this.className = ""; }
 }
 globalThis.window = {};
 globalThis.document = { createElement: tag => new El(tag), getElementById: () => null, querySelector: () => null, activeElement: null };
@@ -150,6 +152,44 @@ test("free: hiding the timing target panel keeps its three definitions on the pa
   for (const words of ["not a proven best time", "Late: your middle minute is 3+ min after it", "Items need 3+ of your games"]) {
     assert.equal(shown.split(words).length - 1, 1, words);
   }
+});
+
+test("free: the item behind.js favours another one over keeps its minutes, with no goal and no Late", () => {
+  require("../site/static/heropool.js");
+  const boxes = { "[data-pool]": new El("div"), "[data-goals]": new El("div") };
+  const D = { heroes: [[8, "Juggernaut"]], items: { bfury: ["Battle Fury"] } };
+  const R = { pos_minutes: { "8:1:bfury": [15, 900] } };
+  const args = { results: [{ game: game(1), buys: [{ key: "bfury", minute: 19 }] }], D, R, compareGame: null, kept: null,
+    root: { querySelector: s => boxes[s] },
+    data: { plan: "free", week: { at: AT }, target: { hero: 8, pos: 1, key: "bfury", usual: 15, you: 19, games: 7, late: true } } };
+  window.dotawpaPool(args);
+  window.dotawpaGoals(args);
+  assert.match(boxes["[data-goals]"].text, /by 15 min.*4 min late.*\(late\)/);
+  window.dotawpaGoalsSaid("bfury");
+  const shown = Object.values(boxes).filter(b => !b.hidden).map(b => b.text).join("");
+  assert.match(shown, /Battle Fury on Juggernaut/);
+  assert.match(shown, /at 19 min.*usually buy it at 15 min, your middle minute is 19\./);
+  assert.doesNotMatch(shown, /by 15 min|min late|\(late\)|Goal/);
+  assert.equal(shown.split("not a proven best time").length - 1, 1);
+  window.dotawpaGoalsSaid("manta");   // a line about another item: the goal as before
+  assert.match(boxes["[data-goals]"].text, /by 15 min.*4 min late/);
+});
+
+test("free: the target panel left beside a goal about another item loses its Late mark too", () => {
+  require("../site/static/heropool.js");
+  const boxes = { "[data-pool]": new El("div"), "[data-goals]": new El("div") };
+  const D = { heroes: [[8, "Juggernaut"]], items: { bfury: ["Battle Fury"], manta: ["Manta Style"] } };
+  const R = { pos_minutes: { "8:1:bfury": [15, 900], "8:1:manta": [21, 900] } };
+  const args = { results: [{ game: game(1), buys: [{ key: "manta", minute: 30 }] }], D, R, compareGame: null, kept: null,
+    root: { querySelector: s => boxes[s] },
+    data: { plan: "free", week: { at: AT }, habit: { key: "manta", late: 4, of: 5 },
+      target: { hero: 8, pos: 1, key: "bfury", usual: 15, you: 19, games: 7, late: true } } };
+  window.dotawpaPool(args);
+  window.dotawpaGoals(args);
+  assert.match(boxes["[data-pool]"].text, /Late$|Late[A-Z]/);
+  window.dotawpaGoalsSaid("bfury");
+  assert.equal(boxes["[data-pool]"].querySelector(".hpc-mark"), null);
+  assert.match(boxes["[data-pool]"].text, /usual 15 min, you 19/);
 });
 
 const PICK_R = { pos_minutes: { "8:1:bfury": [15, 900], "8:1:manta": [21, 900], "8:1:abyssal": [30, 900] } };
