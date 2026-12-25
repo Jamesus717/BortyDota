@@ -1937,7 +1937,10 @@ def build_item_stats() -> list[str]:
     if not HB:
         return []
     won = {r["key"]: hb.dw_chip(r) for r in items_now()}
-    name = lambda k: (S["items"].get(k) or {}).get("name") or HB.item_name(k)
+
+    def name(k: str) -> str:
+        return (S["items"].get(k) or {}).get("name") or HB.item_name(k)
+
     return item_stats.build(page, stat_rankings(), HB.const["items"], home_pages(), name, won, HB.meta["patch"], NAME, hb_scope())
 
 
