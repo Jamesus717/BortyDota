@@ -125,6 +125,9 @@ test("founder: saved goals with a streak and a labelled form; blocked storage st
   assert.equal(box.all.filter(x => x.tag === "label").length, 3);
   const off = await draw("premium", blocked);
   assert.match(off.text, /couldn't be saved on this device/);
+  const item = off.all.find(x => x.id === "goal-item");   // on time in the one game: nothing suggested, so picked by hand
+  item.value = "bfury";
+  item.on.change();
   off.all.find(x => x.tag === "form").on.submit({ preventDefault() {} });
   assert.match(off.text, /Battle Fury on Juggernaut by 16 min/);
 });
@@ -234,12 +237,12 @@ test("habit item has a goal already: the next one; on-time items never", async (
     { item: "manta", minute: "21", why: "You were late on this in 5 of 5 games" });
   const none = await drawPick([{ hero: 8, key: "bfury", minute: 15 }, { hero: 8, key: "manta", minute: 21 }], HABIT);
   assert.equal(none.why, undefined);
-  assert.equal(none.item, "abyssal");   // nothing left to suggest: the form's plain first item, with no reason line
+  assert.deepEqual([none.item, none.minute], ["", ""]);   // nothing left to suggest: empty
 });
 
 test("no habit: the biggest gap with 3+ games; under 3 games, nothing", async () => {
   assert.equal((await drawPick([], undefined)).item, "manta");
-  assert.deepEqual(suggestions(PICK_R, PICK.slice(0, 2), undefined).list, []);
+  assert.deepEqual(suggestions(PICK_R, PICK.slice(0, 2), undefined), []);
 });
 
 test("free: the habit item when this game or the target shows it late, with the habit's counts only", () => {
@@ -295,7 +298,7 @@ test("founder: the form is open with no goals, folded behind a button with one",
 });
 
 test("founder: an item the latest game swaps out is not suggested; a goal already set stays", async () => {
-  // behind.js favours another item over the habit item: the next suggestion, then the plain item.
+  // behind.js favours another item over the habit item: the next suggestion, then none.
   await drawPick([], HABIT);
   const box = await drawPick([], HABIT, box => { window.dotawpaGoalsSaid("bfury"); });
   assert.deepEqual([box.item, box.why], ["manta", "You were late on this in 5 of 5 games"]);
@@ -303,7 +306,7 @@ test("founder: an item the latest game swaps out is not suggested; a goal alread
   const swapped = PICK.map((g, i) => (i ? g : { ...g, buys: g.buys.map(b => (b.key === "bfury" ? { ...b, swap: {} } : b)) }));
   assert.equal((await drawPick([], HABIT, null, swapped)).item, "manta");
   const both = swapped.map((g, i) => (i ? g : { ...g, buys: g.buys.map(b => (b.key === "manta" ? { ...b, swap: {} } : b)) }));
-  assert.deepEqual(await drawPick([], HABIT, null, both), { item: "abyssal", minute: "30", why: undefined });
+  assert.deepEqual(await drawPick([], HABIT, null, both), { item: "", minute: "", why: undefined });
   const kept = await drawPick([{ hero: 8, key: "bfury", minute: 15 }], HABIT, () => window.dotawpaGoalsSaid("bfury"), swapped);
   assert.match(kept.text, /Battle Fury on Juggernaut by 15 min/);
 });
@@ -316,4 +319,24 @@ test("free: a same-job swap on the latest game drops the goal and Late, keeps th
     data: { plan: "free", target: { hero: 8, pos: 1, key: "bfury", games: 5, usual: 15, you: 20, late: true } } });
   assert.match(box.text, /Your timing target.*Battle Fury at 20 min/);
   assert.doesNotMatch(box.text, /Timing goal|\(late\)|by 15 min/);
+});
+
+test("founder: nothing to suggest leaves the item empty and required; picking one fills its usual minute", async () => {
+  const onTime = [pickGame([["abyssal", 29], ["bfury", 14]])];
+  const box = new El("div");
+  window.localStorage = memory("[]");
+  await window.dotawpaGoals({ results: onTime.map(g => ({ game: g, buys: g.buys })), R: PICK_R, compareGame: null, kept: null,
+    D: { heroes: [[8, "Juggernaut"]], items: { bfury: ["Battle Fury"], manta: ["Manta Style"], abyssal: ["Abyssal Blade"] } },
+    root: { querySelector: () => box }, data: { plan: "premium", week: { at: AT } } });
+  const by = id => box.all.find(x => x.id === id), send = () => box.all.find(x => x.tag === "form").on.submit({ preventDefault() {} });
+  assert.deepEqual([by("goal-item").value, by("goal-minute").value, by("goal-item").required], ["", "", true]);
+  assert.equal(by("goal-item").kids[0].text, "Choose an item");
+  assert.doesNotMatch(box.text, /Typical on this hero/);
+  send();
+  assert.doesNotMatch(box.text, /Streak/);
+  by("goal-item").value = "manta";
+  by("goal-item").on.change();
+  assert.deepEqual([by("goal-item").value, by("goal-minute").value], ["manta", "21"]);
+  send();
+  assert.match(box.text, /Manta Style on Juggernaut by 21 min/);
 });
