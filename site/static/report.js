@@ -653,6 +653,7 @@
     /* "What changed for your heroes". No file is the normal case. Fetched after the report is drawn, and any
        failure just means no box. */
     function changesBox() {
+      if (!root.hasAttribute("data-changes")) return;   // this build wrote no file
       const founder = data.plan === "premium";
       fetch("/data/changes.json", { signal: AbortSignal.timeout(10000) }).then(r => (r.ok ? r.json() : null)).then(changes => {
         const c = changeRows(D, changes, [...data.games, ...(data.locked || [])], founder);

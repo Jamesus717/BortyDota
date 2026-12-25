@@ -58,6 +58,15 @@ def feature_nav(live: set[str], *, foot: str = "") -> str:
             + (f'<p class="fnav-foot">{foot}</p>' if foot else "") + '</nav>')
 
 
+# One made-up game, shown on /premium/ and /go-premium/. 5 buys compared, and like the real card (reportcard.js)
+# only up to 3 of them get a line: timing miss, same-job swap, strongest buy.
+CARD_LINES = """<ul class="gp-lines">
+<li class="gp-line late"><strong>Battle Fury 6 min past its best time.</strong> You bought it at 21 min. On Juggernaut, all roles, it's linked to the most ΔW around 15 min (+2.1% vs +0.4%). 2,310 buys.</li>
+<li class="gp-line swap"><strong>Maelstrom over Mask of Madness.</strong> You bought Mask of Madness at 14 min, linked to −0.3% against these heroes (1,120 buys on Juggernaut). Maelstrom does the same job and was linked to +1.2% against these heroes (1,480 buys).</li>
+<li class="gp-line best"><strong>Strongest buy: Black King Bar.</strong> At 28 min, linked to +2.4% against these heroes (3,920 buys on Juggernaut).</li>
+</ul>"""
+
+
 def profile_sample() -> str:
     """/premium/: the top of today's /me/ for a free account (latest game, repeat habit, timing goal) as a made-up
     sample, in the hero page's answer card. Sentences follow reportcard.js, report.js habitBox and goals.js."""
@@ -67,9 +76,7 @@ def profile_sample() -> str:
 <div class="gp-card-head"><span class="gp-g up" role="img" aria-label="Item grade B"><b>B</b></span>
 <p class="gp-mock-title">Juggernaut, pos 1<br><span class="faint">Won, 34 min</span></p></div>
 <p class="gp-sub faint">Grades your item choices against the data, not how you played or who won. Based on 5 item buys compared.</p>
-<ul class="gp-lines">
-<li class="gp-line best"><strong>Strongest buy: Black King Bar.</strong> At 28 min, linked to +2.4% against these heroes (3,920 buys on Juggernaut).</li>
-</ul></div>
+""" + CARD_LINES + """</div>
 <div class="ans-side"><div><p class="ans-k"><b>Your repeat habit</b></p>
 <p><strong>Battle Fury</strong>: later than usual in 6 of 9 games, about 5 min later on average in those.</p></div>
 <div><p class="ans-k"><b>Timing goal</b></p>
@@ -103,12 +110,8 @@ def card_preview() -> str:
     return """<figure class="gp-mock" aria-labelledby="gp-card-cap">
 <div class="gp-card-head"><span class="gp-g up"><b>B</b></span>
 <div><p class="gp-mock-title">Juggernaut, pos 1</p><p class="faint">Won, 34 min, vs Lion, Pudge, Sniper, Axe, Storm Spirit</p></div></div>
-<p class="gp-sub faint">Grades your item choices against the data, not how you played or who won.</p>
-<ul class="gp-lines">
-<li class="gp-line late"><strong>Battle Fury 6 min past its best time.</strong> You bought it at 21 min. On Juggernaut, all roles, it's linked to the most ΔW around 15 min (+2.1% vs +0.4%). 2,310 buys.</li>
-<li class="gp-line swap"><strong>Maelstrom over Mask of Madness.</strong> You bought Mask of Madness at 14 min, linked to −0.3% against these heroes (1,120 buys on Juggernaut). Maelstrom does the same job and was linked to +1.2% against these heroes (1,480 buys).</li>
-<li class="gp-line best"><strong>Strongest buy: Black King Bar.</strong> At 28 min, linked to +2.4% against these heroes (3,920 buys on Juggernaut).</li>
-</ul>
+<p class="gp-sub faint">Grades your item choices against the data, not how you played or who won. Based on 5 item buys compared.</p>
+""" + CARD_LINES + """
 <p class="gp-share">Each card has a share image for Discord</p>
 <figcaption id="gp-card-cap" class="gp-ex">Example with made-up numbers</figcaption>
 </figure>"""

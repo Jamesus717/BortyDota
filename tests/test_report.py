@@ -130,3 +130,10 @@ def test_privacy_page_says_what_the_report_keeps(out):
     for must in ("Your games report", "STRATZ", "30 days"):
         assert must in page
     assert "so your hero pool grows" in page and "at most 200" in page
+
+
+def test_report_asks_for_changes_only_when_the_build_wrote_the_file(out):
+    assert "data-changes" not in bs.report_block()
+    (out / "data").mkdir()
+    (out / "data" / "changes.json").write_text("{}", encoding="utf-8")
+    assert " data-report data-changes " in bs.report_block()
