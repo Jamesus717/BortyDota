@@ -156,6 +156,11 @@ test("timeline marks: position in the game, pace against the usual minute, lanes
   assert.deepEqual(crowd.map(m => m.lane), [0, 1, 2, 3]);
 });
 
+test("timeline marks: a game with no duration ends at its last buy", () => {
+  const marks = timelineMarks({}, [{ key: "a", minute: 10 }, { key: "b", minute: 20 }]);
+  assert.deepEqual(marks.map(m => m.x), [50, 100]);
+});
+
 test("counter build link: ids become the draft page's slugs, with the role when known", () => {
   const D = { heroes: [[1, "Anti-Mage", "anti-mage"], [2, "Axe", "axe"], [3, "Bane", "bane"]] };
   assert.equal(counterLink(D, { hero: 1, position: 1, enemies: [2, 3] }), "/draft/?hero=anti-mage&vs=axe%2Cbane&pos=1");

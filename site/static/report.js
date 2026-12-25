@@ -205,7 +205,7 @@
      buys close together stack instead of overlapping (as many lanes as it takes). gap is in % of the track: 10% of
      the narrowest one (about 550px) is wider than the widest label. */
   function timelineMarks(game, buys, gap = 10) {
-    const end = Math.max(game.duration / 60, ...buys.map(b => b.minute), 1);
+    const end = Math.max((game.duration || 0) / 60, ...buys.map(b => b.minute), 1);
     const lanes = [];
     return buys.map(b => {
       const x = Math.min(100, (b.minute / end) * 100);
@@ -461,7 +461,8 @@
        later, grey dashed when there's too little data to compare. Text in each mark, so it reads without colour. */
     function timeline(r) {
       if (!r.buys.length) return null;
-      const g = r.game, end = Math.round(g.duration / 60), name = hero(g.hero).name;
+      // No duration from the game: the line ends at the last buy.
+      const g = r.game, end = Math.round((g.duration || Math.max(...r.buys.map(b => b.minute)) * 60) / 60), name = hero(g.hero).name;
       const marks = timelineMarks(g, r.buys);
       const lanes = Math.max(...marks.map(m => m.lane)) + 1;
       const track = el("ol", "tl-track", ...marks.map((m, i) => {
@@ -498,7 +499,7 @@
       const enemies = el("span", "rg-vs", el("span", "faint", "vs"), ...g.enemies.map(id => img(hero(id).img, 36, 20, hero(id).name)));
       const head = el("div", "rg-head", el("span", `rg-result ${g.won ? "won" : "lost"}`, g.won ? "Won" : "Lost"), img(h.img, 64, 36),
         el("div", "rg-who", el("h3", null, h.name),
-          el("span", "faint", meta(g.start, `${Math.round(g.duration / 60)} min`, g.kda.join("/"), g.position && `pos ${g.position}`))),
+          el("span", "faint", meta(g.start, g.duration && `${Math.round(g.duration / 60)} min`, g.kda.join("/"), g.position && `pos ${g.position}`))),
         enemies);
       const card = el("article", "rg", head, timeline(r), callouts(r));
       card.id = `game-${g.id}`;
@@ -691,18 +692,8 @@
         el("p", "faint", "For each of these, the founder report adds your item timings, any item for the same job that was linked to a bigger ΔW, and takeaways."),
         list);
       if (rows.length > SHOWN) {
-        const all = `Show all ${rows.length}`;
-        const more = el("button", "btn line", all);
-        more.type = "button";
-        more.setAttribute("aria-controls", list.id);
-        more.setAttribute("aria-expanded", "false");
-        more.addEventListener("click", () => {
-          const open = more.getAttribute("aria-expanded") !== "true";
-          more.setAttribute("aria-expanded", open);
-          more.textContent = open ? "Show fewer" : all;
-          rows.forEach((li, i) => { li.hidden = !open && i >= SHOWN; });
-        });
-        box.append(more);
+        box.append(foldButton(list.id, `Show all ${rows.length}`, "Show fewer",
+          open => rows.forEach((li, i) => { li.hidden = !open && i >= SHOWN; })));
       }
       return box;
     }
