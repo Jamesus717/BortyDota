@@ -326,7 +326,30 @@
     box.replaceWith(next);
   }
 
-  if (typeof module !== "undefined") module.exports = { enemyPlan, swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText };
+  /* /data/changes.json (site/changes.py) for the player's own heroes, most played first (a tie: newest game).
+     Free gets the most played one that has changes. null = no box: none of theirs, or not the expected file. */
+  function changeRows(D, changes, games, founder) {
+    if (!/^\d{4}-\d\d-\d\d$/.test(changes?.old) || !changes.heroes) return null;
+    const played = new Map();
+    [...games].sort((a, b) => b.start - a.start).forEach(g => played.set(g.hero, (played.get(g.hero) || 0) + 1));
+    const heroes = [...played].sort((a, b) => b[1] - a[1]).flatMap(([hero]) => {
+      const items = ["up", "down"].flatMap(way => {
+        const list = changes.heroes[hero]?.[way];
+        return (Array.isArray(list) ? list : []).filter(c => Array.isArray(c) && D.items[c[0]] && Number.isFinite(c[1]) && Number.isFinite(c[2]))
+          .map(([key, old, now]) => ({ key, old, now, way }));
+      });
+      return items.length ? [{ hero, items }] : [];
+    });
+    if (!heroes.length) return null;
+    const [from, to] = Array.isArray(changes.patch) ? changes.patch : [];
+    return {
+      since: new Date(changes.old).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }),
+      patch: from && to && from !== to ? `Patch ${from} to ${to}.` : "",
+      heroes: founder ? heroes : heroes.slice(0, 1),
+    };
+  }
+
+  if (typeof module !== "undefined") module.exports = { changeRows, enemyPlan, swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText };
   if (typeof window === "undefined") return;
   window.dotawpaDate = date;   // reportcard.js, loaded after this file
   window.addEventListener("hashchange", () => openGame(document, location.hash));
@@ -608,6 +631,28 @@
         : el("div", "rg-list rg-enemies", el("h3", null, "Enemies you keep meeting"), note, list);
     }
 
+    /* "What changed for your heroes". No file is the normal case. Fetched after the report is drawn, and any
+       failure just means no box. */
+    function changesBox() {
+      const founder = data.plan === "premium";
+      fetch("/data/changes.json", { signal: AbortSignal.timeout(10000) }).then(r => (r.ok ? r.json() : null)).then(changes => {
+        const c = changeRows(D, changes, [...data.games, ...(data.locked || [])], founder);
+        if (!c || !games.children.length) return;
+        const blocks = c.heroes.map(h => el("div", null, el("h4", null, hero(h.hero).name),
+          el("ul", null, ...h.items.map(i => el("li", null, itemImg(i.key), el("span", null, el("b", null, item(i.key).name),
+            `: ${draft.signedTenths(i.old)} → ${draft.signedTenths(i.now)} ΔW, ${i.way}`))))));
+        const rest = blocks.slice(5);
+        const box = el("div", "rg-list rg-changes", el("h3", null, `Since ${c.since}: what changed for your heroes`),
+          el("p", "faint", [c.patch, "These numbers are all-role averages from public games, not your own games.",
+            !founder && "Founders see this for all the heroes they play."].filter(Boolean).join(" ")),
+          ...blocks.slice(0, 5),
+          rest.length > 0 && folded("", `Show ${rest.length} more ${rest.length === 1 ? "hero" : "heroes"}`, ...rest));
+        const after = games.querySelector(".rg-enemies") || games.querySelector(".rg-habit");
+        if (after) after.before(box);
+        else games.append(box);
+      }).catch(() => {});
+    }
+
     /* Free only: the games that aren't in the preview ("locked" from /api/games: hero, result, date and K/D/A,
        nothing else). The founder button is the locked box's, right under this list. */
     function otherGames(others) {
@@ -769,6 +814,7 @@
       card.append(fold);
     });
     arrange(root, games, results, premium);
+    changesBox();   // last: it must not hold up the report
   }
 
   /* Latest game, then what to work on, then improving and hero pool, then history. Moved in the DOM, not by CSS,
