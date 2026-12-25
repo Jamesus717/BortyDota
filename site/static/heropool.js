@@ -119,6 +119,17 @@
     }).sort((a, b) => b.games - a.games || b.wins - a.wins || a.hero - b.hero || (a.pos || 9) - (b.pos || 9));
   }
 
+  /* The hero's "Fix the build" row that says to swap this item, or null. "Before you queue" (report.js) says the same. */
+  const poolFix = (R, results, hero, key) => poolGroups(R, results)
+    .find(g => g.hero === hero && g.verdict === "fix" && g.worst?.kind === "swap" && g.worst.key === key)?.worst || null;
+
+  /* That swap in words, for the pool row and the queue card. dw draws the ΔW number. */
+  function swapWords(D, w, dw) {
+    const name = key => (D.items[key] || [key])[0];
+    return [`${name(w.key)}: ${name(w.other)} does the same job and was linked to a bigger ΔW (`, dw(w.score),
+            `) in ${w.times} of ${w.of} ${w.of === 1 ? "game" : "games"}.`];
+  }
+
   /* The kept games from /api/history when it has more than the latest ones, else null (403, 503, offline). */
   async function keptGames(get, latest) {
     try {
@@ -131,8 +142,9 @@
     }
   }
 
-  if (typeof module !== "undefined") module.exports = { lateBy, betterRole, worstItem, verdict, poolGroups, roleHref, keptGames };
+  if (typeof module !== "undefined") module.exports = { lateBy, betterRole, worstItem, verdict, poolGroups, poolFix, swapWords, roleHref, keptGames };
   if (typeof window === "undefined") return;
+  window.dotawpaPoolMaths = { poolFix, swapWords };   // report.js, at draw time
 
   /* ---- drawing ---- */
   function el(tag, cls, ...kids) {
@@ -190,7 +202,7 @@
         if (!w) return null;
         const games = `in ${w.times} of ${plural(w.of, "game", "games")}`;
         return w.kind === "late" ? [`${item(w.key)} ${w.minutes} min late ${games} (after its best ΔW window on ${h.name}, all roles). `]
-          : [`${item(w.key)}: ${item(w.other)} does the same job and was linked to a bigger ΔW (`, dwText(w.score), `) ${games}. `];
+          : [...swapWords(D, w, dwText), " "];
       };
       if (g.verdict === "fix") {
         const link = el("a", null, `See the ${h.name} ${posText(g.pos)} build`);

@@ -322,7 +322,8 @@
   /* "Before you queue": the 3 most played heroes (3+ games; a tie goes to the newest) and one thing to do on each:
      the item furthest behind its usual minute (usual.js timingTargets, as the goal and hero pool boxes), else the item
      against an enemy from the enemy box (rows) lost to more than beaten, else neither. games: newest first.
-     target: the free plan's one target (data.target); founders pass null and it is worked out here. */
+     target: the free plan's one target (data.target); founders pass null and it is worked out here.
+     fix (founders): the hero pool says to swap the late item, so the card says that and not "buy it sooner". */
   function queueHeroes(D, R, games, rows, target, founder) {
     const heroes = new Map();
     for (const g of games) {
@@ -342,7 +343,9 @@
           coreBuys(D, R, g).map(({ key, t }) => ({ key, minute: Math.max(0, t / 60) }))), LATE_MINUTES))
         : target?.hero === h.hero ? [target] : [])
         .filter(t => t.late && D.items[t.key]).sort((a, b) => (b.you - b.usual) - (a.you - a.usual))[0];
-      if (late) return { ...h, late };
+      const pool = typeof window === "undefined" ? require("./heropool.js") : window.dotawpaPoolMaths;
+      const fix = founder && late && pool?.poolFix(R, own.map(g => compareGame(D, R, g)), h.hero, late.key);
+      if (late) return fix ? { ...h, late, fix } : { ...h, late };
       for (const row of rows) {
         if (row.hero !== h.hero || row.n - row.won <= row.won) continue;
         const plan = enemyPlan(D, R, row);
@@ -622,7 +625,9 @@
         const h = hero(p.hero), slug = D.heroes.find(x => x[0] === p.hero)?.[2];
         const text = el("span", null, el("b", null, h.name),
           el("span", "faint", `${gamesWord(p.games)}, ${p.wins} won`));
-        if (p.late) {
+        if (p.fix) {
+          text.append(el("span", null, ...window.dotawpaPoolMaths.swapWords(D, p.fix, dwText)));
+        } else if (p.late) {
           text.append(el("span", null, `${item(p.late.key).name} by ${Math.round(p.late.usual)} min. You're usually at ${p.late.you}.`));
         } else if (p.enemy) {
           text.append(el("span", null, `Buy ${item(p.enemy.key).name} against ${hero(p.enemy.id).name}. ` +
@@ -910,7 +915,7 @@
       }).catch(() => {});
     }
     // "Behind or ahead?" (behind.js). Like the box below, it arrives late and must not hold up or break the report.
-    window.dotawpaBehind?.({ D, R, data, games, el, img, folded, groupHead })?.catch(e => console.error("[behind]", e));
+    window.dotawpaBehind?.({ D, R, data, games, buys: results[0]?.buys, el, img, folded, groupHead })?.catch(e => console.error("[behind]", e));
     changesBox();   // last: it must not hold up the report
   }
 
