@@ -77,6 +77,9 @@ function groupRows(rows) {
            rare: rows.filter(r => r.tier === "rare").slice(0, RARE_MAX) };
 }
 
+/** The answer box's items: the first 3 that clearly help (a plus score from SOLID_BUYS+ buys), in the order given. */
+const topItems = rows => rows.filter(r => r.score > 0 && r.n >= SOLID_BUYS).slice(0, 3);
+
 function signedTenths(v) {
   const s = Math.abs(v / 10).toFixed(1);
   return (+s === 0 ? "" : v > 0 ? "+" : "−") + s + "%"; // zero has no sign, like signedNum in site.js
@@ -286,7 +289,7 @@ function savedScroll(saved, search, nav) {
   try { const [q, y] = JSON.parse(saved); return nav === "back_forward" && q === search && y > 0 ? y : null; } catch { return null; }
 }
 
-if (typeof module !== "undefined") module.exports = { savedScroll, screenLock, myHeroes, recentPlay, habitLine, vsAverages, scoreDraft, itemTier, groupRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, POS_NAME,
+if (typeof module !== "undefined") module.exports = { topItems, savedScroll, screenLock, myHeroes, recentPlay, habitLine, vsAverages, scoreDraft, itemTier, groupRows, signedTenths, parsePicks, defaultRole, refocusAfterRemove, copyLink, POS_NAME,
   applyState, stateWhy, enemyParts, otherRows, buyFirst, groupByMinute, stepMinute, loadGame, canRestore, mayAutoBuild, loadLast };
 
 if (typeof document !== "undefined" && document.getElementById("draft")) (async () => {   // /me/ loads this file for scoreDraft only
@@ -751,7 +754,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
 
     /** The top 3 of "Best against this lineup" that clearly help (a plus score from 100+ buys), in the list's own order. */
     function drawAnswer(best, shown) {
-      const top = shown.filter(r => r.score > 0 && r.n >= SOLID_BUYS).slice(0, 3);
+      const top = topItems(shown);
       const ol = el("ol");
       ol.setAttribute("aria-label", enemies.length ? "Top items against this lineup" : "Top items");
       for (const r of top) {

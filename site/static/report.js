@@ -7,7 +7,7 @@
 "use strict";
 (() => {
   if (typeof require === "function") require("./usual.js");
-  const draft = typeof scoreDraft === "function" ? { scoreDraft, signedTenths, myHeroes, enemyParts } : require("./draft.js");
+  const draft = typeof scoreDraft === "function" ? { scoreDraft, signedTenths, myHeroes, enemyParts, groupRows, topItems } : require("./draft.js");
 
   const PART_SECONDS = 180;   // a part built straight into its bigger item shows as the bigger item (site rule)
   const MIN_GAP = 5;          // tenths: a smaller difference isn't worth pointing out
@@ -15,6 +15,13 @@
   const MINUTE_RANGE = 5;     // ...that players on this hero usually buy around then, for a similar job
   const CITE_BUYS = 100;      // an enemy adjustment is only shown with this many buys behind it
   const LATE_MINUTES = 3;
+  const DW_SD = 116;          // tenths: spread of one buy's ΔW; the noise of an enemy adjustment comes from it
+  const NOISE_TIMES = 3;      // the best of ~20 items is picked, so twice the noise passes by luck too often
+  // Items that build into another but that players finish and use as they are. Any other such item is never named.
+  const KEEP_PARTS = new Set(["ancient_janggo", "armlet", "basher", "blink", "cyclone", "diffusal_blade", "dragon_lance",
+    "echo_sabre", "force_staff", "heavens_halberd", "helm_of_the_dominator", "invis_sword", "lesser_crit", "maelstrom",
+    "mekansm", "meteor_hammer", "orchid", "phylactery", "rod_of_atos", "specialists_array", "travel_boots",
+    "ultimate_scepter", "vanguard", "veil_of_discord", "vladmir", "witch_blade"]);
   const SAME_VISIT = 6 * 60 * 60;
 
   /* The player's core item buys in this game, in order. */
@@ -85,6 +92,27 @@
     const worst = compared.filter(b => b.swap).sort((a, b) => b.swap.gap - a.swap.gap)[0] || null;
     const top = compared.slice().sort((a, b) => b.score - a.score)[0] || null;
     return { game, buys, compared, worst, best: top && top !== worst && top.score > 0 ? top : null };
+  }
+
+  /* The item the data favours on your hero and role (row.hero, row.pos) against one enemy (row {id, n, hero, pos}),
+     or null. Scored as the counter build page does for those picks, and only from its top 3, so the two agree: the first
+     there whose enemy lift is clear (CITE_BUYS behind it, MIN_GAP or more, over NOISE_TIMES its noise, shrunk by
+     draft.json's k_enemy as the lift is). Never a part of a bigger item unless it is in KEEP_PARTS. No role, or no
+     per-role numbers (D.roles), names nothing. games (founders only) adds in how many of your games on that hero
+     against them you bought it. */
+  function enemyPlan(D, R, row, games) {
+    if (row.n < 3 || !row.hero || !row.pos || !D.roles) return null;
+    const parts = new Set(Object.values(R.parts).flat());
+    const lift = r => r.adj[0].v;
+    const noise = r => DW_SD * Math.sqrt(r.adj[0].n) / (r.adj[0].n + D.method.k_enemy);
+    const page = draft.groupRows(draft.scoreDraft(D, row.hero, [row.id], String(row.pos))).best;
+    const best = draft.topItems(page).find(r => (!parts.has(r.key) || KEEP_PARTS.has(r.key))
+      && r.adj[0].n >= CITE_BUYS && lift(r) >= MIN_GAP && lift(r) > NOISE_TIMES * noise(r));
+    if (!best) return null;
+    const plan = { hero: row.hero, key: best.key };
+    if (!games) return plan;
+    const mine = games.filter(g => g.hero === row.hero && g.enemies?.includes(row.id) && g.buys.length);
+    return { ...plan, of: mine.length, bought: mine.filter(g => g.buys.some(([id]) => R.ids[String(id)] === best.key)).length };
   }
 
   const mean = list => (list.length ? list.reduce((s, v) => s + v, 0) / list.length : 0);
@@ -298,7 +326,7 @@
     box.replaceWith(next);
   }
 
-  if (typeof module !== "undefined") module.exports = { swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText };
+  if (typeof module !== "undefined") module.exports = { enemyPlan, swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText };
   if (typeof window === "undefined") return;
   window.dotawpaDate = date;   // reportcard.js, loaded after this file
   window.addEventListener("hashchange", () => openGame(document, location.hash));
@@ -552,13 +580,21 @@
       const fill = C => list.replaceChildren(...enemyLines(D, C, rows, [...games, ...(data.locked || [])]).map(r => {
         const h = hero(r.id), b = r.best;
         const text = el("span", null, el("b", null, h.name), `: met ${r.n} times`,
-          founder ? `, you won ${r.won} and lost ${r.n - r.won}` : "",
+          `, you won ${r.won} and lost ${r.n - r.won}`,
           C && el("span", "faint", b
             ? `Best of your recent heroes into them: ${hero(b.id).name}, ${b.wr.toFixed(1)}% in public games (usual ${b.usual.toFixed(1)}%).`
             : "Your recent heroes into them: too few games."));
-        if (r.href) {
+        const plan = enemyPlan(D, R, r, founder && games);
+        if (plan) {
+          const mine = hero(plan.hero).name;
+          text.append(el("span", null, `On your ${mine}, against ${h.name} the data favours ${item(plan.key).name}.`,
+            plan.of > 0 && ` You bought it in ${plan.bought} of ${plan.of} ${mine} ${plan.of === 1 ? "game" : "games"} against them.`));
+        }
+        // With an item named, the link opens the same hero, role and enemy it was scored for.
+        const href = plan ? counterLink(D, { hero: plan.hero, position: r.pos, enemies: [r.id] }) : r.href;
+        if (href) {
           const a = el("a", "rg-counter", `Counter build vs ${h.name}`);
-          a.href = r.href;
+          a.href = href;
           text.append(a);
         }
         return el("li", null, img(h.img, 48, 27), text);
@@ -900,7 +936,9 @@
       }
       if (!d.ok || !r.ok) throw new Error("data");
       const D = await d.json();
-      D.all = await fetch("/data/draft-roles.json", limit()).then(x => x.json()).then(j => j.all).catch(() => null);   // buy shares
+      const split = await fetch("/data/draft-roles.json", limit()).then(x => x.json()).catch(() => null);
+      D.all = split?.all;   // buy shares
+      D.roles = split?.roles;   // per-role numbers, for the enemy box
       draw(D, await r.json(), root, data);
       if (seen) showSince(root, D, data, seen.prev, now);
       // Only a fresh report with games counts as seen, so a saved or empty one doesn't use up the new games.

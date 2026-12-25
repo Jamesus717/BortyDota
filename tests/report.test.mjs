@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { enemyLines, openGame, counterLink, playingLink, coreBuys, compareGame, summarize, buildsByHero, paceText, timelineMarks, meta, swap } = createRequire(import.meta.url)("../site/static/report.js");
+const { enemyLines, openGame, counterLink, playingLink, coreBuys, compareGame, enemyPlan, summarize, buildsByHero, paceText, timelineMarks, meta, swap } = createRequire(import.meta.url)("../site/static/report.js");
 
 // draft.json shape: item = [name, img, cost]; hero row = [base, buys, raw, wr, w0, typical minute].
 const D = {
@@ -204,11 +204,11 @@ test("playing now link: the most played hero, the newest on a tie, nothing witho
 const require2 = createRequire(import.meta.url);
 require2("../site/static/usual.js");   // sets enemiesMet
 const { parsePicks } = require2("../site/static/draft.js");
-const met = (start, enemies, won = false) => ({ start, enemies, won });
+const met = (start, enemies, won = false, hero = 8) => ({ start, enemies, won, hero });
 
-test("enemies met: 3+ only, most met first, a tie goes to the newest meeting", () => {
+test("enemies met: 3+ only, most lost to first", () => {
   const games = [met(5, [2, 3], true), met(4, [1, 3]), met(3, [1, 2, 4], true), met(2, [1, 2, 3, 4]), met(1, [1])];
-  assert.deepEqual(enemiesMet(games), [{ id: 1, n: 4, won: 1 }, { id: 2, n: 3, won: 2 }, { id: 3, n: 3, won: 1 }]);
+  assert.deepEqual(enemiesMet(games), [{ id: 1, n: 4, won: 1, hero: 8 }, { id: 3, n: 3, won: 1, hero: 8 }, { id: 2, n: 3, won: 2, hero: 8 }]);
   assert.deepEqual(enemiesMet(games.slice(0, 2)), []);
   assert.deepEqual(enemiesMet([]), []);
 });
@@ -233,4 +233,72 @@ test("a box redrawn from the longer history keeps its id and open state, so its 
   assert.equal(put, next);
   assert.equal(next.id, "me-week");
   assert.equal(next.open, true);
+});
+
+// enemyPlan: "good" is +30 against hero 14 on 900 buys, well over its noise.
+const P = { ...D, method: { k_enemy: 250 }, roles: {}, vs: { good: { 14: [30, 900] }, yasha: { 14: [50, 900] } } };
+P.hero = { 8: Object.fromEntries(["good", "yasha", "manta", "bkb"].map(k => [k, D.hero[8][k]])) };   // so good is in the page's top 3
+const row = { id: 14, n: 3, hero: 8, pos: 1 };
+
+test("enemy plan: the clear item, never a part, and nothing under 3 games", () => {
+  assert.deepEqual(enemyPlan(P, R, row), { hero: 8, key: "good" });   // yasha builds into manta
+  assert.equal(enemyPlan(P, R, { ...row, n: 2 }), null);
+});
+
+test("enemy plan: too few buys, or a lift inside its noise or under the gap, names no item", () => {
+  for (const cell of [[30, 99], [9, 100], [4, 90000], [-30, 900]]) {
+    assert.equal(enemyPlan({ ...P, vs: { good: { 14: cell } } }, R, row), null, String(cell));
+  }
+});
+
+test("enemy plan: only founders get the bought count; an item bought late (and maybe sold) still counts", () => {
+  const games = [game([[5, 50 * 60]]), game([[1, 600]]), game([[5, 900], [1, 1200]]), game([]),
+                 game([[5, 900]], { hero: 1 }), game([[5, 900]], { enemies: [2] })];
+  assert.equal("bought" in enemyPlan(P, R, row), false);
+  assert.deepEqual(enemyPlan(P, R, row, games), { hero: 8, key: "good", bought: 2, of: 3 });
+});
+
+test("enemies met: the hero you played most against them, a tie goes to the newest", () => {
+  const games = [met(1, [1], false, 5), met(2, [1], false, 6), met(3, [1], false, 5), met(4, [1], false, 6), met(0, [1], false, 7)];
+  assert.equal(enemiesMet(games)[0].hero, 6);
+});
+
+test("enemy plan: a part is named only if players finish and use it, whatever it costs", () => {
+  const plan = key => enemyPlan({ ...P, items: { [key]: [key, "", 5000] }, item_all: { [key]: [20, 9000] },
+    hero: { 8: { [key]: [18, 400, 0, 0, 0, 16] } }, vs: { [key]: { 14: [30, 900] } } },
+    { ...R, parts: { bigger: [key] } }, row);
+  for (const key of ["soul_booster", "mystic_staff", "reaver", "eagle", "relic", "demon_edge", "ultimate_orb", "yasha"]) {
+    assert.equal(plan(key), null, key);
+  }
+  for (const key of ["force_staff", "blink"]) assert.equal(plan(key)?.key, key);
+});
+
+test("enemies met: order is losses, then lower win rate, not times met", () => {
+  const rec = (id, won, lost) => [...Array(won + lost)].map((_, i) => met(i, [id], i < won));
+  const games = [...rec(1, 8, 1), ...rec(2, 3, 3), ...rec(3, 0, 3), ...rec(4, 0, 2)];
+  assert.deepEqual(enemiesMet(games).map(r => [r.id, r.n, r.won]), [[3, 3, 0], [2, 6, 3], [1, 9, 8]]);
+});
+
+test("enemy plan: no role, or no per-role numbers, names no item", () => {
+  assert.equal(enemyPlan(P, R, { ...row, pos: undefined }), null);
+  assert.equal(enemyPlan({ ...P, roles: undefined }, R, row), null);
+});
+
+test("enemy plan: scored for the role, and only from the page's top 3", () => {
+  const keys = ["a", "b", "c", "x"];
+  const Q = (lift, roles = {}) => ({ ...P, roles, items: Object.fromEntries(keys.map(k => [k, [k, "", 5000]])),
+    item_all: {}, hero: { 8: Object.fromEntries(keys.map(k => [k, [k === "x" ? 0 : 100, 400, 0, 0, 0, 16]])) },
+    vs: Object.fromEntries(keys.map(k => [k, { 14: [lift[k] || 0, 900] }])) });
+  const S = { ...R, parts: {} };
+  assert.equal(enemyPlan(Q({ x: 40 }), S, row), null);   // the only clear lift is 4th on the page
+  assert.equal(enemyPlan(Q({ x: 200 }), S, row).key, "x");
+  const five = { 8: { 5: { g: 9000, i: { x: [500, 900] } } } };
+  assert.equal(enemyPlan(Q({ x: 40 }, five), S, { ...row, pos: 5 }).key, "x");
+  assert.equal(enemyPlan(Q({ x: 40 }, five), S, row), null);
+});
+
+test("enemies met: the role you had most on that hero against them, left out when unknown", () => {
+  const games = [1, 5, 5, null].map((position, i) => ({ ...met(i, [1]), position }));
+  assert.equal(enemiesMet(games)[0].pos, 5);
+  assert.equal("pos" in enemiesMet(games.map(g => ({ ...g, position: null })))[0], false);
 });
