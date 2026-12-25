@@ -324,8 +324,9 @@
      against an enemy from the enemy box (rows) lost to more than beaten, else neither. games: newest first.
      target: the free plan's one target (data.target); founders pass null and it is worked out here.
      fix (founders): the hero pool says to swap the late item, so the card says that and not "buy it sooner".
-    Free: an item the latest game (the one full game they get) swaps out gets no "buy it sooner" either. */
-  function queueHeroes(D, R, games, rows, target, founder) {
+    Free: an item the latest game (the one full game they get) swaps out gets no "buy it sooner" either, nor does `said`: the
+    item its "behind or ahead" line (behind.js) favours another one over. */
+  function queueHeroes(D, R, games, rows, target, founder, said) {
     const heroes = new Map();
     for (const g of games) {
       const h = heroes.get(g.hero) || { hero: g.hero, games: 0, wins: 0 };
@@ -345,7 +346,7 @@
           coreBuys(D, R, g).map(({ key, t }) => ({ key, minute: Math.max(0, t / 60) }))), LATE_MINUTES))
         : target?.hero === h.hero ? [target] : [])
         .filter(t => t.late && D.items[t.key]
-          && !(latest?.hero === h.hero && compareGame(D, R, latest).buys.some(b => b.key === t.key && b.swap)))
+          && !(latest?.hero === h.hero && (t.key === said || compareGame(D, R, latest).buys.some(b => b.key === t.key && b.swap))))
         .sort((a, b) => (b.you - b.usual) - (a.you - a.usual))[0];
       const pool = typeof window === "undefined" ? require("./heropool.js") : window.dotawpaPoolMaths;
       const fix = founder && late && pool?.poolFix(R, own.map(g => compareGame(D, R, g)), h.hero, late.key);
@@ -619,11 +620,11 @@
     }
 
     /* "Before you queue" (queueHeroes), above the latest game. Hidden when no hero has 3+ games. */
-    function queueBox(full) {
+    function queueBox(full, said) {
       const founder = data.plan === "premium";
       const games = [...full, ...(data.locked || [])].sort((a, b) => b.start - a.start);
       const rows = founder ? enemiesMet(full).slice(0, 5) : data.enemies?.top || [];
-      const picks = queueHeroes(D, R, games, rows, data.target, founder);
+      const picks = queueHeroes(D, R, games, rows, data.target, founder, said);
       if (!picks.length) return null;
       const list = el("ul", null, ...picks.map(p => {
         const h = hero(p.hero), slug = D.heroes.find(x => x[0] === p.hero)?.[2];
@@ -919,7 +920,10 @@
       }).catch(() => {});
     }
     // "Behind or ahead?" (behind.js). Like the box below, it arrives late and must not hold up or break the report.
-    window.dotawpaBehind?.({ D, R, data, games, buys: results[0]?.buys, el, img, folded, groupHead })?.catch(e => console.error("[behind]", e));
+    window.dotawpaBehind?.({ D, R, data, games, buys: results[0]?.buys, el, img, folded, groupHead })?.then(said => {
+      // Free: the queue card is drawn again without a "buy it sooner" for the item that line is about.
+      if (said && queue && data.plan !== "premium") swap(queue, queueBox(data.games, said));
+    }).catch(e => console.error("[behind]", e));
     changesBox();   // last: it must not hold up the report
   }
 

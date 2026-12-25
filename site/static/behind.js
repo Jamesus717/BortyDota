@@ -49,7 +49,8 @@
   const findings = (D, R, ing, games) => games.map(g => finding(D, R, ing, g)).filter(Boolean);
 
   /* Into the drawn /me/ report: one line in the latest game, and a short summary when 2+ games have a finding.
-     The arguments are report.js's own data and builders. Nothing to say (or anything missing) adds nothing. */
+     The arguments are report.js's own data and builders. Nothing to say (or anything missing) adds nothing.
+     Returns the bought item of the latest game's line, when it drew one. */
   async function behind({ D, R, data, games, buys: compared = [], el, img, folded, groupHead }) {
     const led = data.games.filter(g => g.leads?.length), card = games.firstElementChild;
     if (!led.length || !card) return;
@@ -64,7 +65,9 @@
     const f = list.find(x => x.id === data.games[0].id);
     // The latest game's swap for the same buy (report.js compareGame). The same item is said once, by the swap.
     const swap = f && compared.find(x => x.key === f.bought)?.swap;
+    let said;
     if (f && swap?.key !== f.favours) {
+      said = f.bought;
       const far = `${Math.round(Math.abs(f.lead) / 1000)}k`;
       const line = el("p", "rg-call rg-state", ...(swap
         ? [`All players' ${hero(f.hero)?.[1] || "hero"} games: ${name(swap.key)} over ${name(f.bought)}.`, el("br"),
@@ -79,7 +82,7 @@
       (card.querySelector(".tl") || card.querySelector(".rg-calls")).before(line);
     }
 
-    if (list.length < 2) return;
+    if (list.length < 2) return said;
     const same = new Map();
     for (const x of list) {
       const k = `${x.state} ${x.hero} ${x.favours}`;
@@ -96,6 +99,7 @@
     if (next) next.before(box);
     else games.append(box);
     if (!games.querySelector('[data-g="work"]')) box.before(groupHead("work", "What to work on"));
+    return said;
   }
 
   if (node) module.exports = { findings, stateOf, behind };

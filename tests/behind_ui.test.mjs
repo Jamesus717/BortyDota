@@ -40,12 +40,12 @@ async function draw(list, buys) {
   const games = el("div", "", el("article", "rg", el("div", "tl"), el("div", "rg-calls")));
   const asked = [];
   globalThis.fetch = async url => { asked.push(url); return { ok: true, json: async () => ING }; };
-  await behind({
+  const said = await behind({
     D, R, data: { games: list }, games, buys, el, img: () => el("img"),
     folded: (cls, summary, ...kids) => el("details", cls, el("summary", "", summary), ...kids),
     groupHead: id => Object.assign(el("div", "rg-group"), { data: { g: id } }),
   });
-  return { games, asked, line: games.querySelector(".rg-state"), box: games.querySelector(".rg-behind") };
+  return { games, asked, said, line: games.querySelector(".rg-state"), box: games.querySelector(".rg-behind") };
 }
 
 test("finding: one line in the latest game, above the timeline, with the hero's build", async () => {
@@ -84,11 +84,13 @@ test("latest game swap names another item: both said, all players' games first",
 });
 
 test("latest game swap names the same item: said once, by the swap", async () => {
-  const { line } = await draw([game(1, -4200)], [{ key: "bought", swap: { key: "other" } }]);
+  const { line, said } = await draw([game(1, -4200)], [{ key: "bought", swap: { key: "other" } }]);
   assert.equal(line, null);
+  assert.equal(said, undefined);
 });
 
 test("swap on another buy only: the line as before", async () => {
-  const { line } = await draw([game(1, -4200)], [{ key: "other", swap: { key: "third" } }]);
+  const { line, said } = await draw([game(1, -4200)], [{ key: "other", swap: { key: "third" } }]);
+  assert.equal(said, "bought");   // report.js: the free queue card then says no "buy Radiance sooner"
   assert.match(text(line), /^You were about 4k behind when you bought Radiance\./);
 });
