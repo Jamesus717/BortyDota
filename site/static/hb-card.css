@@ -23,6 +23,7 @@
 .hbphase.early { grid-column: span 2; }
 .hbanswer { margin: 6px 0 0; color: var(--bone); font-size: 1.02rem; line-height: 1.35; }
 .hbanswer b { color: var(--gold-text); }
+.mu-jump { display: flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
 .hbphase.then { grid-column: span 3; }
 .hbphase.skills { grid-column: span 3; }
 .hbphase.talents { grid-column: span 3; }

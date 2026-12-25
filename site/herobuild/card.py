@@ -1099,7 +1099,7 @@ def render_thin(stats: Stats, hero_id: str, pos: str, games: int, updated: str =
             "all_href": all_href}
 
 
-SUB_TITLE = {"skills/": "skills and talents", "matchups/": "matchups", "items/": "items", "timing/": "item timings"}
+SUB_TITLE = {"skills/": "skills and talents", "matchups/": "counters and matchups", "items/": "items", "timing/": "item timings"}
 
 
 def _top(stats: Stats, hid: str, block: dict, pos: str, updated: str, title: str = "build", answer: str = "") -> str:

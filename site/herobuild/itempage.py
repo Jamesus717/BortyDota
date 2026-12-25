@@ -95,6 +95,18 @@ def _open(table: str) -> str:
     return table.replace('<details class="tnums">', '<details class="tnums" open>', 1)
 
 
+def _page_heroes(stats: Stats, item: dict, key: str) -> tuple[list[dict], list[dict], list[dict], list[dict]]:
+    """The rows behind the "when to buy" hero tables, then the ones they list: helps most, least, too close."""
+    heroes = item.get("heroes") or {}
+    best, worst = heroes.get("best") or [], heroes.get("worst") or []
+    rows = data.common_rows([r for r in stats.item_heroes(key)
+                             if (r.get("n") or 0) >= data.SOLID and r.get("dw5") is not None])[0] or best + worst
+    best, worst, close = data.split_clear(sorted(rows, key=lambda r: -(r.get("dw5") or 0)), 5,
+                                          lambda r: data.verdict(r) in ("helps", "hurts"))
+    close.sort(key=lambda r: (stats.hero_meta(str(r.get("hero"))) or {}).get("name") or "")
+    return rows, best, worst, close
+
+
 def render(stats: Stats, key: str, split: bool = True) -> str:
     """split: False when the page's top block shows behind / even / ahead (it does only when one state is clear)."""
     item = stats.item_file(key)
@@ -117,13 +129,7 @@ def render(stats: Stats, key: str, split: bool = True) -> str:
         timing_html = (f'<p class="tverdict">{e(text)}</p><div class="iwhen"><div class="iwhen-a">{timing.svg_chart(item, label)}'
                        f'{order}</div>{_open(timing.numbers_table(item))}</div>')
         order = ""
-    heroes = item.get("heroes") or {}
-    best, worst = heroes.get("best") or [], heroes.get("worst") or []
-    rows = data.common_rows([r for r in stats.item_heroes(key)
-                             if (r.get("n") or 0) >= data.SOLID and r.get("dw5") is not None])[0] or best + worst
-    best, worst, close = data.split_clear(sorted(rows, key=lambda r: -(r.get("dw5") or 0)), 5,
-                                          lambda r: data.verdict(r) in ("helps", "hurts"))
-    close.sort(key=lambda r: (stats.hero_meta(str(r.get("hero"))) or {}).get("name") or "")
+    rows, best, worst, close = _page_heroes(stats, item, key)
     note = ""
     empty = f"No {'other ' if best or worst else ''}hero has a clear result yet." if rows else "Not enough games yet."
     if item.get("heroes_rare"):
@@ -164,6 +170,35 @@ def hero_list(stats: Stats, item: dict, key: str) -> str:
         f'<li>{_hero_cell(stats, r.get("hero"))} {dw_chip(r)}'
         f'<span class="sub num">{_likely(r)}, {(r.get("n") or 0):,} buys</span></li>' for r in clear_heroes(stats, item, key))
     return f'<ul class="iclear">{rows}</ul>' if rows else ""
+
+
+def first_line(stats: Stats, key: str, full: bool = True) -> str:
+    """One line under the h1: usual buy minute, minutes it helps and who buys it most.
+    Each part is a number the page shows below; a part without data is left out. "" when there are none.
+    full: False on a page without the all-heroes table, so only heroes in its "when to buy" tables are named."""
+    item = stats.item_file(key)
+    if not item:
+        return ""
+    parts = []
+    if item.get("median_min") is not None:
+        parts.append(f"Usually bought at {round(item['median_min'])} min.")
+    win = data.good_window(item)
+    if win.get("from") is not None and win.get("to") is not None:
+        parts.append(f"Clearly helps bought {round(win['from'])} to {round(win['to'])} min.")
+
+    def name(r: dict) -> str:
+        return (stats.hero_meta(str(r.get("hero"))) or {}).get("name") or ""
+
+    def top(rows: list[dict]) -> list[dict]:
+        return sorted((r for r in rows if r.get("n") and name(r)), key=lambda r: -r["n"])[:3]
+
+    every = stats.item_heroes(key)
+    most = top(every) if full else top([r for part in _page_heroes(stats, item, key)[1:] for r in part])
+    if most:
+        # a hero left out of the tables may have more buys: then say which heroes are compared
+        lead = "Most buys" if [r["n"] for r in most] == [r["n"] for r in top(every)] else "Most buys of the heroes below"
+        parts.append(f"{lead}: {e(', '.join(name(r) for r in most))}.")
+    return f'<p class="ifirst">{" ".join(parts)}</p>' if parts else ""
 
 
 def _best_on(stats: Stats, item: dict, key: str, anchor: str, total: int) -> str:
