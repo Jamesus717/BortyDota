@@ -10,6 +10,7 @@
 
 .rc-box { margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--abyss); }
 .rc-sub { margin: 0; font-size: 0.85rem; }
+.rc-drop { margin: 8px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .rc-lines { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
 .rc-line { padding-left: 12px; border-left: 4px solid var(--gold); line-height: 1.5; overflow-wrap: anywhere; }
 .rc-line.rc-swap { border-left-color: var(--ember); }
