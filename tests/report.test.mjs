@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
 
-const { queueHeroes, changeRows, enemyLines, openGame, counterLink, playingLink, coreBuys, compareGame, enemyPlan, summarize, buildsByHero, paceText, timelineMarks, meta, swap, jumpTo } = createRequire(import.meta.url)("../site/static/report.js");
+const { queueHeroes, queueNote, changeRows, enemyLines, openGame, counterLink, playingLink, coreBuys, compareGame, enemyPlan, summarize, buildsByHero, paceText, timelineMarks, meta, swap, jumpTo } = createRequire(import.meta.url)("../site/static/report.js");
 
 // draft.json shape: item = [name, img, cost]; hero row = [base, buys, raw, wr, w0, typical minute].
 const D = {
@@ -413,4 +413,12 @@ test("queue card: free only uses the server's target, founders only their own ga
   assert.equal(picks(games, { founder: false })[0].late, undefined);
   assert.equal(picks(games, { target: { ...target, late: false }, founder: false })[0].late, undefined);
   assert.equal(picks(games, { target: { ...target, hero: 1 }, founder: false })[0].late, undefined);
+});
+
+test("queue card note: only free, not ended, and only when a hero has no line", () => {
+  const all = [{ late: {} }, { enemy: {} }], missing = [{ late: {} }, {}];
+  assert.equal(queueNote(missing, false, false), "Founders get a tip for each of these heroes when their games show one.");
+  assert.equal(queueNote(all, false, false), null);
+  assert.equal(queueNote(missing, false, true), null);
+  assert.equal(queueNote(missing, true, false), null);
 });

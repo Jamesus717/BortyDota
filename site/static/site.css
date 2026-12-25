@@ -755,6 +755,13 @@ img[tabindex="0"]:focus-visible { outline: 2px solid var(--gold); outline-offset
 .rg-enemies li span span, .rg-enemies li a, .rg-queue li span span { display: block; }
 .rg-queue p { margin: 0 0 10px; }
 .rg-queue p:last-child { margin: 10px 0 0; }
+@media (min-width: 768px) {
+  .rg-queue ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+  .rg-queue li > img { align-self: flex-start; }
+  .rg-queue li { align-items: stretch; }
+  .rg-queue li > span { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+  .rg-queue li a { margin-top: auto; }
+}
 .rg-week p { margin: 0 0 6px; max-width: 70ch; }
 .rg-week h4 { margin: 14px 0 2px; }
 .rg-week h5 { margin: 8px 0 6px; font-size: 0.875rem; color: var(--dusk); }

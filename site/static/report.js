@@ -348,6 +348,10 @@
     });
   }
 
+  // Under the queue card: free only, when a hero has no line. An ended member has the note above the report instead.
+  const queueNote = (picks, founder, ended) => !founder && !ended && picks.some(p => !p.late && !p.enemy)
+    ? "Founders get a tip for each of these heroes when their games show one." : null;
+
   /* A box redrawn from the longer history takes the old one's place, open state and id (the jump link's target). */
   function swap(box, next) {
     next.id = box.id;
@@ -378,7 +382,7 @@
     };
   }
 
-  if (typeof module !== "undefined") module.exports = { queueHeroes, changeRows, enemyPlan, swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, eligibleScores, swapFor, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText, jumpTo };
+  if (typeof module !== "undefined") module.exports = { queueHeroes, queueNote, changeRows, enemyPlan, swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, eligibleScores, swapFor, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText, jumpTo };
   if (typeof window === "undefined") return;
   window.dotawpaReportMaths = { coreBuys, eligibleScores, swapFor };   // behind.js, loaded after this file
   window.dotawpaDate = date;   // reportcard.js, loaded after this file
@@ -629,9 +633,8 @@
       }));
       const box = el("div", "rg-list rg-queue", el("h3", null, "Before you queue"),
         el("p", "faint", `In your last ${gamesWord(games.length)}.`), list);
-      if (!founder && picks.some(p => !p.late && !p.enemy)) {
-        box.append(el("p", "faint", "Founders see this for all the heroes they play."));
-      }
+      const note = queueNote(picks, founder, document.querySelector("[data-me-ended]")?.hidden === false);   // me.js sets it first
+      if (note) box.append(el("p", "faint", note));
       return box;
     }
 
