@@ -50,7 +50,7 @@ async function draw(list) {
 
 test("finding: one line in the latest game, above the timeline, with the hero's build", async () => {
   const { games, line, box, asked } = await draw([game(1, -4200)]);
-  assert.equal(text(line), "Behind You were about 4k behind when you bought Radiance. " +
+  assert.equal(text(line), "You were about 4k behind when you bought Radiance. " +
     "From behind, our games favour Black King Bar here (500 buys, all roles). Juggernaut build");
   assert.equal(line.kids.at(-1).href, "/heroes/juggernaut/");
   assert.deepEqual(games.kids[0].kids.map(k => k.cls), ["rg-call rg-state", "tl", "rg-calls"]);

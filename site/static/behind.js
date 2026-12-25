@@ -63,8 +63,8 @@
 
     const f = list.find(x => x.id === data.games[0].id);
     if (f) {
-      const line = el("p", "rg-call rg-state", el("span", "rg-tag", f.state === "behind" ? "Behind" : "Ahead"),
-        ` You were about ${Math.round(Math.abs(f.lead) / 1000)}k ${f.state} when you bought ${name(f.bought)}. ` +
+      const line = el("p", "rg-call rg-state",
+        `You were about ${Math.round(Math.abs(f.lead) / 1000)}k ${f.state} when you bought ${name(f.bought)}. ` +
         `From ${f.state}, our games favour ${name(f.favours)} here (${buys(f)}).`);
       if (hero(f.hero)) {
         const a = el("a", "rg-counter", `${hero(f.hero)[1]} build`);
