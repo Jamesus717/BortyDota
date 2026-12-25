@@ -551,12 +551,12 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   }
 
   // In place of the ranking: what's locked, when it's free again and the free pages. Never any of the ranking itself.
-  function drawLimit() {
+  function drawLimit(fromLink) {
     const n = scoreDraft(D, mine.id, enemies.map(h => h.id), pos).length, role = POS_NAME[pos].slice(6).toLowerCase();
     const names = enemies.map(h => h.name).join(", ");
     $("#limit-h").textContent = names ? `${mine.name} vs ${names}` : `${mine.name} ${role}: best items`;
     $("#limit-what").textContent = !n ? `Not enough games on ${mine.name} to rank items yet.`
-      : `Locked: ${n} item${n === 1 ? "" : "s"} ranked for ${mine.name} ${role}${names ? " against this lineup" : ""}, with scores and the number of buys behind each.`;
+      : `${fromLink ? `The lineup in this link is locked: you've used today's ${FREE} free builds. ` : ""}Locked: ${n} item${n === 1 ? "" : "s"} ranked for ${mine.name} ${role}${names ? " against this lineup" : ""}, with scores and the number of buys behind each.`;
     const back = new Date();
     back.setUTCHours(24, 0, 0, 0);   // uses() counts by the UTC day
     $("#limit-back").textContent = `Your ${FREE} free builds come back at ${back.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} your time (midnight UTC).`;
@@ -840,7 +840,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   function openLink() {
     if (!link || link !== location.search || out.childElementCount) return;   // not a full link, or the picks changed
     const spent = !left() && picksKey() !== lastPicks();   // nothing free left: say so now, not after a tap
-    if (spent) { drawLimit(); unreserve(); }
+    if (spent) { drawLimit(true); unreserve(); $("#limit-h").focus({ preventScroll: true }); }   // focus: a screen reader hears the panel
     else if (!mayAutoBuild(nav, premium, picksKey() === lastPicks(), left()) || !draft()) return;
     // phones: the answer is below the fold. Only from the top of a fresh visit, so nothing moves under the reader.
     if (nav === "navigate" && !scrollY && matchMedia("(max-width: 639px)").matches) (spent ? limit : out).scrollIntoView({ behavior: "instant", block: spent ? "nearest" : "start" });

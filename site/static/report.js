@@ -640,7 +640,7 @@
         if (!c || !games.children.length) return;
         const blocks = c.heroes.map(h => el("div", null, el("h4", null, hero(h.hero).name),
           el("ul", null, ...h.items.map(i => el("li", null, itemImg(i.key), el("span", null, el("b", null, item(i.key).name),
-            `: ${draft.signedTenths(i.old)} → ${draft.signedTenths(i.now)} ΔW, ${i.way}`))))));
+            `: ${draft.signedTenths(i.old)}\u00a0→\u00a0${draft.signedTenths(i.now)}\u00a0ΔW,\u00a0${i.way}`))))));
         const rest = blocks.slice(5);
         const box = el("div", "rg-list rg-changes", el("h3", null, `Since ${c.since}: what changed for your heroes`),
           el("p", "faint", [c.patch, "These numbers are all-role averages from public games, not your own games.",
@@ -650,6 +650,7 @@
         const after = games.querySelector(".rg-enemies") || games.querySelector(".rg-habit");
         if (after) after.before(box);
         else games.append(box);
+        jumpLinks(root, games, founder);
       }).catch(() => {});
     }
 
@@ -835,11 +836,18 @@
       season = folded("rg-season", `Season card: average grade ${grade}`, season);
     }
     const goals = find("[data-goals]"), progress = find("[data-progress]"), pool = find("[data-pool]");
-    const week = find(".rg-week"), others = find(".rg-others");
+    const week = find(".rg-week");
     latest.after(...[goals, progress, pool, earlier, season, week, find(".rg-enemies"), find(".rg-habit")].filter(Boolean));
-    const links = [["goals", premium ? "Goals" : "Goal", goals], ["improving", "Am I improving?", progress],
-      ["pool", premium ? "Hero pool" : "Timing target", pool], ["week", "Your week", week],
-      ["earlier", "Earlier games", earlier], ["others", "Other games", others]]
+    jumpLinks(root, games, premium);
+  }
+
+  /* "On this page". Drawn again when a box arrives late, so there is a link only for a box that is there. */
+  function jumpLinks(root, games, premium) {
+    root.querySelector(".rg-jump")?.remove();
+    const find = sel => root.querySelector(sel);
+    const links = [["goals", premium ? "Goals" : "Goal", find("[data-goals]")], ["improving", "Am I improving?", find("[data-progress]")],
+      ["pool", premium ? "Hero pool" : "Timing target", find("[data-pool]")], ["week", "Your week", find(".rg-week")],
+      ["changes", "What changed", find(".rg-changes")], ["earlier", "Earlier games", find(".rg-earlier")], ["others", "Other games", find(".rg-others")]]
       .filter(([, , box]) => box && !box.hidden)
       .map(([id, text, box]) => {
         box.id = `me-${id}`;
