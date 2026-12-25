@@ -42,11 +42,11 @@ def _at(seq: list | None, i: int):
     return seq[i] if seq and i < len(seq) else None
 
 
-def _step(stats: Stats, build: dict, key: str, mins: float | None, chip: str, extra: str = "") -> str:
+def _step(stats: Stats, build: dict, key: str, when: str, chip: str, extra: str = "") -> str:
     # chip first (headline), then the quiet minute
     return (f'<li class="hbstep">{_icon(stats, build, key)}'
             f'<span class="hbname">{e(stats.item_name(key))}</span>'
-            f'{chip}<span class="sub num">{e(data.minute(mins))}</span>{extra}</li>')
+            f'{chip}<span class="sub num">{e(when)}</span>{extra}</li>')
 
 
 def _block(cls: str, title: str, inner: str) -> str:
@@ -99,11 +99,13 @@ def _simple_list(stats: Stats, build: dict, rows: list[dict], cls: str, title: s
     for r in shown:
         tags = [t for t, hit in (("Most bought", r is most), ("Best ΔW", r is best)) if hit]
         tag = f'<span class="hbslot">{" · ".join(tags)}</span>' if tags else ""
-        items += _step(stats, build, r["key"], r.get("avg_min"), data.dw_chip(own[r["key"]]), tag)
+        items += _step(stats, build, r["key"], data.buy_minute_text(build, r), data.dw_chip(own[r["key"]]), tag)
     foot = ""
     if note and any(data.verdict(own[r["key"]]) == "hurts" for r in shown):
         foot = ('<p class="hblabel">A red <span class="vm vm-hurts" aria-hidden="true">✗</span> cross means win chance tended to drop in the 5 minutes after the buy. '
                 "It doesn't mean buy nothing: compare the choices.</p>")
+    if any(data.buy_minute(build, r)[1] for r in shown):
+        foot += f'<p class="hblabel">{e(data.AVG_NOTE)}</p>'
     return _block(cls, title, f'<ul class="hbsteps">{items}</ul>{foot}')
 
 
@@ -115,7 +117,7 @@ def _path_html(stats: Stats, build: dict, p: dict, label: str, hidden: bool, pid
         row = own if in_order else (data.item_row(build, key) or own)
         if steps:
             steps.append('<li class="hbarrow" aria-hidden="true">→</li>')
-        steps.append(_step(stats, build, key, _at(p.get("avg_min"), i), data.dw_chip(row)))
+        steps.append(_step(stats, build, key, data.minute(_at(p.get("avg_min"), i)) + " avg", data.dw_chip(row)))
     thin = '<span class="hbthin">Thin data</span>' if p.get("n", 0) < THIN else ""
     exact = "" if in_order else '<span class="sub">each item\'s own ΔW (too few games for this exact order)</span> '
     foot = (f'<p class="hbfoot">{exact}'
@@ -152,6 +154,7 @@ def _core(stats: Stats, build: dict, uid: str) -> str:
         how.append("The chips on a path count only games with this exact order, so an item can say \"not sure yet\" "
                    "here and \"clearly helps\" elsewhere on the page, where all its buys count.")
     how.append(data.parts_note(stats.meta))
+    how.append(data.PATH_NOTE)
     how = "".join(f'<p class="hblabel">{e(h)}</p>' for h in how if h)
     parts = f'<details class="hbhow"><summary>How we count</summary>{how}</details>' if how else ""
     repeat = data.repeat_note([best, most])
@@ -219,7 +222,7 @@ def _answer(stats: Stats, build: dict, path: dict | None, guide: str = "") -> st
         ks = list(g)
         m = _at(mins, i)
         runs.append(name + (f" ×{len(ks)}" if len(ks) > 1 and len(set(ks)) == 1 else "")
-                    + (f" (~{round(m)} min)" if m is not None else ""))
+                    + (f" (~{round(m)} min avg)" if m is not None else ""))
         i += len(ks)
     text = " → ".join(runs)
     late = [stats.item_name(r["key"]) for r in then_rows(stats, build, path)]
@@ -232,7 +235,10 @@ def _answer(stats: Stats, build: dict, path: dict | None, guide: str = "") -> st
     gift = " · extra Scepters go to teammates" if data.repeat_note([path]) else ""
     link = f' <a href="{e(guide)}">See the quick guide</a>' if guide else ""
     return (f'<p class="hbanswer hud">Quick build: <b>{e(text)}</b> <span class="sub num">'
-            f'({path["n"]:,} games with this core order{hedge}{gift})</span>{link}</p>')
+            f'({path["n"]:,} games with this core order{hedge}{gift}). {e(PATH_LINE)}</span>{link}</p>')
+
+
+PATH_LINE = "Minutes marked avg are the average in those games, not the middle buy of all buys."
 
 
 # --- answer bar (top of the Build overview): what to build next, when, why, how sure ------------------------------
@@ -319,7 +325,7 @@ def _rail(stats: Stats, build: dict, path: dict, back: str, pages: set | None) -
         lis.append(f'<li><span class="r-k"><b>Start</b></span><span class="r-icons">{icons}</span></li>')
     for i, (key, row, _item, _own) in enumerate(_core_rows(build, path)):
         m = _at(path.get("avg_min"), i)
-        when = f" · ~{round(m)} min" if m is not None else ""
+        when = f" · ~{round(m)} min avg" if m is not None else ""
         now = " now" if i == 0 else ""
         lis.append(f'<li class="r-core{now}"><span class="r-k num"><b>Core {i + 1}</b>{e(when)}</span>'
                    f'{_rail_item(stats, build, key, back, pages)}{data.dw_chip(row)}</li>')
@@ -398,7 +404,7 @@ def answer_bar(stats: Stats, build: dict, pos: str, back: str, pages: set | None
     key, row, item, in_order = rows[0]
     m = _at(path.get("avg_min"), 0)
     href = item_href(key, back) if pages is None or key in pages else _link(build, key)
-    when = (f'<span class="ans-when num">by ~{round(m)} min <span>(average finish time)</span></span>'
+    when = (f'<span class="ans-when num">by ~{round(m)} min avg <span>(average in games with this core order)</span></span>'
             if m is not None else "")
     conf, cls = _confidence(rows, path)
     order = "best-supported order" if most and most["path"] != path["path"] else "most played order"
@@ -583,7 +589,7 @@ def _summary(stats: Stats, build: dict, path: dict | None) -> str:
     first = f"{stats.item_name(key)} first"
     mins = _at(path.get("avg_min"), 0)
     if mins is not None:
-        first += f", done by {round(mins)} min"
+        first += f", done by {round(mins)} min avg in games with this core order"
     row = data.item_row(build, key) or {}
     # same number as the first chip in the core card: this order's ΔW when the path has SOLID+ games
     shown = ({"n": path.get("n", 0), "dw5": _at(path.get("dw5"), 0), "lo": _at(path.get("dw5_lo"), 0),
@@ -793,8 +799,8 @@ def _window(row: dict | None) -> str:
     return f'<p class="hbq-w">All buys: clearly helps {lo or 0}–{to} min</p>'
 
 
-def _kicker(label: str, mins: float | None) -> str:
-    when = f' <span class="num">~{round(mins)} min</span>' if mins is not None else ""
+def _kicker(label: str, mins: float | None, avg: bool = False) -> str:
+    when = f' <span class="num">~{round(mins)} min{" avg" if avg else ""}</span>' if mins is not None else ""
     return f'<p class="hbq-k">{e(label)}{when}</p>'
 
 
@@ -854,7 +860,8 @@ def slot_alts(build: dict, slot: int, exclude: set, k: int = ALT_MAX) -> list[di
 
 
 def _alt_li(stats: Stats, build: dict, r: dict, back: str, pages: set | None) -> str:
-    when = f'~{round(r["avg_min"])} min · ' if r.get("avg_min") is not None else ""
+    m, avg = data.buy_minute(build, r)
+    when = f'~{round(m)} min{" avg" if avg else ""} · ' if m is not None else ""
     return (f'<li>{_qicon(stats, build, r["key"], 32, back, pages)}{_verdict_line(r)}'
             f'<p class="hbq-n num">{e(when)}{data.plural(r.get("n", 0) or 0, "buys")}</p></li>')
 
@@ -893,7 +900,7 @@ def _qpath(stats: Stats, build: dict, p: dict, back: str, pages: set | None,
         seen |= {r["key"] for r in alts}
         alt = _alts("Also bought here", [_alt_li(stats, build, r, back, pages) for r in alts])
         top = (_kicker(f"Core {i + 1}", None) + _qname(stats, build, key, back, pages) if slim else
-               _kicker(f"Core {i + 1}", _at(p.get("avg_min"), i)) + _qicon(stats, build, key, 52, back, pages) + _verdict_line(row))
+               _kicker(f"Core {i + 1}", _at(p.get("avg_min"), i), avg=True) + _qicon(stats, build, key, 52, back, pages) + _verdict_line(row))
         steps.append(f'<li class="hbq-step">{top}'                     # under the rail, the first step's window is already in the "why" sentence
                      f'{_range(row, "games in this order" if own else "buys, any order")}{"" if slim and i == 0 and _window_text(item) else _window(item)}{alt}</li>')
     # one plain sentence, with the reason the win rate runs high (games that go well get to finish the build)
@@ -908,12 +915,12 @@ def _qpath(stats: Stats, build: dict, p: dict, back: str, pages: set | None,
 
 
 def _qlate(stats: Stats, build: dict, rows: list[dict], back: str, pages: set | None, after: float | None = None) -> str:
-    """Late picks. Their minute is an average over every buy, so it is only shown when it comes after the core."""
+    """Late picks. Their minute is over every buy, so it is only shown when it comes after the core."""
     if not rows:
         return ""
 
     def when(r: dict) -> float | None:
-        m = r.get("avg_min")
+        m = data.buy_minute(build, r)[0]
         return m if m is not None and (after is None or m >= after) else None
     lis = "".join(f'<li>{_kicker("", when(r))}{_qicon(stats, build, r["key"], 40, back, pages)}'
                   f'{data.dw_chip(r)}{_range(r, "buys")}</li>' for r in rows)
@@ -989,6 +996,7 @@ def quick(stats: Stats, build: dict, uid: str, back: str, pages: set | None = No
         how.append("Numbers on the core steps count only games with this exact order, so they can differ from the "
                    "same item elsewhere on the page, where all its buys count.")
     how.append(data.parts_note(stats.meta))
+    how.append(data.PATH_NOTE)
     how = "".join(f"<p>{e(h)}</p>" for h in how if h)
     more = f'<details class="hbhow"><summary>How we count</summary>{how}</details>' if how else ""
     notes = "".join(f'<p class="hbq-warn">{e(n)}</p>' for n in notes)

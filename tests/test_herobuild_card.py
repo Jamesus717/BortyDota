@@ -129,7 +129,7 @@ def test_dw_before_win_rate_in_core_block():
 
 def test_summary_and_reasons():
     out = html()
-    assert "Bf first, done by 13 min (+1.4% ΔW in this build)." in out  # 150-game path: its own step ΔW
+    assert "Bf first, done by 13 min avg in games with this core order (+1.4% ΔW in this build)." in out  # 150-game path: its own step ΔW
     assert "Across all builds: it clearly helps when bought while behind (+6.7%)." in out
     assert "Clearly helps when bought between 10 and 15 min." in out
     assert "best when you are behind" in out  # sb: 3.0 >= 0.5 + 1.5
@@ -361,7 +361,7 @@ def test_sub_page_header_names_the_page_and_links_the_quick_guide():
     head = card.render_parts(FakeStats(hero()), "1", "all", "skills/", "2026-12-08")["head"]
     assert "<h1>Juggernaut skills and talents</h1>" in head
     assert "Patch 7.42a · Ancient 2+ · 1,000 games · Updated 2026-12-08" in head
-    assert "Quick build: <b>" in head and "(~13 min)" in head and "games with this core order" in head
+    assert "Quick build: <b>" in head and "(~13 min avg)" in head and "games with this core order" in head
     assert 'See the quick guide' in head and "core order from" not in head
 
 
@@ -416,7 +416,7 @@ def test_also_bought_here_shows_honest_states_once_each():
     alts = "".join(re.findall(r'<div class="hbq-alt">.*?</ul></div>', best, re.S))
     assert "Clearly hurts" in alts and "v-hurts" in alts      # a bad runner-up says so, in the hurts colour
     assert "Too few games" in alts                           # a thin one too
-    assert "~19 min · 400 buys" in alts
+    assert "~19 min avg · 400 buys" in alts
     names = re.findall(r'class="hbq-name">([^<]+)<', alts)
     assert len(names) == len(set(names))                     # no item twice on the strip
     assert not {"Bf", "Bkb", "Abyss", "Mkb", "Sb"} & set(names)
