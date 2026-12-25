@@ -319,6 +319,35 @@
     })).filter(w => !w.cut && w.games);
   }
 
+  /* "Before you queue": the 3 most played heroes (3+ games; a tie goes to the newest) and one thing to do on each:
+     the item furthest behind its usual minute (usual.js timingTargets, as the goal and hero pool boxes), else the item
+     against an enemy from the enemy box (rows) lost to more than beaten, else neither. games: newest first.
+     target: the free plan's one target (data.target); founders pass null and it is worked out here. */
+  function queueHeroes(D, R, games, rows, target, founder) {
+    const heroes = new Map();
+    for (const g of games) {
+      const h = heroes.get(g.hero) || { hero: g.hero, games: 0, wins: 0 };
+      heroes.set(g.hero, h);
+      h.games += 1;
+      h.wins += g.won ? 1 : 0;
+    }
+    return [...heroes.values()].filter(h => h.games >= 3).sort((a, b) => b.games - a.games).slice(0, 3).map(h => {
+      const own = games.filter(g => g.hero === h.hero);
+      const late = (founder ? [...new Set(own.map(g => g.position).filter(Boolean))].flatMap(pos =>
+        timingTargets(R.pos_minutes, h.hero, pos, own.filter(g => g.position === pos).map(g =>
+          coreBuys(D, R, g).map(({ key, t }) => ({ key, minute: Math.max(0, t / 60) }))), LATE_MINUTES))
+        : target?.hero === h.hero ? [target] : [])
+        .filter(t => t.late && D.items[t.key]).sort((a, b) => (b.you - b.usual) - (a.you - a.usual))[0];
+      if (late) return { ...h, late };
+      for (const row of rows) {
+        if (row.hero !== h.hero || row.n - row.won <= row.won) continue;
+        const plan = enemyPlan(D, R, row);
+        if (plan) return { ...h, enemy: { id: row.id, n: row.n, lost: row.n - row.won, key: plan.key } };
+      }
+      return h;
+    });
+  }
+
   /* A box redrawn from the longer history takes the old one's place, open state and id (the jump link's target). */
   function swap(box, next) {
     next.id = box.id;
@@ -349,7 +378,7 @@
     };
   }
 
-  if (typeof module !== "undefined") module.exports = { changeRows, enemyPlan, swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, eligibleScores, swapFor, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText, jumpTo };
+  if (typeof module !== "undefined") module.exports = { queueHeroes, changeRows, enemyPlan, swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, eligibleScores, swapFor, compareGame, summarize, buildsByHero, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText, jumpTo };
   if (typeof window === "undefined") return;
   window.dotawpaReportMaths = { coreBuys, eligibleScores, swapFor };   // behind.js, loaded after this file
   window.dotawpaDate = date;   // reportcard.js, loaded after this file
@@ -570,6 +599,38 @@
           if (!cta.disabled) cta.textContent = "See which games";
           box.append(cta);
         }
+      }
+      return box;
+    }
+
+    /* "Before you queue" (queueHeroes), above the latest game. Hidden when no hero has 3+ games. */
+    function queueBox(full) {
+      const founder = data.plan === "premium";
+      const games = [...full, ...(data.locked || [])].sort((a, b) => b.start - a.start);
+      const rows = founder ? enemiesMet(full).slice(0, 5) : data.enemies?.top || [];
+      const picks = queueHeroes(D, R, games, rows, data.target, founder);
+      if (!picks.length) return null;
+      const list = el("ul", null, ...picks.map(p => {
+        const h = hero(p.hero), slug = D.heroes.find(x => x[0] === p.hero)?.[2];
+        const text = el("span", null, el("b", null, h.name),
+          el("span", "faint", `${gamesWord(p.games)}, ${p.wins} won`));
+        if (p.late) {
+          text.append(el("span", null, `${item(p.late.key).name} by ${Math.round(p.late.usual)} min. You're usually at ${p.late.you}.`));
+        } else if (p.enemy) {
+          text.append(el("span", null, `Buy ${item(p.enemy.key).name} against ${hero(p.enemy.id).name}. ` +
+            `You've lost ${p.enemy.lost} of ${p.enemy.n} games against them.`));
+        }
+        if (slug) {
+          const a = el("a", "rg-counter", `${h.name} build`);
+          a.href = `/heroes/${slug}/`;
+          text.append(a);
+        }
+        return el("li", null, img(h.img, 48, 27), text);
+      }));
+      const box = el("div", "rg-list rg-queue", el("h3", null, "Before you queue"),
+        el("p", "faint", `In your last ${gamesWord(games.length)}.`), list);
+      if (!founder && picks.some(p => !p.late && !p.enemy)) {
+        box.append(el("p", "faint", "Founders see this for all the heroes they play."));
       }
       return box;
     }
@@ -829,6 +890,17 @@
       card.append(fold);
     });
     arrange(root, games, results, premium, about);
+    // Before the list, not in it: behind.js takes the list's first child as the latest game.
+    root.querySelector(".rg-queue")?.remove();
+    const queue = queueBox(data.games);
+    if (queue) games.before(queue);
+    if (queue && data.plan === "premium") {
+      kept?.then(r => (r.ok ? r.clone().json() : null)).then(h => {
+        if (!(h?.games?.length > data.games.length)) return;
+        const next = queueBox(h.games);
+        if (next) swap(queue, next);
+      }).catch(() => {});
+    }
     // "Behind or ahead?" (behind.js). Like the box below, it arrives late and must not hold up or break the report.
     window.dotawpaBehind?.({ D, R, data, games, el, img, folded, groupHead })?.catch(e => console.error("[behind]", e));
     changesBox();   // last: it must not hold up the report
