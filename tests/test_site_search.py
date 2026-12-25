@@ -26,6 +26,7 @@ def test_index_is_names_and_urls_only(built):
         pages += [bs.pos_tier_path(pos) for pos, _, _ in bs.POS_TIERS]
     if bs.new_items() and bs.hb_mod("itempage"):
         pages.append(bs.NEW_ITEMS_PATH)
+    pages += [row[1] for row in bs.item_stats.search_rows(bs.stat_rankings())]
     expected = [f"/heroes/{h['slug']}/" for h in heroes] + [bs.item_url(k) for k in bs.home_pages()] + pages
     assert sorted(row[1] for row in idx) == sorted(expected)
     for row in idx:
@@ -106,6 +107,24 @@ def test_consumables_are_searchable_only_when_they_have_a_page(tmp_path, monkeyp
     monkeypatch.setattr(bs, "home_pages", lambda: pages | {"tpscroll", "ward_observer"})
     rows = {r[0]: r for r in bs.search_index(heroes)}
     assert rows["Town Portal Scroll"][3] == ["tp"] and rows["Observer Ward"][3] == ["obs"]
+
+
+def test_every_built_stat_page_is_searchable_by_name_and_short_name(full_site):
+    idx = json.loads((full_site / "assets" / "search-index.json").read_text(encoding="utf-8"))
+    rows = {r[1]: r for r in idx if r[1].startswith(bs.item_stats.PATH)}
+    built = {f"/{p.parent.relative_to(full_site).as_posix()}/" for p in (full_site / "items" / "by-stat").rglob("index.html")}
+    assert built and set(rows) == built  # every stat page is listed, and no link is dead
+    page = (full_site / "search" / "index.html").read_text(encoding="utf-8")
+    for slug, s in bs.stat_rankings().items():
+        url = f"{bs.item_stats.PATH}{slug}/"
+        assert rows[url][:3] == [f"Items by {s['label'].lower()}", url, "Page"]
+        assert rows[url][3] == [slug, *bs.item_stats.SHORT.get(slug, [])]
+        assert f'href="{url}"' in page
+    assert set(bs.item_stats.SHORT) <= {label.lower().replace(" ", "-") for label, _, _ in bs.item_stats.STATS}
+    # hero pickers read their own list: heroes only
+    home = (full_site / "heroes" / "index.html").read_text(encoding="utf-8")
+    picker = home.split('id="hero-index">')[1].split("</script>")[0]
+    assert "by-stat" not in picker and "Items by" not in picker
 
 
 def test_table_rows_carry_the_same_nicknames_as_search():

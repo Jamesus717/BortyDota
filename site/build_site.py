@@ -424,6 +424,7 @@ def search_index(heroes: list[dict]) -> list[list]:
     rows.append(["Compare items", ICOMPARE_PATH, "Page"])
     rows.append(["Counter picks", COUNTER_PATH, "Page"])
     rows.append(["Glossary", GLOSSARY_PATH, "Page"])
+    rows += item_stats.search_rows(stat_rankings())
     aliases = search_aliases()
     return [[*r, aliases[r[0]]] if r[0] in aliases else r for r in rows]
 
