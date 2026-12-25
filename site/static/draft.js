@@ -556,7 +556,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     const names = enemies.map(h => h.name).join(", ");
     $("#limit-h").textContent = names ? `${mine.name} vs ${names}` : `${mine.name} ${role}: best items`;
     $("#limit-what").textContent = !n ? `Not enough games on ${mine.name} to rank items yet.`
-      : `${fromLink ? `The lineup in this link is locked: you've used today's ${FREE} free builds. ` : ""}Locked: ${n} item${n === 1 ? "" : "s"} ranked for ${mine.name} ${role}${names ? " against this lineup" : ""}, with scores and the number of buys behind each.`;
+      : `${fromLink ? `You've used today's ${FREE} free builds, so the lineup in this link is locked` : "Locked"}: ${n} item${n === 1 ? "" : "s"} ranked for ${mine.name} ${role}${names ? " against this lineup" : ""}, with scores and the number of buys behind each.`;
     const back = new Date();
     back.setUTCHours(24, 0, 0, 0);   // uses() counts by the UTC day
     $("#limit-back").textContent = `Your ${FREE} free builds come back at ${back.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} your time (midnight UTC).`;
