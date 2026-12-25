@@ -57,10 +57,10 @@ if [ "$MODE" = full ]; then
   for c in "$DATA"/full/chunk-*.tar.zst; do [ -s "$c" ] || die "empty chunk $c"; done
   # Disk in tenths of a GiB: peak of what the mode writes plus 3 GiB margin. Sizes are the "Disk written"
   # column of the RUNBOOK.md full-run table (3k slice x 76, not measured at full size).
-  #   --full:       matrix 18 + actions 0.4 + requests 0.1 + state rows 1.8 = 20.3
-  #   --hq-retrain: 18 + 0.4 + 0.1 + cross-fit 1 + aggregate 0.6 + tables 0.7 + tar 1.9 + export 1 = 23.7
+  #   --full:       matrix 3.4 + actions 0.4 + requests 0.1 + state rows 1.8 = 5.7
+  #   --hq-retrain: 3.4 + 0.4 + 0.1 + cross-fit 1 + aggregate 0.6 + tables 0.7 + tar 1.9 + export 1 = 9.1
   #                 (state rows are deleted after the cross-fit, before the rest is written)
-  disk=233 mode=--full; [ -z "$HQ" ] || disk=267 mode="--full --hq-retrain"
+  disk=87 mode=--full; [ -z "$HQ" ] || disk=121 mode="--full --hq-retrain"
   need_kb=$((disk * 1024 * 1024 / 10))
   free_kb=$(df --output=avail -k "$RUN" | tail -1)
   used_kb=$(du -sk "$RUN" | cut -f1)

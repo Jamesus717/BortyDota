@@ -21,11 +21,11 @@ scripts/full_run.sh --slice 3000         # rehearsal: every stage on 3k games, ~
 scripts/full_run.sh --full               # all games: stages 1-3 and state rows, then stops
 scripts/full_run.sh --full --hq-retrain  # HQ only, after judging the win model: cross-fit, export, output check
 ```
-`--full` first checks disk, available RAM (3 GB; 5 GB with `--hq-retrain`, plus 3 GB free swap), inputs and game count. It needs disk for the peak of what that mode writes plus 3 GiB margin, counted as free plus what the run folder already holds: 23.3 GiB for `--full` (20.3 written: the first four rows of the table) and 26.7 GiB with `--hq-retrain` (23.7: all rows except the state rows, deleted after the cross-fit). The snapshot rows go straight from the builder into the matrix through a pipe, so `snapshots.csv` is never written (rerun stage 1 before check 6.1), and `state_rows` is compressed and deleted after the cross-fit. Snapshots and matrix are one step: stopped there, a re-run builds both again; stopped anywhere else, it restarts at the step that did not finish. A run directory is tied to the code it started with: after a change in `rust/`, `src/`, `config/` or the script, move it away and start again.
+`--full` first checks disk, available RAM (3 GB; 5 GB with `--hq-retrain`, plus 3 GB free swap), inputs and game count. It needs disk for the peak of what that mode writes plus 3 GiB margin, counted as free plus what the run folder already holds: 8.7 GiB for `--full` (5.7 written: the first four rows of the table) and 12.1 GiB with `--hq-retrain` (9.1: all rows except the state rows, deleted after the cross-fit). The snapshot rows go straight from the builder into the matrix through a pipe, so `snapshots.csv` is never written (rerun stage 1 before check 6.1), and `state_rows` is compressed and deleted after the cross-fit. Snapshots and matrix are one step: stopped there, a re-run builds both again; stopped anywhere else, it restarts at the step that did not finish. A run directory is tied to the code it started with: after a change in `rust/`, `src/`, `config/` or the script, move it away and start again.
 
 | Full-run step | Time | Peak RAM | Disk written |
 |---|---|---|---|
-| snapshots + matrix | 10-16 min | ~100 MB | 18 GiB (the 15 GiB of rows are piped, not written) |
+| snapshots + matrix | 10-16 min | ~100 MB | 3.4 GiB, estimate (compressed; the 15 GiB of rows are piped, not written) |
 | item actions | 4 min | under 1 GB (guess) | 0.4 GiB |
 | state requests | 8 min | ~1.5 GB (guess) | under 0.1 GiB |
 | state rows | 7 min | ~100 MB (guess) | 1.8 GiB compressed (deleted after cross-fit) |
@@ -34,7 +34,7 @@ scripts/full_run.sh --full --hq-retrain  # HQ only, after judging the win model:
 | flatten + pack (HQ) | 5 min | under 1 GB (guess) | 0.7 + 1.9 GiB |
 | export (HQ) | about 100 min (slice x 76), more if swapping; an older estimate said 30-40 min | **6-6.5 GB: does not fit in 6 GB** | under 1 GiB |
 
-Basis: times and disk are the 3k slice of 24 Dec (snapshots 6.6 s, matrix 5 s, actions 3 s, requests 6 s, rows 5 s, cross-fit 160 s, aggregate 13 s, flatten 3 s, export 77 s) times 76; nothing was measured at full size. Cross-fit and export RAM come from `docs/rust-port.md`. Preparation is about 35 min, the HQ part about 4-7 h. If the export fails on the server, take `kirbyon-export-inputs.tar` from the run folder to Kirbyon (stage 5).
+Basis: times and disk are the 3k slice of 24 Dec (snapshots 6.6 s, matrix 5 s, actions 3 s, requests 6 s, rows 5 s, cross-fit 160 s, aggregate 13 s, flatten 3 s, export 77 s) times 76; nothing was measured at full size. The matrix size is 25 Dec: the 3k slice matrix compressed in the `snap2mat` block format (43 MB plus 6 MB of ids) times 76. Cross-fit and export RAM come from `docs/rust-port.md`. Preparation is about 35 min, the HQ part about 4-7 h. If the export fails on the server, take `kirbyon-export-inputs.tar` from the run folder to Kirbyon (stage 5).
 
 ## Rehearsal, 22 Dec: 3,000 real games from real chunks, 300 trees, capped at 3 GB / 200% CPU
 | Stage | Wall | Peak RAM |
@@ -56,7 +56,7 @@ rust/target/release/snapshots --chunks-dir $DATA/full --constants-dir $DATA_DIR/
 ```
 The manifest's `path` is the name inside the chunk (`<id>.json`), not a file path: that is expected.
 
-## 2. Compact matrix (228k extrapolated: ~6 min, ~19 GB output; 5 MB RAM)
+## 2. Compact matrix (228k extrapolated: ~6 min, ~3.4 GiB output, estimate; about 10 MB RAM)
 ```bash
 rust/target/release/snap2mat --snapshots $DATA_DIR/snapshots.csv --out $DATA_DIR/matrix
 ```

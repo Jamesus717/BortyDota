@@ -162,7 +162,7 @@ def test_scope_outlives_an_oom_killed_step(tmp_path, mode):
 
 
 @pytest.mark.parametrize("readings, reason", [
-    ({"disk": 26}, "STOP: --full --hq-retrain needs 26.7 GB of disk"),
+    ({"disk": 12}, "STOP: --full --hq-retrain needs 12.1 GB of disk"),
     ({"ram": 4}, "STOP: need 5 GB available RAM, have 4 GB"),
     ({"swap": 1}, "STOP: the export needs 3 GB free swap, have 1 GB"),
 ], ids=["disk", "ram", "swap"])
@@ -193,8 +193,8 @@ def test_never_deletes_outside_its_own_run_folder(tmp_path):
 
 
 @pytest.mark.parametrize("mode, enough, short, need", [
-    (("--full",), 23.31, 23.2, "23.3"),
-    (("--full", "--hq-retrain"), 26.71, 26.6, "26.7"),
+    (("--full",), 8.71, 8.6, "8.7"),
+    (("--full", "--hq-retrain"), 12.11, 12.0, "12.1"),
 ], ids=["full", "hq"])
 def test_disk_limit_per_mode(tmp_path, mode, enough, short, need):
     box = Sandbox(tmp_path)

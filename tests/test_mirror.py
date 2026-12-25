@@ -1,5 +1,6 @@
 """Radiant <-> Dire mirroring on the full column list of a real snapshot file."""
 import json
+import subprocess
 
 import numpy as np
 import pandas as pd
@@ -50,10 +51,15 @@ def test_old_models_keep_the_old_rule():
 def test_matrix_path_matches_frame_path(tmp_path):
     frame = random_frame(COLUMNS)
     features = [c for c in COLUMNS if not c.startswith(("match_", "ability_")) and c not in ("patch", "radiant_win")]
-    frame[features].to_numpy(dtype="<f4").tofile(tmp_path / "X.f32")
+    data = frame[features].to_numpy(dtype="<f4")
+    size = len(frame) // 3 + 1  # three blocks, as snap2mat writes them
+    frames = [subprocess.run(["zstd", "-qc"], input=data[i:i + size].tobytes(), stdout=subprocess.PIPE,
+                             check=True).stdout for i in range(0, len(frame), size)]
+    (tmp_path / "X.f32.zst").write_bytes(b"".join(frames))
+    np.cumsum([0] + [len(f) for f in frames]).astype("<u8").tofile(tmp_path / "X.idx")
     frame[["match_id", "radiant_win"]].to_numpy(dtype="<i8").tofile(tmp_path / "meta.i64")
     (tmp_path / "matrix.json").write_text(json.dumps(
-        {"n_rows": len(frame), "feature_columns": features, "meta_columns": ["match_id", "radiant_win"]}))
+        {"n_rows": len(frame), "block_rows": size, "feature_columns": features, "meta_columns": ["match_id", "radiant_win"]}))
     matrix = MatrixStore(tmp_path).features(np.arange(len(frame)), mirrored=True)
     expected = mirrored_training_frame(frame)[features].astype("float32")
     pd.testing.assert_frame_equal(matrix, expected)
