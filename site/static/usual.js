@@ -81,3 +81,23 @@ globalThis.enemiesMet = games => {
       return { id, n, won, hero, ...(pos && { pos }) };
     });
 };
+
+/* The /me/ "show the rest" button: a real button that keeps aria-expanded and its words. toggle(open) shows or
+   hides what it controls. Used by the other games (report.js), the hero pool and the goal form. */
+globalThis.foldButton = (id, more, less, toggle, open = false) => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "btn line fold";
+  b.setAttribute("aria-controls", id);
+  const set = on => {
+    b.setAttribute("aria-expanded", String(on));
+    b.textContent = on ? less : more;
+  };
+  set(open);
+  b.addEventListener("click", () => {
+    const on = b.getAttribute("aria-expanded") !== "true";
+    set(on);
+    toggle(on);
+  });
+  return b;
+};

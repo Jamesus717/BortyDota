@@ -213,7 +213,7 @@
       return [...builds(g), g.flagged ? `: no clear gain or loss, and ${flagged}. ` : ": no clear gain or loss. ", ...most];
     }
 
-    return el("ul", "hpc-rows", ...groups.map(g => {
+    return groups.map(g => {
       const h = hero(g.hero);
       const pic = el("img");
       pic.src = h.img; pic.alt = ""; pic.width = 64; pic.height = 36; pic.loading = "lazy";
@@ -222,7 +222,7 @@
       const text = el("div", "hpc-text", el("b", null, `${h.name} `, el("span", "faint", posText(g.pos))),
         el("span", "hpc-why", ...why(g)), el("span", "faint hpc-sample", sample, " ", small(g.small && g.verdict !== "few")), targetsView(D, g.targets));
       return el("li", `hpc-row ${g.verdict}`, pic, text, el("span", `hpc-verdict ${g.verdict}`, LABEL[g.verdict]));
-    }));
+    });
   }
 
   const LEAD = "Your heroes and roles, most played first, judged on how your item builds did against the data, plus where " +
@@ -257,9 +257,18 @@
   }
 
   function show(D, R, box, results, source) {
-    const groups = poolGroups(R, results);
+    const groups = poolGroups(R, results), rows = rowsView(D, R, groups), list = el("ul", "hpc-rows", ...rows);
+    list.id = "hpc-rows";
+    // Over 6 heroes: the first 5, the rest behind the button. It stays open when the kept games redraw the list.
+    const open = !!box.querySelector('.fold[aria-expanded="true"]');
+    const hide = on => rows.forEach((li, i) => { li.hidden = !on && i >= 5; });
+    let more = null;
+    if (rows.length > 6) {
+      hide(open);
+      more = foldButton(list.id, `Show all ${rows.length}`, "Show fewer", hide, open);
+    }
     box.replaceChildren(el("h3", "hpc-title", "Your hero pool"), el("p", "faint hpc-lead", LEAD),
-      el("p", "faint hpc-source", source), rowsView(D, R, groups),
+      el("p", "faint hpc-source", source), ...[list, more].filter(Boolean),
       el("details", "hpc-targets", el("summary", null, "How the coach decides"), el("p", "faint hpc-note", NOTE),
         groups.some(g => g.targets.length) ? el("p", "faint hpc-note", USUAL) : null));
     box.hidden = !groups.length;

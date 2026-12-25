@@ -223,6 +223,7 @@
     const { goals, games } = state;
     const heroes = [...new Set(games.map(g => g.hero))].filter(id => Object.keys(heroItems(R, games, id)).length)
       .sort((a, b) => n.hero(a).localeCompare(n.hero(b)));
+    const AFTER = "#goal-add, #goal-hero";   // the button when the form is folded, else the form's first field
     const redraw = focus => {
       founder(n, D, R, box, state);
       if (focus) box.querySelector(focus)?.focus();
@@ -256,7 +257,8 @@
             goals.splice(i, 1);
             Object.assign(state, { auto: true, edit: null });
             store();
-            redraw("#goal-hero");
+            state.open = false;
+            redraw(AFTER);
           })));
     });
 
@@ -307,7 +309,7 @@
       submit.type = "submit";
       const f = el("form", "goal-form", field("Hero", hero, "goal-hero"), field("Item", item, "goal-item"),
         field("Buy it by (minute)", minute, "goal-minute"), submit,
-        state.edit == null ? null : button("Cancel", "Cancel the change", "goal-cancel", () => { Object.assign(state, { auto: true, edit: null }); redraw("#goal-hero"); }),
+        state.edit == null ? null : button("Cancel", "Cancel the change", "goal-cancel", () => { Object.assign(state, { auto: true, edit: null }); redraw(AFTER); }),
         idea?.key === state.key ? el("p", "faint goal-why", idea.why) : null,
         el("p", "faint goal-typical", `Typical on this hero: ${items[state.key]} min.`));
       f.addEventListener("submit", e => {
@@ -318,9 +320,20 @@
         else goals[state.edit] = goal;
         Object.assign(state, { auto: true, edit: null });
         store();
-        redraw("#goal-hero");
+        state.open = false;
+        redraw(AFTER);
       });
-      return f;
+      // With a goal set, a new one's form is folded behind a button. "Change" shows the form itself.
+      if (!goals.length || state.edit != null) return f;
+      f.id = "goal-form";
+      f.hidden = !state.open;
+      const add = foldButton(f.id, "Add a goal", "Close", open => {
+        state.open = open;
+        f.hidden = !open;
+        if (open) hero.focus();
+      }, state.open);
+      add.id = "goal-add";
+      return el("div", "goal-add", add, f);
     }
 
     box.replaceChildren(...[el("h3", "hpc-title", "Timing goals"),

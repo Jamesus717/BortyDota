@@ -9,6 +9,7 @@ class El {
   append(...k) { this.kids.push(...k); }
   replaceChildren(...k) { this.kids = k.filter(x => x != null); }
   setAttribute(k, v) { this.attrs[k] = v; }
+  getAttribute(k) { return this.attrs[k]; }
   addEventListener(k, f) { this.on[k] = f; }
   get all() { return [this, ...this.kids.flatMap(k => (k instanceof El ? k.all : []))]; }
   get text() { return this.kids.map(k => (k instanceof El ? k.text : String(k))).join(""); }
@@ -225,4 +226,13 @@ test("free with nothing to suggest: the card says so, with no goal and no reason
   assert.match(box.text, /No timing goal to suggest for the game in your free report\./);
   assert.match(box.text, /Founders pick up to 3 goals/);
   assert.doesNotMatch(box.text, /Battle Fury|A suggested goal|late/);
+});
+
+test("founder: the form is open with no goals, folded behind a button with one", async () => {
+  const none = await draw("premium", memory("[]"));
+  assert.equal(none.all.find(x => x.id === "goal-add"), undefined);
+  assert.equal(!!none.all.find(x => x.tag === "form").hidden, false);
+  const one = await draw("premium", memory(JSON.stringify([goal])));
+  const add = one.all.find(x => x.id === "goal-add"), form = one.all.find(x => x.tag === "form");
+  assert.deepEqual([add.attrs["aria-expanded"], form.hidden], ["false", true]);
 });

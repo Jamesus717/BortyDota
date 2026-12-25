@@ -18,3 +18,5 @@
 .goal-result { margin: 6px 0 0; font-variant-numeric: tabular-nums; }
 .goal-locked { margin: 12px 0 0; }
 .goal-locked a { display: inline-block; padding: 12px 0; }
+.goal-add { display: grid; gap: 12px; justify-items: start; }
+.goal-add .goal-form { justify-self: stretch; }
