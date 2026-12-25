@@ -189,7 +189,7 @@ def item_tier(r: dict) -> str:
 
 
 # site/static files copied into /assets/. A script a page asks for must be listed, or it 404s.
-STATIC_ASSETS = ["site.css", "site.js", "draft.js", "usual.js", "report.js", "reportcard.js", "behind.js", "reportcard.css", "heropool.js", "heropool.css", "goals.js", "goals.css", "progress.js", "progress.css",
+STATIC_ASSETS = ["site.css", "site.js", "draft.js", "usual.js", "report.js", "reportcard.js", "weekshare.js", "behind.js", "reportcard.css", "heropool.js", "heropool.css", "goals.js", "goals.css", "progress.js", "progress.css",
                  "me.js", "founders.js", "tiermaker.js", "itemtip.js", "intro.js", "intro.css",
                  "item-tips.json", "secretleague.png", "bortydota-wordmark.svg", "bortydota-wordmark-light.svg", "fix.css", "jarvis.css", "sort.js", "sort.css", "guide.js", "guide.css", "gopremium.css", "grade.js", "grade.css",
                  "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"]

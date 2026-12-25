@@ -653,6 +653,27 @@
       return box;
     }
 
+    /* "Share your week" (weekshare.js, fetched on the first click). */
+    let weekScript;
+    function weekShare(facts) {
+      const b = el("button", "btn line rc-share", "Share your week");
+      b.type = "button";
+      b.addEventListener("click", () => {
+        weekScript ||= new Promise((done, fail) => {
+          const script = el("script");
+          script.src = "/assets/weekshare.js";
+          script.onload = done;
+          script.onerror = () => { script.remove(); weekScript = null; fail(); };
+          document.head.append(script);
+        });
+        weekScript.then(() => window.dotawpaWeekShare(D, facts, b), () => {
+          b.textContent = "Couldn't make the image";
+          setTimeout(() => { b.textContent = "Share your week"; }, 3000);
+        });
+      });
+      return b;
+    }
+
     /* "Your week". Free: counted on the server (data.week). Founders: counted here, first from the latest games,
        then from the kept ones when /api/history answers. */
     function weekBox(games) {
@@ -674,6 +695,10 @@
       // The repeat habit box below already says it when the counts are the same.
       if (lines.habit && !(s.habit.last.late === data.habit.late && s.habit.last.of === data.habit.of)) {
         box.append(el("p", null, lines.habit));
+      }
+      if (s.last.games) {
+        const habit = key && { name: item(key).name, late: data.habit.late, of: data.habit.of, looked: data.habit.looked };
+        box.append(weekShare({ label: lines.weeks[0].label, games: s.last.games, won: s.last.won, results, week: s.habit?.last, habit }));
       }
       const rows = founder ? weekRows(D, R, games, week) : [];
       if (rows.length) {
