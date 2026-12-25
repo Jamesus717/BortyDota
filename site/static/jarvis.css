@@ -561,9 +561,9 @@ main:has(.hbnav-wrap) .hbl + section .more { margin: 0; }
   .ans .ans-why { margin-top: 10px; font-size: var(--fs-sm); line-height: 1.5; }
   /* one line per step: when, item, win chance added */
   .ans .rail { gap: 4px; padding-top: 10px; }
-  .ans .rail li, .ans .rail li + li { flex: none; grid-template-columns: 7.8rem minmax(0, 1fr) auto; gap: 2px 8px; min-height: 40px; }
+  .ans .rail li, .ans .rail li + li { flex: none; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; min-height: 40px; }
   .ans .rail li > :not(.r-k) { grid-column: auto; }
-  .ans .rail li > .r-icons, .ans .rail li > .r-n { grid-column: 1 / -1; }   /* Start and Late: under their label */
+  .ans .rail li > .r-k, .ans .rail li > .r-icons, .ans .rail li > .r-n { grid-column: 1 / -1; }   /* label on its own line: the name needs the width */
   .ans .rail .dwchip { align-self: center; justify-self: end; }
   .ans .rail .r-late .r-n { font-size: var(--fs-cap); }
   .ans .rail .r-i { gap: 6px; font-size: 0.875rem; }

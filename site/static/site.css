@@ -884,6 +884,9 @@ main section.lead { padding: clamp(20px, 3vw, 34px) 0 clamp(28px, 4vw, 44px); }
 .hp .rail li, .hp .rail li + li { display: grid; grid-template-columns: 7.8em minmax(0, 1fr) auto; align-items: center; gap: 4px 12px;
   padding: 8px 0; border-bottom: 1px solid var(--line); }
 .hp .rail li + li::before { display: none; }
+/* a name too long for its column goes under the icon instead of under the chip */
+.hp .rail .r-i { flex-wrap: wrap; }
+.hp .rail .r-n { flex: 1 1 0; min-width: min-content; }
 /* one line per step on phones too: jarvis.css puts everything under the label there */
 .hp .rail li > :not(.r-k) { grid-column: auto; }
 .hp .rail li > .r-icons { grid-column: 2 / -1; }
