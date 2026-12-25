@@ -55,10 +55,18 @@ if [ "$MODE" = full ]; then
   games=$(wc -l < "$DATA/full/list.txt")
   [ "$games" -ge 228000 ] || die "list.txt has $games games, expected at least 228000"
   for c in "$DATA"/full/chunk-*.tar.zst; do [ -s "$c" ] || die "empty chunk $c"; done
-  # Peak disk is ~24 GiB, extrapolated from the 3k slice: matrix 18 + tables, scores, tar and export ~5
-  # (state rows, 2 compressed, are gone by then). Plus 3 GiB margin. Table: RUNBOOK.md.
-  have=$(( $(df --output=avail -k "$RUN" | tail -1) + $(du -sk "$RUN" | cut -f1) ))
-  [ "$have" -ge $((27 * 1024 * 1024)) ] || die "need 27 GB for $RUN (free + already used), have $((have / 1024 / 1024)) GB"
+  # Disk in tenths of a GiB: peak of what the mode writes plus 3 GiB margin. Sizes are the "Disk written"
+  # column of the RUNBOOK.md full-run table (3k slice x 76, not measured at full size).
+  #   --full:       matrix 18 + actions 0.4 + requests 0.1 + state rows 1.8 = 20.3
+  #   --hq-retrain: 18 + 0.4 + 0.1 + cross-fit 1 + aggregate 0.6 + tables 0.7 + tar 1.9 + export 1 = 23.7
+  #                 (state rows are deleted after the cross-fit, before the rest is written)
+  disk=233 mode=--full; [ -z "$HQ" ] || disk=267 mode="--full --hq-retrain"
+  need_kb=$((disk * 1024 * 1024 / 10))
+  free_kb=$(df --output=avail -k "$RUN" | tail -1)
+  used_kb=$(du -sk "$RUN" | cut -f1)
+  gib() { awk -v kb="$1" 'BEGIN {printf "%.1f", kb / 1048576}'; }
+  [ $((free_kb + used_kb)) -ge "$need_kb" ] || die "$mode needs $(gib "$need_kb") GB of disk for $RUN, free $(gib "$free_kb") GB" \
+    "(plus $(gib "$used_kb") GB already used by it), missing $(gib $((need_kb - free_kb - used_kb))) GB"
   need=3; [ -z "$HQ" ] || need=5
   avail=$(awk '/^MemAvailable/ {print int($2 / 1048576)}' /proc/meminfo)
   [ "$avail" -ge "$need" ] || die "need $need GB available RAM, have $avail GB (free -m)"

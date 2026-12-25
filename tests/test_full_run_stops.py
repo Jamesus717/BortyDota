@@ -108,10 +108,10 @@ class Sandbox:
         path.write_text("GOOD\n")
         return path
 
-    def run(self, disk=40, ram=8, swap=8, fail=None, how="exit"):
+    def run(self, disk=40, ram=8, swap=8, fail=None, how="exit", mode=("--full", "--hq-retrain")):
         (self.root / "meminfo").write_text(f"MemAvailable: {ram * GB} kB\nSwapFree: {swap * GB} kB\n")
-        env = self.env | {"FAKE_DISK_KB": str(disk * GB), "FAIL_STEP": fail or "", "FAIL_HOW": how}
-        done = subprocess.run(["bash", str(self.repo / "scripts/full_run.sh"), "--full", "--hq-retrain"],
+        env = self.env | {"FAKE_DISK_KB": str(int(disk * GB)), "FAIL_STEP": fail or "", "FAIL_HOW": how}
+        done = subprocess.run(["bash", str(self.repo / "scripts/full_run.sh"), *mode],
                               env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                               timeout=20, start_new_session=True)
         self.assert_nothing_running()
@@ -162,7 +162,7 @@ def test_scope_outlives_an_oom_killed_step(tmp_path, mode):
 
 
 @pytest.mark.parametrize("readings, reason", [
-    ({"disk": 26}, "STOP: need 27 GB"),
+    ({"disk": 26}, "STOP: --full --hq-retrain needs 26.7 GB of disk"),
     ({"ram": 4}, "STOP: need 5 GB available RAM, have 4 GB"),
     ({"swap": 1}, "STOP: the export needs 3 GB free swap, have 1 GB"),
 ], ids=["disk", "ram", "swap"])
@@ -192,8 +192,18 @@ def test_never_deletes_outside_its_own_run_folder(tmp_path):
     assert [p.read_text() for p in keep] == before
 
 
-def test_enough_disk_starts_the_run(tmp_path):
-    done = Sandbox(tmp_path).run(disk=27)
+@pytest.mark.parametrize("mode, enough, short, need", [
+    (("--full",), 23.31, 23.2, "23.3"),
+    (("--full", "--hq-retrain"), 26.71, 26.6, "26.7"),
+], ids=["full", "hq"])
+def test_disk_limit_per_mode(tmp_path, mode, enough, short, need):
+    box = Sandbox(tmp_path)
+    done = box.run(disk=short, mode=mode)
+    assert done.returncode != 0
+    assert stop_lines(done) == [f"STOP: {' '.join(mode)} needs {need} GB of disk for {box.run_dir}, free {short} GB "
+                                "(plus 0.0 GB already used by it), missing 0.1 GB"], done.stdout
+    assert not box.done_steps()
+    done = box.run(disk=enough, mode=mode)
     assert done.returncode == 0, done.stdout
 
 
