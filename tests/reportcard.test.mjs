@@ -170,3 +170,17 @@ test("share card top line leaves out a missing or junk start time", () => {
   assert.match(kicker({ ...g, start: 1766000000 }), /^Won · Pos 1 · \d{1,2} \w+$/);
   for (const start of [undefined, null, 0, -5, "junk", NaN, 1e20]) assert.equal(kicker({ ...g, start }), "Won · Pos 1");
 });
+
+test("the card says in words when late buys took a letter off, and only then", () => {
+  const lateBf = (score) => buy("bfury", 19.2, score, { timing: onCurve("bfury", 19.2) });
+  const two = score => gradeCard(D, R, result([lateBf(score), buy("bfury", 18.5, score, { timing: onCurve("bfury", 18.5) })]));
+  assert.match(two(20).drop, /^B, one letter down: .+ bought late\.$/);
+  assert.equal(two(-30).drop, null);   // F can't go lower
+  assert.equal(gradeCard(D, R, result([lateBf(20), buy("manta", 22, 20)])).drop, null);
+});
+
+test("both numbers in the swap line are said to be against these heroes", () => {
+  const manta = buy("manta", 22, 3, { swap: { key: "butterfly", score: 21, small: false } });
+  const [line] = gradeCard(D, R, result([manta], { worst: manta })).lines;
+  assert.equal(line.text.match(/against these heroes/g).length, 2);
+});
