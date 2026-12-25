@@ -432,3 +432,23 @@ test("queue card: the role played most on the hero, linked by the hero pool's ru
   assert.equal(link(at(2, 3)), "/heroes/juggernaut/");      // role without a page
   assert.equal(picks(at(null, 3), { target: { hero: 8, pos: 3 }, founder: false })[0].pos, 3);
 });
+
+test("queue card: the pool's swap for the late item, founders only", () => {
+  const { poolFix, swapWords } = createRequire(import.meta.url)("../site/static/heropool.js");
+  // Late Blink (usual 14) with BKB, bought for the same job, linked to more ΔW: the pool's "Fix the build" swap.
+  const D2 = { ...P, items: { ...P.items, x: ["X", "", 2250] }, item_all: { ...P.item_all, x: [0, 9000] },
+    hero: { 8: { blink: [-40, 900, 0, 0, 0, 14], x: [40, 900, 0, 0, 0, 19] } } };
+  const S = { ...Q, ids: { ...Q.ids, 9: "blink" }, roles: { blink: "go", x: "go" }, parts: {},
+              pos_minutes: { "8:1:blink": [14, 500] } };
+  const games = played(8, 3, 0, 0, [[9, 20 * 60]]);
+  const card = (R, founder = true, target = null) => queueHeroes(D2, R, games, [], target, founder)[0];
+  const [a] = [card(S)];
+  assert.equal(a.late.key, "blink");
+  assert.deepEqual([a.fix.key, a.fix.other], ["blink", "x"]);
+  assert.deepEqual(a.fix, poolFix(S, games.map(g => compareGame(D2, S, g)), 8, "blink"));
+  assert.equal(swapWords(D2, a.fix, v => `+${v / 10}`).join(""),
+    "Blink: X does the same job and was linked to a bigger ΔW (+4) in 3 of 3 games.");
+  assert.equal(poolFix(S, games.map(g => compareGame(D2, S, g)), 8, "x"), null, "fix row on another item");
+  assert.equal(card({ ...S, roles: {} }).fix, undefined, "no fix row");
+  assert.equal(card(S, false, { hero: 8, pos: 1, key: "blink", usual: 14, you: 20, late: true }).fix, undefined, "free");
+});

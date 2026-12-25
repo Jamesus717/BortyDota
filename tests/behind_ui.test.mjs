@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url);
 const { behind } = require("../site/static/behind.js");
 
 const D = {
-  items: { bought: ["Radiance", "r.png", 2000], other: ["Black King Bar", "b.png", 2000] },
+  items: { third: ["Third", "t.png", 2000], bought: ["Radiance", "r.png", 2000], other: ["Black King Bar", "b.png", 2000] },
   heroes: [[8, "Juggernaut", "juggernaut", "j.png"]],
   hero: { 8: { bought: [10, 500, 0, 0, 0, 20], other: [10, 500, 0, 0, 0, 20] } },
   vs: {}, item_all: { bought: [0, 9999], other: [0, 9999] },
@@ -36,12 +36,12 @@ function el(tag, cls, ...kids) {
 const all = n => n.kids.filter(k => typeof k === "object").flatMap(k => [k, ...all(k)]);
 const text = n => (typeof n === "string" ? n : n.kids.map(text).join(""));
 
-async function draw(list) {
+async function draw(list, buys) {
   const games = el("div", "", el("article", "rg", el("div", "tl"), el("div", "rg-calls")));
   const asked = [];
   globalThis.fetch = async url => { asked.push(url); return { ok: true, json: async () => ING }; };
   await behind({
-    D, R, data: { games: list }, games, el, img: () => el("img"),
+    D, R, data: { games: list }, games, buys, el, img: () => el("img"),
     folded: (cls, summary, ...kids) => el("details", cls, el("summary", "", summary), ...kids),
     groupHead: id => Object.assign(el("div", "rg-group"), { data: { g: id } }),
   });
@@ -74,4 +74,21 @@ test("two games with a finding: summary under its heading, even when the latest 
   assert.equal(text(box.kids[0]), "When behind / when ahead: 2 games");
   assert.match(text(box), /Juggernaut, behind: favours Black King Bar \(2 games\)/);
   assert.equal(games.kids.at(-2).data.g, "work");
+});
+
+test("latest game swap names another item: both said, all games first", async () => {
+  const { line } = await draw([game(1, -4200)], [{ key: "bought", swap: { key: "third" } }]);
+  assert.equal(text(line), "In all games: Third over Radiance." +
+    "From this far behind (about 4k): Black King Bar (500 buys, all roles). Juggernaut build");
+  assert.equal(line.kids[1].tag, "br");
+});
+
+test("latest game swap names the same item: said once, by the swap", async () => {
+  const { line } = await draw([game(1, -4200)], [{ key: "bought", swap: { key: "other" } }]);
+  assert.equal(line, null);
+});
+
+test("swap on another buy only: the line as before", async () => {
+  const { line } = await draw([game(1, -4200)], [{ key: "other", swap: { key: "third" } }]);
+  assert.match(text(line), /^You were about 4k behind when you bought Radiance\./);
 });

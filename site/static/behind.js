@@ -50,7 +50,7 @@
 
   /* Into the drawn /me/ report: one line in the latest game, and a short summary when 2+ games have a finding.
      The arguments are report.js's own data and builders. Nothing to say (or anything missing) adds nothing. */
-  async function behind({ D, R, data, games, el, img, folded, groupHead }) {
+  async function behind({ D, R, data, games, buys: compared = [], el, img, folded, groupHead }) {
     const led = data.games.filter(g => g.leads?.length), card = games.firstElementChild;
     if (!led.length || !card) return;
     const ing = Object.fromEntries(await Promise.all([...new Set(led.map(g => g.hero))].map(async h => [h,
@@ -62,10 +62,15 @@
     const buys = f => `${f.buys.toLocaleString("en-GB")} buys${f.allRoles ? ", all roles" : ""}`;
 
     const f = list.find(x => x.id === data.games[0].id);
-    if (f) {
-      const line = el("p", "rg-call rg-state",
-        `You were about ${Math.round(Math.abs(f.lead) / 1000)}k ${f.state} when you bought ${name(f.bought)}. ` +
-        `From ${f.state}, our games favour ${name(f.favours)} here (${buys(f)}).`);
+    // The latest game's swap for the same buy (report.js compareGame). The same item is said once, by the swap.
+    const swap = f && compared.find(x => x.key === f.bought)?.swap;
+    if (f && swap?.key !== f.favours) {
+      const far = `${Math.round(Math.abs(f.lead) / 1000)}k`;
+      const line = el("p", "rg-call rg-state", ...(swap
+        ? [`In all games: ${name(swap.key)} over ${name(f.bought)}.`, el("br"),
+           `From this far ${f.state} (about ${far}): ${name(f.favours)} (${buys(f)}).`]
+        : [`You were about ${far} ${f.state} when you bought ${name(f.bought)}. ` +
+           `From ${f.state}, our games favour ${name(f.favours)} here (${buys(f)}).`]));
       if (hero(f.hero)) {
         const a = el("a", "rg-counter", `${hero(f.hero)[1]} build`);
         a.href = `/heroes/${hero(f.hero)[2]}/`;
