@@ -726,6 +726,7 @@ html.pay-open { overflow: hidden; }
 .it-cd::before { content: "⟳ "; color: var(--haze); }
 .it-mc::before, .it-hc::before { content: ""; display: inline-block; width: 0.65em; height: 0.65em; margin-right: 4px; border-radius: 2px; background: #3f86e8; }
 .it-hc::before { background: #d64545; }
+.it-go { position: sticky; bottom: 0; display: flex; align-items: center; min-height: 44px; padding: 4px 12px; background: var(--slate-2); color: var(--gold-text); font-weight: 600; }
 .it-notes { padding: 8px 12px 10px; color: var(--haze); font-size: 0.8rem; }
 img[tabindex="0"]:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 @media (max-width: 600px) { .itemtip { max-height: 50vh; font-size: 0.82rem; } }
@@ -880,9 +881,12 @@ main section.lead { padding: clamp(20px, 3vw, 34px) 0 clamp(28px, 4vw, 44px); }
 .hp-h a:hover { color: var(--gold-text); text-decoration: underline; }
 .hp-h span { margin-left: 4px; color: var(--haze); font: 500 0.875rem var(--body); letter-spacing: 0; }
 .hp .rail { flex-direction: column; gap: 0; margin: 0; padding: 0; border-top: 1px solid var(--line); }
-.hp .rail li, .hp .rail li + li { display: grid; grid-template-columns: 6.6em minmax(0, 1fr) auto; align-items: center; gap: 4px 12px;
+.hp .rail li, .hp .rail li + li { display: grid; grid-template-columns: 7.8em minmax(0, 1fr) auto; align-items: center; gap: 4px 12px;
   padding: 8px 0; border-bottom: 1px solid var(--line); }
 .hp .rail li + li::before { display: none; }
+/* a name too long for its column goes under the icon instead of under the chip */
+.hp .rail .r-i { flex-wrap: wrap; }
+.hp .rail .r-n { flex: 1 1 0; min-width: min-content; }
 /* one line per step on phones too: jarvis.css puts everything under the label there */
 .hp .rail li > :not(.r-k) { grid-column: auto; }
 .hp .rail li > .r-icons { grid-column: 2 / -1; }
