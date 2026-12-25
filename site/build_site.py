@@ -2821,8 +2821,7 @@ def build_tiers() -> None:
                             f'<p>Under {MIN} games, or too few to count yet. We show no win rate or verdict for these.</p></div><ul class="plain-list">{links}</ul></div></section>')
         jumps = jump_links([(k, f"{t} ({fc[k]})") for k, t, *_ in TIER_DEFS] + ([("thin", f"Not enough games ({len(thin)})")] if thin else []))
         body = f"""<section><div class="wrap"><div class="head tiers-head"><h1 class="page-title">{pre}Dota 2 hero tier list, patch {e(S['scope']['patch'])}</h1>
-{tier_answer(rows, kind, label, roles)}
-{way_on()}
+{tier_answer(rows, kind, label, roles).removesuffix("</div>")}{way_on()}</div>
 <p>Heroes ranked by overall win rate in {site_matches():,} ranked games ({e(S['scope']['rank'])}). Each win rate has a 95% likely range.
 A hero only moves out of "about average" when the whole range is above or below 50%. What is a {gl("tier", "tier")}? What is a {gl("wilson-range", "Wilson range")}?
 {who}: {fc['above']} clearly above, {fc['below']} clearly below, {fc['avg']} about average and {fc['thin']} without {MIN}+ games yet.</p>
