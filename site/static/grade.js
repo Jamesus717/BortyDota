@@ -98,17 +98,19 @@
     let D, R;
     try {
       const get = url => fetch(url, FRESH).then(r => { if (!r.ok) throw new Error(url); return r.json(); });
-      [D, R] = await Promise.all([get("/data/draft.json"), get("/data/report.json")]);
-      // the same two extras report.js adds on /me/: buy shares decide which swaps it may suggest
-      const roles = await get("/data/draft-roles.json").catch(() => null);
+      // draft-roles is the same two extras report.js adds on /me/: buy shares decide which swaps it may suggest
+      let roles;
+      [D, R, roles] = await Promise.all([get("/data/draft.json"), get("/data/report.json"), get("/data/draft-roles.json").catch(() => null)]);
       D.all = roles?.all ?? null;
       D.roles = roles?.roles ?? null;
     } catch {
       status.textContent = "The item data didn't load. Reload the page to try again.";
+      $(".gr-lay").classList.remove("g-loading");
       return;
     }
     status.textContent = "";
     $("#grade").hidden = false;
+    $(".gr-lay").classList.remove("g-loading");
     const H = new Map(D.heroes.map(h => [h[0], { id: h[0], name: h[1], img: h[3] }]));
     const item = key => D.items[key];
     let s = parseQuery(location.search, D, R);
