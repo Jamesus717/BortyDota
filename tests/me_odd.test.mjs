@@ -81,7 +81,7 @@ test("Try again that fails again keeps keyboard focus on the new button", async 
   await retryClick(p, old);
   const fresh = p.find("Try again");
   assert.notEqual(fresh, old);
-  assert.equal(p.doc.activeElement, fresh);
+  assert.ok(p.doc.activeElement === fresh, "wrong element has focus");
 });
 
 for (const [name, data] of [["a report", { games: [{ id: 1, hero: 8, enemies: [], won: false, buys: [], kda: [0, 5, 0], start: 1, duration: 900 }], total: 1, fetched_at: 1 }],
@@ -93,7 +93,7 @@ for (const [name, data] of [["a report", { games: [{ id: 1, hero: 8, enemies: []
     old.focus();
     await retryClick(p, old);
     assert.equal(p.find("Try again"), undefined);
-    assert.equal(p.doc.activeElement, p.head);
+    assert.ok(p.doc.activeElement === p.head, "wrong element has focus");
     assert.equal(p.head.tabIndex, -1);
   });
 }
@@ -101,7 +101,7 @@ for (const [name, data] of [["a report", { games: [{ id: 1, hero: 8, enemies: []
 test("a retry does not take focus when it wasn't on Try again", async () => {
   const p = await page(failing);
   await retryClick(p, p.find("Try again"));
-  assert.equal(p.doc.activeElement, p.doc.body);
+  assert.ok(p.doc.activeElement === p.doc.body, "wrong element has focus");
 });
 
 for (const [name, data] of [["private matches", { private: true, total: 0 }], ["no games", { total: 0 }]]) {
