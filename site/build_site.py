@@ -440,6 +440,7 @@ def build_search(heroes: list[dict]) -> None:
 <p>Every hero and item page. Type a name below to jump to it, or press Search to filter this list.</p>
 {home_search("page", "Search heroes and items")}</div>
 <p id="search-note" class="faint" role="status" aria-live="polite"></p>{SEARCH_BOOT}
+<noscript><p>Search needs JavaScript. The full list is below, and your browser's find on page works.</p></noscript>
 <div data-search-page>{block("Hero", "Heroes")}{block("Item", "Items")}{block("Page", "Pages")}</div></div></section>"""
     page("/search/", f"Search heroes and items | {NAME}", "Find a Dota 2 hero or item page.", body,
          extra_head='<meta name="robots" content="noindex,follow">')
