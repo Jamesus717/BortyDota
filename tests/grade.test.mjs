@@ -99,3 +99,99 @@ test("a failed data load shows Try again, gives up the held room, and the button
   assert.equal(els["#g-empty"].textContent, "Your grade shows here");
   assert.equal(location.search, "?hero=juggernaut&items=blink.14");
 });
+
+/* Just enough DOM to run the page: elements are made as they're asked for, selectors are #id .class tag [data-x="v"]. */
+function page(search) {
+  let focused = null;
+  const node = (tag, id) => ({
+    tag, id, className: "", children: [], parentNode: null, attrs: {}, dataset: {}, on: {}, hidden: false, textContent: "",
+    classList: { remove() {} }, style: {},
+    append(...kids) { for (const k of kids) { if (typeof k === "object") { k.parentNode = this; this.children.push(k); } else this.textContent += k; } },
+    replaceChildren(...kids) { this.children = []; this.append(...kids); },
+    setAttribute(a, v) { this.attrs[a] = v; }, removeAttribute(a) { delete this.attrs[a]; },
+    addEventListener(type, fn) { this.on[type] = fn; }, focus() { focused = this; },
+    querySelector(q) { return find(this, q); },
+  });
+  const root = node("body"), add = (parent, tag, id) => { const x = node(tag, id); parent.append(x); return x; };
+  const matches = (x, part) => [...part.matchAll(/([#.]?)([\w-]+)|\[data-([\w-]+)(?:="([^"]*)")?\]/g)].every(([, kind, name, data, value]) =>
+    data ? value === undefined || x.dataset[data] === value
+      : kind === "#" ? x.id === name : kind === "." ? x.className.split(" ").includes(name) : x.tag === name);
+  const all = x => x.children.flatMap(c => [c, ...all(c)]);
+  function find(from, q) {
+    const [last, ...up] = q.split(" ").reverse();
+    return all(from).find(x => {
+      let p = x.parentNode;
+      return matches(x, last) && up.every(part => { while (p && !matches(p, part)) p = p.parentNode; return p; });
+    }) ?? null;
+  }
+  const ids = {};
+  for (const id of ["status", "retry", "empty", "hero", "pos", "vs", "items-none", "items", "more", "bought-box", "bought",
+    "example", "clear", "share", "share-status", "url", "card", "jump", "result", "said", "q", "r", "vq", "vr"])
+    ids[id] = add(root, "div", `g-${id}`);
+  add(ids.more, "div");
+  add(ids.card, "div").dataset["report-games"] = "";
+  ids.grade = add(root, "div", "grade");
+  const document = { getElementById: () => ({}), createElement: tag => node(tag),
+    querySelector: q => find(root, q) ?? (q === ".gr-lay" ? root : null) };
+  const location = { search, pathname: "/grade/", href: "" };
+  const window = {
+    dotawpaCompare: (D, R, game) => ({ game, compared: game.buys.map(([id]) => ({ key: R.ids[id] })) }),
+    dotawpaCard: () => { const b = node("span"); b.className = "rc-grade"; b.textContent = "B"; find(ids.card, "div").append(b); },
+  };
+  const history = { replaceState: (a, b, url) => { location.search = url.slice(url.indexOf("?")); } };
+  runInNewContext(readFileSync(new URL("../site/static/grade.js", import.meta.url), "utf8"), {
+    document, window, location, history, URLSearchParams, FRESH: {}, combo() {}, heroRow() {}, copyLink() {},
+    fetch: async url => ({ ok: true, json: async () => (url.includes("roles") ? {} : url.includes("report") ? R : D) }),
+  });
+  return {
+    ids, location, focused: () => focused,
+    ready: () => new Promise(done => setImmediate(done)),
+    row: n => ({ input: find(ids.bought.children[n], "input"), remove: find(ids.bought.children[n], ".g-remove"),
+      error: find(ids.bought.children[n], ".g-err") }),
+    type(input, value) { input.value = value; input.on.input(); input.on.blur?.(); },
+  };
+}
+
+test("a minute out of range or empty is said by the box and its item isn't graded or shared", async () => {
+  const p = page("?hero=juggernaut&items=blink.14,good.16");
+  await p.ready();
+  const { input, error } = p.row(0);
+  for (const keys of [["5", "50", "500"], ["1", "12", "121"], [""]]) {
+    for (const value of keys) { input.value = value; input.on.input(); }
+    input.on.blur?.();
+    assert.equal(input.value, keys.at(-1));
+    assert.equal(error.hidden, false);
+    assert.equal(error.textContent, "Use a minute from 0 to 120");
+    assert.equal(input.attrs["aria-invalid"], "true");
+    assert.equal(input.attrs["aria-describedby"], error.id);
+    assert.equal(p.location.search, "?hero=juggernaut&items=good.16");
+    assert.equal(p.ids.said.textContent, "Grade B, 1 item judged");
+  }
+  for (const value of ["0", "12", "120"]) {
+    p.type(input, value);
+    assert.equal(error.hidden, true);
+    assert.ok(!("aria-invalid" in input.attrs) && !("aria-describedby" in input.attrs));
+    assert.equal(p.location.search, `?hero=juggernaut&items=blink.${value},good.16`);
+  }
+});
+
+test("removing an item moves focus to the next x, else the previous one, else the item list", async () => {
+  const p = page("?hero=juggernaut&items=blink.14,good.16");
+  await p.ready();
+  p.row(0).remove.on.click();
+  assert.equal(p.focused(), p.row(0).remove);
+  const q = page("?hero=juggernaut&items=blink.14,good.16");
+  await q.ready();
+  q.row(1).remove.on.click();
+  assert.equal(q.focused(), q.row(0).remove);
+  q.row(0).remove.on.click();
+  assert.equal(q.focused(), q.ids.items.children[0]);
+});
+
+test("only one short line is announced, not the whole card", async () => {
+  const html = readFileSync(new URL("../site/build_site.py", import.meta.url), "utf8");
+  assert.match(html, /<div id="g-result">\n<p class="sr-only" id="g-said" aria-live="polite"><\/p>/);
+  const p = page("?hero=juggernaut&items=blink.14,good.16");
+  await p.ready();
+  assert.equal(p.ids.said.textContent, "Grade B, 2 items judged");
+});

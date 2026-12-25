@@ -22,11 +22,13 @@
 .g-add:disabled { opacity: 0.5; cursor: default; }
 #g-more > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 .g-bought { list-style: none; margin: 0; padding: 0; }
-.g-bought li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.g-bought li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .g-name { flex: 1; min-width: 0; }
 .g-min { display: flex; align-items: center; gap: 6px; }
 .g-min input { width: 4.5em; min-height: 44px; font: inherit; font-variant-numeric: tabular-nums; text-align: right; color: var(--bone);
   background: var(--slate); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+.g-err { flex-basis: 100%; text-align: right; font-size: 0.875rem; color: var(--bone); }
+.g-min input[aria-invalid] { border-color: var(--gold); }
 .g-remove { width: 44px; height: 44px; flex: none; font: inherit; font-size: 1.25rem; color: var(--dusk); background: none; border: 0; border-radius: 8px; cursor: pointer; }
 .g-remove:hover { color: var(--bone); }
 .g-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }

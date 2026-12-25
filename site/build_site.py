@@ -3692,7 +3692,8 @@ def build_grade() -> str:
 <div class="search"><label class="sr-only" for="g-vq">Add an enemy</label><input id="g-vq" type="search" placeholder="Like Phantom Assassin…" autocomplete="off" spellcheck="false"><ul id="g-vr"></ul></div></div>
 <a id="g-jump" href="#g-result" hidden>See the grade</a>
 </div>
-<div id="g-result" aria-live="polite">
+<div id="g-result">
+<p class="sr-only" id="g-said" aria-live="polite"></p>
 <p id="g-empty">Your grade shows here once you've added a hero and an item. Two items or more get a letter.</p>
 <button class="btn line" type="button" id="g-retry" hidden>Try again</button>
 <div id="g-card" hidden>

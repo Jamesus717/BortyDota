@@ -196,42 +196,70 @@
 
       $("#g-bought-box").hidden = !s.items.length;
       $("#g-bought").replaceChildren(...s.items.map(i => {
-        const input = el("input");
-        Object.assign(input, { type: "number", inputMode: "numeric", min: 0, max: MAX_MINUTE, step: 1, value: i.minute, name: i.key, autocomplete: "off" });
+        const input = el("input"), error = el("span", "g-err", "Use a minute from 0 to 120");
+        error.id = `g-err-${i.key}`;
+        // i.bad is what's in the box while it isn't a minute we can use; the item is left ungraded until it is
+        const mark = () => {
+          error.hidden = i.bad === undefined;
+          for (const [name, value] of [["aria-invalid", "true"], ["aria-describedby", error.id]]) {
+            if (error.hidden) input.removeAttribute(name);
+            else input.setAttribute(name, value);
+          }
+        };
+        Object.assign(input, { type: "number", inputMode: "numeric", min: 0, max: MAX_MINUTE, step: 1, value: i.bad ?? i.minute, name: i.key, autocomplete: "off" });
         input.setAttribute("aria-label", `Minute you bought ${item(i.key)[0]}`);
+        mark();
         input.addEventListener("input", () => {
           const v = Number(input.value);
-          if (input.value === "" || !Number.isInteger(v) || v < 0 || v > MAX_MINUTE) return;   // mid-typing: keep the last good one
-          i.minute = v; i.auto = false;
+          i.auto = false;
+          if (input.value === "" || !Number.isInteger(v) || v < 0 || v > MAX_MINUTE) i.bad = input.value;
+          else { delete i.bad; i.minute = v; }
+          mark();
           result();
         });
-        input.addEventListener("blur", () => { input.value = i.minute; });
         const remove = button("g-remove", `Remove ${item(i.key)[0]}`, "×");
-        remove.addEventListener("click", () => { s.items = s.items.filter(x => x !== i); update(); });
+        remove.addEventListener("click", () => {
+          const at = s.items.indexOf(i);
+          s.items = s.items.filter(x => x !== i);
+          update();
+          // the button that had focus is gone: the next ×, else the previous one, else the item list
+          const next = $("#g-bought").children[Math.min(at, s.items.length - 1)];
+          (next ? next.querySelector(".g-remove") : $("#g-items .g-add"))?.focus();
+        });
         return el("li", null, img(item(i.key)[1], 40, 29), el("span", "g-name", item(i.key)[0]),
-          el("span", "g-min", input, el("span", "faint", "min")), remove);
+          el("span", "g-min", input, el("span", "faint", "min")), remove, error);
       }));
     }
 
     function result() {
-      history.replaceState(null, "", location.pathname + toQuery(s, D));
-      const ready = s.hero != null && s.items.length > 0;
+      const typed = { ...s, items: s.items.filter(i => i.bad === undefined) };
+      history.replaceState(null, "", location.pathname + toQuery(typed, D));
+      const ready = s.hero != null && typed.items.length > 0;
       $("#g-empty").hidden = ready;
       $("#g-card").hidden = !ready;
       $("#g-jump").hidden = !ready;
       $("#g-share-status").textContent = "";
       $("#g-url").hidden = true;
       const games = $("#g-card [data-report-games]");
-      if (!ready) { games.replaceChildren(); return; }
-      const hero = H.get(s.hero), r = window.dotawpaCompare(D, R, toGame(s, R));
+      if (!ready) { games.replaceChildren(); say(""); return; }
+      const hero = H.get(s.hero), r = window.dotawpaCompare(D, R, toGame(typed, R));
       const vs = el("span", "rg-vs", el("span", "faint", "vs"), ...s.vs.map(id => img(H.get(id).img, 36, 20, H.get(id).name)));
       const head = el("div", "rg-head", img(hero.img, 64, 36),
         el("div", "rg-who", el("h3", null, hero.name), el("span", "faint", s.pos ? `pos ${s.pos}` : "any role")), s.vs.length ? vs : null);
       const card = el("article", "rg", head, el("div", "rg-calls"));
-      const skipped = s.items.filter(i => !r.compared.some(b => b.key === i.key)).map(i => item(i.key)[0]);
+      const skipped = typed.items.filter(i => !r.compared.some(b => b.key === i.key)).map(i => item(i.key)[0]);
       if (skipped.length) card.append(el("p", "faint g-skipped", `Not enough games to compare: ${skipped.join(", ")}.`));
       games.replaceChildren(card);
       window.dotawpaCard([r], D, R, { games: [r.game], plan: "free" });
+      const badge = $("#g-card .rc-grade"), n = r.compared.length;
+      const grade = badge && badge.textContent !== "–" ? `Grade ${badge.textContent}` : "No grade yet";
+      say(`${grade}, ${n} ${n === 1 ? "item" : "items"} judged`);
+    }
+
+    // the one line a screen reader hears; unchanged text is left alone so it isn't read again
+    function say(text) {
+      const line = $("#g-said");
+      if (line.textContent !== text) line.textContent = text;
     }
 
     function update() { form(); result(); }
