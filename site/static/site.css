@@ -430,6 +430,12 @@ section > .wrap#timing > .chart:first-child { margin-top: 0; }
   .myth .name { display: inline-block; padding: 9px 0; }
 }
 
+/* Touch screens of any width: links on their own get a taller tap area. Inline padding does not move the layout. */
+@media (pointer: coarse) {
+  .hk-name, .stat-hub h2 a, .plans tbody th a { padding-block: 4px; }
+  .hpc-why a { padding-block: 10px; }
+}
+
 /* hero compare */
 .tools .btn { min-height: 44px; }
 th .name { display: inline-block; padding: 13px 0; min-width: 44px; color: var(--bone); text-decoration: none; }
