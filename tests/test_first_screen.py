@@ -41,17 +41,20 @@ def test_item_line_sits_before_the_first_h2_and_matches_the_tables(dist):
         if said := re.search(r"helps bought (\d+) to (\d+) min\.", line):
             seen["window"] += 1
             assert f'between <b class="num">{said[1]} and {said[2]} min</b>' in page, f
-        if said := re.search(r"Most buys: (.*?)\.(?: Helps|$)", line):
+        if said := re.search(r"Most buys( of the heroes below)?: (.*?)\.(?: Works|$)", line):
             seen["most"] += 1
-            names = split_names(said[1])
+            names = split_names(said[2])
             assert 1 <= len(names) <= 3, f
+            body = page[:m.start()] + page[m.end():]
+            assert all(re.search(rf'href="/heroes/[^"]*">(?:<img[^>]*>)?(?:<span>)?{re.escape(html.escape(n))}<', body) for n in names), (f, names)
             if 'id="by-hero"' not in page:  # new item pages have no full hero table
                 continue
+            assert not said[1], f
             table = page[page.index('id="by-hero"'):]
             rows = {text(n): int(b) for b, n in
                     re.findall(r'data-n="(\d+)".*?<a class="name" href="/heroes/[^"]*">([^<]*)</a>', table, re.S)}
             assert [rows[n] for n in names] == sorted(rows.values(), reverse=True)[:len(names)], f
-        if said := re.search(r"Helps (.*?) most\.", line):
+        if said := re.search(r"Works best on (.*?)\.", line):
             seen["best"] += 1
             first = re.search(r'<ul class="iclear"><li>(.*?)<span class="dwchip', page, re.S)
             assert first and text(first[1]).strip() == said[1], f
@@ -94,6 +97,6 @@ def test_matchups_link_and_description_promise_items_only_with_a_better_one(dist
         better = bool(bs.buy_against(heroes[f.parent.parent.name]["id"])[0]) if bs.DRAFT_VS.get("vs") else False
         desc = re.search(r'name="description" content="([^"]*)"', page)[1]
         assert ("items to buy against" in desc) == better, f
-        assert ('<a href="#buy-against">What to buy against' in page) == better, f
+        assert ('<a href="#buy-against" class="mu-jump">What to buy against' in page) == better, f
         if better:
             assert page.index('id="buy-against"') < page.index('id="matchups"'), f

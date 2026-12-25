@@ -1201,12 +1201,12 @@ def counters_line(h: dict, buys: bool) -> str:
     if bad:
         names = [e(r["enemy"]["name"]) for r in bad]
         who = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
-        said = (f"{who} {'counters' if len(names) == 1 else 'counter'} {name}: {name} has won less often against "
+        said = (f"{who} {'counters' if len(names) == 1 else 'counter'} {name}: this hero has won less often against "
                 f"{names[0] if len(names) == 1 else 'them'}.")
     else:
         said = f"No hero clearly counters {name} yet."
-    jump = f' <a href="#buy-against">What to buy against {name}</a>' if buys else ""
-    return f'<p class="mu-first">{said}{jump}</p>'
+    jump = f'<a href="#buy-against" class="mu-jump">What to buy against {name}</a>' if buys else ""
+    return f'<p class="mu-first">{said}</p>{jump}'
 
 
 def compare_links(h: dict) -> str:
@@ -1985,7 +1985,7 @@ def build_new_item(r: dict) -> str:
 <div class="hp item-head"><img src="{e(HB.item(key).get('img', ''))}" alt="{e(name)}" width="88" height="64">
 <div><p class="ifrom" data-from hidden></p><p class="crumbs"><a href="/items/">Items</a> / {e(name)}</p>
 <h1>{e(name)} {NEW_BADGE}</h1>
-{ip.first_line(HB, key) if top else ""}
+{ip.first_line(HB, key, full=False) if top else ""}
 <p class="answer num">Bought in {games:,} of the {pool:,} games where we can see its buys{rate}, {(f.get('buys') or 0):,} buys in all.</p>
 <p class="faint">{e(smp.get('note', ''))} Treat these numbers as early: the sample is small.</p>{new_items_link(key)}</div></div>
 {top}</div></section>
