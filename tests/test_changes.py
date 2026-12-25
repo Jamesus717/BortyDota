@@ -94,6 +94,40 @@ def test_build_option(tmp_path, monkeypatch):
     assert json.loads(file.read_text(encoding="utf-8"))["heroes"]["1"]["up"] == [["bkb", 0, 30, 5000, 6000]]
 
 
+@pytest.mark.parametrize("broken", [
+    '{"generated": "2026-12-0', "not json", "[]", "{}", "null",
+    json.dumps({**data({"bkb": (0, 5000)}), "method": {}}),
+    json.dumps({**data({"bkb": (0, 5000)}), "hero": {"1": []}}),
+    json.dumps({**data({"bkb": (0, 5000)}), "hero": {"1": {"bkb": [0]}}}),
+])
+def test_broken_previous_warns_and_leaves_no_file(broken, tmp_path, monkeypatch, capsys):
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "changes.json").write_text("stale", encoding="utf-8")
+    (tmp_path / "draft.json").write_text(broken, encoding="utf-8")
+    monkeypatch.setattr(bs, "OUT", tmp_path)
+    monkeypatch.setenv("DOTAWPA_PREVIOUS", str(tmp_path))
+    bs.build_changes(data({"bkb": (30, 6000)}, "2026-12-20"))
+    assert list((tmp_path / "data").iterdir()) == []
+    assert capsys.readouterr().out.count("\n") == 1
+
+
+def test_no_option_removes_an_old_file(tmp_path, monkeypatch):
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "changes.json").write_text("stale", encoding="utf-8")
+    monkeypatch.setattr(bs, "OUT", tmp_path)
+    monkeypatch.delenv("DOTAWPA_PREVIOUS", raising=False)
+    bs.build_changes(data({}))
+    assert list((tmp_path / "data").iterdir()) == []
+
+
+def test_broken_new_data_still_fails(tmp_path, monkeypatch):
+    (tmp_path / "draft.json").write_text(json.dumps(data({"bkb": (0, 5000)})), encoding="utf-8")
+    monkeypatch.setenv("DOTAWPA_PREVIOUS", str(tmp_path))
+    monkeypatch.setattr(bs, "OUT", tmp_path)
+    with pytest.raises(KeyError):
+        bs.build_changes({"generated": "2026-12-20"})
+
+
 @pytest.mark.skipif(not bs.DRAFT.exists(), reason="needs web/public/stats/draft.json")
 def test_draft_build_is_byte_identical_without_a_usable_previous(tmp_path, monkeypatch):
     def built(name: str, previous) -> dict:

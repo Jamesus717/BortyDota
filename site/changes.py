@@ -24,6 +24,18 @@ def counts(key: str, cost: float | None, rule: dict) -> bool:
     return key not in rule.get("exclude", []) and (key in rule.get("include", []) or (cost or 0) >= rule["min_cost"])
 
 
+def readable(old) -> bool:
+    """True if `old` has everything diff() reads from the previous export, in the right shape."""
+    try:
+        old["generated"] + "", old["method"]["k_hero"] + 0, old.get("scope", {}).get("patch")
+        for items in old["hero"].values():
+            for row in items.values():
+                row[0] + 0, row[1] + 0
+    except (AttributeError, IndexError, KeyError, TypeError):
+        return False
+    return True
+
+
 def diff(old: dict, new: dict, sd: float, rule: dict) -> dict | None:
     """The data/changes.json content, or None when the new data is not newer than the old."""
     dates = old["generated"][:10], new["generated"][:10]

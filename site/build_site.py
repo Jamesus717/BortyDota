@@ -2549,7 +2549,9 @@ def draft_share_image() -> tuple[str, str]:
 
 def build_changes(new: dict) -> None:
     """data/changes.json: what moved since the export in DOTAWPA_PREVIOUS (a copy of the last published
-    web/public/stats). Not set, no draft.json there, or not older than this data: no file."""
+    web/public/stats). Not set, no readable draft.json there, or not older than this data: no file."""
+    out = OUT / "data" / "changes.json"
+    out.unlink(missing_ok=True)
     previous = os.environ.get("DOTAWPA_PREVIOUS")
     if not previous:
         return
@@ -2557,11 +2559,18 @@ def build_changes(new: dict) -> None:
     if not old.exists():
         print(f"No {old}; no data/changes.json")
         return
-    found = changes.diff(hb.read_json(old), new, BUY_AGAINST_SD, json.loads(CORE_CONFIG.read_text(encoding="utf-8")))
+    try:
+        was = hb.read_json(old)
+    except (OSError, ValueError):
+        was = None
+    if not changes.readable(was):
+        print(f"WARNING: {old} is broken or not a draft.json; no data/changes.json")
+        return
+    found = changes.diff(was, new, BUY_AGAINST_SD, json.loads(CORE_CONFIG.read_text(encoding="utf-8")))
     if found is None:
         print(f"{old} is not older than this data; no data/changes.json")
         return
-    (OUT / "data" / "changes.json").write_text(json.dumps(found, separators=(",", ":")), encoding="utf-8")
+    out.write_text(json.dumps(found, separators=(",", ":")), encoding="utf-8")
 
 
 def build_draft() -> None:
