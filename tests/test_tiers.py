@@ -142,3 +142,15 @@ def test_tier_and_matchup_rows_ask_for_the_small_hero_picture(out, monkeypatch):
     monkeypatch.setattr(bs, "MATCHUPS", {"hero": {a: {"all": [5000, 50.0], "vs": {b: [500, 70.0, 66.0, 74.0]}}}})
     for part in (bs.matchup_peek_html(hero, "#matchups"), bs.matchup_table(bs.matchup_rows(a), 30)):
         assert f'src="{enemy["img"]}?sm"' in part
+
+
+def test_tier_page_leads_with_search_filter_and_list(out, monkeypatch):
+    a, b = hero_ids(2)
+    fake(monkeypatch, {a: [5000, 55.0], b: [5000, 45.0]})
+    bs.build_tiers()
+    page = (out / "tiers" / "index.html").read_text(encoding="utf-8")
+    order = ['class="page-title"', "Each win rate has a 95% likely range.", "data-tier-search",
+             'aria-label="Filter by attribute"', 'class="qa"', 'id="above"', "Across all heroes:"]
+    assert [page.index(x) for x in order] == sorted(page.index(x) for x in order)
+    assert page.index('id="below"') < page.index("How this list works")
+    assert '<details class="tiers-fold tiers-picks">' in page   # shut on phones: the long answer box is not above the list
