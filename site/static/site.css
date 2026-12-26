@@ -468,8 +468,6 @@ th .name { display: inline-block; padding: 13px 0; min-width: 44px; color: var(-
 [data-compare-result] > .qa + .table-wrap { margin-bottom: 20px; }
 /* counter picker: one search box, a portrait chip per enemy; two chips a row on phones */
 form[data-counter] { max-width: 780px; margin-bottom: 14px; }
-/* With JavaScript on, the form and My heroes hold their place from the first paint: unhiding them later pushed the page down. */
-@media (scripting: enabled) { form[data-counter][hidden], .my-heroes[hidden] { display: block; } [data-newhero]:empty { min-height: 110px; } }
 [data-newhero] h2 { margin: 24px 0 12px; font-size: 1.15rem; }
 [data-newhero] select { font: inherit; padding: 0 12px; }
 form[data-counter] label { display: block; margin-bottom: 6px; font-weight: 600; }
@@ -486,6 +484,8 @@ form[data-counter] .btn { min-height: 48px; }
   form[data-counter] .btn { width: 100%; }
 }
 @media (scripting: enabled) { form[data-counter][hidden] { display: block !important; visibility: hidden; } }
+/* My heroes and the role pick under it are held too: unhiding them pushed the answer box down. */
+@media (scripting: enabled) { .my-heroes[hidden] { display: block !important; visibility: hidden; } [data-newhero]:empty { min-height: 102px; } }
 [data-counter-result] h2 { scroll-margin-top: 64px; }
 [data-counter-result] .qa-list li > img { align-self: center; border-radius: 4px; }
 [data-counter-result] td .name { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }

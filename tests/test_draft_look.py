@@ -20,5 +20,5 @@ def test_grade_says_why_a_position_is_lit():
 
 def test_counter_holds_room_and_spaces_the_role_select():
     css = read("static/site.css")
-    assert "form[data-counter][hidden], .my-heroes[hidden] { display: block; }" in css
+    assert ".my-heroes[hidden] { display: block !important; visibility: hidden; }" in css
     assert "[data-newhero] h2 { margin:" in css
