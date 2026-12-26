@@ -79,3 +79,14 @@ def test_answered_daily_shows_the_streak_and_one_next_step(tmp_path, monkeypatch
     after = (tmp_path / "daily" / "index.html").read_text(encoding="utf-8").split("data-dq-after", 1)[1].split("</section>")[0]
     assert after.count("btn primary") == 1 and f'href="{bs.GRADE_PATH}">Grade your last game</a>' in after
     assert after.index("dq-streak") < after.index("btn primary") < after.index("data-dq-copy")
+
+
+def test_the_question_has_room_held_before_it_arrives_and_none_without_javascript(tmp_path, monkeypatch):
+    monkeypatch.setattr(bs, "OUT", tmp_path)
+    css = (bs.SITE / "static" / "daily.css").read_text(encoding="utf-8")
+    for build, name in ((bs.build_daily, "daily"), (bs.build_quiz, "quiz")):
+        build()
+        html = (tmp_path / name / "index.html").read_text(encoding="utf-8")
+        assert f"<noscript><style>[data-{name}] {{ min-height: 0; }}</style>" in html
+        assert f"[data-{name}] {{ min-height: " in css
+    assert bs.DAILY_DONE_BOOT in (tmp_path / "daily" / "index.html").read_text(encoding="utf-8")

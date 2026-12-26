@@ -59,12 +59,13 @@ function loadQuestions(name, min, words, show) {
   fetch("/data/daily.json")
     .then(res => { if (!res.ok) throw new Error(res.status); return res.json(); })
     .then(data => {
-      if (data.q.length < min) { msg.textContent = words.empty; return; }
+      if (data.q.length < min) { root.style.minHeight = "0"; msg.textContent = words.empty; return; }
       show(root, data);
       msg.textContent = "";
     })
     .catch(() => {
       root.querySelector(`[data-${name}-play]`).hidden = true;
+      root.style.minHeight = "0";   // nothing is coming: give the room back
       msg.textContent = words.failed;
     });
 }
