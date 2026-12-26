@@ -92,3 +92,14 @@ def test_helm_spot_follows_the_number(w0, spot):
     d = proof_page.Data({"items": {}, "heroes": [], "build": {"any": [helm], "order": {}}}, {})
     said = proof_page.surprises(d)
     assert spot + "</li>" in said and "even or losing" not in said
+
+
+@pytest.mark.parametrize("w0, words", [(49.3, "because it's often bought from a losing spot (49.3% when bought)."),
+                                       (49.96, "though it's often bought from an even spot (50.0% when bought)."),
+                                       (53.0, "though it's often bought from a winning spot (53.0% when bought).")])
+def test_radiance_spot_follows_the_number(w0, words):
+    rows = [made_up(*RANGES["above"], k) for k in ("octarine_core", "radiance")]
+    rows[1]["w0"] = w0
+    d = proof_page.Data({"items": {}, "heroes": [], "build": {"any": rows, "order": {}}}, {})
+    said = proof_page.winrate_section(d)
+    assert words in said and "even or losing" not in said

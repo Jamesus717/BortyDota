@@ -719,7 +719,7 @@ document.querySelectorAll("[data-counter]").forEach(form => {
         const hero = heroes.get(id), chip = el("span", null, "chip"), x = el("button", "×", "x");
         x.type = "button";
         x.setAttribute("aria-label", `Remove ${hero.name}`);
-        x.addEventListener("click", () => { picks.splice(picks.indexOf(id), 1); show(); input.focus(); });
+        x.addEventListener("click", () => { picks.splice(picks.indexOf(id), 1); combo.said.textContent = ""; show(); input.focus(); });
         chip.append(...heroRow(hero), x);
         return chip;
       }));

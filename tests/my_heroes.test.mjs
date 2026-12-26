@@ -75,6 +75,16 @@ async function open({ saved, blocked = false } = {}) {
   };
 }
 
+test("removing an enemy empties the 5 of 5 message, and a new fifth pick says it again", async () => {
+  const p = await open();
+  p.find("1", "2", "3", "4", "5");
+  assert.match(p.form().said, /^5 of 5 picked/);
+  p.unpick();
+  assert.equal(p.form().said, "");
+  p.pick("9");
+  assert.match(p.form().said, /^5 of 5 picked/);
+});
+
 const rows = out => {
   const found = [];
   const walk = n => { if (n.tag === "tr" && n.className) found.push(n.textContent); n.children?.forEach(walk); };
