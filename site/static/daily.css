@@ -1,4 +1,4 @@
-/* /daily/: one question. The two item buttons stay side by side on every width and take their numbers once answered. */
+/* /daily/ and /quiz/: one question. The two item buttons stay side by side on every width and take their numbers once answered. */
 .daily { max-width: 640px; }
 .daily [data-dq-result] p { margin: 16px 0 4px; }
 .dq-enemy { display: flex; align-items: center; gap: 16px; margin: 20px 0; }
@@ -14,6 +14,7 @@
 .dq-picks img { width: 88px; height: 64px; border-radius: 6px; }
 .dq-picks b { font: 600 1.5rem var(--display); }
 .dq-picks .up { color: var(--helps-text); } .dq-picks .down { color: var(--hurts-text); }
-.daily [data-dq-links] a { display: inline-flex; align-items: center; min-height: 44px; margin-right: 18px; }
+.daily [data-quiz-list] a, .daily [data-dq-links] a { display: inline-flex; align-items: center; min-height: 44px; margin-right: 18px; }
 .daily .btn { min-height: 44px; }
+.daily [data-quiz-list] li { margin-bottom: 8px; }
 .daily textarea { width: 100%; font: inherit; color: var(--bone); background: var(--slate); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
