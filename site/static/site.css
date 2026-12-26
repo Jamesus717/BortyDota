@@ -110,7 +110,7 @@ main section + section { border-top: 1px solid var(--line); }
 @media (max-width: 599px) {
   .hpair { flex-direction: column; }
   .hrows .hpair img { width: 32px; height: 18px; }
-  .hrows.items .hpair img { height: 23px; }
+  .hrows.items .hpair img { width: 28px; height: 20px; }
   .hrows a { font-size: 0.9375rem; }
 }
 /* search */

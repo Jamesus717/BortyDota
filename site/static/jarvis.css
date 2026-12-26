@@ -593,8 +593,6 @@ main:has(.hbnav-wrap) .hbg a.hbg-get { background: var(--gold); border-color: va
 @media (max-width: 640px) {
   .items-page > .head { margin-bottom: 0; }
   .items-page > .spacer { height: 12px; }
-  /* A tier row is two lines: the portrait spans both. */
-  .js .tiers-list .item img { align-self: flex-start; margin: 6px 0 -17px; }
 }
 /* Hold the filter bar's room before site.js wakes it, so the rows under it don't jump. */
 .js .items-list .tools[hidden] { display: flex !important; visibility: hidden; }
