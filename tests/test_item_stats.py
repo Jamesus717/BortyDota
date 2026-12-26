@@ -69,3 +69,7 @@ def test_built_pages(full_site):
         for href in set(re.findall(r'href="(/items/[a-z0-9-]*/?[a-z0-9-]*/?)"', html)):
             assert (full_site / href.strip("/") / "index.html").exists(), href
     assert (item_stats.PATH in (full_site / "items" / "index.html").read_text(encoding="utf-8")) == bool(stats)
+    hub = (full_site / item_stats.PATH.strip("/") / "index.html").read_text(encoding="utf-8")
+    cards = re.findall(r"<li><h2>.*?</li>", hub)
+    assert len(cards) == len(stats) and all(c.count("<img ") >= 2 for c in cards)  # an icon on both answers
+    assert f'href="{bs.GRADE_PATH}">Grade your game</a>' in hub

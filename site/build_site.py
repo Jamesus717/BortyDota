@@ -1985,7 +1985,7 @@ def build_item_stats() -> list[str]:
     def name(k: str) -> str:
         return (S["items"].get(k) or {}).get("name") or HB.item_name(k)
 
-    return item_stats.build(page, stat_rankings(), HB.const["items"], home_pages(), name, won, HB.meta["patch"], NAME, hb_scope())
+    return item_stats.build(page, stat_rankings(), HB.const["items"], home_pages(), name, won, HB.meta["patch"], NAME, hb_scope(), GRADE_PATH)
 
 
 def build_items() -> None:
