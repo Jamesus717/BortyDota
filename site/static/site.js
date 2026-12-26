@@ -682,7 +682,7 @@ document.querySelectorAll("[data-counter]").forEach(form => {
         chip.append(...heroRow(hero), x);
         return chip;
       }));
-      form.querySelector("[data-enemy-count]").textContent = `${picks.length} of ${MAX}`;
+      form.querySelector("[data-enemy-count]").textContent = `${picks.length} of ${MAX}` + (picks.length >= MAX ? ". Remove one to change." : "");
       input.disabled = picks.length >= MAX;
     }
     combo(input, form.querySelector("ul"), {
@@ -694,7 +694,9 @@ document.querySelectorAll("[data-counter]").forEach(form => {
         input.value = "";
         picks.push(hero.id);
         show();
-        if (input.disabled) form.querySelector("button[type=submit]").focus();
+        if (!input.disabled) return;
+        form.querySelector("button[type=submit]").focus();
+        combo.said.textContent = `${MAX} of ${MAX} picked. Remove one to change it.`;   // after focus(): the input's blur empties it
       },
     });
   }

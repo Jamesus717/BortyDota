@@ -48,13 +48,19 @@ async function open({ saved, blocked = false } = {}) {
     querySelectorAll: s => (s === "[data-counter]" ? [form] : links),
   };
   const pickers = [];   // the enemy box, then My heroes: set up in reverse order
+  const combo = Object.assign((input, list, o) => { pickers.push(o); }, { said: { textContent: "" } });
+  let focused = null;
+  enemy["button[type=submit]"].focus = () => { focused = "Find counters"; combo.said.textContent = ""; };   // as the input's blur does
   new Function("document", "localStorage", "fetch", "signedNum", "FRESH", "combo", "heroRow", "searchMatches", CODE)(
     document, storage, async () => ({ json: async () => DATA }), v => String(v), {},
-    (input, list, o) => { pickers.push(o); }, h => [h.name], list => list);
+    combo, h => [h.name], list => list);
   await new Promise(r => setImmediate(r));
   const [picker, enemies] = pickers;
   return {
     out, parts, store,
+    pick: id => enemies.choose({ id }),
+    unpick: () => enemy["[data-enemy-chips]"].children[0].children[1].fire("click"),
+    form: () => ({ count: enemy["[data-enemy-count]"].textContent, off: enemy.input.disabled, said: combo.said.textContent, focused }),
     find(...ids) {
       const chips = enemy["[data-enemy-chips]"];
       while (chips.children.length) chips.children[0].children[1].fire("click");
@@ -136,4 +142,15 @@ test("add, remove, clear, limit of 20", async () => {
 
 test("the search knows which heroes are already in the pool", async () => {
   assert.deepEqual((await open({ saved: '["3","1"]' })).picked(), ["in your pool", "Lich", "Axe"]);
+});
+
+test("fifth enemy: said aloud, hinted, focus on Find counters; removing one opens the box again", async () => {
+  const p = await open();
+  ["1", "2", "3", "4"].forEach(p.pick);
+  assert.deepEqual(p.form(), { count: "4 of 5", off: false, said: "", focused: null });
+  p.pick("5");
+  assert.deepEqual(p.form(), { count: "5 of 5. Remove one to change.", off: true, said: "5 of 5 picked. Remove one to change it.", focused: "Find counters" });
+  p.unpick();
+  assert.equal(p.form().count, "4 of 5");
+  assert.equal(p.form().off, false);
 });
