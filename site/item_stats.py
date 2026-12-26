@@ -43,9 +43,15 @@ CSS = """<style>
 .stat-note { display: block; color: var(--haze); font-size: 0.875rem; }
 .stat-answer { font-size: 1.15rem; max-width: 65ch; }
 .stat-hub { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
-.stat-hub li { border: 1px solid var(--line); border-radius: 10px; background: var(--slate); padding: 12px; }
-.stat-hub h2 { font-size: 1.1rem; margin: 0 0 4px; }
-.stat-hub p { margin: 0; }
+.stat-hub li { position: relative; border: 1px solid var(--line); border-radius: 10px; background: var(--slate); padding: 12px; }
+.stat-hub li:hover { border-color: var(--gold-dim); }
+.stat-hub h2 { font-size: 1.1rem; margin: 0 0 8px; }
+.stat-hub h2 a::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }  /* the whole card is the link */
+.stat-hub h2 a:focus-visible { outline: none; }
+.stat-hub h2 a:focus-visible::after { outline: 2px solid var(--gold); outline-offset: 2px; }
+.stat-hub p { margin: 8px 0 0; }
+.stat-hub .item b { margin-left: auto; font-size: 1.35rem; }
+.stat-hub .item.faint img { width: 32px; height: 23px; margin-inline: 6px; }
 @media (max-width: 640px) {
   .table-wrap.stat-table tbody tr { grid-template-areas: "item dw" "wr n" "bar bar"; }
   .stat-table td[data-label]::before { content: attr(data-label) ": "; color: var(--haze); }
@@ -166,8 +172,8 @@ def item_line(stats: dict, key: str) -> str:
     return f'<div class="wrap"><p class="faint small">Compare items by {", ".join(links)}.</p></div>' if links else ""
 
 
-def build(page, stats: dict, const: dict, pages: set[str], name, won: dict, patch: str, site: str, scope: str) -> list[str]:
-    """The hub and one page per stat. won: {item key: win chance chip}. Returns the paths for the sitemap."""
+def build(page, stats: dict, const: dict, pages: set[str], name, won: dict, patch: str, site: str, scope: str, grade: str) -> list[str]:
+    """The hub and one page per stat. won: {item key: win chance chip}. grade: the Grade your game path. Returns the paths for the sitemap."""
     if not stats:
         return []
     cards = []
@@ -188,13 +194,16 @@ def build(page, stats: dict, const: dict, pages: set[str], name, won: dict, patc
         page(path, fit_title(f"Dota 2 best item for {stat}", f", patch {patch}", f" | {site}"), answer(s, name), body,
              active="items", extra_head=CSS + crumbs_ld(("Items", "/items/"), ("By stat", PATH), (s["label"], path)), scope=scope)
         top, value = s["rows"][0], best(s["rows"], "per")
-        cards.append(f'<li><h2><a href="{path}">{s["label"]}</a></h2><p>Most: {e(name(top["key"]))} <b class="num">{amount_text(top)}</b></p>'
-                     f'<p class="faint">Per 1,000 gold: {e(names_text(value, name))} <span class="num">{per_text(value[0])}</span></p></li>')
+        icons = "".join(picture(r["key"], const) for r in value)
+        cards.append(f'<li><h2><a href="{path}">{s["label"]}</a></h2>'
+                     f'<p class="item">{picture(top["key"], const)}<span>Most: {e(name(top["key"]))}</span> <b class="num">{amount_text(top)}</b></p>'
+                     f'<p class="item faint">{icons}<span>Per 1,000 gold: {e(names_text(value, name))} <span class="num">{per_text(value[0])}</span></span></p></li>')
     body = f"""<section><div class="wrap"><div class="head"><p class="crumbs"><a href="/items/">Items</a> / By stat</p>
 <h1 class="page-title">Dota 2 best items by stat</h1>
-<p>Which shop item gives the most of each stat, and which gives the most for the gold. Patch {e(patch)}.</p>
-<p class="faint">{NOTE} <a href="/items/">See items ranked by win chance added</a>.</p></div>
-<ul class="stat-hub">{"".join(cards)}</ul></div></section>"""
+<p>Which shop item gives the most of each stat, and which gives the most for the gold. Patch {e(patch)}.</p></div>
+<ul class="stat-hub">{"".join(cards)}</ul>
+<p class="qa-go"><a class="btn primary" href="{grade}">Grade your game</a></p>
+<p class="faint">{NOTE} <a href="/items/">See items ranked by win chance added</a>.</p></div></section>"""
     page(PATH, fit_title("Dota 2 best items by stat", f", patch {patch}", f" | {site}"),
          f"The Dota 2 item with the most {', '.join(s['label'].lower() for s in list(stats.values())[:3])} and more, "
          f"also per 1,000 gold. Patch {patch}.", body, active="items",
