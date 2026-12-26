@@ -276,10 +276,11 @@
     const av = $("[data-me-avatar]");
     const src = safeImg(u.avatar_url);
     if (src) av.src = src; else av.hidden = true;
+    await reportScripts();   // before the profile shows, so the report draws with it and nothing jumps
     show("in");
     if (refocus) focusOn($("[data-me-name]"));
     const intro = $("[data-me-intro]"); if (intro) intro.hidden = true;   // "Sign in with Steam to see…" is for signed-out visitors
-    reportScripts().then(() => window.dotawpaReport?.(u));   // report.js: the "your games" report
+    if (window.dotawpaReport) window.dotawpaReport(u);   // report.js: the "your games" report
     loadFriends();
     resumeFounderClick(isPremium, u.steam_id);
   }

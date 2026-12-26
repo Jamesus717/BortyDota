@@ -216,8 +216,10 @@ test("report scripts load only once signed in, in order, and the report is drawn
   const tags = p.get("head").added;
   assert.deepEqual(tags.map(t => [t.src, t.async]), [["/assets/draft.js", false], ["/assets/report.js", false]]);
   assert.equal(drawn.length, 0);
+  assert.equal(p.get("loading").hidden, false);   // the profile waits for them, so nothing jumps
   tags[0].onload();
   tags[1].onerror();   // a script that fails still leaves the rest working
   await settle();
   assert.deepEqual(drawn, ["1"]);
+  assert.equal(p.get("loading").hidden, true);
 });
