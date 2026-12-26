@@ -9,8 +9,11 @@ from __future__ import annotations
 import json
 import random
 import shutil
+import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 for folder in ("src", "pipeline"):
@@ -84,3 +87,29 @@ def test_exports_are_the_same_without_snapshots_csv(tmp_path, monkeypatch):
     new = export(tmp_path / "new", slim / "drafts.csv", slim)
     assert new == old
     assert old["draft.json"]["vs"] and old["matchups.json"]["hero"] and old["proof.json"]["model"]["rows"] == 360
+
+
+def test_a_failed_run_leaves_no_output_files(tmp_path):
+    run, slim = tmp_path / "run", tmp_path / "slim"
+    make_run(run)
+    slim_snapshots.write_slim(run, slim)
+    packed = run / "matrix" / "X.f32.zst"
+    packed.write_bytes(packed.read_bytes()[:100])
+    with pytest.raises(subprocess.CalledProcessError):
+        slim_snapshots.write_slim(run, slim)
+    assert sorted(p.name for p in slim.iterdir()) == ["model", "wpa"]
+
+
+@pytest.mark.parametrize("matrix_json", [None, '{"n_rows": 360}'])
+def test_no_usable_matrix_is_one_line(tmp_path, matrix_json):
+    run, slim = tmp_path / "run", tmp_path / "slim"
+    if matrix_json:
+        (run / "matrix").mkdir(parents=True)
+        (run / "matrix" / "matrix.json").write_text(matrix_json)
+    slim.mkdir()
+    (slim / "drafts.csv").write_text("old")
+    done = subprocess.run([sys.executable, ROOT / "pipeline" / "slim_snapshots.py", "--run", run, "--out", slim],
+                          capture_output=True, text=True)
+    assert done.returncode != 0
+    assert len(done.stderr.strip().splitlines()) == 1 and "no usable matrix" in done.stderr
+    assert not list(slim.iterdir())
