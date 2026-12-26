@@ -315,3 +315,12 @@ test("a founder has no limit", async () => {
   assert.equal(p.$("#limit").hidden, true);
   assert.match(p.$("#quota").textContent, /unlimited/);
 });
+
+test("the free quota line links Founders to /premium/, at the limit too", async () => {
+  for (const state of [{ uses: 0 }, FOURTH]) {
+    const p = await open(LINK, state);
+    const a = p.$("#quota a");
+    assert.equal(a.textContent, "Founders: unlimited");
+    assert.equal(a.href, "/premium/");
+  }
+});

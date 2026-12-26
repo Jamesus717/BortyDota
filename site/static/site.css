@@ -261,6 +261,7 @@ html { -webkit-text-size-adjust: 100%; scroll-padding-top: 24px; }
 .premium + .faint { margin-top: 14px; }
 .more { margin-top: 18px; }
 .wayon { margin-top: 14px; }  /* the sign-in line under a landing page's main answer */
+.wayon-fnd { display: inline-block; min-height: 24px; }
 .qa .wayon a { color: inherit; }  /* gold on the box tint is under 4.5:1 */
 .spacer { height: 24px; }
 h2.bone { color: var(--bone); margin-bottom: 14px; }

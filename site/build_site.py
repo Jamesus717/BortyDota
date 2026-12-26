@@ -63,7 +63,7 @@ from sitekit.markup import (  # noqa: F401 - re-exported
 )
 from sitekit.chrome import (  # noqa: F401 - re-exported
     ASSET_REF, BRAND_SPACED, HOME_PICKS, INTRO_BOOT_FILE, INTRO_CFG, LOGO_SVG, NAV_MAIN, NAV_MORE, NEW_HERO,
-    NEW_HERO_PATH, OPEN_WIDE, PREMIUM_NAV, SEARCH_BOOT, SPONSOR, THEME_BOOT, TOUR_PATH, WORDMARK, _ASSET_V, asset_version,
+    FREE_DRAFTS, NEW_HERO_PATH, OPEN_WIDE, PREMIUM_NAV, SEARCH_BOOT, SPONSOR, THEME_BOOT, TOUR_PATH, WORDMARK, _ASSET_V, asset_version,
     brand_lockup, crumbs_ld, fit, home_item_link, home_paths, home_search, intro_boot, intro_head, new_hero_band,
     new_hero_img, path_words, sponsor_badge, web_manifest, website_ld, wordmark,
 )
@@ -272,8 +272,8 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
                 f'<meta property="og:image:type" content="image/png"><meta name="twitter:card" content="summary_large_image">'
                 f'<meta name="twitter:image" content="{BASE}{image}"><meta name="twitter:image:alt" content="{e(image_alt)}">') if image else '<meta name="twitter:card" content="summary">'
     nav = "".join(
-        (f'<a class="nav-prem" href="{href}"{CURRENT if key == active else ""} title="Founders get unlimited counter builds">{label}'
-         f'<span class="prem-star vm vm-star" aria-hidden="true">★</span><span class="sr"> (unlimited for founders)</span></a>' if key in PREMIUM_NAV else
+        (f'<a class="nav-prem" href="{href}"{CURRENT if key == active else ""} title="{FREE_DRAFTS} free a day, Founders get unlimited counter builds">{label}'
+         f' <span class="prem-star">{FREE_DRAFTS} free a day</span></a>' if key in PREMIUM_NAV else
          f'<a href="{href}"{CURRENT if key == active else ""}>{label}</a>')
         for key, href, label in NAV_MAIN
     )
@@ -1452,7 +1452,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             # the quick guide explains ΔW itself, with an example: no long method copy under it as well
             why = "" if sub == "" else explainer()
             answer = (with_draft(cp.get("answer", ""), h, "" if pos == default else pos)
-                      + f'<div class="wrap">{way_on()}</div>') if sub == "" else ""
+                      + f'<div class="wrap">{way_on(founders=True)}</div>') if sub == "" else ""
             head = cp.get("head", "")
             if sub == "matchups/":  # the title asks who counters this hero: answer under it, before the quick build
                 at = '<p class="hbanswer' if '<p class="hbanswer' in head else "</div></section>"
@@ -1583,7 +1583,7 @@ def build_thin_roles(h: dict, hero: dict, neighbours: list[dict], mods: dict, al
         body = f"""{tp["head"]}
 {nav}
 {with_draft(tp.get("answer", ""), h, pos)}
-<div class="wrap">{way_on()}</div>
+<div class="wrap">{way_on(founders=True)}</div>
 {tp["quick"]}
 <div class="wrap"><p class="more hbthin-more"><a href="{all_base}">Full all-roles build for {e(name)}</a>: items, skills and timings from every role.</p></div>
 {ad('hero-top')}
@@ -1644,7 +1644,7 @@ def build_hero(h: dict, meta: dict, neighbours: list[dict]) -> None:
 <h1>{e(h['name'])}: {'core items' if five else 'first core items'} that win</h1>
 <p class="answer num">{answer}</p>
 <p>{playing_link(h)}</p>
-{way_on()}
+{way_on(founders=True)}
 {hero_role_links(role_list)}<p class="faint">{blurb} {total:,} first core items scored at {e(S['scope']['rank'])}, patch {e(S['scope']['patch'])}.</p>
 {jump}</div></div>
 </div></section>
@@ -1821,12 +1821,15 @@ not proof that buying then wins. Open a hero to see how the minute changes its w
     return [TIMINGS_PATH]
 
 
-def way_on() -> str:
-    """The one quiet line under a landing page's main answer: what free sign-in gives. Empty while the report is off."""
+def way_on(founders: bool = False) -> str:
+    """The one quiet line under a landing page's main answer: what free sign-in gives. Empty while the report is off.
+    founders: hero pages add what a founder gets (the /premium/ table's games-report row)."""
     if not GAMES_REPORT_LIVE:
         return ""
     return (f'<p class="faint wayon"><a href="{ME_PATH}">Sign in with Steam</a>: '
-            'your latest analysed ranked game graded A to F, free.</p>')
+            'your latest analysed ranked game graded A to F, free.'
+            + (' <a class="wayon-fnd" href="/premium/">Founders: up to 20 games</a>.'
+               if founders and founders_cfg()["enabled"] else "") + '</p>')
 
 
 def role_tier_links(hero_id: str) -> str:
