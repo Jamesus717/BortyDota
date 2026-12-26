@@ -112,7 +112,8 @@ def pick(stats: Stats, build: dict) -> list[dict]:
     if boots and any(boots["key"] in parts.get(c["key"], ()) for c in chosen):
         boots = None          # an item already holds these boots (Guardian Greaves over Arcane Boots)
     six = chosen[:SLOTS] + ([boots] if boots else [])
-    return sorted(six, key=lambda r: r.get("avg_min") if r.get("avg_min") is not None else 99)
+    mins = {r["key"]: data.buy_minute(build, r)[0] for r in six}   # the minute the tile shows
+    return sorted(six, key=lambda r: mins[r["key"]] if mins[r["key"]] is not None else 99)
 
 
 def render(stats: Stats, build: dict, name: str, items_href: str | None) -> tuple[str, str]:
@@ -126,7 +127,7 @@ def render(stats: Stats, build: dict, name: str, items_href: str | None) -> tupl
         tiles.append(
             f'<li class="six-i"><span class="six-n" aria-hidden="true">{i}</span>{data.item_icon(stats, k, 56)}'
             f'<span class="six-name">{e(stats.item_name(k))}</span>{data.dw_chip(r)}'
-            f'<span class="sub num">{data.plural(r.get("n", 0), "buys")}, any order · {e(data.minute(r.get("avg_min")))}</span>'
+            f'<span class="sub num">{data.plural(r.get("n", 0), "buys")}, any order · {e(data.buy_minute_text(build, r))}</span>'
             f'<span class="sub num">bought in {_rate(build, r):.0f}% of games</span></li>')
     link = f' <a href="{items_href}">See every item</a>.' if items_href else ""
     has_boots = any(_is_boots(build, r) for r in six)
