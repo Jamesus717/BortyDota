@@ -2759,6 +2759,7 @@ def build_tiers() -> None:
     c = facts["counts"]
     image = tiers_share_image(facts)
     roles = site_roles([r["hero"] for r in allrows])
+    grid = dota_grid_block()
     variants = [("", "", "All")] + [("attr", a, lab) for a, lab in ATTR_PAGES] + [("role", r, r) for r in roles]
     for kind, key, label in variants:
         attr = key if kind == "attr" else ""
@@ -2786,7 +2787,7 @@ def build_tiers() -> None:
             links = "".join(f'<li {name_attrs(r["hero"]["name"])}><a href="/heroes/{r["hero"]["slug"]}/">{e(r["hero"]["name"])}</a>' + (f' <span class="faint">({r["n"]:,} games)</span>' if r["n"] else "") + "</li>" for r in thin)
             sections.append(f'<section><div class="wrap"><div class="head" id="thin"><h2>Not enough games <span class="faint">({len(thin)})</span></h2>'
                             f'<p>Under {MIN} games, or too few to count yet. We show no win rate or verdict for these.</p></div><ul class="plain-list">{links}</ul></div></section>')
-        jumps = jump_links([(k, f"{t} ({fc[k]})") for k, t, *_ in TIER_DEFS] + ([("thin", f"Not enough games ({len(thin)})")] if thin else []))
+        jumps = jump_links([(k, f"{t} ({fc[k]})") for k, t, *_ in TIER_DEFS] + ([("thin", f"Not enough games ({len(thin)})")] if thin else []) + ([("hero-grid", "Hero grid for Dota 2")] if grid and not kind else []))
         body = f"""<section><div class="wrap"><div class="head tiers-head"><h1 class="page-title">{pre}Dota 2 hero tier list, patch {e(S['scope']['patch'])}</h1>
 {tier_answer(rows, kind, label, roles).removesuffix("</div>")}{way_on()}</div>
 <p>Heroes ranked by overall win rate in {site_matches():,} ranked games ({e(S['scope']['rank'])}). Each win rate has a 95% likely range.
@@ -2798,7 +2799,7 @@ A hero only moves out of "about average" when the whole range is above or below 
 {jumps}
 <div class="tools" data-tier-search hidden><label class="tool-search"><span class="sr">Filter heroes</span><input type="search" placeholder="Filter heroes" autocomplete="off"></label>
 <span class="faint num" data-count aria-live="polite"></span></div></div></div></section>
-{''.join(sections)}"""
+{''.join(sections)}{"" if kind else grid}"""
         title = f"{pre}Dota 2 hero tier list, patch {S['scope']['patch']} | {NAME}"
         page(f"{TIERS_PATH}role/{role_slug(role)}/" if role else tier_path(attr), title,
              f"Dota 2 {label.lower() + ' ' if kind else ''}heroes ranked by win rate with 95% ranges and games played. Tiers only where the ranges separate. Patch {S['scope']['patch']}, {S['scope']['rank']}.",
@@ -2907,6 +2908,53 @@ Only heroes that play {POS_SHARE}% or more of their games here are listed. <a hr
                        f"{count['below']} clearly below, patch {patch}", scope=hb_scope())
         paths.append(path)
     return paths
+
+
+GRID_FILE = "/data/hero_grid_config.json"
+GRID_NAMES = {"above": "above average", "unsure": "too close to call", "below": "below average", "thin": "not enough games"}
+GRID_W, GRID_MIN_W, GRID_GAP = 1190, 170, 10   # the pick screen's grid is about 1190 x 600 units
+
+
+def dota_grid() -> dict:
+    """The Dota hero_grid_config.json for our position tiers: one row per position, one box per tier.
+    Heroes, order and tiers come from pos_tier_rows, the same function the /tiers/<position>/ pages use."""
+    cats = []
+    for row, (pos, _, label) in enumerate(POS_TIERS):
+        rows = pos_tier_rows(pos)
+        parts = [(key, [int(r["hero"]["id"]) for r in rows if r["tier"] == key]) for key in GRID_NAMES]
+        parts = [(key, ids) for key, ids in parts if ids]
+        # Every box gets the minimum width; what is left is shared by hero count.
+        spare = GRID_W - GRID_GAP * (len(parts) - 1) - GRID_MIN_W * len(parts)
+        total, x = sum(len(ids) for _, ids in parts), 0.0
+        for key, ids in parts:
+            width = GRID_MIN_W + int(spare * len(ids) / total)
+            cats.append({"category_name": f"{label}: {GRID_NAMES[key]}", "x_position": x, "y_position": row * 120.0,
+                         "width": float(width), "height": 94.0, "hero_ids": ids})
+            x += width + GRID_GAP
+    return {"version": 3, "configs": [{"config_name": f"BortyDota {HB.meta['patch']}", "categories": cats}]}
+
+
+def dota_grid_block() -> str:
+    """Writes GRID_FILE and returns the /tiers/ download block; empty when the stats have no positions."""
+    if not hb_has_positions():
+        return ""
+    (OUT / "data").mkdir(parents=True, exist_ok=True)
+    (OUT / GRID_FILE.lstrip("/")).write_text(json.dumps(dota_grid(), separators=(",", ":")), encoding="utf-8")
+    return f"""<section id="hero-grid"><div class="wrap"><div class="head"><h2>Hero grid for Dota 2</h2>
+<p>The position tier lists above as a file for the Dota 2 hero pick screen: a row per position, a box per tier.</p>
+<p><a class="btn primary" href="{GRID_FILE}" download="hero_grid_config.json">Download hero_grid_config.json</a></p></div>
+<div class="prose"><ol>
+<li>Close Dota 2.</li>
+<li>Open the folder <code>Steam/userdata/&lt;your id&gt;/570/remote/cfg/</code>.</li>
+<li>Back up your own <code>hero_grid_config.json</code> if there is one. The plain download replaces all your grids.</li>
+<li>Put the downloaded file there, named exactly <code>hero_grid_config.json</code>.</li>
+<li>Start Dota 2 again and pick the grid named BortyDota {e(HB.meta['patch'])} on the hero pick screen.</li>
+</ol>
+<div data-grid-merge="{GRID_FILE}" hidden><h3>Keep my own grids</h3>
+<p><label for="grid-own">Choose your own <code>hero_grid_config.json</code>. Your browser adds our grid to it, replacing only an older BortyDota one, and downloads the result. Your file is not uploaded.</label></p>
+<input id="grid-own" type="file" accept=".json,application/json">
+<p role="status" data-grid-status></p></div></div></div></section>
+<script src="/assets/herogrid.js" defer></script>"""
 
 
 NEUTRAL_PATH = "/items/neutral/"

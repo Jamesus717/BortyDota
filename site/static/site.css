@@ -680,6 +680,8 @@ main section > .wrap > .head:has(> h2) > p:first-of-type { color: var(--haze); f
 .latebadge { display: inline-block; padding: 1px 7px; border: 1px dashed var(--gold); border-radius: 999px; color: var(--gold-text); font-size: 0.72rem; font-weight: 600; white-space: nowrap; }
 .ilate { margin: 4px 0 6px; }
 .card { border-left: 4px solid var(--gold); }
+#hero-grid code { overflow-wrap: anywhere; }
+#hero-grid input[type=file] { min-height: 44px; max-width: 100%; color: var(--haze); }
 
 /* /me/ profile page */
 .me-panel[hidden], .me-note[hidden], .me-empty[hidden], .me-avatar[hidden] { display: none; }
