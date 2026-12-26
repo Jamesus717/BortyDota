@@ -51,6 +51,10 @@ main section.hbcard { padding-top: 4px; padding-bottom: 8px; border-top: 0; }
 .hbl { display: grid; grid-template-columns: minmax(0, 1fr); padding-top: 4px; padding-bottom: 28px; }
 .hbmain { min-width: 0; display: grid; gap: 18px; align-content: start; }
 main section.hbblock, main .hbmain section { padding: 0; border-top: 0; }
+main section.hbblock { border-top: 1px solid var(--line); } /* a block is a box: all four sides */
+/* More heroes: the 8 tiles in even rows */
+.hbblock > .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 600px) { .hbblock > .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .hbblock { min-width: 0; background: var(--slate); border: 1px solid var(--line); border-left: 4px solid var(--gold);
   border-radius: 12px; padding: clamp(16px, 2.4vw, 24px); scroll-margin-top: 130px; }
 main .hbmain .hbblock { padding: clamp(16px, 2.4vw, 24px); }

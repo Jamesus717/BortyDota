@@ -61,7 +61,8 @@
 .hbmax-i { display: flex; align-items: center; gap: 6px; }
 .hbslot { font-size: 0.75rem; color: var(--gold-text); line-height: 1.2; }
 
-.hbtals { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 16px; }
+.hbtals { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 16px; }
+@media (min-width: 600px) { .hbtals { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .hbtals li { display: flex; align-items: baseline; gap: 4px 8px; min-width: 0; }
 .hblv { color: var(--gold-text); font-weight: 600; min-width: 1.6em; }
 .hbtal { font-size: 0.92rem; overflow-wrap: anywhere; }

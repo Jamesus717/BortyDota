@@ -268,8 +268,9 @@ def index_body(found: list[dict]) -> str:
 def home_row(found: list[dict]) -> str:
     if not found:
         return ""
-    items = " ".join(f'<a href="{s["path"]}">{e(s["question"])}</a>' for s in found)
-    return f'<section class="tight"><div class="wrap"><p style="display:flex;flex-wrap:wrap;gap:8px 24px;margin:0">{items}</p></div></section>'
+    items = "".join(f'<li><a href="{s["path"]}"><b>{e(s["question"])}</b></a></li>' for s in found)
+    return (f'<section class="tight"><div class="wrap"><nav class="paths asks" aria-label="Questions the data answers">'
+            f'<ul>{items}</ul></nav></div></section>')
 
 
 def hero_line(found: list[dict], hero_id: str) -> str:
