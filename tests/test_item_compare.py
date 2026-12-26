@@ -101,7 +101,11 @@ def test_named_pairs_dedupe_and_skip_missing_or_thin_items(monkeypatch):
     assert [(a["key"], b["key"]) for a, b in bs.icompare_named(facts)] == [("a", "b")]
 
 
-def test_named_pairs_get_a_page_links_and_search(out):
+def test_named_pairs_get_a_page_links_and_search(out, monkeypatch):
+    # CI's made-up stats need not hold the real items, so one pair comes from whatever the data has.
+    have = sorted((k for k, f in bs.icompare_facts(heroes()).items() if f["v"] != "thin"), reverse=True)[:2]
+    named = bs.icompare_named.__globals__["NAMED_PAIRS"]
+    monkeypatch.setitem(bs.icompare_named.__globals__, "NAMED_PAIRS", (*named, tuple(have)))
     paths = bs.build_item_compare(heroes())
     assert len(paths) == len(set(paths)) and bs.NAMED_BUILT
     index = (out / "compare-items" / "index.html").read_text(encoding="utf-8")
