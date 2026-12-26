@@ -42,6 +42,7 @@ function combo(input, list, { options, draw, choose, empty = "No match" }) {
       const li = document.createElement("li");
       li.className = "none"; li.textContent = empty;
       list.append(li);
+      input.setAttribute("aria-expanded", "true");
       return;
     }
     shown.forEach((option, i) => {
@@ -59,9 +60,13 @@ function combo(input, list, { options, draw, choose, empty = "No match" }) {
   input.addEventListener("input", open);
   input.addEventListener("blur", close);
   input.addEventListener("keydown", ev => {
-    if (ev.key === "ArrowDown" && shown.length) { ev.preventDefault(); mark((active + 1) % shown.length); }
+    if (ev.key === "ArrowDown" && !list.children.length) { open(); if (list.children.length) ev.preventDefault(); }
+    else if (ev.key === "ArrowDown" && shown.length) { ev.preventDefault(); mark((active + 1) % shown.length); }
     else if (ev.key === "ArrowUp" && shown.length) { ev.preventDefault(); mark((active - 1 + shown.length) % shown.length); }
-    else if (ev.key === "Escape") close();
+    else if (ev.key === "Escape") {
+      if (list.children.length) ev.preventDefault();  // or a search box clears its text, and nothing can reopen
+      close();
+    }
     else if (ev.key === "Enter") {
       ev.preventDefault();
       if (shown.length) pick(shown[Math.max(active, 0)]);
