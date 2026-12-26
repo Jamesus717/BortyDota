@@ -340,6 +340,7 @@ footer a { color: var(--haze); }
 .item-head { grid-template-columns: 88px 1fr; align-items: start; }
 .hp.item-head img { width: 88px; }
 .item-head h1 { font-size: clamp(1.8rem, 5vw, 2.8rem); }
+.item-head h1 .small { font-family: var(--body); font-weight: 400; letter-spacing: 0; white-space: nowrap; }
 
 /* phones: table rows become cards so win rate and the bar stay on screen */
 @media (max-width: 640px) {

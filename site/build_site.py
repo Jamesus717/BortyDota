@@ -787,6 +787,7 @@ def build_home(heroes: list[dict]) -> None:
     body = f"""<section class="lead"><div class="wrap home-lead{" has-hp" if preview else ""}">
 <div class="hl-main"><h1><s>Win rate</s> lies.</h1>
 <p class="lede">See what to build next on your hero. Dota 2 items ranked by the win chance they add after the buy, not by win rate.</p>
+{proof_link(f'<p class="faint small">Our model calls the winner {round(acc)}% of the time. ', "Can you trust it?", "</p>")}
 {home_search(button="btn line")}</div>
 {pick}
 {preview}
@@ -922,6 +923,12 @@ def core_rule_text() -> str:
     """'2,000+ gold' from the build data's core item rule (src/core_items.py)."""
     rule = (BUILD or {}).get("rule")
     return f"{rule['min_cost']:,}+ gold" if rule else ""
+
+
+def cost_tag(key: str) -> str:
+    """The item's gold cost for its page heading; "" when the data has none."""
+    cost = S["items"].get(key, {}).get("cost") or (HB.item(key).get("cost") if HB else 0)
+    return f' <span class="faint small num">{cost:,} gold</span>' if cost else ""
 
 
 def under_core_cost(key: str) -> bool:
@@ -2112,7 +2119,7 @@ def build_new_item(r: dict) -> str:
     body = f"""<section><div class="wrap">
 <div class="hp item-head"><img src="{e(HB.item(key).get('img', ''))}" alt="{e(name)}" width="88" height="64">
 <div><p class="ifrom" data-from hidden></p><p class="crumbs"><a href="/items/">Items</a> / {e(name)}</p>
-<h1>{e(name)} {NEW_BADGE}</h1>
+<h1>{e(name)} {NEW_BADGE}{cost_tag(key)}</h1>
 {ip.first_line(HB, key, full=False) if top else ""}
 <p class="answer num">Bought in {games:,} of the {pool:,} games where we can see its buys{rate}, {(f.get('buys') or 0):,} buys in all.</p>
 <p class="faint">{e(smp.get('note', ''))} Treat these numbers as early: the sample is small.</p>{new_items_link(key)}</div></div>
@@ -2222,7 +2229,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
     body = f"""<section><div class="wrap">
 <div class="hp item-head"><img src="{e(it['img'])}" alt="{name}" width="88" height="64">
 <div><p class="ifrom" data-from hidden></p><p class="crumbs"><a href="/items/">Items</a> / {name}</p>
-<h1>{name}: which heroes it helps</h1>
+<h1>{name}: which heroes it helps{cost_tag(key)}</h1>
 {'' if top else f'<p class="answer num">{lead}</p>'}
 {new_items_link(key)}</div></div>
 {ip.first_line(HB, key) if top else ""}{top}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so it is not counted as a core item. The by hero table below uses the old first-item rule (1,900+ gold, or Drum, Vanguard, Veil, Distiller, Mekansm), counted until it is sold or the game ends.</p>' if not_core and not now_rows and key not in EXPORT_ONLY else ''}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so builds don&#8217;t count it as a core item.</p>' if not_core and now_rows else ''}{f'<p class="faint small iblurb">What it does: {e(blurb)}</p>' if blurb else ''}{jump_links([("when", "Timing")] * bool(when) + [("against", "Against heroes")] * bool(against) + [("by-hero", "All heroes")] + [("report-card", "Report card")] * bool(facts))}</div></section>
@@ -2537,13 +2544,14 @@ def draft_example(d: dict, roles: dict, d_all: dict) -> str:
                 f'<div class="rn"><span class="rnm"><b>{e(name)}</b>{when}</span>'
                 f'<span class="conf {level}">{DRAFT_CONF[level]} · {r["buys"]} buys{" · all roles" if r["fallback"] else ""}</span></div>'
                 f'<div class="rs {"helps" if r["up"] > 0 else "hurts" if r["up"] < 0 else ""}"><b>{r["score"]}</b>'
-                f'<span>usually {r["usual"]}</span></div><div class="adj">{chips}</div></li>')
+                f'<span>all buys {r["usual"]}</span></div><div class="adj">{chips}</div></li>')
     return (f'<aside class="draft-eg" aria-labelledby="draft-eg-h"><p class="eg-tag">Example from real games</p>'
             f'<h2 id="draft-eg-h">{e(hero)}, Pos {pos} {e(dict(DRAFT_ROLES)[pos])}, against {" and ".join(e(v) for v in vs)}</h2>'
             + (f'<h3>Core on {e(hero)}</h3>' if rows[0]["share"] else "") + f'<ol class="recs">{lis}</ol>'
             '<p class="faint">The big number is the win chance the item adds against these enemies, in points. '
             'The hero tags show who pushes it up or down; smaller effects are added together as other enemies. The bars show how many games back it: '
-            'three for plenty, two for a fair sample, one for an early sign.</p></aside>')
+            'three for plenty, two for a fair sample, one for an early sign. &quot;All buys&quot; is the item on this hero before enemies, bought in any order. '
+            'A hero page&#8217;s core build counts only games with one exact order, so its % can differ.</p></aside>')
 
 
 def draft_share_image() -> tuple[str, str]:
