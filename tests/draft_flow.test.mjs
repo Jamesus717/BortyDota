@@ -159,6 +159,16 @@ test("a prefilled hero with a game in this tab is not restored by itself", async
   assert.equal(p.built(), false);
 });
 
+test("your own hero removed with its x or Clear stays removed after a reload", async () => {
+  for (const search of ["?vs=axe", "?hero=juggernaut&pos=3&vs=axe"])
+    for (const remove of ["#mine .x", "#clear"]) {
+      const p = await open(search, { store: { ...LAST } });
+      await p.$(remove).click();
+      const q = await open(p.url.search, { store: p.store });
+      assert.equal(q.$("#mine").childElementCount, 0, `${search} ${remove}`);
+    }
+});
+
 test("the address wins over memory, and picks are saved on use", async () => {
   const p = await open("?hero=axe&pos=4", { store: { ...LAST } });
   assert.match(p.$("#mine").textContent, /^Axe×$/);
