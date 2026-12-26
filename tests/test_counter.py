@@ -55,7 +55,7 @@ def test_page_without_js_lists_every_hero_with_matchup_links(out):
     html = (out / "counter" / "index.html").read_text(encoding="utf-8")
     assert html.count('name="e') == bs.COUNTER_MAX and "data-counter hidden" in html
     assert f'href="{bs.hero_matchups_href(hs[0])}"' in html
-    rows = html.split('<ul class="hrows names">')[1].split("</ul>")[0]
+    rows = html.split('<ul class="hrows names" data-hero-list>')[1].split("</ul>")[0]
     assert rows.count('alt="" width="44" height="25" loading="lazy"') == rows.count("<li>") == len(hs)
     for slug in ("wilson-range", "win-rate", "sample-size", "not-sure-yet"):
         assert f'href="/glossary/#{slug}"' in html

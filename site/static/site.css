@@ -478,6 +478,14 @@ form[data-counter] .btn { justify-self: start; }
   form[data-counter] .btn { grid-column: 1 / -1; }
 }
 /* keep the picker's space while its data loads, so the popular matchups below don't jump */
+.my-heroes { margin-bottom: 18px; }
+.my-heroes > label, .my-heroes summary { min-height: 44px; cursor: pointer; }
+.my-heroes > label { display: inline-flex; align-items: center; gap: 10px; }
+.my-heroes input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--gold); }
+.my-heroes summary { line-height: 44px; font-weight: 600; }
+.my-heroes .search { margin: 0 0 10px; }
+.my-heroes .chip .x { min-width: 44px; min-height: 44px; }
+.my-heroes .btn { min-height: 44px; margin-top: 10px; }
 @media (scripting: enabled) { form[data-compare][hidden] { display: flex !important; visibility: hidden; } }
 @media (scripting: enabled) and (max-width: 600px) { form[data-compare][hidden] { display: grid !important; } }
 @media (max-width: 600px) {

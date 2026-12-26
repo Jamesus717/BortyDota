@@ -1,0 +1,127 @@
+// "Only my heroes" on /counter/ (site/static/site.js). Run with: node --test tests/*.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const SITE_JS = readFileSync(new URL("../site/static/site.js", import.meta.url), "utf8");
+const CODE = SITE_JS.slice(SITE_JS.indexOf("/* clear first */"), SITE_JS.indexOf("/* Item compare:"));
+
+// Just enough of the DOM for the counter form.
+function node(tag, more = {}) {
+  const on = {};
+  return {
+    tag, children: [], dataset: {}, hidden: false, value: "", checked: false, text: "",
+    get textContent() { return this.text + this.children.map(c => (typeof c === "string" ? c : c.textContent)).join(" "); },
+    set textContent(v) { this.text = String(v); this.children = []; },
+    get firstChild() { return this.children[0]; },
+    append(...c) { this.children.push(...c); },
+    replaceChildren(...c) { this.text = ""; this.children = c; },
+    setAttribute() {}, focus() {},
+    addEventListener(type, fn) { on[type] = fn; },
+    fire(type) { on[type]?.({ preventDefault() {} }); },
+    ...more,
+  };
+}
+
+// [name, slug, games, win rate, low, high]; "4" has too few games overall, "5" has too few against hero 9.
+const HERO = (name, wr) => [name, name.toLowerCase(), wr == null ? 40 : 5000, wr, wr, wr];
+const DATA = {
+  min: 100,
+  heroes: { 1: HERO("Axe", 50), 2: HERO("Bane", 50), 3: HERO("Lich", 50), 4: HERO("Lion", null), 5: HERO("Luna", 50), 9: HERO("Pudge", 50) },
+  h2h: { "1|9": [300, 58, 54, 62], "2|9": [300, 52, 47, 57], "3|9": [300, 45, 41, 49] },
+};
+
+async function open({ saved, blocked = false } = {}) {
+  const store = saved === undefined ? {} : { "dotawpa-my-heroes": saved };
+  const storage = {
+    getItem: k => { if (blocked) throw new Error("blocked"); return store[k] ?? null; },
+    setItem: (k, v) => { if (blocked) throw new Error("blocked"); store[k] = v; },
+  };
+  const parts = Object.fromEntries(["only", "input[type=search]", "ul", "chips", "clear", "note", "count"].map(k => [k, node("div")]));
+  const box = node("div", { querySelector: s => parts[s] || parts[s.replace(/^\[data-pool-|\]$/g, "")] });
+  const selects = [node("select"), node("select")];
+  const form = node("form", { querySelectorAll: () => selects }), out = node("div");
+  const links = Object.keys(DATA.heroes).map(id => node("a", { dataset: { id }, querySelector: () => ({ getAttribute: () => "/h.png" }) }));
+  const document = {
+    createElement: node,
+    querySelector: s => (s === "[data-pool]" ? box : out),
+    querySelectorAll: s => (s === "[data-counter]" ? [form] : links),
+  };
+  let picker;
+  new Function("document", "localStorage", "fetch", "signedNum", "FRESH", "combo", "heroRow", "searchMatches", CODE)(
+    document, storage, async () => ({ json: async () => DATA }), v => String(v), {},
+    (input, list, o) => { picker = o; }, h => [h.name], list => list);
+  await new Promise(r => setImmediate(r));
+  return {
+    out, parts, store,
+    find(...enemies) { selects.forEach((s, i) => { s.value = enemies[i] || ""; }); form.fire("submit"); return out.textContent; },
+    only(on) { parts.only.checked = on; parts.only.fire("change"); return out.textContent; },
+    add(id) { picker.choose({ id }); },
+    offered: () => picker.options("x").map(h => h.id),
+  };
+}
+
+const rows = out => {
+  const found = [];
+  const walk = n => { if (n.tag === "tr" && n.className) found.push(n.textContent); n.children?.forEach(walk); };
+  walk(out);
+  return found;
+};
+
+test("only my heroes: same order and numbers, just filtered; thin heroes listed, never ranked", async () => {
+  const p = await open({ saved: '["3","1","4","5"]' });
+  p.find("9");
+  const all = rows(p.out);
+  assert.equal(all.length, 3);
+  p.only(true);
+  assert.deepEqual(rows(p.out), all.filter(r => !r.startsWith("Bane")));
+  assert.match(p.out.textContent, /Your heroes against Pudge/);
+  assert.match(p.out.textContent, /Not enough games Lion, Luna\./);
+  assert.ok(!rows(p.out).some(r => /Lion|Luna/.test(r)));
+  p.only(false);
+  assert.deepEqual(rows(p.out), all);
+});
+
+test("off by default: a saved list changes nothing until switched on", async () => {
+  const plain = (await open()).find("9"), withList = (await open({ saved: '["1"]' })).find("9");
+  assert.equal(withList, plain);
+});
+
+test("empty list, no enemy, enemy is own hero, nothing rankable", async () => {
+  const p = await open();
+  p.only(true);
+  assert.equal(p.out.textContent, "");
+  assert.match(p.find(), /Pick at least one enemy hero/);
+  assert.match(p.find("9"), /Your hero list is empty/);
+  p.add("9");
+  assert.match(p.out.textContent, /None of your heroes can be ranked.*On the enemy team, so left out: Pudge\./);
+  assert.doesNotMatch(p.out.textContent, /Not enough games/);
+});
+
+test("broken or stale saved values read as what is still good", async () => {
+  for (const saved of ["{oops", "null", "5", '"1"', '{"a":1}'])
+    assert.match((await open({ saved })).parts.count.textContent, /\(0\)/, saved);
+  assert.match((await open({ saved: '["1","1","404",7,null,"toString"]' })).parts.count.textContent, /\(1\)/);
+});
+
+test("blocked storage: the list still works for this visit and says it is not saved", async () => {
+  const p = await open({ blocked: true });
+  p.add("1");
+  assert.match(p.parts.note.textContent, /not saving/);
+  p.only(true);
+  assert.match(p.find("9"), /Your heroes against Pudge/);
+  assert.equal(rows(p.out).length, 1);
+});
+
+test("add, remove, clear, limit of 20", async () => {
+  const p = await open();
+  p.add("1"); p.add("2");
+  assert.equal(p.store["dotawpa-my-heroes"], '["1","2"]');
+  assert.ok(!p.offered().includes("1"));
+  p.parts.chips.children[0].children[1].fire("click");
+  assert.equal(p.store["dotawpa-my-heroes"], '["2"]');
+  p.parts.clear.fire("click");
+  assert.equal(p.store["dotawpa-my-heroes"], "[]");
+  assert.equal(p.parts.clear.hidden, true);
+  assert.match(SITE_JS, /POOL_MAX = 20/);
+});
