@@ -3185,7 +3185,7 @@ def compare_answer(fa: dict, fb: dict) -> str:
              for f, r in zip((fa, fb), bars)]
     key = COMPARE_SAY["key"] if any(bars) else ""
     html = quick_answer(f"Who wins more: {e(a['name'])} or {e(b['name'])}?", sides, key,
-                        lead=f'<p class="qa-vs">{compare_head(a, b)} {h2h_tag(a, b, h) if h else ""}</p>'
+                        lead=f'<p class="qa-vs">Head to head: {compare_head(a, b)} {h2h_tag(a, b, h) if h else ""}</p>'
                              f'<p class="qa-verdict"><strong>{compare_verdict(fa, fb)}</strong></p>')
     go = (f'<p class="qa-go"><a class="btn line" href="/draft/?hero={a["slug"]}&amp;vs={b["slug"]}">'
           f'Counter build against {e(b["name"])}</a></p></div>')

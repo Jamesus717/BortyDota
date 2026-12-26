@@ -93,7 +93,7 @@ def compare_items(f: dict) -> str:
 # The pair page's wording, also shipped to the picker (compare-pick-data.json), so both say the same.
 COMPARE_SAY = {
     "thin": "At least one hero has too few games for a win rate, so there is no verdict.",
-    "above": "{a}&#8217;s whole range is above {b}&#8217;s: a real difference in overall win rate.",
+    "above": "Overall, against all opponents: {a}&#8217;s whole range is above {b}&#8217;s, a real difference in overall win rate.",
     "overlap": "The two ranges overlap, so we can&#8217;t say either hero wins more overall.",
     "key": f"Bars: overall win rate; the middle line is {TIER_AVG:.0f}%, the thin line the likely range.",
 }
