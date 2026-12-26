@@ -482,12 +482,22 @@ function tierSearch(box) {
     if (term && !seen) nothingFound(none, input.value.trim(), input);
     else none.textContent = "";
   }
-  input.addEventListener("input", apply);
+  // The text stays with this history entry: Back and reload bring it back, a new visit starts empty.
+  const save = () => history.replaceState({ ...history.state, q: input.value }, "");
+  input.addEventListener("input", () => { apply(); save(); });
+  input.value = history.state?.q || "";
   box.hidden = false;
   apply();
 }
 /* end tier search */
 document.querySelectorAll("[data-tier-search]").forEach(tierSearch);
+
+/* jump state: a jump link makes a new, empty history entry: it takes over what the last one held (filter, sort,
+   "Show all"). (tests/search.test.mjs runs this block) */
+let carried = null;
+document.addEventListener("click", () => { carried = history.state; }, true);
+addEventListener("hashchange", () => { if (!history.state && carried) history.replaceState(carried, ""); });
+/* end jump state */
 
 /* Item pages opened from a hero's quick guide (?from=<hero>[/all|/pos-n]) get one link back to that build,
    named for the hero. Only a hero in the search index counts; anything else shows nothing. */
@@ -1114,7 +1124,7 @@ document.querySelectorAll("details[data-wide-open]").forEach(fold => {
     mark(i);
     hold = Date.now() + 1200; // a smooth scroll passes the other features: keep the clicked one marked until it lands
     secs[i].scrollIntoView({ behavior: still() ? "auto" : "smooth", block: "start" });
-    history.replaceState(null, "", a.hash);
+    history.replaceState(history.state, "", a.hash);
     secs[i].focus({ preventScroll: true });
   });
   // the row's fade-out edge says "more to the right": drop it once the row is scrolled to its end
