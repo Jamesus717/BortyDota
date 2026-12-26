@@ -22,7 +22,7 @@ def test_example_is_the_top_three_the_page_would_answer():
     assert "made-up" not in html and "Example from real games" in html
     assert "Juggernaut, Pos 1 Carry, against Axe and Lion" in html
     assert re.findall(r"<b>([A-Z]+)</b>", html) == ["SECOND", "TOP", "THIRD"]   # role number lifts SECOND; early and thin wait
-    assert re.findall(r'class="rs \w*"><b>([^<]+)</b><span>usually ([^<]+)<', html) == [
+    assert re.findall(r'class="rs \w*"><b>([^<]+)</b><span>all buys ([^<]+)<', html) == [
         ("+5.4%", "+5.2%"), ("+4.2%", "+3.0%"), ("+0.2%", "+0.9%")]   # SECOND: (240*60 + 60*20) / 300 = 52, +2 Lion
     assert "4,200 buys" in html and "bought ~14 min" in html and "all roles" in html
     assert 'class="ac helps weak"' in html and "−0.7%" in html and 'alt="Axe"' in html

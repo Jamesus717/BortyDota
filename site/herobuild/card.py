@@ -867,6 +867,7 @@ def _alt_li(stats: Stats, build: dict, r: dict, back: str, pages: set | None) ->
 
 
 BEST_NOTE = '<p class="hblabel">Best-supported path: each step’s own evidence; not a combined score.</p>'
+MOST_NOTE = '<p class="hblabel">Most bought: the core order used in the most games, not picked for its results.</p>'
 
 
 def _core_rows(build: dict, p: dict) -> list[tuple[str, dict, dict | None, bool]]:
@@ -909,7 +910,7 @@ def _qpath(stats: Stats, build: dict, p: dict, back: str, pages: set | None,
             f'<b>{e(data.pct(p.get("wr"), 1))}</b>. Games that go well are more likely to finish the build, so that win rate runs high.')
     if slim and n >= THIN and p.get("wr") is not None:  # the count and record are in the evidence under the rail
         note = f'<b>{e(data.pct(data.path_share(build, p)))}</b> of games used this exact order.'
-    note += "" if in_order else " That's too few to read the order on its own, so each item shows its own numbers."
+    note += " These core % count only games in this exact order. All buys of an item, in any order, can differ." if in_order else " That's too few to read the order on its own, so each item shows its own numbers."
     thin = ' <span class="hbthin">Thin data</span>' if n < THIN else ""
     return "".join(steps), f'<p class="hbq-note num">{note}{thin}</p>'
 
@@ -962,14 +963,14 @@ def quick(stats: Stats, build: dict, uid: str, back: str, pages: set | None = No
                 f'{_example(stats, build, None)}</section>')
     start = _qstart(stats, build, back, pages, slim=True)
 
-    def panel(p: dict, pid: str, hidden: bool) -> str:
+    def panel(p: dict, pid: str, hidden: bool, caption: str = "") -> str:
         late = then_rows(stats, build, p)
         steps, note = _qpath(stats, build, p, back, pages, {r["key"] for r in late}, slim=p is best)
         mins = [m for m in (p.get("avg_min") or []) if m is not None]
         extra = _qlate(stats, build, late, back, pages, max(mins) if mins else None)
         h = " hidden" if hidden else ""
         # the ΔW example sits in the panel: it quotes a chip from this panel, so it switches with the toggle
-        return (f'<div id="{pid}"{h}>{note}<ol class="hbq-steps hbq-slim">{start}{steps}{extra}</ol>'
+        return (f'<div id="{pid}"{h}>{caption}{note}<ol class="hbq-steps hbq-slim">{start}{steps}{extra}</ol>'
                 f'{_example(stats, build, p, defined=True)}</div>')
 
     two = bool(most) and most["path"] != best["path"]
@@ -977,7 +978,7 @@ def quick(stats: Stats, build: dict, uid: str, back: str, pages: set | None = No
         body = (f'<div data-hbtog><div class="hbtoggle" role="group" aria-label="Core order">'
                 f'<button type="button" aria-pressed="true" data-show="{uid}-best">Best-supported path</button>'
                 f'<button type="button" aria-pressed="false" data-show="{uid}-most">Most bought</button></div>'
-                f'{BEST_NOTE}{panel(best, uid + "-best", False)}{panel(most, uid + "-most", True)}</div>')
+                f'{panel(best, uid + "-best", False, BEST_NOTE)}{panel(most, uid + "-most", True, MOST_NOTE)}</div>')
     else:
         # one line, not two: the lead carries what "best-supported" means
         lead = ("The most bought order is also the best-supported one: each step judged on its own evidence, "
@@ -991,12 +992,7 @@ def quick(stats: Stats, build: dict, uid: str, back: str, pages: set | None = No
     repeat = data.repeat_note([best, most])
     if repeat:
         notes.append(repeat)
-    how = []
-    if any(p.get("n", 0) >= data.SOLID for p in (best, most or best)):
-        how.append("Numbers on the core steps count only games with this exact order, so they can differ from the "
-                   "same item elsewhere on the page, where all its buys count.")
-    how.append(data.parts_note(stats.meta))
-    how.append(data.PATH_NOTE)
+    how = [data.parts_note(stats.meta), data.PATH_NOTE]
     how = "".join(f"<p>{e(h)}</p>" for h in how if h)
     more = f'<details class="hbhow"><summary>How we count</summary>{how}</details>' if how else ""
     notes = "".join(f'<p class="hbq-warn">{e(n)}</p>' for n in notes)

@@ -184,7 +184,7 @@ def first_line(stats: Stats, key: str, full: bool = True) -> str:
         parts.append(f"Usually bought at {round(item['median_min'])} min.")
     win = data.good_window(item)
     if win.get("from") is not None and win.get("to") is not None:
-        parts.append(f"Clearly helps bought {round(win['from'])} to {round(win['to'])} min.")
+        parts.append(f"It clearly helps when bought between {round(win['from'])} and {round(win['to'])} min.")
 
     def name(r: dict) -> str:
         return (stats.hero_meta(str(r.get("hero"))) or {}).get("name") or ""

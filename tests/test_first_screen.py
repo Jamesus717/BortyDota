@@ -38,7 +38,7 @@ def test_item_line_sits_before_the_first_h2_and_matches_the_tables(dist):
         if said := re.search(r"bought at (\d+) min\.", line):
             seen["minute"] += 1
             assert f"median buy {said[1]}m<" in page, f
-        if said := re.search(r"helps bought (\d+) to (\d+) min\.", line):
+        if said := re.search(r"helps when bought between (\d+) and (\d+) min\.", line):
             seen["window"] += 1
             assert f'between <b class="num">{said[1]} and {said[2]} min</b>' in page, f
         if said := re.search(r"Most buys( of the heroes below)?: (.*?)\.$", line):
@@ -115,3 +115,28 @@ def test_sign_in_line_sits_once_under_the_main_answer(dist):
 def test_no_sign_in_line_while_the_games_report_is_off(monkeypatch):
     monkeypatch.setattr(bs, "GAMES_REPORT_LIVE", False)
     assert bs.way_on() == ""
+
+
+@pytest.mark.parametrize("lo,hi,helps", [(0.5, 2.0, True), (-2.0, -0.5, False), (-1.0, 1.0, False), (None, None, False)])
+def test_item_line_reads_as_a_sentence_for_every_verdict(lo, hi, helps):
+    """Clearly helps, clearly hurts, not sure yet and too few buys: only the first gets a timing sentence."""
+    item = {"timing": [{"from": 18, "to": 60, "n": 1000, "lo": lo, "hi": hi}]}
+
+    class One:
+        def item_file(self, key):
+            return item
+
+        def item_heroes(self, key):
+            return []
+
+    line = bs.hb_mod("itempage").first_line(One(), "black_king_bar")
+    assert line == ('<p class="ifirst">It clearly helps when bought between 18 and 60 min.</p>' if helps else "")
+
+
+def test_item_heading_has_the_cost_only_when_the_data_does(monkeypatch):
+    monkeypatch.setattr(bs, "HB", None)
+    monkeypatch.setitem(bs.S["items"], "x_item", {"cost": 4050})
+    assert "4,050 gold" in bs.cost_tag("x_item")
+    monkeypatch.setitem(bs.S["items"], "x_item", {"cost": 0})
+    assert bs.cost_tag("x_item") == ""
+    assert bs.cost_tag("no_such_item") == ""

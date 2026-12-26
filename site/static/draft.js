@@ -533,7 +533,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       if (why) name.append(el("span", "why", why));
       const sc = el("div", `rs ${r.score > 0 ? "helps" : r.score < 0 ? "hurts" : ""}`);
       sc.append(el("b", null, signedTenths(r.score)));
-      if (enemies.length || r.shift) sc.append(el("span", null, `usually ${signedTenths(r.base)}`));
+      if (enemies.length || r.shift) sc.append(el("span", null, `all buys ${signedTenths(r.base)}`));
       const chips = el("div", "adj");
       const { tags, rest } = enemyParts(r);
       tags.forEach(a => {
@@ -735,7 +735,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       const held = guide.contains(document.activeElement) ? document.activeElement : null;   // moving the box drops focus
       list.replaceChildren();
       drawAnswer(best, game.minute == null ? best : groupByMinute([...core, ...best], game.minute).flatMap(g => g[1]).filter(r => best.includes(r)));
-      list.append(el("p", "faint", "Score = win chance the item adds in the 5 minutes after buying it, on this hero in this role (items with few games in the role use the all-role number, tagged all roles), plus how much better or worse it does against each enemy than items usually do (faded = under 100 buys). Small samples are pulled toward zero, so thin numbers stay modest. Not cause and effect."));
+      list.append(el("p", "faint", "Score = win chance the item adds in the 5 minutes after buying it, on this hero in this role (items with few games in the role use the all-role number, tagged all roles), plus how much better or worse it does against each enemy than items usually do (faded = under 100 buys). Small samples are pulled toward zero, so thin numbers stay modest. Not cause and effect. \"All buys\" is the item on this hero before enemies, bought in any order. A hero page's core build counts only games with one exact order, so its % can differ."));
       let n = 1;
       const add = (head, group) => {
         if (!group.length) return;
