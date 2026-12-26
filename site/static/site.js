@@ -773,7 +773,7 @@ document.querySelectorAll("[data-search-open]").forEach(link => {
     const side = link.closest(".side"), menu = side.querySelector("[data-menu]");
     ev.preventDefault();
     if (!side.classList.contains("open")) { menu.click(); side.opener = link; }
-    side.querySelector("[data-site-search] input").focus();
+    side.querySelector("[data-site-search] input").focus({ preventScroll: true });
   });
 });
 
