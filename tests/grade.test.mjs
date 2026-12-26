@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
 const require = createRequire(import.meta.url);
-const { usualItems, usualMinute, parseQuery, toQuery, toGame } = require("../site/static/grade.js");
+const { usualItems, usualMinute, parseQuery, toQuery, toGame, pickHero } = require("../site/static/grade.js");
+const { defaultRole } = require("../site/static/draft.js");
 const { compareGame } = require("../site/static/report.js");
 const { gradeCard, kicker } = require("../site/static/reportcard.js");
 
@@ -224,4 +225,14 @@ test("an empty form shows the example, marked and not announced; a hero replaces
   shown(false);
   p.ids.clear.on.click();
   shown(true);
+});
+
+test("picking a hero preselects its usual position, but keeps one the visitor or a link chose", () => {
+  const data = { ...D, roles: { 8: { 1: { g: 900 }, 3: { g: 50 } } } };
+  const s = { hero: null, pos: "", vs: [], items: [] };
+  assert.equal(pickHero(s, data, 8, false, defaultRole).pos, "1");
+  assert.equal(pickHero({ ...s, pos: "4" }, data, 8, true, defaultRole).pos, "4");
+  assert.equal(pickHero(s, data, 8, true, defaultRole).pos, "");     // switched off by hand
+  assert.equal(pickHero({ ...s, pos: "1" }, data, 14, false, defaultRole).pos, "");   // no role split for this hero
+  assert.equal(parseQuery("?hero=juggernaut&pos=3", data, R).pos, "3");
 });

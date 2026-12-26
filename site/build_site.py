@@ -2616,7 +2616,9 @@ def build_draft() -> None:
     d["pairs"] = [f"{a['slug']}-vs-{b['slug']}" for a, b, _ in compare_pairs(S["heroes"])] if MATCHUPS else []
     for key, item in d["items"].items():
         item[0] = hb.level_name(key, item[0])
-    (OUT / "data" / "draft.json").write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
+    aliases = search_aliases()   # the hero pickers on /draft/ and /grade/ know the site search's nicknames
+    out = {**d, "heroes": [[*h, aliases.get(h[1], [])] for h in d["heroes"]]}
+    (OUT / "data" / "draft.json").write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
     build_changes(d)
     roles, d_all = {}, {}
     if HB and not HB.mock:   # per-role item numbers for the role picker; without them the page falls back to all-role numbers

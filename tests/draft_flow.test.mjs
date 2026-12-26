@@ -84,7 +84,7 @@ function page() {
   return body;
 }
 
-async function open(search, { store = {}, blocked = false, session = {}, split = null, data = DATA, ing = null, nav = "navigate", founder = false } = {}) {
+async function open(search, { store = {}, blocked = false, session = {}, split = null, data = DATA, ing = null, nav = "navigate", founder = false, search: matches } = {}) {
   const body = page();
   const lay = body.querySelector(".draft-lay"), roles = body.querySelector("#roles");
   lay.className = "draft-lay loading full";   // what the inline script does for a full link
@@ -103,7 +103,7 @@ async function open(search, { store = {}, blocked = false, session = {}, split =
     performance: { getEntriesByType: () => [{ type: nav }] },
     matchMedia: q => ({ matches: q.includes("max-width") }), scrollY: 0, innerHeight: 667,
     addEventListener() {}, MutationObserver: class { observe() {} },
-    combo: (input, list, o) => { combos[input.id] = o; }, heroRow() {},
+    combo: (input, list, o) => { combos[input.id] = o; }, heroRow() {}, searchMatches: matches,
     fetch: async u => {
       if (u === "/api/me") return { ok: true, json: async () => ({ signedIn: true, user: { plan: "premium" } }) };
       const extra = u === "/data/draft-roles.json" ? split : u === "/data/ingame/8.json" ? ing : null;
@@ -323,4 +323,36 @@ test("the free quota line links Founders to /premium/, at the limit too", async 
     assert.equal(a.textContent, " Founders: unlimited");
     assert.equal(a.href, "/premium/");
   }
+});
+
+const SITE_JS = readFileSync(new URL("../site/static/site.js", import.meta.url), "utf8");
+const searchMatches = new Function(`/*${SITE_JS.split("/* search ranking")[1].split("/* end search ranking */")[0]}; return searchMatches;`)();
+const ALIASES = JSON.parse(readFileSync(new URL("../site/search_aliases.json", import.meta.url), "utf8"));
+
+test("hero pickers put the nicknamed hero first and never offer a picked one", async () => {
+  const names = ["Ancient Apparition", "Shadow Shaman", "Skywrath Mage", "Wraith King", "Shadow Fiend", "Queen of Pain",
+    "Keeper of the Light", "Monkey King", "Anti-Mage", "Phantom Assassin", "Windranger"];
+  const heroes = names.map((name, i) => [i + 1, name, `h${i}`, "/h.png", ALIASES[name] || []]);
+  const p = await open("", { data: { ...DATA, heroes }, search: searchMatches });
+  const want = { sf: "Shadow Fiend", qop: "Queen of Pain", wk: "Wraith King", kotl: "Keeper of the Light", mk: "Monkey King",
+    am: "Anti-Mage", pa: "Phantom Assassin", wr: "Windranger" };
+  for (const box of ["q-mine", "q-enemy"]) for (const [q, name] of Object.entries(want))
+    assert.equal(p.combos[box].options(q)[0].name, name, `${box} ${q}`);
+  p.combos["q-enemy"].choose(p.combos["q-enemy"].options("pa")[0]);
+  for (const box of ["q-mine", "q-enemy"]) assert.ok(!p.combos[box].options("pa").some(h => h.name === "Phantom Assassin"), box);
+});
+
+test("the example hides once any own hero or enemy is picked", async () => {
+  const p = await open(""), eg = p.$(".draft-eg");
+  assert.equal(eg.hidden, false);
+  p.combos["q-enemy"].choose({ id: 2, name: "Axe", slug: "axe", img: "/a.png" });
+  assert.equal(eg.hidden, true);
+  assert.equal((await open("?hero=juggernaut")).$(".draft-eg").hidden, true);
+});
+
+test("answer box: says the core build is below only when core items are left out of it", async () => {
+  const line = /extras on top of the core build/;
+  const withCore = await open(LINK, { data: FOUR, split: { all: { 8: { g: 100, i: { a: 90 } } } } });
+  assert.match(withCore.$(".answer").textContent, line);
+  assert.doesNotMatch((await open(LINK, { data: FOUR })).$(".answer").textContent, line);
 });
