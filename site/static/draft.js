@@ -311,8 +311,8 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   // The star is drawn (.vm-star in jarvis.css): the display font has no ★ glyph, it showed as an empty box.
   const star = () => { const s = el("span", "vm vm-star"); s.setAttribute("aria-hidden", "true"); return s; };
   const drawQuota = () => {
-    const eg = $(".draft-eg");   // another hero's example: with nothing free left it stays behind the locked panel's button
-    if (eg) eg.hidden = !left() && !!(mine || enemies.length);
+    const eg = $(".draft-eg");   // another hero's example: gone once the visitor picks; the locked panel has a button for it
+    if (eg) eg.hidden = !!(mine || enemies.length);
     if (premium) { quota.replaceChildren(star(), " Founder: unlimited counter builds"); return; }
     const more = el("a");
     more.href = "/premium/";
@@ -361,7 +361,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     return;
   }
 
-  const H = new Map(D.heroes.map(h => [h[0], { id: h[0], name: h[1], slug: h[2], img: h[3] }]));
+  const H = new Map(D.heroes.map(h => [h[0], { id: h[0], name: h[1], slug: h[2], img: h[3], aliases: h[4] }]));
   const bySlug = new Map([...H.values()].map(h => [h.slug, h]));
   const params = new URLSearchParams(location.search);
   let { mine, enemies, pos } = parsePicks(params, bySlug);
@@ -488,7 +488,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   function picker(inputId, listId, choose, taken) {
     const input = $(inputId);
     combo(input, $(listId), {
-      options: text => [...H.values()].filter(h => (h.id === 76 ? `${h.name} od outworld devourer` : h.name).toLowerCase().includes(text) && !taken().includes(h.id)),
+      options: text => searchMatches([...H.values()].filter(h => !taken().includes(h.id)), text),   // site.js: the site search's ranking
       draw: heroRow,
       choose: h => {
         input.value = "";
@@ -737,7 +737,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       const { core, best, rare } = groupRows(rows);
       const held = guide.contains(document.activeElement) ? document.activeElement : null;   // moving the box drops focus
       list.replaceChildren();
-      drawAnswer(best, game.minute == null ? best : groupByMinute([...core, ...best], game.minute).flatMap(g => g[1]).filter(r => best.includes(r)));
+      drawAnswer(core, best, game.minute == null ? best : groupByMinute([...core, ...best], game.minute).flatMap(g => g[1]).filter(r => best.includes(r)));
       list.append(el("p", "faint", "Score = win chance the item adds in the 5 minutes after buying it, on this hero in this role (items with few games in the role use the all-role number, tagged all roles), plus how much better or worse it does against each enemy than items usually do (faded = under 100 buys). Small samples are pulled toward zero, so thin numbers stay modest. Not cause and effect. \"All buys\" is the item on this hero before enemies, bought in any order. A hero page's core build counts only games with one exact order, so its % can differ."));
       let n = 1;
       const add = (head, group) => {
@@ -785,7 +785,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     }
 
     /** The top 3 of "Best against this lineup" that clearly help (a plus score from 100+ buys), in the list's own order. */
-    function drawAnswer(best, shown) {
+    function drawAnswer(core, best, shown) {
       const top = topItems(shown);
       const ol = el("ol");
       ol.setAttribute("aria-label", enemies.length ? "Top items against this lineup" : "Top items");
@@ -804,6 +804,8 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
         ol.append(li);
       }
       answer.replaceChildren();
+      if (top.length && core.length && top.every(r => r.tier !== "core"))   // the box ranks `best` only: say what it leaves out
+        answer.append(el("p", "muted", "These are extras on top of the core build, which is listed below."));
       if (top.length) answer.append(ol);
       const against = enemies.length ? " against this lineup" : "";
       if (!best.length) answer.append(el("p", "muted", `No item to rank${against} here.`));

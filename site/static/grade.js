@@ -70,7 +70,11 @@
     return s;
   }
 
-  if (typeof module !== "undefined") module.exports = { usualItems, usualMinute, parseQuery, toQuery, toGame, example };
+  /* A hero picked in the box: the position is the hero's most played one (draft.js), unless the visitor or the link chose one. */
+  const pickHero = (s, D, hero, posChosen, usualRole = defaultRole) =>
+    ({ ...s, hero, items: [], pos: posChosen ? s.pos : usualRole(D, hero) || "" });
+
+  if (typeof module !== "undefined") module.exports = { usualItems, usualMinute, parseQuery, toQuery, toGame, example, pickHero };
   if (typeof document === "undefined" || !document.getElementById("grade")) return;
 
   /* ---- the page ---- */
@@ -124,10 +128,10 @@
     retry.hidden = true;
     $("#grade").hidden = false;
     lay.classList.remove("g-loading");
-    const H = new Map(D.heroes.map(h => [h[0], { id: h[0], name: h[1], img: h[3] }]));
+    const H = new Map(D.heroes.map(h => [h[0], { id: h[0], name: h[1], img: h[3], aliases: h[4] }]));
     const item = key => D.items[key];
     let s = parseQuery(location.search, D, R);
-    let allOpen = false;
+    let allOpen = false, posChosen = !!s.pos;
 
     function chip(h, remove) {
       const b = button("g-chip", `Remove ${h.name}`, img(h.img, 44, 25), el("span", null, h.name), el("span", "g-x", "×"));
@@ -137,14 +141,14 @@
 
     function picker(input, list, chosen) {
       combo(input, list, {
-        options: text => [...H.values()].filter(h => h.name.toLowerCase().includes(text) && h.id !== s.hero && !s.vs.includes(h.id)),
+        options: text => searchMatches([...H.values()].filter(h => h.id !== s.hero && !s.vs.includes(h.id)), text),   // site.js
         draw: heroRow,
         choose: h => { input.value = ""; chosen(h.id); },
         empty: "No hero by that name, or already picked",
       });
     }
     picker($("#g-q"), $("#g-r"), id => {
-      s = { ...s, hero: id, items: [] };
+      s = pickHero(s, D, id, posChosen);
       allOpen = false;
       update();
       $("#g-pos button").focus();
@@ -154,6 +158,7 @@
     for (const b of $("#g-pos").children) {
       b.addEventListener("click", () => {
         s.pos = s.pos === b.dataset.pos ? "" : b.dataset.pos;
+        posChosen = true;
         // minutes the visitor hasn't typed follow the new position's usual ones
         for (const i of s.items) if (i.auto) i.minute = usualMinute(D, R, s.hero, s.pos, i.key);
         update();
@@ -271,8 +276,8 @@
 
     function update() { form(); result(); }
 
-    $("#g-example").addEventListener("click", () => { s = example(D, R); allOpen = false; update(); });
-    $("#g-clear").addEventListener("click", () => { s = empty(); allOpen = false; update(); $("#g-q").focus(); });
+    $("#g-example").addEventListener("click", () => { s = example(D, R); posChosen = false; allOpen = false; update(); });
+    $("#g-clear").addEventListener("click", () => { s = empty(); posChosen = false; allOpen = false; update(); $("#g-q").focus(); });
     $("#g-share").addEventListener("click", () => copyLink(location.href, navigator.clipboard, $("#g-url"), text => { $("#g-share-status").textContent = text; }));
     $("#g-more").addEventListener("toggle", () => { allOpen = $("#g-more").open; });
     update();
