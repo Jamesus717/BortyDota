@@ -38,6 +38,16 @@ test("Esc closes and keeps the text, ArrowDown reopens, aria-expanded follows", 
   assert.deepEqual([input.attrs["aria-expanded"], list.children.length], ["true", 1]);  // the "No match" row shows
 });
 
+test("a choice left out because it is already picked is named, not \"No match\"", () => {
+  const searchMatches = (index, q) => index.filter(o => o.name.toLowerCase().startsWith(q));
+  const combo = new Function("document", "searchMatches", `${src}; return combo;`)({ createElement: el }, searchMatches);
+  const input = el(), list = el();
+  combo(input, list, { options: () => [], draw() {}, choose() {}, picked: () => [{ name: "Sniper" }], pickedAs: "in your pool" });
+  const typed = v => { input.value = v; input.on.input(); return list.children[0].textContent; };
+  assert.equal(typed("sni"), "Sniper is already in your pool");
+  assert.equal(typed("zz"), "No match");
+});
+
 test("in the menu, Esc closes only an open list; with the list closed it closes the menu", () => {
   const shell = js.split("/* Shell:")[1].split("/* Theme:")[0];
   const input = el(), list = el(), link = el(), btn = el(), side = el(), docKeys = [];

@@ -503,6 +503,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
         else if (!go.disabled) go.focus();
       },
       empty: "No hero by that name, or already picked",
+      picked: () => [...H.values()].filter(h => taken().includes(h.id)), pickedAs: "picked",
     });
   }
   picker("#q-mine", "#r-mine", h => { mine = h; }, () => enemies.map(h => h.id));
