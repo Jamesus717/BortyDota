@@ -3435,10 +3435,11 @@ def build_item_compare(heroes: list[dict]) -> list[str]:
     for fa, fb in pairs:
         body = f"""<section><div class="wrap"><div class="head"><p class="crumbs"><a href="{ICOMPARE_PATH}">Compare items</a> / {e(fa['name'])} vs {e(fb['name'])}</p>
 <h1 class="page-title">{e(fa['name'])} vs {e(fb['name'])}</h1>
-<div class="cmp-top">{icompare_answer(fa, fb)}<div class="cmp-why">
+<div class="cmp-top">{icompare_answer(fa, fb, (item_row_img(fa["key"]), item_row_img(fb["key"])))}<div class="cmp-why">
 <p>Numbers are for {"every buy, at any time in the game" if items_now() else "the first " + gl("core-item", "core item")}, {scope}, with a 95% {gl("wilson-range", "likely range")}. Terms: {gl("delta-w", "ΔW")}, {gl("win-rate", "win rate")}, {gl("sample-size", "buys")}.</p>
 <p class="faint"><a href="{ICOMPARE_PATH}">Compare another pair</a> or see <a href="/items/">every item ranked</a>.</p></div></div><div data-pair-copy></div></div>
-{icompare_table(fa, fb)}</div></section>"""
+{icompare_table(fa, fb)}
+<p class="qa-go"><a class="btn primary" href="{GRADE_PATH}">Grade your game</a></p></div></section>"""
         page(icompare_path(fa, fb), f"{fa['name']} vs {fb['name']}: win chance added, patch {S['scope']['patch']} | {NAME}",
              f"{fa['name']} against {fb['name']} in Dota 2: ΔW with 95% ranges, win rate, buys and the best hero for each. Patch {S['scope']['patch']}.",
              body, active="items", extra_head=COPY_LINK_JS, **dict(zip(("image", "image_alt"), cards.get(icompare_path(fa, fb), ()))))

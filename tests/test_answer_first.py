@@ -169,6 +169,7 @@ def test_item_pair_answer_has_both_sides_with_range_and_buys():
     box = bs.icompare_answer(a, b)
     assert "ΔW +3.0%" in box and "+2.0% to +4.0%" in box and "5,000 buys" in box and "Clearly helps" in box
     assert "Too few buys" in box and "no verdict" in box
+    assert box.count('class="bar"') == 1 and box.index("no verdict") < box.index("<ol")  # thin item: no bar
 
 
 def test_all_page_groups_roles_by_hero_so_one_hero_is_listed_once(monkeypatch):
