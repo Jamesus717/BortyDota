@@ -2248,7 +2248,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
 {fold(f"Report card: tier {facts['tier']}" if facts['tier'] else "Report card", report_card(key, image)) if facts else ''}
 {item_heroes_section(key) if five and not when else ''}
 {orders}
-<details class="ifold"><summary class="wrap">All heroes: {len(rows)} in the table</summary><section><div class="wrap"><div class="head" id="by-hero"><h2>{name} by hero</h2>
+<details class="ifold"><summary class="wrap">All heroes: {len(rows)} in the table</summary><section><div class="wrap"><div class="head" id="by-hero"><h2>{f"Is {name} good for your hero?" if rows else f"{name} by hero"}</h2>
 <p>{'Every buy, at any time in the game, 5 minutes after it. ' if now_rows else 'As the first ' + gl("core-item", "core item") + ', 5 minutes after the buy. ' if five else ''}Heroes with {MIN}+ buys come first. Below that it's an early sign only ({gl("sample-size", "sample size")}). Terms: {gl("delta-w", "ΔW")}, {gl("win-rate", "win rate")}, {gl("not-sure-yet", "not sure yet")}.</p></div>
 {table_tools('item-table', 'heroes', search=True) if len(rows) > 8 else ''}
 {table_html}</div></section></details>
