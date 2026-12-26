@@ -7,7 +7,7 @@ from herobuild import data as hb
 from .chrome import OPEN_WIDE
 from .config import BASE, MIN, NAME, e
 from .hero import METHOD_PATH, fit_title
-from .markup import edge, gl, item_url, signed, vtag
+from .markup import bar, edge, gl, item_url, signed, vtag
 
 
 TIERS_PATH = "/tiers/"
@@ -26,13 +26,13 @@ TIER_PICKS_ALL = 2   # strongest heroes per role in the answer box on the "All" 
 TIER_PICKS_SUB = 3   # strongest heroes on a role or attribute page
 
 
-def quick_answer(title: str, items: list[str], note: str = "", empty: str = "") -> str:
+def quick_answer(title: str, items: list[str], note: str = "", empty: str = "", lead: str = "") -> str:
     """The plain-words answer box at the top of the tier, compare and counter pages.
-    items are ready-made HTML lines; empty is shown when there are none."""
+    items are ready-made HTML lines; empty is shown when there are none; lead is a verdict shown above them."""
     body = (f'<ol class="qa-list">{"".join(f"<li>{x}</li>" for x in items)}</ol>' if items
             else f'<p class="qa-empty">{empty}</p>' if empty else "")
     tail = f'<p class="qa-note">{note}</p>' if note else ""
-    return f'<div class="qa" role="region" aria-labelledby="qa-h"><h2 class="qa-h" id="qa-h">{title}</h2>{body}{tail}</div>'
+    return f'<div class="qa" role="region" aria-labelledby="qa-h"><h2 class="qa-h" id="qa-h">{title}</h2>{lead}{body}{tail}</div>'
 
 
 def dw_line(lead: str = "") -> str:
@@ -229,9 +229,15 @@ def icompare_side(f: dict, link: bool = False) -> str:
             f' <span class="qa-n num">{r["n"]:,} buys</span> {vtag(f["v"])}')
 
 
-def icompare_answer(fa: dict, fb: dict) -> str:
-    return quick_answer(f"Which adds more win chance: {e(fa['name'])} or {e(fb['name'])}?",
-                        [icompare_side(fa), icompare_side(fb)], f"<strong>{icompare_verdict(fa, fb)}</strong> {dw_line()}")
+def icompare_answer(fa: dict, fb: dict, imgs: tuple[str, str] = ("", "")) -> str:
+    """The pair page's answer: the verdict, then both items on one ΔW scale so an overlap can be seen."""
+    ranged = [f["row"] for f in (fa, fb) if f["v"] != "thin"]
+    scale = max((abs(v) for r in ranged for v in (r["dw"], r["lo"], r["hi"])), default=0) * 1.05 or 1
+    sides = [img + icompare_side(f) + ("" if f["v"] == "thin" else bar(f["row"], scale, f["v"])) for f, img in zip((fa, fb), imgs)]
+    key = "Bars start at zero; the thin line is the likely range. " if ranged else ""
+    html = quick_answer(f"Which adds more win chance: {e(fa['name'])} or {e(fb['name'])}?", sides, key + dw_line(),
+                        lead=f'<p class="qa-verdict"><strong>{icompare_verdict(fa, fb)}</strong></p>')
+    return html.replace('class="qa"', 'class="qa qa-pair"', 1)
 
 
 def icompare_index_answer(facts: dict[str, dict]) -> str:

@@ -529,6 +529,13 @@ form[data-counter] .btn { justify-self: start; }
 .qa-none, .qa-empty { color: var(--haze); }
 .qa-note { margin: 10px 0 0; font-size: 0.9375rem; color: var(--haze); }
 .qa-note a { display: inline-block; padding: 2px 0; }
+.qa-verdict { margin: 0 0 8px; color: var(--bone); }
+.qa-pair .qa-list li { align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.qa-pair .qa-list img { width: 44px; height: 32px; border-radius: 4px; object-fit: cover; }
+.qa-pair .qa-list .qa-lab { flex: 1; min-width: 0; padding: 0; }
+.qa-pair .qa-list b { font-size: 1.375rem; }
+.qa-pair .qa-list .bar { order: 1; flex: 0 0 100%; }
+.qa-pair .qa-list :is(.range, .qa-n, .v, .qa-none) { order: 2; }
 .roles { margin: 6px 0 0; font-size: 0.9375rem; color: var(--haze); }
 .roles a { color: var(--bone); }
 
