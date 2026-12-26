@@ -49,7 +49,8 @@ test("in the menu, Esc closes only an open list; with the list closed it closes 
   side.classList = { has: false, contains() { return this.has; }, toggle(_, on) { this.has = on; } };
   side.querySelector = s => s === "[data-menu]" ? btn : input;
   link.closest = btn.closest = () => side;
-  input.focus = () => { focused = input; };
+  let focusOpts;
+  input.focus = o => { focused = input; focusOpts = o; };
   const document = { createElement: el, addEventListener: (_, f) => docKeys.push(f),
     querySelectorAll: s => s === "[data-menu]" ? [btn] : [link] };
   const window = { scrollY: 0, addEventListener() {}, matchMedia: () => ({ matches: false }) };
@@ -63,6 +64,7 @@ test("in the menu, Esc closes only an open list; with the list closed it closes 
   };
   for (const [opened, opener] of [[() => link.on.click({ preventDefault() {} }), link], [() => btn.click(), btn]]) {
     opened();
+    if (opener === link) assert.equal(focusOpts?.preventScroll, true, "opening at the search box must not scroll the page");
     input.focus();
     input.value = "sn";
     input.on.input();

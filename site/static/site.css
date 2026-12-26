@@ -610,7 +610,7 @@ h2 .newbadge { margin: 0 6px 0 0; }
     background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat; }
   .menu[aria-expanded="true"] { background: var(--gold); color: var(--on-gold); border-color: var(--gold); }
   /* Open menu: the page behind stays put; a menu taller than the screen still scrolls itself. */
-  html:has(.side.open) { overflow: hidden; }
+  html:has(.side.open) { overflow: hidden; overflow-anchor: none; }   /* or the browser scrolls the page by the height of the menu */
   .side-panel { overscroll-behavior: contain; }
   .side-panel { max-height: calc(100dvh - 61px); padding: 6px var(--gutter) 20px; border-top: 1px solid var(--line); background: var(--slate); }
   html.js .side-panel { display: none; }
