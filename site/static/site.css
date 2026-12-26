@@ -1064,12 +1064,8 @@ main section.tight { padding: 0 0 clamp(28px, 4vw, 48px); border-top: 0; }
 .paths b { color: var(--bone); font: 600 1.05rem var(--display); letter-spacing: -0.02em; }
 .paths a:hover { border-color: var(--gold); border-left-color: var(--gold); }
 .paths a:hover b { color: var(--gold-text); }
-/* Five start cards: 3 then 2, all across when wide; phones 2 x 2 then a full row */
-.paths.start li:last-child { grid-column: 1 / -1; }
-@media (min-width: 600px) { .paths.start ul { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .paths.start li { grid-column: span 2; } .paths.start li:nth-child(n + 4) { grid-column: span 3; } }
-@media (min-width: 1100px) { .paths.start ul { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .paths.start li, .paths.start li:nth-child(n + 4) { grid-column: auto; } .pg-home .paths.start a { padding-inline: 10px; } }
+/* Six start cards: 2 x 3 on phones, 3 x 2 from 600 px */
+@media (min-width: 600px) { .paths.start ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* The questions: stacked, or one row when wide, so none sits alone */
 .paths.asks ul { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 900px) { .paths.asks ul { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }
