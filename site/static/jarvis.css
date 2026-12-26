@@ -600,8 +600,11 @@ html:not(.js) .state-note { display: none; }
   .items-page > .spacer { height: 12px; }
 }
 /* Hold the filter bar's room before site.js wakes it, so the rows under it don't jump. */
-.js .items-list .tools[hidden] { display: flex !important; visibility: hidden; }
+.js .items-list .tools[hidden], .js .tools[data-tier-search][hidden] { display: flex !important; visibility: hidden; }
 .js .items-list [data-states][hidden] { display: contents !important; visibility: hidden; }
+/* Tier search: its "x of y" count and the empty "nothing found" line arrive with site.js, so hold one and take the other out of the grid (its gap). */
+.tools[data-tier-search] [data-count] { min-height: 1lh; }
+.tools[data-tier-search] + p:empty { position: absolute; }
 
 /* draft: the locked view after the free builds */
 #limit { scroll-margin-top: 72px; }

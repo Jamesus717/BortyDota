@@ -3762,12 +3762,11 @@ def build_me() -> None:
 </div>
 </div></section>{pay_panel()}"""
     page(ME_PATH, f"Your profile | {NAME}", f"Sign in to {NAME} with Steam to see your own item buys scored by ΔW.", body,
-         active="me", extra_head='<meta name="robots" content="noindex"><script src="/assets/draft.js" defer></script>'
-                                 '<script src="/assets/usual.js" defer></script><script src="/assets/report.js" defer></script>'
-                                 '<script src="/assets/reportcard.js" defer></script><script src="/assets/behind.js" defer></script>'
-                                 '<script src="/assets/heropool.js" defer></script><script src="/assets/newhero.js" defer></script>'
-                                 '<script src="/assets/goals.js" defer></script><link rel="stylesheet" href="/assets/goals.css">'
-                                 '<script src="/assets/progress.js" defer></script><link rel="stylesheet" href="/assets/progress.css">'
+         active="me", extra_head='<meta name="robots" content="noindex">'
+                                 # not run here (type="text/plain"): me.js loads these once you're signed in
+                                 + "".join(f'<script type="text/plain" data-me-late src="/assets/{n}.js"></script>' for n in
+                                           ("draft", "usual", "report", "reportcard", "behind", "heropool", "newhero", "goals", "progress")) +
+                                 '<link rel="stylesheet" href="/assets/goals.css"><link rel="stylesheet" href="/assets/progress.css">'
                                  '<link rel="stylesheet" href="/assets/reportcard.css"><link rel="stylesheet" href="/assets/heropool.css">'
                                  + ('<link rel="stylesheet" href="/assets/gopremium.css">' if GAMES_REPORT_LIVE else "") +
                                  '<script src="/assets/me.js" defer></script>'

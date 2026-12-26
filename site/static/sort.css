@@ -50,6 +50,9 @@ th[aria-sort] { color: var(--gold-text); }
   .js .table-wrap:not(.pair):not(.plans-wrap) > table > thead th .sort-mark { position: static; }
   .js .table-wrap:not(.pair):not(.plans-wrap) > table > thead th .sort-mark.before { margin: 0 0.2em 0 0; }
   .js .table-wrap:not(.pair):not(.plans-wrap) > table > thead th[aria-sort] { border-color: var(--gold-dim); }
+  /* tier list: hold the arrow's room in each chip until sort.js adds it */
+  .js .tiers-list > table > thead th:not(.sortable, .col-bar, [data-nosort], :empty)::after { content: "\2195"; visibility: hidden;
+    display: inline-block; width: 0.9em; margin-left: 0.15em; text-align: center; }
   /* small plain tables (item page heroes) stay tables: just give the header a phone-sized tap target */
   .js .ihero table thead th { height: 44px; }
 }
