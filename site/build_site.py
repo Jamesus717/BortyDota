@@ -3623,6 +3623,7 @@ def build_report_data() -> bool:
                                    (BUILD or {}).get("curves") or {}, window["min_start_time"],
                                    json.loads(ITEM_ROLES.read_text(encoding="utf-8"))["roles"], positions)
     data["scope"] = f"{HB.meta['rank_floor']}, patch {HB.meta['patch']}"   # newhero.js says what role_strength covers
+    (OUT / "data").mkdir(parents=True, exist_ok=True)
     (OUT / "data" / "report.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
     return True
 
