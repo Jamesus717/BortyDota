@@ -88,7 +88,6 @@
 .gp-also-list { margin: 0; padding-left: 1.2em; color: var(--haze); max-width: 64ch; display: grid; gap: 6px; }
 .gp-also-list strong { color: var(--bone); }
 .gp-how { margin-top: 18px; max-width: 64ch; }
-.gp-also .premium + .faint { margin-top: 14px; }
 
 @media (max-width: 900px) {
   .gp-row { grid-template-columns: minmax(0, 1fr); }

@@ -242,6 +242,7 @@ html { -webkit-text-size-adjust: 100%; scroll-padding-top: 24px; }
 .page-title { font-size: clamp(1.9rem, 5vw, 2.6rem); font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; }
 .head.gap { margin-top: 44px; }
 .premium.gap { margin-top: 28px; }
+.premium + .faint { margin-top: 14px; }
 .more { margin-top: 18px; }
 .wayon { margin-top: 14px; }  /* the sign-in line under a landing page's main answer */
 .qa .wayon a { color: inherit; }  /* gold on the box tint is under 4.5:1 */
@@ -1024,7 +1025,15 @@ main section.tight { padding: 0 0 clamp(28px, 4vw, 48px); border-top: 0; }
 .paths b { color: var(--bone); font: 600 1.05rem var(--display); letter-spacing: -0.02em; }
 .paths a:hover { border-color: var(--gold); border-left-color: var(--gold); }
 .paths a:hover b { color: var(--gold-text); }
-@media (min-width: 900px) { .paths ul { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Five start cards: 3 then 2, all across when wide; phones 2 x 2 then a full row */
+.paths.start li:last-child { grid-column: 1 / -1; }
+@media (min-width: 600px) { .paths.start ul { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .paths.start li { grid-column: span 2; } .paths.start li:nth-child(n + 4) { grid-column: span 3; } }
+@media (min-width: 1100px) { .paths.start ul { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .paths.start li, .paths.start li:nth-child(n + 4) { grid-column: auto; } .pg-home .paths.start a { padding-inline: 10px; } }
+/* The questions: stacked, or one row when wide, so none sits alone */
+.paths.asks ul { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .paths.asks ul { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }
 /* Board + where win rate lies, side by side on wide screens */
 .duo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-items: start; }
 .duo .head.gap { margin-top: 0; }

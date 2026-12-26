@@ -165,12 +165,12 @@ def home_paths() -> str:
     paths = (("/heroes/", "Heroes", "What to buy on your hero, by role and timing"),
              ("/items/", "Items", "Every item ranked by the win chance it adds"),
              (ITEM_TIER_LIST_PATH, "Tier list", "S to D, or make your own"),
-             ("/draft/", "Counter build", "Your hero against their five: the items for that game"))
+             ("/draft/", "Counter build", "Your hero against their five: the items for that game"),
+             ("/grade/", "Grade a game", "Type in the items from a game you played"))
     links = "".join(
         f'<li><a href="{href}"><b>{title}{STAR if href == "/draft/" else ""}</b><span>{text}</span></a></li>'
         for href, title, text in paths)
-    return (f'<nav class="paths" aria-label="Start here"><ul>{links}</ul></nav>'
-            f'<p class="more"><a href="/grade/">Grade a game you played</a></p>')
+    return f'<nav class="paths start" aria-label="Start here"><ul>{links}</ul></nav>'
 
 
 # ---- First-visit intro and site tour (D2, 2026-12-15; docs/design/intro-concepts.md, concept A "HUD drop") ----
