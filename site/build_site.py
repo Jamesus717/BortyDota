@@ -3436,7 +3436,7 @@ def build_item_compare(heroes: list[dict]) -> list[str]:
 <button class="btn primary" type="submit">Compare</button></form>
 <div data-icompare-result role="status" aria-live="polite"></div>
 {wide_fold("Popular pairs", f'<p class="faint">With JavaScript on, the picker above compares any two items. These pages work without it.</p>{pair_list(NAMED_BUILT or top)}')}
-{fold("More pairs among the most-bought items", pair_list(top)) if NAMED_BUILT else ""}
+{f'<details class="ifold"><summary>More pairs among the most-bought items</summary>{pair_list(top)}</details>' if NAMED_BUILT else ""}
 {wide_fold("All items", f'<ul class="hrows names items">{alli}</ul>')}
 </div></section>"""
     page(ICOMPARE_PATH, f"Compare Dota 2 items: win chance added, patch {S['scope']['patch']} | {NAME}",
