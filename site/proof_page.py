@@ -234,22 +234,30 @@ def sanity_rows(d: Data) -> list[tuple[str, str, str, str, bool]]:
                     " ".join(f"{e(n)} {stat(r)}." for n, r in blk), "Blink into Echo Slam or Epicenter is the hero. Without it they can't start fights.",
                     icons("blink", "7", "16"), all(r["lo"] > 0 for _, r in blk)))
     bf = [(d.hero(h), d.first_row(h, "bfury")) for h in ("70", "8", "44", "1")]  # Ursa, Jugg, PA, AM
-    bf = [(n, r) for n, r in bf if r and r["lo"] > 0]
+    bf = [(n, r) for n, r in bf if r]
     if len(bf) >= 3:
+        gain = sum(r["lo"] > 0 for _, r in bf)
+        every = gain == len(bf)
+        why = ("The heroes who farm with it all gain." if every
+               else "Most of the heroes who farm with it gain." if gain > len(bf) / 2 else "")
         out.append(("Battle Fury on its usual carries",
-                    " ".join(f"{e(n)} {signed(r['dw'])}." for n, r in bf) + " <span class=\"dim\">(every range above 0)</span>",
-                    "The heroes who farm with it all gain.", icons("bfury", "70", "8", "44", "1"), True))
+                    " ".join(f"{e(n)} {signed(r['dw'])}." for n, r in bf)
+                    + (" <span class=\"dim\">(every range above 0)</span>" if every else ""),
+                    why, icons("bfury", "70", "8", "44", "1"), every))
     mid = d.any.get("hand_of_midas")
     if mid:
+        says = "a small gain, close to 0" if mid["lo"] > 0 else "a small loss" if mid["hi"] < 0 else "the range crosses 0"
         out.append(("Hand of Midas doesn't win the next fight",
-                    f"{stat(mid)}: the range crosses 0. Win rate only {mid['wr']:.1f}%.",
+                    f"{stat(mid)}: {says}. Win rate only {mid['wr']:.1f}%.",
                     f"Midas is a slow investment, not a fight item. Its low win rate is mostly who buys it: their team was at {mid['w0']:.1f}% when they did.",
-                    icons("hand_of_midas"), mid["lo"] <= 0 <= mid["hi"]))
+                    icons("hand_of_midas"), mid["lo"] <= 0))
     rap = d.any.get("rapier")
     if rap:
+        average = ("it helps a little" if rap["lo"] > 0 else "it doesn't save the game" if rap["hi"] < 0
+                   else "it doesn't move the game")
         out.append(("Divine Rapier is a desperation buy",
                     f"{stat(rap)}. Buyers' team was at {rap['w0']:.1f}% when bought.",
-                    "Usually bought from behind to force a comeback. On average it doesn't move the game.",
+                    f"Usually bought from behind to force a comeback. On average {average}.",
                     icons("rapier"), rap["w0"] < 50))
     a1, a2 = d.curve("aeon_disk", 31, 35), d.curve("aeon_disk", 41, 50)
     if a1 and a2:
@@ -295,7 +303,7 @@ def sanity_section(d: Data) -> str:
     heads = ("What players say", "What ΔW says", "Why that fits")
     mark = '<span class="agree">✓ ΔW agrees</span>'
     body = "".join(f'<tr><td><span class="picons">{icons}</span><strong>{c}</strong>{mark if ok else ""}</td>'
-                   f'<td data-l="{heads[1]}">{what}</td><td class="dim" data-l="{heads[2]}">{why}</td></tr>'
+                   f'<td data-l="{heads[1]}">{what}</td><td class="dim"{f' data-l="{heads[2]}"' if why else ""}>{why}</td></tr>'
                    for c, what, why, icons, ok in rows)
     cols = "".join(f'<th scope="col">{h}</th>' for h in heads)
     return f"""<section><div class="wrap"><div class="head" id="sanity"><h2>2. Does it agree with what good players know?</h2>
