@@ -50,3 +50,11 @@ def test_rows_in_a_closed_fold_skip_styling_and_an_open_fold_is_left_alone():
     css = (bs.SITE / "static" / "fix.css").read_text(encoding="utf-8")
     assert ".ifold:not([open]) tr { content-visibility: auto; }" in css
     assert css.count("content-visibility") == 1  # that rule and nothing else: no open table gets it
+
+
+def test_tier_search_holds_its_room_before_site_js():
+    css = "".join((bs.SITE / "static" / f).read_text(encoding="utf-8") for f in ("jarvis.css", "sort.css"))
+    assert ".js .tools[data-tier-search][hidden] { display: flex !important; visibility: hidden; }" in css
+    assert ".tools[data-tier-search] [data-count] { min-height: 1lh; }" in css
+    assert ".tools[data-tier-search] + p:empty { position: absolute; }" in css   # site.js's "nothing found" line
+    assert "th:not(.sortable, .col-bar, [data-nosort], :empty)::after" in css   # sort.js's arrow
