@@ -2248,7 +2248,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
 {fold(f"Report card: tier {facts['tier']}" if facts['tier'] else "Report card", report_card(key, image)) if facts else ''}
 {item_heroes_section(key) if five and not when else ''}
 {orders}
-<details class="ifold"><summary class="wrap">All heroes: {len(rows)} in the table</summary><section><div class="wrap"><div class="head" id="by-hero"><h2>{name} by hero</h2>
+<details class="ifold"><summary class="wrap">All heroes: {len(rows)} in the table</summary><section><div class="wrap"><div class="head" id="by-hero"><h2>{f"Is {name} good for your hero?" if rows else f"{name} by hero"}</h2>
 <p>{'Every buy, at any time in the game, 5 minutes after it. ' if now_rows else 'As the first ' + gl("core-item", "core item") + ', 5 minutes after the buy. ' if five else ''}Heroes with {MIN}+ buys come first. Below that it's an early sign only ({gl("sample-size", "sample size")}). Terms: {gl("delta-w", "ΔW")}, {gl("win-rate", "win rate")}, {gl("not-sure-yet", "not sure yet")}.</p></div>
 {table_tools('item-table', 'heroes', search=True) if len(rows) > 8 else ''}
 {table_html}</div></section></details>
@@ -2292,6 +2292,11 @@ def share_image(facts: dict) -> str:
     return url
 
 
+def sentences(*parts: str) -> str:
+    """Join parts as sentences: a "." only where a part doesn't already end in ".", "?" or "!"."""
+    return " ".join(p if p.endswith((".", "?", "!")) else f"{p}." for p in parts)
+
+
 def story_share_image(path: str, tag: str, question: str, big: str, caption: str) -> tuple[str, str]:
     """A words-only card next to a page (the /insights/ layout); returns (URL, alt text), or ("", "") without Pillow."""
     if not SHARE_IMAGES or not share_card.available(FONTS):
@@ -2299,7 +2304,7 @@ def story_share_image(path: str, tag: str, question: str, big: str, caption: str
     url = f"{path}share-card.png"
     share_card.cached("story", {"tag": tag, "question": question, "big": big, "caption": caption},
                       f"Patch {S['scope']['patch']} · {S['scope']['rank']}", NAME, FONTS, OUT / url.lstrip("/"), CARD_CACHE)
-    return url, f"{question}. {big}. {caption}"
+    return url, sentences(question, big, caption)
 
 
 def hero_share_image(path: str, name: str, facts: dict | None) -> tuple[str, str]:
@@ -2480,7 +2485,7 @@ def build_insights() -> list[str]:
             share_card.cached("story", {k: s[k] for k in ("question", "big", "caption")}, when.split(". Updated")[0],
                               NAME, FONTS, OUT / image.lstrip("/"), CARD_CACHE)
         page(s["path"], f"{s['question']} | {NAME}", s["answer"], insights.body(s, when), extra_head=insights.CSS,
-             image=image, image_alt=f"{s['big']}. {s['caption']}" if image else "", hooks=False)
+             image=image, image_alt=sentences(s["big"], s["caption"]) if image else "", hooks=False)
     page(insights.PATH, f"Dota 2 questions answered with match data | {NAME}",
          "Positions and items in Dota 2, checked against ranked matches, with sample sizes and limits.",
          insights.index_body(found), extra_head=insights.CSS, hooks=False)
@@ -2597,7 +2602,7 @@ def draft_share_image() -> tuple[str, str]:
     url = "/draft/share-card.png"
     scope = f"Patch {S['scope']['patch']} · {S['scope']['rank']} · {d['totals']['matches']:,} ranked games"
     share_card.cached("story", facts, scope, NAME, FONTS, OUT / url.lstrip("/"), CARD_CACHE)
-    return url, f"{facts['question']}. {facts['big']}: {facts['caption']}"
+    return url, sentences(facts["question"], f"{facts['big']}: {facts['caption']}")
 
 
 def build_changes(new: dict) -> None:
