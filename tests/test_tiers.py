@@ -153,4 +153,4 @@ def test_tier_page_leads_with_search_filter_and_list(out, monkeypatch):
              'aria-label="Filter by attribute"', 'class="qa"', 'id="above"', "Across all heroes:"]
     assert [page.index(x) for x in order] == sorted(page.index(x) for x in order)
     assert page.index('id="below"') < page.index("How this list works")
-    assert '<details class="tiers-fold tiers-picks">' in page   # shut on phones: the long answer box is not above the list
+    assert '<details class="myth-fold tiers-picks" data-wide-open>' in page   # shut on phones: the long answer box is not above the list

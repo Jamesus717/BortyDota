@@ -220,18 +220,10 @@ span.dwchip > b.num { color: inherit; }
   .js .table-wrap.games.tiers-list:not(.pair) > table > thead > tr { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 4px; padding: 4px 0; }
   .js .table-wrap.games.tiers-list:not(.pair) > table > thead th { flex: none; padding: 0 8px; }
 }
-/* Tier list folds (roles and positions, strongest picks): shut on phones; wider screens show what is in them and drop
-   the summary, where the browser can (else it stays a plain fold). */
-.tiers-fold { min-width: 0; } /* else its swipe rows widen the page */
-.tiers-fold > summary { cursor: pointer; min-height: 44px; line-height: 44px; font-weight: 600; }
+/* Tier list folds (.myth-fold): without min-width the swipe rows inside widen the page. */
+.tiers-fold { min-width: 0; }
 .tiers-fold > .jump { margin-bottom: 10px; }
 .tiers-head .qa { margin: 0; }
-@supports selector(::details-content) {
-  @media (min-width: 641px) {
-    .tiers-fold > summary { display: none; }
-    .tiers-fold::details-content { content-visibility: visible; }
-  }
-}
 /* Jump links to a tier group: the heading lands below the sticky top bar. */
 @media (max-width: 1023px) { .head[id], .hbfirst[id] { scroll-margin-top: 64px; } }
 @media (max-width: 600px) { .card-heroes a { display: inline-block; min-height: 24px; } } /* "best heroes" names on item pages */
