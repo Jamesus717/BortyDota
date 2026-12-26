@@ -1040,11 +1040,11 @@ document.querySelectorAll('.tiers-head .jump[aria-label^="Filter"]').forEach(row
   });
 });
 
-/* A link to something inside a closed item-page fold opens it (for browsers that don't do it themselves). */
+/* A link to something inside a closed item-page or /proof/ fold opens it (for browsers that don't do it themselves). */
 (() => {
   const reveal = () => {
     const t = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    const fold = t && t.closest("details.ifold");
+    const fold = t && t.closest("details.ifold, details.pfold");
     if (fold && !fold.open) { fold.open = true; t.scrollIntoView(); }
   };
   addEventListener("hashchange", reveal);

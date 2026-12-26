@@ -502,7 +502,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
         if (!next.closest("[hidden]")) { next.focus(); next.scrollIntoView({ block: "nearest" }); }   // clear of the sticky Recommend bar on phones
         else if (!go.disabled) go.focus();
       },
-      empty: "No hero by that name, or already picked",
+      empty: "No hero by that name",
       picked: () => [...H.values()].filter(h => taken().includes(h.id)), pickedAs: "picked",
     });
   }

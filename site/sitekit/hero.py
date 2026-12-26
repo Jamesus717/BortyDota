@@ -330,6 +330,19 @@ PROOF_CSS = """<style>
 .proof-key span{display:inline-block;width:18px;height:3px;margin-right:-8px}.k-gold{background:var(--gold)}
 .k-arcane{background:repeating-linear-gradient(90deg,var(--arcane) 0 6px,transparent 6px 10px)}
 .dim{color:var(--dusk)}.proof-table td{vertical-align:top;min-width:150px}.proof-list{padding-left:20px}.proof-list li{margin:0 0 14px}
+.proof-short{margin-top:0}.proof-short p{margin:0;font-size:1.125rem;line-height:1.5;color:var(--bone)}
+.picons{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}.picons img{width:44px;height:32px;border-radius:4px;object-fit:cover}.picons img+img{height:25px;align-self:center}
+.proof-table strong{display:block}.agree{display:inline-block;margin-top:8px;padding:2px 10px;border:1px solid var(--arcane);border-radius:999px;color:var(--bone);font-size:.875rem;white-space:nowrap}
+.pfold{margin:18px 0}.pfold-body{padding:0 16px}.pfold .method-table{margin:0 -16px;border:0;background:none}
+.duels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0 8px}
+.duel{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--slate)}.duel p{margin:10px 0 2px}.duel b{font-size:1.375rem}
+.duel h3{margin:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:1.0625rem}.duel h3 img{width:44px;height:32px;border-radius:4px}
+.duel .bar{min-width:0}.duel dl{margin:12px 0 0;font-size:.875rem}.duel dt{color:var(--dusk)}.duel dd{margin:0 0 6px;color:var(--bone)}
+@media(max-width:700px){.proof-table.method-table{border:0;background:none;padding:0}.proof-table table,.proof-table tbody,.proof-table tr,.proof-table td{display:block}
+.proof-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.proof-table tr{border:1px solid var(--line);border-radius:12px;background:var(--slate);padding:12px;margin-bottom:10px}
+.proof-table.method-table td{border:0;padding:0;min-width:0}.proof-table.method-table td+td{margin-top:10px}
+.proof-table td[data-l]::before{content:attr(data-l);display:block;font-size:.875rem;font-weight:600;color:var(--bone)}}
 </style>"""
 
 
