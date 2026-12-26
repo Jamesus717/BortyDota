@@ -82,3 +82,13 @@ def test_battle_fury_keeps_every_hero(cases, why, every):
     _, what, got, _, ok = claim_row("Battle Fury on its usual", by_hero=heroes)
     assert got == why and ok is every and ("every range above 0" in what) is every
     assert all(f"{h} " in what for h in heroes)  # no hero dropped
+
+
+@pytest.mark.parametrize("w0, spot", [(46.0, "so it is often bought from a losing spot, which hides its value in the win rate."),
+                                      (49.96, "bought it, an even spot."),
+                                      (53.0, "so it is often bought from a winning spot.")])
+def test_helm_spot_follows_the_number(w0, spot):
+    helm = made_up(*RANGES["above"], "helm_of_the_dominator") | {"w0": w0}
+    d = proof_page.Data({"items": {}, "heroes": [], "build": {"any": [helm], "order": {}}}, {})
+    said = proof_page.surprises(d)
+    assert spot + "</li>" in said and "even or losing" not in said

@@ -698,6 +698,7 @@ document.querySelectorAll("[data-counter]").forEach(form => {
     combo(input, box.querySelector("ul"), {
       options: text => searchMatches([...heroes.values()].filter(h => !pool.includes(h.id)), text),
       draw: heroRow,
+      empty: "No hero by that name",
       picked: () => pool.map(id => heroes.get(id)), pickedAs: "in your pool",
       choose: hero => {
         input.value = "";
