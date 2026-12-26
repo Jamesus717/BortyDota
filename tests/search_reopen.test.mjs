@@ -157,3 +157,14 @@ test("index arriving late: no list after Esc or leaving the box, typing or Arrow
     assert.ok(!list.children[0].className, "a real result, not the No match row");
   }
 });
+
+test("counter page, My heroes box: an unknown name is answered in the other hero boxes' words", () => {
+  const setUp = "function setUpPool(" + js.split("function setUpPool(")[1].split('fetch("/assets/compare-data.json"')[0];
+  const node = el();
+  node.replaceChildren = () => {};
+  node.querySelector = () => node;
+  let box;
+  new Function("document", "data", "box", "only", "loadPool", "combo", "heroRow", `let pool; ${setUp} setUpPool();`)(
+    { querySelectorAll: () => [] }, { heroes: {} }, node, node, () => [], (input, list, o) => { box = o; }, () => []);
+  assert.equal(box.empty, "No hero by that name");
+});

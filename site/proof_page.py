@@ -276,9 +276,12 @@ def surprises(d: Data) -> str:
         heroes = [(d.hero(h), d.first_row(h, "helm_of_the_dominator")) for h in ("77", "38", "55")]  # Lycan, Beastmaster, Dark Seer
         heroes = [f"{e(n)} {signed(r['dw'])} ({r['n']:,} buys)" for n, r in heroes if r]
         rank = "the highest ΔW of any core item" if top and top["key"] == "helm_of_the_dominator" else "one of the highest ΔWs"
+        bought = round(helm["w0"], 1)  # the number as shown
+        spot = (", so it is often bought from a losing spot, which hides its value in the win rate" if bought < 50
+                else ", so it is often bought from a winning spot" if bought > 50 else ", an even spot")
         items.append(f"""<li><strong>Helm of the Dominator has {rank}</strong> ({stat(helm)}), yet its buyers win only {helm['wr']:.1f}% of games.
 <br><span class="dim">Why it's plausible:</span> it is bought by push heroes ({", ".join(heroes)}) who turn a dominated creep into towers straight away.
-Its buyers' team was at {helm['w0']:.1f}% when they bought it, so it is often bought from an even or losing spot, which hides its value in the win rate.</li>""")
+Its buyers' team was at {helm['w0']:.1f}% when they bought it{spot}.</li>""")
     b1, b2 = d.curve("black_king_bar", 21, 23), d.curve("black_king_bar", 31, 33)
     if b1 and b2:
         items.append(f"""<li><strong>BKB adds more at 30+ minutes than at 22</strong>: around minute {b1['m']:.0f} {stat(b1)}, around minute {b2['m']:.0f} {stat(b2)}.
