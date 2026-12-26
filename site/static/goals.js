@@ -234,15 +234,13 @@
           (fact || `Others usually buy it at ${goal.minute} min.`)), fact && note);
       if (fact && pool) pool.hidden = true;
     } else if (goal) {
-      parts.push(el("p", "faint hpc-lead", `A suggested goal, checked against the full game in your free report (${n.hero(goal.hero)}).`),
-        goalTitle(n, goal), goal.why && el("p", "faint goal-why", goal.why), el("p", "goal-result", judge(n.item(goal.key), goal)),
-        el("p", "faint hpc-note", `The goal is the typical time others buy it. ${ABOUT}`));
       const fact = targetFact(data.target, goal);
-      if (fact) {
-        // The pool panel goes; its note saying what "usual" and "late" mean moves here with the fact.
-        parts.splice(-1, 0, el("p", "goal-result", fact), note);
-        if (pool) pool.hidden = true;
-      }
+      parts.push(el("p", "faint hpc-lead", `A suggested goal, checked against the full game in your free report (${n.hero(goal.hero)}).`),
+        goalTitle(n, goal), el("p", "goal-result", judge(n.item(goal.key), goal)), fact && el("p", "goal-result", fact));
+      // The pool panel goes; its note saying what "usual" and "late" mean moves here with the fact.
+      if (fact && pool) pool.hidden = true;
+      parts.push(el("details", "hpc-targets", ...[el("summary", null, "Why this goal"), goal.why && el("p", "faint goal-why", goal.why),
+        fact && note, el("p", "faint hpc-note", `The goal is the typical time others buy it. ${ABOUT}`)].filter(Boolean)));
     } else {
       parts.push(el("p", "faint hpc-lead", "No timing goal to suggest for the game in your free report."));
     }
@@ -358,8 +356,8 @@
         state.open = false;
         redraw(AFTER);
       });
-      // With a goal set, a new one's form is folded behind a button. "Change" shows the form itself.
-      if (!goals.length || state.edit != null) return f;
+      // A new goal's form is folded behind a button. "Change" shows the form itself.
+      if (state.edit != null) return f;
       f.id = "goal-form";
       f.hidden = !state.open;
       const add = foldButton(f.id, "Add a goal", "Close", open => {

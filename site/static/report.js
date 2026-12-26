@@ -621,7 +621,7 @@
           return el("li", null, a);
         })));
       } else {
-        const cta = root.querySelector("[data-report-locked] .btn")?.cloneNode(true);
+        const cta = root.querySelector("[data-report-locked] .premium > .btn")?.cloneNode(true);
         if (cta) {
           box.append(el("p", "faint", "Founders see which games."));
           if (!cta.disabled) cta.textContent = "See which games";
@@ -699,9 +699,7 @@
       const button = s.last.games
         ? weekShare({ label: lines.weeks[0].label, games: s.last.games, won: s.last.won, results, week: s.habit?.last, habit,
           starts: [...games, ...(data.locked || [])].map(g => g.start) }) : null;
-      const free = founder ? null : el("div", "rg-list rg-week", el("h3", null, "Your week"));
-      const { box, body } = free ? { box: free, body: free }
-        : weekFrame(el, `Your week: ${gamesWord(s.last.games)}, ${s.last.won} won`, button);
+      const { box, body } = weekFrame(el, `Your week: ${gamesWord(s.last.games)}, ${s.last.won} won`, button);
       body.append(
         el("div", "rg-weeks", ...lines.weeks.map(w => el("p", null,
           el("span", "faint", w.label), el("b", null, w.games), el("span", null, w.won)))));
@@ -712,7 +710,6 @@
       if (lines.habit && !(s.habit.last.late === data.habit.late && s.habit.last.of === data.habit.of)) {
         body.append(el("p", null, lines.habit));
       }
-      if (free && button) free.append(button);
       const rows = founder ? weekRows(D, R, games, week) : [];
       if (rows.length) {
         const day = t => new Date(t * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -766,9 +763,7 @@
         .then(C => C && fill(C));
       const note = el("div", null, el("p", "faint", `In your last ${founder ? games.length : data.enemies.of} games.`),
         rows.some(r => r.n <= 6) && el("p", "faint", "3 to 6 games is a small sample."));
-      return founder
-        ? folded("rg-list rg-enemies", `Enemies you keep meeting (${rows.length}): most often ${hero(rows[0].id).name}, ${rows[0].n} times`, note, list)
-        : el("div", "rg-list rg-enemies", el("h3", null, "Enemies you keep meeting"), note, list);
+      return folded("rg-list rg-enemies", `Enemies you keep meeting${founder ? ` (${rows.length})` : ""}: most often ${hero(rows[0].id).name}, ${rows[0].n} times`, note, list);
     }
 
     /* "What changed for your heroes". No file is the normal case. Fetched after the report is drawn, and any
@@ -810,8 +805,7 @@
       });
       const list = el("ul", null, ...rows);
       list.id = "rg-others-list";
-      const box = el("div", "rg-list rg-others",
-        el("h3", null, `Your other ${others.length === 1 ? "game" : `${others.length} games`}`),
+      const box = folded("rg-list rg-others", `Your other ${others.length === 1 ? "game" : `${others.length} games`}`,
         el("p", "faint", "For each of these, the founder report adds your item timings, any item for the same job that was linked to a bigger ΔW, and takeaways."),
         list);
       if (rows.length > SHOWN) {
@@ -1139,6 +1133,14 @@
     }
   }
 
+  /* The locked box's list starts as its bold names only, in two columns; the button shows every line in full. */
+  function shortGets(locked) {
+    const list = locked.querySelector(".rg-gets");
+    if (!list || locked.querySelector(".fold")) return;   // a retry keeps the one button
+    list.classList.add("short");
+    list.after(foldButton(list.id, "Show the detail", "Hide the detail", open => list.classList.toggle("short", !open)));
+  }
+
   window.dotawpaReport = async user => {
     const root = document.querySelector("[data-report]");
     if (!root) return;
@@ -1147,6 +1149,7 @@
     // Nothing below the status line shows until the whole report is drawn in one go, and the room is held
     // meanwhile (.rg-loading in site.css), so the founder box and footer don't jump down.
     locked.hidden = true;
+    shortGets(locked);
     root.classList.add("rg-loading");
     const refocus = root.rgClear?.();   // a retry takes the last attempt's extras away
     root.querySelector("[data-report-since]")?.remove();

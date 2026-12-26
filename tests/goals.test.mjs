@@ -289,13 +289,12 @@ test("free with nothing to suggest: the card says so, with no goal and no reason
   assert.doesNotMatch(box.text, /Battle Fury|A suggested goal|late/);
 });
 
-test("founder: the form is open with no goals, folded behind a button with one", async () => {
-  const none = await draw("premium", memory("[]"));
-  assert.equal(none.all.find(x => x.id === "goal-add"), undefined);
-  assert.equal(!!none.all.find(x => x.tag === "form").hidden, false);
-  const one = await draw("premium", memory(JSON.stringify([goal])));
-  const add = one.all.find(x => x.id === "goal-add"), form = one.all.find(x => x.tag === "form");
-  assert.deepEqual([add.attrs["aria-expanded"], form.hidden], ["false", true]);
+test("founder: the form is folded behind a button, with or without a goal", async () => {
+  for (const saved of ["[]", JSON.stringify([goal])]) {
+    const box = await draw("premium", memory(saved));
+    const add = box.all.find(x => x.id === "goal-add"), form = box.all.find(x => x.tag === "form");
+    assert.deepEqual([add.attrs["aria-expanded"], form.hidden], ["false", true]);
+  }
 });
 
 test("founder: an item the latest game swaps out is not suggested; a goal already set stays", async () => {
