@@ -517,7 +517,7 @@ form[data-counter] .btn { min-height: 48px; }
 .qa-vs strong { font-size: 1.5rem; }
 .qa-vs .v { display: inline-block; }
 .qa-go { margin: 12px 0 0; }
-.qa-go .btn, .mu-answer > .btn { display: flex; align-items: center; justify-content: center; min-height: 48px; max-width: 420px; text-align: center; }
+.qa-go .btn, .mu-answer > .btn, .daily .hp-go .btn { display: flex; align-items: center; justify-content: center; min-height: 48px; max-width: 420px; text-align: center; }
 /* matchups page answer, under the title */
 .mu-answer { margin-top: 12px; }
 .mu-answer .mpeek + .more { display: none; }

@@ -44,8 +44,13 @@ function showDaily(root, data, now) {
   function reveal() {
     q.reveal(record.ok);
     [[data.items[a][2], data.items[a][0]], [data.items[b][2], data.items[b][0]], [q.heroHref, `Against ${q.heroName}`]]
-      .forEach(([href, text]) => add($("dq-links"), "a", { href, textContent: text }));
-    $("dq-score").textContent = `Streak ${record.streak}, best ${record.best}. New one in ${hoursLeft(now)}h.` +
+      .forEach(([href, text], i) => {
+        const link = add($("dq-links"), "a", { href });
+        add(link, "img", { src: i < 2 ? data.items[[a, b][i]][1] : $("dq-hero").src, alt: "", width: i < 2 ? 33 : 43, height: 24 });
+        link.append(text);
+      });
+    $("dq-score").textContent = `Streak ${record.streak}`;
+    $("dq-next").textContent = `Best ${record.best}. New one in ${hoursLeft(now)}h.` +
       (record.saved === false ? " This browser won’t save your streak." : "");
     $("dq-after").hidden = false;
   }
