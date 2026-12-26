@@ -589,7 +589,8 @@ main:has(.hbnav-wrap) .hbg a.hbg-get { background: var(--gold); border-color: va
 .items-list { display: flex; flex-direction: column; }
 .items-list [data-states]:not([hidden]) { display: contents; }
 .items-list .view-note { order: 1; }
-.items-list:has([data-state=""][aria-pressed="false"]) [data-states] .view-note { order: 0; }
+.items-list:has([data-state=""][aria-pressed="false"]) .state-note { order: 0; }
+html:not(.js) .state-note { display: none; }
 #why, #new-h, #myths { scroll-margin-top: 64px; }
 @media (max-width: 640px) {
   .items-page > .head { margin-bottom: 0; }

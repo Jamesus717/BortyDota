@@ -192,7 +192,22 @@ function tableTools(tools) {
   none.setAttribute("aria-live", "polite");
   if (text) tools.after(none);
 
+  // Phones keep the game state and the sort in a closed fold, which says how many of them are on.
+  const fold = tools.querySelector("details");
+  if (fold) {
+    const narrow = matchMedia("(max-width: 640px)");
+    const fit = () => { fold.open = !narrow.matches; };
+    narrow.addEventListener("change", fit);
+    fit();
+  }
+  function tally() {
+    if (!fold) return;
+    const on = (sort.selectedIndex !== 0) + !!body.dataset.state;
+    fold.querySelector("[data-on]").textContent = on ? `(${on} on)` : "";
+  }
+
   function apply() {
+    tally();
     const term = text ? searchNorm(text.value) : "";
     let seen = 0;
     rows.forEach(row => {
@@ -256,7 +271,7 @@ function tableTools(tools) {
     save();
   }));
   if (text) text.addEventListener("input", () => { apply(); save(); });
-  sort.addEventListener("change", () => { order(); save(); });
+  sort.addEventListener("change", () => { order(); tally(); save(); });
   tools.hidden = false;
   apply();
   const states = document.querySelector(`[data-states][data-for="${tools.dataset.tools}"]`);
@@ -406,6 +421,26 @@ document.querySelectorAll("[data-site-search]").forEach(form => {
   } else if (q && page) input.value = q;
 });
 document.querySelectorAll("[data-tools]").forEach(tableTools);
+
+/* Long item and tier lists show their top rows and a "Show all" button. Every row stays in the page: CSS hides the
+   tail, and shows it again during a search or filter. An opened list stays open on Back. */
+document.querySelectorAll("main .items-list table, main .tiers-list table").forEach((table, i) => {
+  const wrap = table.parentElement, heroes = wrap.classList.contains("tiers-list");
+  const cap = heroes ? 15 : 30, total = table.tBodies[0].rows.length;   // the same numbers as in fix.css
+  if (total <= cap + 5 || history.state?.all?.includes(i)) return;
+  const more = document.createElement("button");
+  more.type = "button";
+  more.className = "btn line show-all";
+  more.textContent = `Show all ${total} ${heroes ? "heroes" : "items"}`;
+  more.addEventListener("click", () => {
+    wrap.classList.remove("capped");
+    more.remove();
+    history.replaceState({ ...history.state, all: [...(history.state?.all || []), i] }, "");
+    table.tBodies[0].rows[cap].querySelector("a").focus({ preventScroll: true });
+  });
+  wrap.classList.add("capped");
+  wrap.after(more);
+});
 
 /* tier search: find a hero on the tier list by name or nickname. Sections with no match, and their jump links,
    are hidden; the counts follow the matches.

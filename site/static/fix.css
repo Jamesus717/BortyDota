@@ -162,11 +162,15 @@
   .items-list .table-wrap :is(.col-bar, .col-wr, .col-dw br, .col-dw .range) { display: none; }
   .items-list .table-wrap .col-n { text-align: right; }
   .items-list .table-wrap .item { align-items: center; }
-  .items-list .table-wrap .item .name { min-height: 0; padding: 5px 0 0; margin-top: -5px; } /* 24px tap height clear of the grade chip */
+  .items-list .table-wrap .item .name { min-height: 0; padding: 0; }
   .items-list .table-wrap .item .name::after { content: ""; position: absolute; inset: 0; }
-  .items-list .table-wrap .gchip { position: relative; z-index: 1; margin-block: 3px -3px; } /* 24px box, 3px clear of the name */
-  .items-list .table-wrap .gchip::after { inset: -10px; } /* still a 44px target */
+  .items-list .table-wrap tbody tr { min-height: 50px; }
+  /* The tier letter is a badge on the icon; its tap area is the whole icon column, apart from the row's own link. */
+  .items-list .table-wrap .gchip { position: absolute; z-index: 1; left: 33px; top: 50%; margin: 0; background: var(--slate); }
+  .items-list .table-wrap .gchip::after { inset: -24px -2px -2px -30px; }
   .items-list .table-wrap .v { line-height: 18px; }
+  .items-page .jump { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .items-page .jump a { flex: none; outline-offset: -2px; }
   .items-list .tools:has(option[value^="wr"]:checked) ~ .table-wrap .col-wr { display: block; grid-area: auto; grid-column: 1 / -1; text-align: right; }
   /* One game state picked: each row also gives its likely range. */
   .items-list tbody[data-state]:not([data-state=""]) .col-dw { text-align: right; }
@@ -283,3 +287,35 @@ span.dwchip > b.num { color: inherit; }
 
 /* iPhone: a field under 16px zooms the page on tap. 1em keeps a larger inherited size; !important beats the per-page rules. */
 @media (pointer: coarse), (max-width: 640px) { input, select, textarea { font-size: max(16px, 1em) !important; } }
+
+/* "More filters" on /items/: always open on wide screens (site.js), so no summary there. */
+.more-filters { flex-basis: 100%; }
+.more-filters > summary { margin-block: 0; }
+.more-body { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding-top: 8px; }
+@media (min-width: 641px) { .more-filters[open] > summary { display: none; } }
+
+/* Item and tier lists: the top rows, then "Show all" (site.js). A search or filter shows every match. */
+.items-list:not(:has(.tool-search input:not(:placeholder-shown), [data-v="all"][aria-pressed="false"])) .capped tbody tr:nth-child(n + 31),
+main:not(:has([data-tier-search] input:not(:placeholder-shown))) .tiers-list.capped tbody tr:nth-child(n + 16) { display: none !important; }
+.items-list:has(.tool-search input:not(:placeholder-shown), [data-v="all"][aria-pressed="false"]) .show-all,
+main:has([data-tier-search] input:not(:placeholder-shown)) .show-all { display: none; }
+.show-all { display: block; width: fit-content; margin: 12px auto 0; min-height: 44px; }
+
+/* Item and tier lists on wider screens: the whole row is the link. */
+@media (min-width: 641px) {
+  :is(.items-list, .tiers-list) tbody tr { position: relative; }
+  :is(.items-list, .tiers-list) tbody tr:hover { background: var(--slate-2); }
+  :is(.items-list, .tiers-list) .item .name::after { content: ""; position: absolute; inset: 0; }
+  .items-list .gchip { position: relative; z-index: 1; }
+  .items-list .gchip::after { content: ""; position: absolute; inset: -10px; }
+}
+/* Desktop: one line per row. */
+@media (min-width: 1200px) {
+  :is(.items-list, .tiers-list) tbody td { height: 44px; padding: 4px 7px; line-height: 1.2; }
+  :is(.items-list, .tiers-list) .bar { min-width: 60px; }
+  .items-list .item .name { white-space: nowrap; }
+  .items-list .item > span { display: flex; align-items: center; gap: 6px; }
+  :is(.items-list, .tiers-list) tbody .col-dw { white-space: nowrap; }
+  :is(.items-list, .tiers-list) tbody .col-dw br { display: none; }
+  :is(.items-list, .tiers-list) tbody .col-dw .range { display: inline-block; min-width: 8.5em; margin-left: 6px; text-align: left; }
+}

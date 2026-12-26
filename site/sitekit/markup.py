@@ -107,18 +107,23 @@ def table(first: str, rows: str, table_id: str = "", dw_label: str = "ΔW") -> s
 <tbody>{rows}</tbody></table></div>"""
 
 
-def table_tools(table_id: str, noun: str, search: bool = False) -> str:
-    """Filter and sort bar. Hidden until site.js wakes it, so no-JS pages stay clean."""
+def table_tools(table_id: str, noun: str, search: bool = False, more: str | None = None) -> str:
+    """Filter and sort bar. Hidden until site.js wakes it, so no-JS pages stay clean.
+    more: put the sort menu, after this markup, in a "More filters" fold (closed on phones)."""
     chips = "".join(f'<button type="button" data-v="{k}" aria-pressed="{"true" if k == "all" else "false"}">{label}</button>'
                     for k, label in (("all", "All"), ("helps", "Helps"), ("hurts", "Hurts"), ("unsure", "Not sure"), ("thin", "Too few")))
     box = (f'<label class="tool-search"><span class="sr">Filter {noun}</span>'
            f'<input type="search" placeholder="Filter {noun}" autocomplete="off"></label>') if search else ""
+    sort = """<label class="tool-sort"><span class="faint">Sort</span><select>
+<option value="dw:1">Most win chance added</option><option value="dw:-1">Least win chance added</option>
+<option value="wr:1">Highest win rate</option><option value="n:1">Most buys</option></select></label>"""
+    count = '<span class="faint num" data-count aria-live="polite"></span>'
+    tail = f"{sort}\n{count}" if more is None else f"""{count}
+<details class="ifold more-filters"><summary>More filters <span data-on></span></summary><div class="more-body">{more}
+{sort}</div></details>"""
     return f"""<div class="tools" data-tools="{table_id}" hidden>{box}
 <div class="tool-chips" role="group" aria-label="Show">{chips}</div>
-<label class="tool-sort"><span class="faint">Sort</span><select>
-<option value="dw:1">Most win chance added</option><option value="dw:-1">Least win chance added</option>
-<option value="wr:1">Highest win rate</option><option value="n:1">Most buys</option></select></label>
-<span class="faint num" data-count aria-live="polite"></span></div>"""
+{tail}</div>"""
 
 
 def sort_rows(rows: list[dict]) -> list[dict]:
