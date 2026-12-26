@@ -224,12 +224,18 @@ test("enemy lines: best recent hero from the pair table, none when the pair is m
   const H = { heroes: [[8, "Juggernaut", "juggernaut"], [26, "Lion", "lion"], [14, "Pudge", "pudge"], [2, "Axe", "axe"]] };
   const C = { heroes: { 8: ["", "", 0, 50], 26: ["", "", 0, 45] }, h2h: { "8|14": [900, 51], "26|14": [900, 49] } };
   const [pudge, axe] = enemyLines(H, C, [{ id: 14, n: 4 }, { id: 2, n: 3 }], [{ hero: 8 }, { hero: 26 }]);
-  assert.deepEqual(pudge.best, { id: 26, wr: 49, usual: 45 });
+  assert.deepEqual(pudge.best, { id: 26, games: 900, wr: 49, usual: 45 });
+  assert.equal(pudge.page, "/heroes/pudge/matchups/");
   assert.equal(axe.best, null);
   assert.equal(axe.href, "/draft/?vs=axe");
   const url = new URL(pudge.href, "https://x.test");
   const picks = parsePicks(url.searchParams, new Map(H.heroes.map((h) => [h[2], h[0]])));
   assert.deepEqual([picks.mine, picks.enemies, picks.pos], [26, [14], null]);   // no role: /draft/ draws nothing by itself
+});
+
+test("enemy lines: an unknown enemy gets no links", () => {
+  const [row] = enemyLines({ heroes: [] }, null, [{ id: 99, n: 3 }], []);
+  assert.deepEqual([row.best, row.href, row.page], [null, null, null]);
 });
 
 test("a box redrawn from the longer history keeps its id and open state, so its jump link still lands", () => {
