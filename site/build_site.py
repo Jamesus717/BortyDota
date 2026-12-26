@@ -3364,7 +3364,8 @@ def build_counter(heroes: list[dict]) -> list[str]:
 <input id="q-pool" type="search" placeholder="Like Sniper" autocomplete="off"><ul id="r-pool"></ul></div>
 <div class="chips" data-pool-chips></div>
 <button class="btn line" type="button" data-pool-clear hidden>Clear all</button>
-<p class="faint" data-pool-note role="status"></p></details></div>
+<p class="faint" data-pool-note role="status"></p></details>
+<div data-newhero></div></div>
 <div data-counter-result role="status" aria-live="polite"></div>
 {next_step("/draft/", "Pick your hero and their 5: get your items")}
 <div class="prose"><h2>How we combine them</h2>
@@ -3378,7 +3379,8 @@ Otherwise it says {gl("not-sure-yet", "Not sure yet")}.</p>
 </div></section>"""
     image, image_alt = draft_share_image()
     page(COUNTER_PATH, f"Dota 2 counter picks: best heroes against your enemy team, patch {S['scope']['patch']} | {NAME}",
-         f"Pick up to {COUNTER_MAX} enemy heroes and see which Dota 2 heroes have the best combined matchups against them. 95% ranges, {MIN}+ games, patch {S['scope']['patch']}.", body, active="counter", image=image, image_alt=image_alt)
+         f"Pick up to {COUNTER_MAX} enemy heroes and see which Dota 2 heroes have the best combined matchups against them. 95% ranges, {MIN}+ games, patch {S['scope']['patch']}.", body, active="counter", image=image, image_alt=image_alt,
+         extra_head='<script src="/assets/newhero.js" defer></script>')
     return [COUNTER_PATH]
 
 
@@ -3632,6 +3634,7 @@ def build_report_data() -> bool:
     data = report_data.report_data(draft, HB.const,
                                    (BUILD or {}).get("curves") or {}, window["min_start_time"],
                                    json.loads(ITEM_ROLES.read_text(encoding="utf-8"))["roles"], positions)
+    data["scope"] = f"{HB.meta['rank_floor']}, patch {HB.meta['patch']}"   # newhero.js says what role_strength covers
     (OUT / "data").mkdir(parents=True, exist_ok=True)
     (OUT / "data" / "report.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
     return True
@@ -3748,7 +3751,7 @@ def build_me() -> None:
          active="me", extra_head='<meta name="robots" content="noindex"><script src="/assets/draft.js" defer></script>'
                                  '<script src="/assets/usual.js" defer></script><script src="/assets/report.js" defer></script>'
                                  '<script src="/assets/reportcard.js" defer></script><script src="/assets/behind.js" defer></script>'
-                                 '<script src="/assets/heropool.js" defer></script>'
+                                 '<script src="/assets/heropool.js" defer></script><script src="/assets/newhero.js" defer></script>'
                                  '<script src="/assets/goals.js" defer></script><link rel="stylesheet" href="/assets/goals.css">'
                                  '<script src="/assets/progress.js" defer></script><link rel="stylesheet" href="/assets/progress.css">'
                                  '<link rel="stylesheet" href="/assets/reportcard.css"><link rel="stylesheet" href="/assets/heropool.css">'
