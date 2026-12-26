@@ -411,7 +411,7 @@
   if (typeof window === "undefined") return;
   window.dotawpaReportMaths = { coreBuys, eligibleScores, swapFor, swappedOut, timelineMarks };   // reportcard.js and behind.js, loaded after this file
   window.dotawpaDate = date;   // reportcard.js, loaded after this file
-  window.addEventListener("hashchange", () => openGame(document, location.hash));
+  window.addEventListener("hashchange", () => { openGame(document, location.hash); showPanel(document, location.hash); });
 
   /* ---- drawing ---- */
   function el(tag, cls, ...kids) {
@@ -436,14 +436,19 @@
     return h;
   }
 
-  /* A jump link moves focus to its box's heading, so the keyboard carries on from there and not from the top. */
-  function jumpTo(doc, loc, hash) {
-    const box = doc.querySelector(hash), head = box?.querySelector("h2, h3, summary");
-    if (!head) return;
-    loc.hash = hash;
-    box.scrollIntoView();   // also when the hash is already this one
+  /* A link to a panel (#me-week) opens the folds around its heading, brings it into view and moves focus there,
+     so the keyboard carries on from there and not from the top. Any other hash does nothing. */
+  function showPanel(doc, hash) {
+    const box = /^#me-\w+$/.test(hash) && doc.querySelector(hash), head = box && box.querySelector("h2, h3, summary");
+    if (!head) return false;
+    for (let fold = head.closest("details"); fold; fold = fold.parentElement.closest("details")) fold.open = true;
+    box.scrollIntoView();
     if (head.tagName !== "SUMMARY") head.tabIndex = -1;
     head.focus({ preventScroll: true });
+    return true;
+  }
+  function jumpTo(doc, loc, hash) {
+    if (showPanel(doc, hash)) loc.hash = hash;
   }
 
   function draw(D, R, root, data) {
@@ -788,6 +793,7 @@
         else games.append(box);
         if (!games.querySelector('[data-g="work"]')) box.before(groupHead("work", "What to work on"));
         jumpLinks(root, games, founder);
+        if (location.hash === "#me-changes") showPanel(document, location.hash);   // this box arrives last
       }).catch(() => {});
     }
 
@@ -1205,6 +1211,7 @@
         next?.focus({ preventScroll: !canRetry });
       }
       openGame(document, location.hash);   // the games weren't there when the browser looked for the anchor
+      showPanel(document, location.hash);   // nor were the panels
       if (locked.hidden && !premium && !root.querySelector("[data-report-games] > *")) locked.hidden = false;
     }
   };
