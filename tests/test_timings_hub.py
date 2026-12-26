@@ -30,7 +30,7 @@ def test_every_minute_is_the_hero_pages_minute(site):
         page = read(site, href)
         cards = {name: minute for name, minute in re.findall(
             r'<h3>([^<]+)</h3>(?:(?!</header>).)*?median buy (\d+m)', page, re.S)}
-        for name, minute in re.findall(r'<li>([^<]+) <b class="num">([^<]+)</b></li>', row):
+        for name, minute in re.findall(r'<li>([^<]+) <b class="num">([^<]+)</b>', row):
             assert cards.get(name) == minute, (href, name)
             checked += 1
         assert "<li>" in row or "Few games" in row
