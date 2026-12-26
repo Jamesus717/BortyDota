@@ -2672,7 +2672,7 @@ adjusted for each enemy.</p></div>
 <div class="pick"><h2 data-enemy-title>Enemy heroes <span class="faint" id="ecount">0 of 5</span></h2><div id="enemies" class="chips"></div>
 <div class="search" id="enemy-box"><label class="sr-only" for="q-enemy">Add an enemy</label>
 <input id="q-enemy" type="search" placeholder="Like Phantom Assassin" autocomplete="off"><ul id="r-enemy"></ul></div></div>
-<div class="go-row"><button id="go" class="btn primary" type="button" disabled>Recommend items</button><button id="clear" class="btn line" type="button" hidden>Clear</button><span class="faint" id="quota"></span></div>
+<div class="go-row"><button id="go" class="btn primary" type="button" disabled aria-describedby="go-why">Recommend items</button><button id="clear" class="btn line" type="button" hidden>Clear</button><span class="faint" id="go-why">Pick your hero and role first.</span><span class="faint" id="quota"></span></div>
 <p class="go-row" id="share-row" hidden><button id="share" class="btn line" type="button">Copy link</button><span class="faint" id="share-status" role="status"></span><input id="share-url" type="text" readonly aria-label="Link to this lineup" hidden></p>
 <p class="faint draft-from">Numbers come from {d['totals']['buys']:,} core-item buys in {d['totals']['matches']:,} ranked games with a scored buy, a slightly different sample from the rest of the site.</p>
 </div>{draft_example(d, roles, d_all)}</div>
@@ -3783,7 +3783,7 @@ def build_grade() -> str:
 <div class="g-row"><button class="btn line" type="button" id="g-example">Fill in an example game</button><button class="btn line" type="button" id="g-clear">Clear</button></div>
 <div class="pick"><h2>Your hero</h2><div id="g-hero" class="chips"></div>
 <div class="search"><label class="sr-only" for="g-q">Search your hero</label><input id="g-q" type="search" placeholder="Like Sniper…" autocomplete="off" spellcheck="false"><ul id="g-r"></ul></div></div>
-<div class="pick"><h2>Your position</h2><div class="tool-chips" id="g-pos" role="group" aria-label="Your position">{roles}</div></div>
+<div class="pick"><h2>Your position</h2><div class="tool-chips" id="g-pos" role="group" aria-label="Your position">{roles}</div><p class="faint" id="g-pos-note" role="status"></p></div>
 <div class="pick"><h2>Items you bought</h2><p class="faint" id="g-items-none">Pick your hero to see its usual items.</p>
 <div class="g-grid" id="g-items" role="group" aria-label="The hero's usual items"></div>
 <details id="g-more"><summary>More items</summary><div class="g-grid"></div></details>

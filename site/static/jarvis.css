@@ -441,7 +441,7 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
 #share-url { flex: 1 1 100%; min-width: 0; padding: 8px 10px; }
 .draft .go-row .btn { min-height: 48px; border-radius: 6px; }
 .draft #go:disabled { opacity: 1; color: var(--haze); background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
-.draft #quota { flex-basis: 100%; }
+.draft #go-why, .draft #quota { flex-basis: 100%; }
 .draft #quota a { display: inline-block; padding: 2px 0; min-height: 24px; }
 .draft-from { margin: 0; max-width: 60ch; font-size: var(--fs-sm); }
 .draft-eg, .draft-lay + .out .rec, .draft-lay + .out > p, .build > p { border-radius: 6px; }
@@ -469,10 +469,13 @@ section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
 .an-name .when { color: var(--haze); font-size: var(--fs-sm); }
 .an-score { color: var(--helps-text); font: 700 1.25rem var(--display); font-variant-numeric: tabular-nums; }
 .answer p { margin: 8px 0 0; }
+.answer h3 { margin: 12px 0 6px; font-size: 1.05rem; }
+.an-name .when { display: block; }
+.an-score.hurts { color: var(--hurts-text); }
 .build .rec:focus { outline: 2px solid var(--gold-text); outline-offset: 2px; }
 .build .rec { scroll-margin-block: 80px; }
 @media (max-width: 1023px) { .draft-lay + .out { scroll-margin-top: 72px; } }   /* clears the sticky top bar */
-.play summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 48px; cursor: pointer; }
+.play summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 48px; padding-block: 8px; cursor: pointer; }
 .play summary h3 { display: inline; margin: 0; }
 .play summary::after { content: "Change"; margin-left: auto; color: var(--gold-text); font-size: var(--fs-sm); font-weight: 700; }
 .play[open] summary::after { content: "Close"; }
