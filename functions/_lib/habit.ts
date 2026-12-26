@@ -4,6 +4,11 @@ import type { Game } from "./stratz";
 declare const usualRow: (posMinutes: HabitData["pos_minutes"], hero: number, position: number, key: string) => [number, number] | undefined;
 declare const timingTargets: (posMinutes: HabitData["pos_minutes"], hero: number, position: number,
   games: { key: string; minute: number }[][], lateAt: number) => Omit<Target, "hero" | "pos">[];
+declare const weekChallenges: (posMinutes: HabitData["pos_minutes"],
+  games: { hero: number; position: number; start: number; buys: { key: string; minute: number }[] }[],
+  at: number, n: number) => Challenge[];
+
+export interface Challenge { hero: number; pos: number; key: string; minute: number; made: number; of: number; run: number }
 
 // The one repeat habit across all of a player's cached games: the item they most often buy later than usual
 // for the same hero and position. Reads ids, parts and pos_minutes from /data/report.json (site/report_data.py).
@@ -48,6 +53,14 @@ export function freeTarget(data: HabitData, games: Game[]): Target | undefined {
   if (!top) return undefined;
   const { pos, key, usual, you, games: of, late } = top;
   return { hero, pos, key, usual, you, games: of, late };
+}
+
+/** The free plan's one challenge of the week (usual.js weekChallenges), picked and counted here: no buys, no match
+ *  ids. null: too few games. */
+export function freeChallenge(data: HabitData, games: Game[], at: number): Challenge | null {
+  const slim = games.map((g) => ({ hero: g.hero, position: g.position ?? 0, start: g.start,
+    buys: coreBuys(data, g).map(({ key, t }) => ({ key, minute: Math.max(0, t / 60) })) }));
+  return weekChallenges(data.pos_minutes, slim, at, 1)[0] ?? null;
 }
 
 /** Per item: games it was bought (and could be compared) in, and the delays and ids of the late ones. */
