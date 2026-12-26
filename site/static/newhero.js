@@ -92,7 +92,7 @@
       const vs = c.vs.map(v => el("span", "hpc-why", v.wr == null
         ? `Against ${name(v.id)} (met ${v.met} times): too few public games, not counted.`
         : `Against ${name(v.id)} (met ${v.met} times): wins ${v.wr.toFixed(1)}% in ${num(v.games)} public games, all roles.`));
-      return el("li", "hpc-row", pic, el("div", "hpc-text", el("b", null, h.name), el("span", "hpc-why", `${stat(c, role.pos)}.`), ...vs));
+      return el("li", "hpc-row", pic, el("div", "hpc-text", el("b", null, h.name), el("span", "hpc-why", `W${stat(c, role.pos).slice(1)}.`), ...vs));
     });
     part.replaceChildren(head,
       el("p", "faint hpc-lead", `For your most played role, pos ${role.pos} (${role.games} of your ${games.length} games). ` +
@@ -109,6 +109,7 @@
   if (!spot) return;
   const select = el("select"), out = el("div"), label = el("label", "tool-sort", "Role", select);
   out.setAttribute("role", "status");
+  select.style.minHeight = "44px";   // the tap target, without touching the page's css
   for (const [value, text] of [["", "Pick a role"], ...[1, 2, 3, 4, 5].map(p => [p, `Pos ${p}`])]) {
     const o = el("option", null, text);
     o.value = value;
