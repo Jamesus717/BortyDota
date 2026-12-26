@@ -72,11 +72,11 @@
   const listed = known => new Set(loadPool(known));   // site.js: My heroes, kept in this browser
 
   /* Founders: three picks at the end of the hero pool panel. */
-  let asked = null;
+  let opened = false;   // the fold stays as it was when the kept games redraw the panel
   window.dotawpaNewHero = async (D, R, box, games) => {
     const part = el("div", "hpc-new");
     box.append(part);
-    const C = await (asked ||= fetch("/assets/compare-data.json", { signal: AbortSignal.timeout(10000) })
+    const C = await (window.dotawpaPairs ||= fetch("/assets/compare-data.json", { signal: AbortSignal.timeout(10000) })
       .then(r => (r.ok ? r.json() : null)).catch(() => null));
     const heroes = new Map(D.heroes.map(h => [String(h[0]), { name: h[1], slug: h[2], img: h[3] }]));
     const name = id => heroes.get(String(id))?.name || "Unknown hero";
@@ -94,7 +94,7 @@
         : `Against ${name(v.id)} (met ${v.met} times): wins ${v.wr.toFixed(1)}% in ${num(v.games)} public games, all roles.`));
       return el("li", "hpc-row", pic, el("div", "hpc-text", el("b", null, h.name), el("span", "hpc-why", `W${stat(c, role.pos).slice(1)}.`), ...vs));
     });
-    part.replaceChildren(head,
+    const fold = el("details", "rg-more", el("summary", null, `Heroes to add to your pool (${rows.length})`),
       el("p", "faint hpc-lead", `For your most played role, pos ${role.pos} (${role.games} of your ${games.length} games). ` +
         `Heroes you haven't played in them or listed in My heroes.`),
       el("ul", "hpc-rows", ...rows),
@@ -102,6 +102,9 @@
         (!C ? "; matchups didn't load, so enemies aren't counted. " : enemies.length
           ? ", moved up or down by how the hero does against the enemies you meet most. "
           : ". No enemy met 3+ times yet, so enemies aren't counted. ") + NOT_WIN));
+    fold.open = opened;
+    fold.addEventListener("toggle", () => { opened = fold.open; });
+    part.replaceChildren(fold);
   };
 
   /* Free: pick a role, get one hero that isn't in My heroes. */
