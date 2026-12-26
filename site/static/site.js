@@ -456,7 +456,7 @@ function keepPair(rows, a, b) {
   history.replaceState(history.state, "", listAddress(location.href, { a: same ? "" : rows[a][1], b: same ? "" : rows[b][1] }));
 }
 
-// The Counter build page's share row; copyLink comes from draft.js, which both compare pages load.
+// The Counter build page's share row; copyLink comes from draft.js, which the compare pages and hero pair pages load.
 function copyRow() {
   const row = document.createElement("p"), btn = document.createElement("button"), say = document.createElement("span"), field = document.createElement("input");
   row.className = "go-row";
@@ -467,6 +467,7 @@ function copyRow() {
   row.append(btn, say, field);
   return row;
 }
+document.querySelectorAll("[data-pair-copy]").forEach(box => box.append(copyRow()));
 
 /* Hero compare: the form is hidden until JS runs. Any two heroes, drawn from /assets/compare-data.json
    (aggregates only). Without JS the page links to pre-built popular pairs. */

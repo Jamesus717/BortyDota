@@ -3170,14 +3170,14 @@ def build_compare(heroes: list[dict]) -> list[str]:
         fa, fb = facts[a["id"]], facts[b["id"]]
         body = f"""<section><div class="wrap"><div class="head"><p class="crumbs"><a href="{COMPARE_PATH}">Compare heroes</a> / {e(a['name'])} vs {e(b['name'])}</p>
 <h1 class="page-title">{e(a['name'])} vs {e(b['name'])}</h1>
-{compare_answer(fa, fb)}</div>
+{compare_answer(fa, fb)}<div data-pair-copy></div></div>
 {compare_table(fa, fb)}
 <p>Win rates are from {site_matches():,} ranked games ({scope}), each with a 95% {gl("wilson-range", "likely range")}. Player skill and the draft are mixed into win rate.
 The items below are the most bought, not the best: the ΔW next to each says how it did. {dw_line()}</p>
 <p class="faint"><a href="{COMPARE_PATH}">Compare another pair</a> or see the <a href="{TIERS_PATH}">tier list</a>.</p></div></section>"""
         page(compare_path(a, b), compare_title(a["name"], b["name"], S["scope"]["patch"]),
              f"{a['name']} against {b['name']} in Dota 2: win rates with 95% ranges, sample sizes, top core items and head to head. Patch {S['scope']['patch']}.",
-             body, active="compare")
+             body, active="compare", extra_head=COPY_LINK_JS)
         for hero, other in ((a, b), (b, a)):
             COMPARE_LINKS.setdefault(hero["id"], []).append((other["name"], compare_path(a, b)))
     by_name = sorted(facts.values(), key=lambda f: f["hero"]["name"])
