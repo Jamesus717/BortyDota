@@ -253,7 +253,7 @@ def test_item_page_has_a_share_image_and_link_preview(out, monkeypatch):
     page = (folder / "index.html").read_text(encoding="utf-8")
     assert bs.card_facts(key)["tier"] is None  # no tier list without the 7.42a data: no letter, no guess
     assert f'<meta property="og:image" content="{bs.BASE}/items/black-king-bar/report-card.png">' in page
-    assert 'content="summary_large_image"' in page and f'content="Tier ' not in page and 'Report card: tier' not in page
+    assert 'content="summary_large_image"' in page and 'content="Tier ' not in page and 'Report card: tier' not in page
     assert 'href="/items/black-king-bar/report-card.png" download=' in page
 
 
