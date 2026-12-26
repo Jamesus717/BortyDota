@@ -111,3 +111,11 @@ main:has(.itop) .item-head h1 { font-size: clamp(1.5rem, 3.4vw, 2.5rem); line-he
 main:has(.itop) .ifold > summary { font-family: var(--display); font-weight: 700; color: var(--bone); padding-block: 16px; min-height: 44px; cursor: pointer; }
 main:has(.itop) .ifold > summary::marker { color: var(--gold); }
 @media (max-width: 359px) { .hbitem .iheroes th, .hbitem .iheroes td { padding-right: 4px; } }
+
+/* a card's last line: its 44px link already leaves room under the text */
+.itop .ians > div > p.sub:last-child { margin: 0 0 -10px; }
+/* four jump links: two even rows on phones, not three and one */
+@media (max-width: 480px) {
+  main:has(.itop) .jump:has(> a:nth-child(4):last-child) { display: grid; grid-template-columns: 1fr 1fr; }
+  main:has(.itop) .jump a { justify-content: center; }
+}

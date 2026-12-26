@@ -98,17 +98,6 @@ def test_hero_page_toggles_between_core_items_and_first_item_bought(out):
     assert all(r not in core for r in rows)                     # under the core cost: the rule drops them
 
 
-def test_grade_follows_the_range_and_size():
-    def s(dw, lo, hi, n=5000):
-        return {"dw": dw, "lo": lo, "hi": hi, "n": n}
-    assert bs.grade(s(2.0, 1.5, 2.5)) == "A"
-    assert bs.grade(s(0.6, 0.2, 1.0)) == "B"
-    assert bs.grade(s(0.1, -0.3, 0.5)) == "C"
-    assert bs.grade(s(-0.5, -0.9, -0.1)) == "D"
-    assert bs.grade(s(-2.0, -2.5, -1.5)) == "F"
-    assert bs.grade(s(3.0, 2.0, 4.0, n=bs.MIN - 1)) == "?"
-
-
 def test_item_page_has_a_report_card(out):
     heroes = [h for h in bs.S["heroes"] if bs.S["by_hero"].get(h["id"])]
     first, later = bs.item_pages(heroes, "1"), {o: bs.item_pages(heroes, o) for o in ("2", "3")}
@@ -208,28 +197,6 @@ def test_items_list_toggles_between_core_items_and_first_item_bought(out, monkey
     assert core.count("<tr ") == len(bs.order_rows("1"))        # ranked as the 1st core item, 5 minutes
     assert ">ΔW 5 min</th>" in core and ">ΔW 5 min</th>" in old
     assert "gchip" not in core and "gchip" not in old           # a letter for another slot read as a contradiction
-
-
-def test_grade_cut_offs_come_from_config(tmp_path):
-    cfg = tmp_path / "core_items.json"
-    cfg.write_text('{"min_cost": 2000, "grades": {"a_min_dw": 0.5, "f_max_dw": -0.4, "min_buys": 10}}', encoding="utf-8")
-    cut = bs.grade_cutoffs(cfg)
-    assert cut == {"a_min_dw": 0.5, "f_max_dw": -0.4, "min_buys": 10}
-    s = {"dw": 0.6, "lo": 0.2, "hi": 1.0, "n": max(50, bs.MIN)}
-    assert bs.grade(s) == "B" and bs.grade(s, cut) == "A"        # same item, looser A
-    assert bs.grade({"dw": -0.5, "lo": -0.9, "hi": -0.1, "n": 50}, cut) == "F"
-    assert bs.grade({**s, "n": 9}, cut) == "?"
-    cfg.write_text('{"min_cost": 2000}', encoding="utf-8")       # no grades block: the defaults
-    assert bs.grade_cutoffs(cfg) == {"a_min_dw": 1.5, "f_max_dw": -1.5, "min_buys": bs.MIN}
-    cfg.write_text('{"grades": {"a_min_dw": -1}}', encoding="utf-8")
-    with pytest.raises(SystemExit):
-        bs.grade_cutoffs(cfg)
-
-
-def test_repo_config_grades_match_the_doc():
-    cut = bs.grade_cutoffs()
-    doc = (bs.ROOT / "docs" / "report-card-grades.md").read_text(encoding="utf-8")
-    assert f'"a_min_dw": {cut["a_min_dw"]}' in doc and f'"f_max_dw": {cut["f_max_dw"]}' in doc
 
 
 def test_how_it_works_says_items_have_tiers_and_games_have_grades(out):

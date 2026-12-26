@@ -69,9 +69,9 @@ from sitekit.chrome import (  # noqa: F401 - re-exported
 )
 from sitekit.hero import (  # noqa: F401 - re-exported
     BUILD_SLOT_ROWS, BUY_AGAINST_MIN_BUYS, BUY_AGAINST_MIN_TENTHS, BUY_AGAINST_SD, BUY_AGAINST_Z, CORE_CONFIG, DRAFT_CONF,
-    DRAFT_CARD_EXAMPLE, DRAFT_EXAMPLE, DRAFT_ROLES, DRAFT_TOP_JS, GRADES, GRADE_DEFAULTS, GUIDE_CSS, HB_ASSETS, HB_KEY, HB_PARTS, HERO_LIST,
+    DRAFT_CARD_EXAMPLE, DRAFT_EXAMPLE, DRAFT_ROLES, DRAFT_TOP_JS, GRADES, GUIDE_CSS, HB_ASSETS, HB_KEY, HB_PARTS, HERO_LIST,
     HERO_SUBS, ITEM_STATES, METHOD_PATH, NEW_BADGE, PEEK_ROWS, PROOF_CSS, ROLE_ITEM_ROWS, SITE_CARD_PATH, VERSUS_LINKS,
-    article, curve_verdict, draft_try, fit_title, five_min_scale, fold, grade_cutoffs, hb_block, hb_fold, hb_modules,
+    article, curve_verdict, draft_try, fit_title, five_min_scale, fold, hb_block, hb_fold, hb_modules,
     hb_path, hb_relink, hero_nav, hero_role_links, ingame_slim, item_title, jump_links, matchup_card_rows, matchup_peek,
     matchup_table, playing_link, pool_rows, role_nav, role_slug, split_top_bottom, state_switch, svg_curve, svg_line, with_draft,
     unsure_tag, wilson_pct,
@@ -333,7 +333,7 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
 <main id="main">{body}</main>
 <footer><div class="wrap">
 <span><span translate="no">{e(NAME)}</span> ranks Dota 2 items by the win chance they add. Ranked All Pick, {e(S['scope']['rank'])}, patch {e(S['scope']['patch'])}.</span>
-<span><a href="/how-it-works/">How it works</a> · <a href="/how-dw-works/">How ΔW works</a> · <a href="/tiers/">Hero tiers</a>{timings_foot()}{neutral_foot()} · <a href="/compare/">Compare heroes</a> · <a href="/compare-items/">Compare items</a> · <a href="/counter/">Counter picks</a> · <a href="/glossary/">Glossary</a>{f' · <a href="{insights.PATH}">Insights</a>' if stories() else ""} · <a href="/draft/">Counter build</a> · <a href="{GRADE_PATH}">Grade a game</a> · <a href="/premium/">{"Free vs Founder" if founders_cfg()["enabled"] else "Premium"}</a>{_founders_foot()} · <a href="/privacy/">Privacy</a></span>
+<span class="flinks"><a href="/how-it-works/">How it works</a> · <a href="/how-dw-works/">How ΔW works</a> · <a href="/tiers/">Hero tiers</a>{timings_foot()}{neutral_foot()} · <a href="/compare/">Compare heroes</a> · <a href="/compare-items/">Compare items</a> · <a href="/counter/">Counter picks</a> · <a href="/glossary/">Glossary</a>{f' · <a href="{insights.PATH}">Insights</a>' if stories() else ""} · <a href="/draft/">Counter build</a> · <a href="{GRADE_PATH}">Grade a game</a> · <a href="/premium/">{"Free vs Founder" if founders_cfg()["enabled"] else "Premium"}</a>{_founders_foot()} · <a href="/privacy/">Privacy</a></span>
 <span class="credit">Powered by <a href="https://stratz.com/" rel="noopener">STRATZ</a> and <a href="https://www.opendota.com/" rel="noopener">OpenDota</a>. Dota 2 and its art belong to Valve. Not affiliated with Valve.</span>
 </div></footer>
 </div>
@@ -957,22 +957,6 @@ Cheap pickups like Mask of Madness or Drum don't take the 1st slot.</p>
 or Drum, Vanguard, Veil, Distiller or Mekansm. Across all heroes, the core rule moves {BUILD['rule']['moved']:.0%} of these 1st items down.</p>
 {table_tools('hero-table-first', 'items')}
 {item_rows(old, old_scale, table_id='hero-table-first', dw_label=DW5)}</div>"""
-
-
-GRADE_CUT = grade_cutoffs()
-
-
-def grade(s: dict, cut: dict | None = None) -> str:
-    """A to F from the 5-minute ΔW and its range: A/B clearly helps, C unsure, D/F clearly hurts, ? too few games.
-    A and F also need the ΔW itself past the cut-offs in config/core_items.json."""
-    cut = cut or GRADE_CUT
-    if s["n"] < cut["min_buys"] or s["lo"] is None or s["hi"] is None:
-        return "?"
-    if s["lo"] > 0:
-        return "A" if s["dw"] >= cut["a_min_dw"] else "B"
-    if s["hi"] < 0:
-        return "F" if s["dw"] <= cut["f_max_dw"] else "D"
-    return "C"
 
 
 def any_row(key: str) -> dict | None:
@@ -2512,7 +2496,7 @@ Otherwise it is &#8220;about average&#8221;. Order inside a tier is just by win 
 
 def build_glossary() -> None:
     terms = glossary_terms()
-    sections = "".join(f'<section><div class="wrap prose" id="{a}"><h2 class="bone">{e(t)}</h2>{b}</div></section>' for a, t, b in terms)
+    sections = "".join(f'<section class="gl"><div class="wrap prose" id="{a}"><h2 class="bone">{e(t)}</h2>{b}</div></section>' for a, t, b in terms)
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Glossary</h1>
 <p>The words on {e(NAME)}, in plain English. Each term has its own link, so you can point someone straight at it.</p></div>
 {jump_links([(a, e(t.split(" (")[0])) for a, t, _ in terms])}</div></section>

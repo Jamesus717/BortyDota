@@ -4,7 +4,7 @@
 .hbpos a[aria-current="page"], .hbtoggle button[aria-pressed="true"], .hbchip.talent { color: var(--on-gold); }
 /* helps / hurts used as text: the readable shades, not the bar colours. */
 .gchip.g-s, .gchip.g-a, .gchip.g-b, .rs.helps b, .ac.helps, .myth b.helps, .grade.g-s b, .grade.g-a b, .grade.g-b b, .rg-result.won, span:not(.dwchip) > b.num.helps, li > b.num.helps { color: var(--helps-text); }
-.gchip.g-d, .rs.hurts b, .ac.hurts, .myth b.hurts, .grade.g-d b, .grade.g-f b, .rg-result.lost, span:not(.dwchip) > b.num.hurts, li > b.num.hurts { color: var(--hurts-text); }
+.gchip.g-d, .rs.hurts b, .ac.hurts, .myth b.hurts, .grade.g-d b, .rg-result.lost, span:not(.dwchip) > b.num.hurts, li > b.num.hurts { color: var(--hurts-text); }
 /* A thin-sample lineup chip stays muted: one class more than the two lines above. */
 .ac.weak.helps, .ac.weak.hurts { color: var(--dusk); }
 

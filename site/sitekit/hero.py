@@ -1,9 +1,7 @@
 """Hero and item page pieces: charts, grades, matchup tables, position layout and role helpers."""
 from __future__ import annotations
 
-import json
 import math
-from pathlib import Path
 
 from herobuild import data as hb
 from web_images import small
@@ -57,24 +55,6 @@ BUILD_SLOT_ROWS = 3  # most-bought items shown per core slot in "Common core bui
 
 GRADES = {"A": "Clearly helps, a lot", "B": "Clearly helps", "C": "Not sure yet", "D": "Clearly hurts", "F": "Clearly hurts, a lot", "?": "Too few games"}
 CORE_CONFIG = ROOT / "config" / "core_items.json"
-GRADE_DEFAULTS = {"a_min_dw": 1.5, "f_max_dw": -1.5, "min_buys": None}
-
-
-def grade_cutoffs(path: Path = CORE_CONFIG) -> dict:
-    """The report card cut-offs from config/core_items.json's "grades" (docs/report-card-grades.md).
-    min_buys None means the site's usual floor (MIN)."""
-    try:
-        cfg = json.loads(Path(path).read_text(encoding="utf-8")).get("grades", {})
-    except (OSError, ValueError):
-        cfg = {}
-    out = {k: cfg.get(k, v) for k, v in GRADE_DEFAULTS.items()}
-    if out["min_buys"] is None:
-        out["min_buys"] = MIN
-    if not out["a_min_dw"] > 0 > out["f_max_dw"]:
-        raise SystemExit(f"{path}: grades need a_min_dw above 0 and f_max_dw below 0, got {out}")
-    return out
-
-
 HERO_LIST = 5  # heroes per side in the "by hero" top and bottom lists
 
 
