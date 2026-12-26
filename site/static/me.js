@@ -212,6 +212,7 @@
     try { sessionStorage.removeItem("dotawpa-me"); } catch { /* storage off */ }
     if (!data.signedIn) {
       show("out");
+      $("[data-me-intro]")?.removeAttribute("style");   // hidden until we know they are signed out; its room is held
       if (founderParam) note("Sign in with Steam first, so your payment is linked to your account. The payment form opens straight after.");
       // A middle click or "open in new tab" never ran site.js's click handler: remember it here.
       if (founderParam === "signin") try { sessionStorage.setItem("dotawpa-founder-intent", String(Date.now())); } catch { /* storage off */ }

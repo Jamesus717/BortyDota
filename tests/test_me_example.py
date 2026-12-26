@@ -23,3 +23,15 @@ def test_example_sits_in_the_signed_out_panel_only(tmp_path, monkeypatch):
     out = page.split('data-me-state="out"', 1)[1].split('data-me-state="in"', 1)[0]
     assert 'class="me-eg"' in out and page.count('class="me-eg"') == 1
     assert "/assets/gopremium.css" in page
+
+
+def test_intro_is_held_back_until_signed_out_but_shows_without_js(tmp_path, monkeypatch):
+    monkeypatch.setattr(bs, "OUT", tmp_path)
+    bs.build_me()
+    page = (tmp_path / "me" / "index.html").read_text(encoding="utf-8")
+    assert '<p data-me-intro style="visibility:hidden">' in page
+    assert "[data-me-intro] { visibility: visible !important; }" in page
+
+
+def test_hero_search_is_hidden_without_js():
+    assert "<noscript><style>[data-hero-search] { display: none; }</style></noscript>" in bs.search_box([])
