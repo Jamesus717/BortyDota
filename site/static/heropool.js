@@ -275,6 +275,7 @@
       el("details", "hpc-targets", el("summary", null, "How the coach decides"), el("p", "faint hpc-note", NOTE),
         groups.some(g => g.targets.length) ? el("p", "faint hpc-note", USUAL + LATE + NEEDS) : null));
     box.hidden = !groups.length;
+    window.dotawpaNewHero?.(D, R, box, results.map(r => r.game));   // founders: heroes to add (newhero.js)
   }
 
   let run = 0;
