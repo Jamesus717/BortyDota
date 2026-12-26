@@ -445,6 +445,7 @@ section > .wrap#timing > .chart:first-child { margin-top: 0; }
   .hsearch input, .tools input, .tools select { min-height: 44px; }
   .tool-chips button, .jump a, .view-toggle button, .chip .x { min-height: 44px; }
   footer a { display: inline-block; padding: 13px 4px; }
+  footer .credit a { padding-inline: 0; }
   .item .name { padding: 9px 0; min-width: 44px; }
   .myth .name { display: inline-block; padding: 9px 0; }
 }
@@ -455,9 +456,9 @@ section > .wrap#timing > .chart:first-child { margin-top: 0; }
   .hpc-why a { padding-block: 10px; }
 }
 
-/* At least 24px of tap room (WCAG 2.5.8): comma lists of hero links, and footer links where they wrap under a mouse. */
+/* At least 24px of tap room (WCAG 2.5.8): comma lists of hero links, and footer links under a mouse. */
 [data-l="Picked most by"] a { padding-block: 2px; }
-@media (min-width: 641px) and (max-width: 1279px) { footer .wrap span { line-height: 1.75; } }
+@media (min-width: 641px) { footer a { padding-block: 3px; } footer .wrap span { line-height: 1.75; } }
 
 /* hero compare */
 .tools .btn { min-height: 44px; }
@@ -1126,8 +1127,9 @@ main section.gl { padding: clamp(20px, 2.5vw, 32px) 0; }
 main .gl h2 { margin-top: 0; }
 #delta-w h2 { font-family: var(--body); }
 
-/* phones: the footer links wrap without the "·" separators, which would hang at line ends */
-@media (max-width: 640px) {
-  footer .flinks { font-size: 0; }
-  footer .flinks a { font-size: 0.875rem; margin-right: 12px; }
-}
+/* footer links are spaced, not dotted: a "·" would hang at a line end wherever the row wraps */
+footer .flinks { font-size: 0; }
+footer .flinks a { font-size: 0.875rem; margin-right: 16px; white-space: nowrap; }
+
+/* the matchup-page links end their box: no extra gap under them */
+#versus .jump { margin-bottom: 0; }

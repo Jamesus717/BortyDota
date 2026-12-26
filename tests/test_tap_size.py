@@ -7,4 +7,4 @@ CSS = (Path(__file__).resolve().parent.parent / "site" / "static" / "site.css").
 
 def test_small_links_keep_their_tap_room():
     assert '[data-l="Picked most by"] a { padding-block: 2px; }' in CSS  # 22px links, 26px with padding
-    assert "max-width: 1279px) { footer .wrap span { line-height: 1.75; } }" in CSS  # wrapped footer rows stay 24px apart
+    assert "footer a { padding-block: 3px; } footer .wrap span { line-height: 1.75; } }" in CSS  # 24px links, rows 24px apart
