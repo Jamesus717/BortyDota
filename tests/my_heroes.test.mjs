@@ -58,6 +58,7 @@ async function open({ saved, blocked = false } = {}) {
     only(on) { parts.only.checked = on; parts.only.fire("change"); return out.textContent; },
     add(id) { picker.choose({ id }); },
     offered: () => picker.options("x").map(h => h.id),
+    picked: () => [picker.pickedAs, ...picker.picked().map(h => h.name)],
   };
 }
 
@@ -124,4 +125,8 @@ test("add, remove, clear, limit of 20", async () => {
   assert.equal(p.store["dotawpa-my-heroes"], "[]");
   assert.equal(p.parts.clear.hidden, true);
   assert.match(SITE_JS, /POOL_MAX = 20/);
+});
+
+test("the search knows which heroes are already in the pool", async () => {
+  assert.deepEqual((await open({ saved: '["3","1"]' })).picked(), ["in your pool", "Lich", "Axe"]);
 });

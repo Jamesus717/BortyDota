@@ -10,8 +10,9 @@ const signedNum = (v, d = 1) => { const s = Math.abs(v).toFixed(d); return (+s =
 const FRESH = { cache: "no-cache" };
 
 /* Accessible search box. options(text) gives the matches, draw(option) the row's
-   content, choose(option) acts on a pick. Arrow keys move, Enter picks, Esc closes. */
-function combo(input, list, { options, draw, choose, empty = "No match" }) {
+   content, choose(option) acts on a pick. Arrow keys move, Enter picks, Esc closes.
+   picked() gives the choices options() leaves out: typing one says it is already pickedAs. */
+function combo(input, list, { options, draw, choose, empty = "No match", picked, pickedAs }) {
   let active = -1, shown = [];
   input.setAttribute("role", "combobox");
   input.setAttribute("aria-autocomplete", "list");
@@ -40,7 +41,8 @@ function combo(input, list, { options, draw, choose, empty = "No match" }) {
     shown = hits.slice(0, hits.max || 7);
     if (!shown.length) {
       const li = document.createElement("li");
-      li.className = "none"; li.textContent = empty;
+      const had = picked && searchMatches(picked(), text)[0];
+      li.className = "none"; li.textContent = had ? `${had.name} is already ${pickedAs}` : empty;
       list.append(li);
       input.setAttribute("aria-expanded", "true");
       return;
@@ -687,6 +689,7 @@ document.querySelectorAll("[data-counter]").forEach(form => {
     combo(input, box.querySelector("ul"), {
       options: text => searchMatches([...heroes.values()].filter(h => !pool.includes(h.id)), text),
       draw: heroRow,
+      picked: () => pool.map(id => heroes.get(id)), pickedAs: "in your pool",
       choose: hero => {
         input.value = "";
         const full = pool.length >= POOL_MAX;

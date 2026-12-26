@@ -350,6 +350,7 @@ test("hero pickers put the nicknamed hero first and never offer a picked one", a
     assert.equal(p.combos[box].options(q)[0].name, name, `${box} ${q}`);
   p.combos["q-enemy"].choose(p.combos["q-enemy"].options("pa")[0]);
   for (const box of ["q-mine", "q-enemy"]) assert.ok(!p.combos[box].options("pa").some(h => h.name === "Phantom Assassin"), box);
+  for (const box of ["q-mine", "q-enemy"]) assert.equal(p.combos[box].picked().map(h => h.name).join(), "Phantom Assassin", box);
 });
 
 test("the example hides once any own hero or enemy is picked", async () => {
