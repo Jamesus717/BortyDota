@@ -658,11 +658,16 @@ document.querySelectorAll("[data-counter]").forEach(form => {
   const icon = id => heroes.has(id) ? [heroRow(heroes.get(id))[0]] : [];
   /* The choices live in this history entry: reload, Back and Forward bring them back, a menu link starts fresh. */
   const tab = typeof history === "undefined" ? null : history;
-  const keep = () => tab?.replaceState({ ...tab.state, counter: { vs: [...picks], shown, only: only.checked } }, "");
+  const keep = () => tab?.replaceState({ ...tab.state, counter: { vs: [...picks], shown, only: only.checked, open: !!fold?.open } }, "");
+  const fold = box.querySelector("details");   // My heroes, open or shut: its height decides where everything below sits
+  /* Kept choices are drawn after the data arrives: hold the section unseen till then, and the scroll where it was. */
+  const unseen = on => { if (form.parentNode) form.parentNode.style.visibility = on ? "hidden" : ""; };
+  if (tab?.state?.counter) { unseen(true); if (document.body) document.body.style.overflowAnchor = "none"; }
   function restore() {
     const kept = tab?.state?.counter || {};
     const ids = list => Array.isArray(list) ? [...new Set(list)].filter(id => heroes.has(id)).slice(0, 5) : [];
     only.checked = kept.only === true;
+    if (fold) { fold.open = kept.open === true; fold.addEventListener("toggle", keep); }
     picks.push(...ids(kept.vs));
     if (ids(kept.shown).length) draw(ids(kept.shown));
   }
@@ -814,7 +819,10 @@ document.querySelectorAll("[data-counter]").forEach(form => {
       if (head) { head.tabIndex = -1; head.focus({ preventScroll: true }); }
       (head || out).scrollIntoView?.({ block: head ? "start" : "nearest" });
     });
-  }).catch(() => pickerFailed(form, out));
+    // newhero.js draws its pick late too: wait for it, but never for long.
+    if (box.drawn) Promise.race([box.drawn, new Promise(done => setTimeout(done, 3000))]).finally(() => unseen(false));
+    else unseen(false);
+  }).catch(() => { unseen(false); pickerFailed(form, out); });
 });
 
 /* A long list starts short; the button under it opens the rest. Without JS the whole list shows. */
