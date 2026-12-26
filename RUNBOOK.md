@@ -1,6 +1,6 @@
-# RUNBOOK: full 228k retrain (planned for 26 Dec 2026)
+# RUNBOOK: full 228k retrain (stages 1-3 and state rows done 26 Dec 2026)
 
-Stages 1-4 run on the server (8 GB, the data is there); the stage 5 export runs on Kirbyon. All paths are server paths; set once, stay in the repo root. Run one stage at a time; each is resumable by re-running it.
+Stages 1-4 run on the server (8 GB, the data is there); the stage 5 export can fall back to Kirbyon. All paths are server paths; set once, stay in the repo root. Run one stage at a time; each is resumable by re-running it.
 Every stage reads the matches straight from the chunks (no unpacking). Stages 1, 3, 4 and 5 stop with an error and leave no output if `list.txt` is missing from the chunk folder, a listed game is in no chunk, or a chunk cannot be read. Disk for `$DATA_DIR`: about 50 GB if every file is kept (extrapolated); the server has ~35 GB, so use the script below.
 Server: wrap each command in `~/overnight/bin/heavy systemd-run --user --scope -p MemoryMax=5G -p CPUQuota=300% <cmd>` and check `free -m` first (need >= 5 GB available; stop Immich-heavy jobs).
 
@@ -25,16 +25,20 @@ scripts/full_run.sh --full --hq-retrain  # HQ only, after judging the win model:
 
 | Full-run step | Time | Peak RAM | Disk written |
 |---|---|---|---|
-| snapshots + matrix | 10-16 min | ~100 MB | 3.4 GiB, estimate (compressed; the 15 GiB of rows are piped, not written) |
-| item actions | 4 min | under 1 GB (guess) | 0.4 GiB |
-| state requests | 8 min | ~1.5 GB (guess) | under 0.1 GiB |
-| state rows | 7 min | ~100 MB (guess) | 1.8 GiB compressed (deleted after cross-fit) |
+| snapshots + matrix | 13.7 min (measured) | 117 MB (measured) | 3.5 GiB (measured; compressed, the rows are piped, not written) |
+| item actions | 5.0 min (measured) | 868 MB (measured) | 0.37 GiB (measured) |
+| state requests | 4.2 min (measured) | 1.5 GB (measured) | 35 MiB (measured) |
+| state rows | 7.5 min (measured) | 215 MB (measured) | 1.8 GiB (measured; compressed, deleted after cross-fit) |
 | cross-fit (HQ) | 3-6 h (guess) | ~3.7 GB fit; scoring unknown | 1 GiB |
 | aggregate (HQ) | 15-20 min (guess) | 1-4 GB (guess) | 0.6 GiB |
 | flatten + pack (HQ) | 5 min | under 1 GB (guess) | 0.7 + 1.9 GiB |
-| export (HQ) | about 100 min (slice x 76), more if swapping; an older estimate said 30-40 min | **6-6.5 GB: does not fit in 6 GB** | under 1 GiB |
+| export (HQ) | about 100 min (slice x 76), more if swapping; an older estimate said 30-40 min | estimate 4.0 GB, cautious 5.1 GB | under 1 GiB |
 
-Basis: times and disk are the 3k slice of 24 Dec (snapshots 6.6 s, matrix 5 s, actions 3 s, requests 6 s, rows 5 s, cross-fit 160 s, aggregate 13 s, flatten 3 s, export 77 s) times 76; nothing was measured at full size. The matrix size is 25 Dec: the 3k slice matrix compressed in the `snap2mat` block format (43 MB plus 6 MB of ids) times 76. Cross-fit and export RAM come from `docs/rust-port.md`. Preparation is about 35 min, the HQ part about 4-7 h. If the export fails on the server, take `kirbyon-export-inputs.tar` from the run folder to Kirbyon (stage 5).
+Measured in the full run of 26 Dec (commit 91644a2, `timing.txt`, `du`): 228,887 games listed, all in the snapshot manifest; 228,791 used (96 have no accepted item action, cause not checked). Games date from 25 Nov to 21 Dec 2026. The matrix has 9,247,441 rows x 507 features, and there are 7,035,718 state rows. Preparation took about half an hour; the run folder was then about 5.6 GiB.
+
+Still estimates: every HQ row. Times and disk there are the 3k slice of 24 Dec (cross-fit 160 s, aggregate 13 s, flatten 3 s, export 77 s) times 76, about 4-7 h in total. Cross-fit RAM comes from `docs/rust-port.md`. Export RAM is from 15k and 30k game runs on 26 Dec (443 and 689 MB peak): the line through them gives 4.0 GB at 228,887 games; the cautious 5.1 GB uses the slope from 3k to 15k. If the export fails on the server, take `kirbyon-export-inputs.tar` from the run folder to Kirbyon (stage 5).
+
+**Next step:** judge the better win model (HQ only, section 6 and `pipeline/holdout_check.py`), then run `scripts/full_run.sh --full --hq-retrain`. It refuses to start without 5 GB available RAM, 3 GB free swap and 12.1 GiB of disk (free space plus what the run folder already holds). Do not change `rust/`, `src/`, `config/` or the script before it, or the finished stages cannot be reused.
 
 ## Rehearsal, 22 Dec: 3,000 real games from real chunks, 300 trees, capped at 3 GB / 200% CPU
 | Stage | Wall | Peak RAM |
@@ -47,21 +51,21 @@ Basis: times and disk are the 3k slice of 24 Dec (snapshots 6.6 s, matrix 5 s, a
 | 5 aggregate / flatten / export | 12 / 1.8 / 78 s | 133 / 27 / 205 MB |
 | checks 6.1 / 6.2 / 6.3 / 6.4 / 6.5 | 2.2 / 41 / 1.2 / 0.3 / 34 s | 177 / 1273 / 133 / 16 / 257 MB |
 
-Every 228k figure below is an extrapolation or estimate, not a measurement. At 228k there is no memory estimate for stage 3, stage 4 scoring or aggregate.
+Figures marked "measured" below are from the full run of 26 Dec; every other 228k figure is an estimate. There is no memory estimate for stage 4 scoring or aggregate.
 
-## 1. Snapshots (Rust, straight from the chunks; 228k extrapolated: ~9 min, ~100 MB RAM, 16 GB output)
+## 1. Snapshots (Rust, straight from the chunks; `snapshots.csv` about 15 GiB, estimate; measured with stage 2: 13.7 min, 117 MB RAM)
 ```bash
 rust/target/release/snapshots --chunks-dir $DATA/full --constants-dir $DATA_DIR/constants \
   --output $DATA_DIR/snapshots.csv --manifest $DATA_DIR/snapshot_manifest.jsonl --threads 2
 ```
 The manifest's `path` is the name inside the chunk (`<id>.json`), not a file path: that is expected.
 
-## 2. Compact matrix (228k extrapolated: ~6 min, ~3.4 GiB output, estimate; about 10 MB RAM)
+## 2. Compact matrix (measured: 3.5 GiB output; time and RAM are in stage 1)
 ```bash
 rust/target/release/snap2mat --snapshots $DATA_DIR/snapshots.csv --out $DATA_DIR/matrix
 ```
 
-## 3. Item actions (Rust, straight from the chunks; 228k extrapolated: ~3 min, under 1 GB RAM)
+## 3. Item actions (Rust, straight from the chunks; measured: 5.0 min, 868 MB RAM, 2,213,421 accepted actions)
 ```bash
 rust/target/release/actions --chunks-dir $DATA/full --constants-dir $DATA_DIR/constants \
   --output $DATA_DIR/wpa/actions.csv --diagnostics $DATA_DIR/wpa/diagnostics.json
@@ -72,7 +76,7 @@ rust/target/release/actions --chunks-dir $DATA/full --constants-dir $DATA_DIR/co
 ```bash
 $PY src/state_rows.py --output $DATA_DIR/state_requests.txt   # the seconds each match needs, from actions.csv
 rust/target/release/snapshots --requests $DATA_DIR/state_requests.txt --chunks-dir $DATA/full \
-  --constants-dir $DATA_DIR/constants --output $DATA_DIR/state_rows --threads 2   # ~11 GB at 228k (extrapolated)
+  --constants-dir $DATA_DIR/constants --output $DATA_DIR/state_rows --threads 2   # run by full_run.sh: 1.8 GiB compressed, 215 MB RAM (measured)
 $PY src/crossfit_wpa.py --folds 5 --trees 300 --jobs 3 --fit-minute-step 2 --matrix $DATA_DIR/matrix --fast-scoring \
   --state-rows $DATA_DIR/state_rows \
   --constants-dir $DATA_DIR/constants \
@@ -87,13 +91,13 @@ rust/target/release/flatten --chunks-dir $DATA/full --constants-dir $DATA_DIR/co
   --wp $DATA_DIR/wpa/minute_wp.csv --out $DATA_DIR/tables
 tar -C $DATA_DIR -cf $DATA/kirbyon-export-inputs.tar constants tables wpa/minute_wp.csv wpa/scored_actions.csv model/crossfit_metrics.json   # ~2 GB at 228k (extrapolated)
 ```
-The export needs ~6-6.5 GB at 228k (extrapolated, docs/rust-port.md): **run it on Kirbyon**. Fetch the tar over Tailscale into the folder above the repo, then from the repo root on an up-to-date main (not rehearsed on Kirbyon; keep the data outside the public repo):
+The export needs an estimated 4.0 GB at 228k, cautious 5.1 GB. `--hq-retrain` runs it on the server; the cautious figure is just over the 5 GB cap, so it may swap. **If it fails there, run it on Kirbyon.** Fetch the tar over Tailscale into the folder above the repo, then from the repo root on an up-to-date main (not rehearsed on Kirbyon; keep the data outside the public repo):
 ```bash
 mkdir ../retrain
 tar -xf ../kirbyon-export-inputs.tar -C ../retrain
 python src/export_v2.py --out ../retrain/export --data ../retrain --tables ../retrain/tables
 ```
-If Kirbyon is off, the server can try it with the standard `MemoryMax=5G` wrap, which pushes the excess into swap (check `free -m` for at least 3 GB free swap). That is untested at full size and could be far slower than the estimate in the "One command" table:
+To run the export on the server by hand, use the standard `MemoryMax=5G` wrap, which pushes any excess into swap (check `free -m` for at least 3 GB free swap). That is untested at full size and could be far slower than the estimate in the "One command" table:
 ```bash
 $PY src/export_v2.py --out $DATA_DIR/export --data $DATA_DIR --tables $DATA_DIR/tables
 ```
