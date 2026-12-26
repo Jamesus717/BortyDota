@@ -175,6 +175,24 @@ def test_items_list_and_compare_use_the_item_pages_numbers(out):
     assert (facts["row"]["n"], facts["row"]["dw"]) == (f["buys"], f["dw5"])
 
 
+def test_items_list_and_tier_list_agree_on_every_letter_and_name(out):
+    if not bs.HB:
+        pytest.skip("needs the 7.42a stats")
+    bs.build_items()
+    bs.build_item_tier_list()
+    items = (out / "items" / "index.html").read_text(encoding="utf-8")
+    listed = {}
+    for t, row in re.findall(r'class="tl-row tl-(\w+)">(.*?)</ul>', (out / "tier-list" / "index.html").read_text(encoding="utf-8"), re.S):
+        for url, name in re.findall(r'href="(/items/[^"/]+/)">(?:<img[^>]*>)?<span class="tl-n">([^<]*)<', row):
+            listed[url] = ("?" if t == "thin" else t, name)
+    rows = re.findall(r'class="name" href="(/items/[^"/]+/)">([^<]*)</a>(.*?)</tr>', items, re.S)
+    assert rows and {r["key"] for r in bs.items_now()} >= {"mask_of_madness"}
+    for url, name, rest in rows:
+        chip = re.search(r'class="gchip g-\w" href="/tier-list/"[^>]*>([^<]+)</a>', rest)
+        assert chip and (chip[1], name) == listed[url], url
+    assert f'href="{bs.NEUTRAL_PATH}">Neutral items by tier</a><a' in items
+
+
 def test_items_list_toggles_between_core_items_and_first_item_bought(out, monkeypatch):
     monkeypatch.setattr(bs, "HB", None)  # the older export's two views, shown only without the 7.42a items
     bs.build_items()

@@ -32,7 +32,6 @@ import functools
 import json
 import math
 import os
-import re
 import shutil
 import subprocess
 from datetime import date
@@ -135,7 +134,7 @@ def item_rows(rows: list[dict], scale: float, blurbs: bool = False, table_id: st
         v = verdict(s)
         extra = item_blurb(s["key"], it) if blurbs else ""
         out.append(f"""<tr {row_attrs(it['name'], s, v)}>
-<td class="col-item"><div class="item"><img src="{e(it['img'])}" alt="" width="44" height="32" loading="lazy"><span><a class="name" href="{item_url(s['key'])}">{e(it['name'])}</a>{grade_chip(s['key']) if chips else ''}{vtag(v)}{extra}</span></div></td>
+<td class="col-item"><div class="item"><img src="{e(it['img'])}" alt="" width="44" height="32" loading="lazy"><span><a class="name" href="{item_url(s['key'])}">{e(it['name'])}</a>{tier_chip(s) if chips else ''}{vtag(v)}{extra}</span></div></td>
 {stat_cells(s, scale, v)}""")
     return table("Item", "".join(out), table_id, dw_label)
 
@@ -1899,14 +1898,12 @@ def items_now() -> list[dict]:
     return sort_rows(rows)
 
 
-def grade_chip(key: str) -> str:
-    """The item page's report card letter as a small link; "" when that page has no card."""
-    f = card_facts_new(key) if any(r["key"] == key for r in order_rows("1")) or (key in EXPORT_ONLY and not under_core_cost(key)) else None
-    if not f:
-        return ""
-    g = f["grade"]
-    return (f'<a class="gchip g-{"q" if g == "?" else g.lower()}" href="{item_url(key)}#report-card" '
-            f'title="Report card: {GRADES[g]}" aria-label="Report card grade {g}, {GRADES[g]}">{g}</a>')
+def tier_chip(r: dict) -> str:
+    """The item's /tier-list/ letter as a small link to that list: same function, so the two can't disagree."""
+    t = item_tier(r)
+    what = "too few buys to rank" if t == "?" else dict(ITEM_TIERS)[t]
+    return (f'<a class="gchip g-{"q" if t == "?" else t.lower()}" href="{ITEM_TIER_LIST_PATH}" '
+            f'title="Tier {t}: {e(what)}" aria-label="Tier {t} on the item tier list, {e(what)}">{t}</a>')
 
 
 def item_states(rows: list[dict]) -> dict:
@@ -1941,7 +1938,7 @@ def item_list_views(rows_old: list[dict]) -> str:
     if now:
         return f"""<p class="faint view-note">Every buy of each item, at any time in the game, ranked by the win chance it added in
 the 5 minutes after. A part built straight into a bigger item counts as the bigger item. The letter is the item's
-<a href="/how-it-works/#grades">report card grade</a>.</p>
+tier on the <a href="{ITEM_TIER_LIST_PATH}">item tier list</a>.</p>
 {state_switch() if item_states(now) else ""}
 {table_tools('items-table', 'items', search=True)}
 {item_rows(now, five_min_scale(now), blurbs=True, table_id='items-table', dw_label=DW5, chips=True)}"""
@@ -1994,12 +1991,11 @@ def build_items() -> None:
     kind = "items" if now else "first core items"
     new, myths = new_items_section(), myth_lists(fold=True)
     below = [("why", "Why not win rate?")] + [(a, t) for a, t, part in (("new-h", "New items", new), ("myths", "Where win rate lies", myths)) if part]
-    neutral = f'<p><a href="{NEUTRAL_PATH}">Neutral items by tier</a></p>' if neutral_rows()[0] else ""
+    more = [(NEUTRAL_PATH, "Neutral items by tier")] * bool(neutral_rows()[0]) + [(item_stats.PATH, "Best items by stat")] * bool(stat_rankings())
     body = f"""<section><div class="wrap items-page"><div class="head"><h1 class="page-title">{"Every item" if now else "Every first core item"}</h1>
 <p>All heroes together, ranked by the win chance each item added{"" if now else " as a first core item"}. Compare it with the win rate:
-the two disagree more often than you'd think.{f' <a href="{TIMINGS_PATH}">Item timings by hero</a>.' if has_timings() else ""}</p>{neutral}</div>
-{f'<p><a href="{item_stats.PATH}">Best items by stat: attack speed, mana regen, armor and more</a></p>' if stat_rankings() else ""}
-{jump_links(below)}<div class="spacer"></div><div class="items-list">{item_list_views(rows)}</div>
+the two disagree more often than you'd think.{f' <a href="{TIMINGS_PATH}">Item timings by hero</a>.' if has_timings() else ""}</p></div>
+{jump_links(more + below)}<div class="spacer"></div><div class="items-list">{item_list_views(rows)}</div>
 <div id="why">{explainer(five)}</div>{new}<div id="myths">{myths}</div></div></section>{premium()}{ad('items-bottom')}"""
     page("/items/", fit_title(f"Dota 2 {kind} ranked by win chance added", f", patch {S['scope']['patch']}", f" | {NAME}"),
          f"{count} Dota 2 items ranked by the win chance they add, next to their win rate. Ranked {S['scope']['rank']}.",
@@ -3810,13 +3806,8 @@ def item_tier_rows() -> dict[str, list[dict]]:
 
 
 def tier_item_name(key: str) -> str:
-    """Item name, with the level when several items share one name (Dagon, Dagon 2 ... Dagon 5)."""
-    name = HB.item_name(key)
-    m = re.search(r"_(\d+)$", key)
-    shared = sum(1 for it in HB.const["items"].values() if it.get("name") == name) > 1
-    if shared and not re.search(r"\d", name):
-        return f"{name} {m.group(1) if m else 1}"
-    return name
+    """The same name /items/ shows."""
+    return (S["items"].get(key) or {}).get("name") or HB.item_name(key)
 
 
 def tier_tile(r: dict, pages: set[str]) -> str:

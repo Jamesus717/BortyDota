@@ -107,7 +107,7 @@ def fold(label: str, inner: str) -> str:
 
 
 def jump_links(links: list[tuple[str, str]]) -> str:
-    return '<nav class="jump" aria-label="On this page">' + "".join(f'<a href="#{a}">{t}</a>' for a, t in links) + "</nav>"
+    return '<nav class="jump" aria-label="On this page">' + "".join(f'<a href="{a if a.startswith("/") else "#" + a}">{t}</a>' for a, t in links) + "</nav>"
 
 
 PEEK_ROWS = 3  # Build tab: best and worst this many

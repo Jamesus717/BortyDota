@@ -410,11 +410,11 @@ section > .wrap#timing > .chart:first-child { margin-top: 0; }
 }
 .view-toggle[hidden] { display: none !important; }
 
-/* report card grade chip (items list) and share link (item pages) */
+/* tier chip (items list) and share link (item pages) */
 .gchip { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 5px; margin: -1px 8px -1px 2px; border-radius: 6px;
   font: 700 0.78rem/1 var(--display); text-decoration: none; color: var(--haze); border: 1.5px solid var(--fog); vertical-align: 1px; }
-.gchip.g-a, .gchip.g-b { color: var(--arcane); border-color: var(--arcane); }
-.gchip.g-d, .gchip.g-f { color: var(--ember); border-color: var(--ember); }
+.gchip.g-s, .gchip.g-a, .gchip.g-b { color: var(--arcane); border-color: var(--arcane); }
+.gchip.g-d { color: var(--ember); border-color: var(--ember); }
 .gchip:hover { background: var(--slate-2); }
 .card-share { margin: 10px 0 0; font-size: 0.92rem; }
 .view-toggle:not([hidden]) ~ .view { margin-top: 0; }  /* with JS only one view shows, so no gap between views */
