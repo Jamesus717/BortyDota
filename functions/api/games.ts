@@ -2,7 +2,7 @@ import patch from "../../config/patch_window.json";
 import { devMode } from "../_lib/dev";
 import devGames from "../_lib/dev_games.json";
 import { json, notConfigured, type Env, type Handler } from "../_lib/env";
-import { freeTarget, habit, habitCount, type HabitData } from "../_lib/habit";   // loads usual.js too
+import { freeChallenge, freeTarget, habit, habitCount, type HabitData } from "../_lib/habit";   // loads usual.js too
 import { pruneHistory, saveHistory, seedHistory } from "../_lib/history";
 import { COOKIE, getCookie, readSession } from "../_lib/session";
 import { fetchHistory, GAMES, StratzError, type Game, type History, type Source } from "../_lib/stratz";
@@ -14,6 +14,8 @@ import { fetchHistory, GAMES, StratzError, type Game, type History, type Source 
 // enemies (free only, when one was met 3+ times): { of: games counted, top: [{ id, n, won, hero, pos? }] }, the one enemy most lost to
 // (hero, pos: the player's own hero in most of those games, and the role on it).
 // Counted here because locked rows carry no enemies. Founders count from their games on the page.
+// challenge (free only) is the week's one item-time challenge with its counts (_lib/habit.ts freeChallenge), null
+// when there are too few games. Founders' are picked from their games on the page.
 // target (free only) is one timing target, picked here (_lib/habit.ts freeTarget): no buys or match ids.
 // ?since=<unix seconds> (the start of the newest game the browser last showed) adds since: { games, won, habit?: { late, of } },
 // counts of the games started after it. The same for both plans; it has no part in the cache.
@@ -114,11 +116,12 @@ async function habitFor(env: Env, request: Request, games: Game[], premium: bool
     const data = await Promise.race([load, slow]);
     if (!data) return {};
     const target = premium ? undefined : freeTarget(data, games);
+    const challenge = premium ? undefined : freeChallenge(data, games, Math.floor(Date.now() / 1000));
     const found = habit(data, games);
-    if (!found) return { target };
+    if (!found) return { target, challenge };
     const { ids, ...summary } = found;
     const count = (list: Game[]) => habitCount(data, list, found.key);
-    return { target, habit: premium ? found : summary, again: count(newer), count };
+    return { target, challenge, habit: premium ? found : summary, again: count(newer), count };
   } catch {
     return {};
   } finally {
@@ -137,10 +140,10 @@ async function extras(env: Env, request: Request, history: History, premium: boo
   const { games } = history, at = Math.floor(Date.now() / 1000), full = history.full || games.length >= GAMES;
   const since = sinceParam(request.url, at);
   const newer = since === null ? [] : games.filter((g) => g.start > since);
-  const { habit, again, target, count } = await habitFor(env, request, games, premium, newer);
+  const { habit, again, target, challenge, count } = await habitFor(env, request, games, premium, newer);
   const week = stale ? undefined : premium ? { at, full, patch: patch.min_start_time }
     : weekSummary(games, at, full, patch.min_start_time, count);
-  return { habit, target, week, enemies: premium ? undefined : freeEnemy(games), since: since === null ? undefined : { games: newer.length, won: newer.filter((g) => g.won).length, habit: again } };
+  return { habit, target, challenge, week, enemies: premium ? undefined : freeEnemy(games), since: since === null ? undefined : { games: newer.length, won: newer.filter((g) => g.won).length, habit: again } };
 }
 
 export const onRequestGet: Handler = async ({ request, env }) => {

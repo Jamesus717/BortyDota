@@ -202,6 +202,18 @@
 
   /* said: the item the "behind or ahead" line (behind.js) favours another one over. For it, and for an item the game
      has a same-job swap for, the minutes stay, the goal and the "Late" go, so the page doesn't answer twice. note: the pool panel's note on "usual" and "late". */
+  /* The week's challenge (usual.js weekChallenges), on top of the goals; an item the latest game's advice swaps out
+     is left out. list: [null] = too few games. */
+  function challenges(n, list, latest, said) {
+    const shown = list.filter(c => !c || !(latest && c.hero === latest.hero && swapped(latest, said, c.key)));
+    return shown.length ? el("div", "week-challenge", ...shown.map(c => (c ? el("div", null,
+      el("b", "goal-title", `This week: ${n.item(c.key)} on ${n.hero(c.hero)} by ${c.minute} min`),
+      el("p", "goal-result", (c.of ? `Made it in ${c.made} of ${plural(c.of, "game")} this week at pos ${c.pos}.`
+        : `No games on this hero at pos ${c.pos} yet this week.`) + (c.run > 1 ? ` ${c.run} games running.` : ""))) :
+      el("p", "faint", "This week's challenge needs an item you bought in 3 games on one hero and role."))),
+      list[0] && el("p", "faint hpc-note", "The minute is when others usually buy it. Making it doesn't mean you'll win more.")) : null;
+  }
+
   function free(n, R, box, data, game, pool, note, said) {
     if (data.target && data.target.hero === game?.hero && swapped(game, said, data.target.key)) {
       // The pool panel is still shown when the goal below is about another item.
@@ -234,6 +246,7 @@
     } else {
       parts.push(el("p", "faint hpc-lead", "No timing goal to suggest for the game in your free report."));
     }
+    if (data.challenge !== undefined) parts.splice(1, 0, challenges(n, [data.challenge], game, said));
     box.replaceChildren(...parts.filter(Boolean), locked);
   }
 
@@ -358,7 +371,9 @@
       return el("div", "goal-add", add, f);
     }
 
+    const week = weekChallenges(R.pos_minutes, games, state.at, 3);
     box.replaceChildren(...[el("h3", "hpc-title", "Timing goals"),
+      challenges(n, week.length ? week : [null], state.latest, state.said),
       el("p", "faint hpc-lead", `Pick up to ${MAX} item times to work on. A week is Hit when you made the time in more than half of your games on that hero. A week with under 3 games gets no verdict.`),
       cards.length ? el("ul", "goal-list", ...cards) : null,
       form(),
