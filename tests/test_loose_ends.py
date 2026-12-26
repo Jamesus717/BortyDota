@@ -14,7 +14,7 @@ def test_home_questions_and_grade_are_cards():
     row = bs.insights.home_row([{"path": "/insights/a/", "question": "A?"}])
     assert 'class="paths asks"' in row and '<li><a href="/insights/a/"><b>A?</b></a></li>' in row
     start = bs.home_paths()
-    assert start.count("<li>") == 5 and '<a href="/grade/"><b>Grade a game</b>' in start and 'class="more"' not in start
+    assert start.count("<li>") == 6 and '<a href="/grade/"><b>Grade a game</b>' in start and 'class="more"' not in start
     assert f"<b>Counter build</b><span>{bs.FREE_DRAFTS} free a day." in start and "premium" not in start
 
 

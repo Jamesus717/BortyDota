@@ -1,0 +1,18 @@
+/* /daily/: one question. The two item buttons stay side by side on every width and take their numbers once answered. */
+.daily { max-width: 640px; }
+.dq-enemy { display: flex; align-items: center; gap: 16px; margin: 20px 0; }
+.dq-enemy img { flex: none; width: clamp(88px, 24vw, 128px); height: auto; border-radius: 8px; }
+.dq-enemy h2 { margin: 0; font-size: clamp(1.05rem, 4vw, 1.35rem); line-height: 1.35; }
+.dq-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.dq-picks button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px; min-height: 132px;
+  padding: 16px 8px; cursor: pointer; color: var(--bone); background: var(--slate); border: 2px solid var(--line); border-radius: 12px;
+  font: 600 1rem/1.3 var(--body); text-align: center; overflow-wrap: anywhere; touch-action: manipulation; }
+.dq-picks button:hover { border-color: var(--gold-dim); }
+.dq-picks button[aria-disabled="true"] { cursor: default; }
+.dq-picks button.best { border-color: var(--gold); background: var(--tint); }
+.dq-picks img { width: 88px; height: 64px; border-radius: 6px; }
+.dq-picks b { font: 600 1.5rem var(--display); }
+.dq-picks .up { color: var(--helps-text); } .dq-picks .down { color: var(--hurts-text); }
+.daily [data-dq-links] a { display: inline-flex; align-items: center; min-height: 44px; margin-right: 18px; }
+.daily .btn { min-height: 44px; }
+.daily textarea { width: 100%; font: inherit; color: var(--bone); background: var(--slate); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
