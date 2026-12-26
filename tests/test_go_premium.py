@@ -100,7 +100,7 @@ def test_premium_and_founders_pages_link_here(out):
 def test_locked_box_on_me_lists_what_it_adds(out):
     box = bs.report_block()
     for line in ("Build to Dota 2", "Timing goals", "Week by week progress", "Habit games and enemies", "Unlimited counter builds"):
-        assert f"<b>{line}:</b>" in box, line
+        assert f"<b>{line}</b><span>: " in box, line
 
 
 def test_stylesheet_is_shipped():

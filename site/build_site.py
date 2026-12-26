@@ -3665,7 +3665,7 @@ def report_block() -> str:
     price = f'<p class="rg-price">{e(price_line())}.</p>' if f["enabled"] else ""
     patch = e(S["scope"]["patch"])
     live = go_premium.live_features(SITE / "static")
-    more = "".join(f"<li><b>{e(name)}:</b> {e(founder)}.</li>\n"   # the card and hero pool have their own lines below
+    more = "".join(f"<li><b>{e(name)}</b><span>: {e(founder)}.</span></li>\n"   # the card and hero pool have their own lines below
                    for fid, name, _ex, _free, founder, _a in go_premium.FEATURES if fid in live - {"card", "pool"})
     changes_attr = " data-changes" if (OUT / "data" / "changes.json").exists() else ""   # most builds have no file
     return f"""<div class="report" data-report{changes_attr} data-min-item="{report_data.MIN_ITEM_BUYS}" data-min-hero="{report_data.MIN_HERO_BUYS}">
@@ -3677,13 +3677,13 @@ def report_block() -> str:
 <div data-report-summary hidden></div>
 <div class="rg-locked" data-report-locked hidden>
 <div class="premium"><div>{FOUNDER_BADGE}<h3 data-report-locked-title>The full report is for founders</h3>
-<ul class="rg-gets">
-<li><b>Every game graded:</b> up to 20 of your latest games, each with a grade, takeaways, a buy timeline and a share card.</li>
-<li><b>Season card:</b> your average grade and how many buys came late, across those games.</li>
-<li><b>Patterns:</b> your strongest buys, the swaps that keep coming up and your timings.</li>
-<li><b>Hero pool coach:</b> which heroes and roles to keep and which builds to fix, from up to 200 games this patch.</li>
-{more}<li><b>Habit games and enemies:</b> which games your habit shows up in, and your top 5 enemies.</li>
-<li><b>Unlimited counter builds:</b> free accounts get {int(cfg["premium"].get("free_draft_uses_per_day", 3))} a day.</li>
+<ul class="rg-gets" id="rg-gets">
+<li><b>Every game graded</b><span>: up to 20 of your latest games, each with a grade, takeaways, a buy timeline and a share card.</span></li>
+<li><b>Season card</b><span>: your average grade and how many buys came late, across those games.</span></li>
+<li><b>Patterns</b><span>: your strongest buys, the swaps that keep coming up and your timings.</span></li>
+<li><b>Hero pool coach</b><span>: which heroes and roles to keep and which builds to fix, from up to 200 games this patch.</span></li>
+{more}<li><b>Habit games and enemies</b><span>: which games your habit shows up in, and your top 5 enemies.</span></li>
+<li><b>Unlimited counter builds</b><span>: free accounts get {int(cfg["premium"].get("free_draft_uses_per_day", 3))} a day.</span></li>
 </ul>
 {price}</div>{cta}</div>
 </div>
