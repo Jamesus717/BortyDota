@@ -43,7 +43,7 @@ def test_position_guide_picks_by_the_spec():
     assert (g["core"], g["core_from"], g["core_n"]) == (["bfury", "manta"], "path", 1305)  # best mean, 300+ games
     assert g["boots"] == "phase_boots"
     assert g["situational"] == ["abyssal_blade"]                      # core items and unknown keys dropped
-    assert g["tips"]["bfury"] == [2.7, 14, 1305]                      # the path's own numbers
+    assert g["tips"]["bfury"] == [2.7, 14, 1305, 1]                   # the path's own numbers, an average
 
 
 def test_without_a_300_game_path_core_falls_back_to_the_best_items():
@@ -101,3 +101,15 @@ def test_guide_data_carries_the_rows_the_counter_build_page_reads():
     assert d["draft"] == {"bfury": [10, 30, 0, 0, 0, 14]}                  # 30+ buys, the whole row
     assert d["roles"] == {"1": {"g": 400, "i": {"bfury": [12, 200]}}}
     assert d["all"] == {"g": 1000, "i": {"bfury": 200}}
+
+
+def test_tooltip_minute_is_the_one_the_hero_page_shows():
+    b = block()
+    b["items"].append({"key": "abyssal_blade", "dw5": 3.0, "tier": "solid", "n": 500,
+                       "median_min": 20.0, "avg_min": 23.0})                    # the page shows the median
+    b["early"][1].update(n=800)                                                  # not the item row's buys: average
+    b["items"] = [r for r in b["items"] if r["key"] != "magic_wand"]
+    tips = gd.position_guide(b, CONST["items"])["tips"]
+    assert tips["abyssal_blade"] == [3.0, 20, 500]
+    assert tips["magic_wand"] == [0.6, 4, 800, 1]
+    assert tips["bfury"] == [2.7, 14, 1305, 1]                                   # core path: average

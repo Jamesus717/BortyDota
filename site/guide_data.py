@@ -21,6 +21,7 @@ from html import escape
 
 import brand
 import draft_roles
+from herobuild import data
 
 START_MIN_GAMES = 100
 CORE_MIN_GAMES = 300
@@ -40,11 +41,13 @@ def _mean(xs: list) -> float | None:
     return sum(xs) / len(xs) if xs else None
 
 
-def _tip(r: dict | None) -> list | None:
-    """[ΔW 5 min in points, minute, buys] for the in-game tooltip, or None."""
+def _tip(block: dict, r: dict | None) -> list | None:
+    """[ΔW 5 min in points, minute, buys] for the in-game tooltip, or None. The minute is the hero page's; a 4th
+    value, 1, marks an average."""
     if not r or r.get("dw5") is None:
         return None
-    return [round(r["dw5"], 1), round(r.get("avg_min") or r.get("median_min") or 0), r.get("n") or 0]
+    m, avg = data.buy_minute(block, r)
+    return [round(r["dw5"], 1), round(m or 0), r.get("n") or 0] + ([1] if avg else [])
 
 
 def position_guide(block: dict, items: dict) -> dict:
@@ -75,7 +78,7 @@ def position_guide(block: dict, items: dict) -> dict:
 
     tips = {}
     for k in early + core + situational + ([boots] if boots else []):
-        t = _tip(by_key.get(k) or next((r for r in (block.get("boots") or []) + (block.get("early") or [])
+        t = _tip(block, by_key.get(k) or next((r for r in (block.get("boots") or []) + (block.get("early") or [])
                                         if r.get("key") == k), None))
         if t:
             tips[k] = t
@@ -83,7 +86,7 @@ def position_guide(block: dict, items: dict) -> dict:
         for i, k in enumerate(path["path"]):
             dw, mins = (path.get("dw5") or [None] * 3)[i], (path.get("avg_min") or [None] * 3)[i]
             if dw is not None and known(k):
-                tips[k] = [round(dw, 1), round(mins or 0), path["n"]]
+                tips[k] = [round(dw, 1), round(mins or 0), path["n"], 1]
     return {
         "games": block.get("games") or 0,
         "start": [k for k in (start or {}).get("items") or [] if known(k)],

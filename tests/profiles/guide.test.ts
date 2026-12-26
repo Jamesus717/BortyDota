@@ -40,6 +40,12 @@ describe("the guide file", () => {
   it("matches the golden vs-lineup build", () => {
     expect(guideText(FILE, "1", NOW, [1, 14, 26])).toBe(goldenVs);
   });
+  it("says avg after a minute marked as an average, and only then", () => {
+    const f = structuredClone(FILE), tips = f.positions["1"].tips, key = Object.keys(tips)[0];
+    expect(guideText(f, "1", NOW)).not.toContain("min avg");
+    tips[key] = [tips[key][0], tips[key][1], tips[key][2], 1];
+    expect(guideText(f, "1", NOW)).toContain(`~${tips[key][1]} min avg · `);
+  });
   it("is KeyValues with the internal hero name and item_ names", () => {
     const t = guideText(FILE, "all", NOW);
     expect(t.startsWith('"guidedata"\n{\n\t"Hero"\t\t"npc_dota_hero_juggernaut"')).toBe(true);
