@@ -30,6 +30,7 @@ function combo(input, list, { options, draw, choose, empty = "No match", picked,
   function close() {
     combo.said.textContent = "";
     list.innerHTML = ""; shown = []; active = -1;
+    list.setAttribute("role", "listbox");
     input.setAttribute("aria-expanded", "false");
     input.removeAttribute("aria-activedescendant");
   }
@@ -51,9 +52,8 @@ function combo(input, list, { options, draw, choose, empty = "No match", picked,
       const li = document.createElement("li");
       const had = picked && searchMatches(picked(), text)[0];
       li.className = "none"; li.textContent = combo.said.textContent = had ? `${had.name} is already ${pickedAs}` : empty;
-      li.setAttribute("role", "presentation");  // a message, not a choice
+      list.removeAttribute("role");  // a message, not a choice: a listbox must hold options
       list.append(li);
-      input.setAttribute("aria-expanded", "true");
       return;
     }
     shown.forEach((option, i) => {
@@ -363,7 +363,7 @@ document.querySelectorAll("[data-site-search]").forEach(form => {
       .then(rows => {
         index = rows.map(([name, url, kind, aliases]) => ({ name, url, kind, aliases }));
         // Typed before the index arrived: redraw the list, unless Esc or leaving the box has closed it since.
-        if (input.getAttribute("aria-expanded") === "true") input.dispatchEvent(new Event("input"));
+        if (list.children.length) input.dispatchEvent(new Event("input"));
       })
       .catch(() => { loading = null; });
     return loading;

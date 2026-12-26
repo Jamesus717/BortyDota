@@ -35,7 +35,7 @@ test("Esc closes and keeps the text, ArrowDown reopens, aria-expanded follows", 
   assert.deepEqual([input.attrs["aria-expanded"], list.children.length], ["true", 2]);
   input.value = "zz";
   input.on.input();
-  assert.deepEqual([input.attrs["aria-expanded"], list.children.length], ["true", 1]);  // the "No match" row shows
+  assert.deepEqual([input.attrs["aria-expanded"], list.children.length], ["false", 1]);  // the "No match" row shows, with no list of options open
 });
 
 test("a choice left out because it is already picked is named, not \"No match\"", () => {
@@ -59,12 +59,30 @@ test("the message is read out by one shared status line and is not a choice", ()
   assert.deepEqual([said.className, said.attrs.role], ["sr-only", "status"]);
   const type = v => { input.value = v; input.on.input(); };
   type("zz");
-  assert.deepEqual([said.textContent, list.children[0].attrs.role], ["No match", "presentation"]);
+  assert.equal(said.textContent, "No match");
   type("s");
   assert.equal(said.textContent, "");
   type("zz");
   input.on.blur();
   assert.equal(said.textContent, "");
+});
+
+test("the list is a listbox only while it holds options, and expanded follows", () => {
+  const combo = new Function("document", `${src}; return combo;`)({ createElement: el, body: el() });
+  const input = el(), list = el();
+  combo(input, list, { options: q => q === "s" ? ["Sniper"] : [], draw: n => [n], choose() {} });
+  const type = v => {
+    input.value = v; input.on.input();
+    return [list.attrs.role, input.attrs["aria-expanded"], input.attrs["aria-activedescendant"]];
+  };
+  assert.deepEqual(type("zz"), [undefined, "false", undefined]);
+  assert.equal(list.children[0].attrs.role, undefined);  // a plain list item
+  assert.deepEqual(type("s"), ["listbox", "true", undefined]);
+  input.on.keydown({ key: "ArrowDown", preventDefault() {} });
+  assert.equal(input.attrs["aria-activedescendant"], list.children[0].id);
+  assert.deepEqual(type("zz"), [undefined, "false", undefined]);
+  input.on.blur();
+  assert.equal(list.attrs.role, "listbox");
 });
 
 test("in the menu, Esc closes only an open list; with the list closed it closes the menu", () => {
