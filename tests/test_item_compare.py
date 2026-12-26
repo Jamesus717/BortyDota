@@ -80,3 +80,10 @@ def test_build_works_without_js_and_ships_no_raw_data(out):
     data = json.loads(raw)
     assert data["items"] and all(len(v) == 10 for v in data["items"].values())
     assert "match_id" not in raw and len(raw) < 60_000
+
+
+def test_index_lists_are_rows_with_item_icons(out):
+    bs.build_item_compare(heroes())
+    index = (out / "compare-items" / "index.html").read_text(encoding="utf-8")
+    assert "plain-list" not in index and '<ul class="hrows names items">' in index
+    assert 'width="44" height="32" loading="lazy">' in index

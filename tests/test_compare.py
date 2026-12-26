@@ -70,6 +70,7 @@ def test_pages_work_without_js_and_ship_aggregates_only(out, monkeypatch):
     paths = bs.build_compare(hs)
     assert paths[0] == "/compare/" and len(paths) == 3
     hub = (out / "compare" / "index.html").read_text(encoding="utf-8")
+    assert "plain-list" not in hub and '<ul class="hrows names">' in hub
     for p in paths[1:]:
         assert f'href="{p}"' in hub                        # plain links, no JS needed
         assert (out / p.strip("/") / "index.html").exists()
