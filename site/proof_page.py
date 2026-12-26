@@ -376,4 +376,5 @@ This page shows the checks behind it, with real numbers from the {S['totals']['m
 <p class="dim">Short on time? The model calls the winner {P['model']['accuracy']:.0f}% of the time on games it never saw, when it says 70% teams win about 70%, it agrees with what experienced players already know, and an independent source (STRATZ) agrees on most items' win rates, with a few big gaps we list below.</p></div>
 <nav class="jump" aria-label="On this page">{links}</nav></div></section>
 {model_section(d)}{sanity_section(d)}{winrate_section(d)}{limits_section(d)}{cross_section(d)}
-<section><div class="wrap prose"><p>More detail: <a href="/how-it-works/">How it works</a> · <a href="/how-dw-works/">How ΔW works</a> · <a href="/glossary/">Glossary</a>.</p></div></section>""" if P and P.get("model") else ""
+<section><div class="wrap prose"><p>More detail: <a href="/how-it-works/">How it works</a> · <a href="/how-dw-works/">How ΔW works</a> · <a href="/glossary/">Glossary</a>.</p></div>
+<div class="wrap"><p class="go-row"><a class="btn primary" href="/grade/">Grade a game</a><a class="btn line" href="/heroes/">Find your hero's build</a></p></div></section>""" if P and P.get("model") else ""

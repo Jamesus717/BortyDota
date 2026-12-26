@@ -110,6 +110,9 @@ def test_sign_in_line_sits_once_under_the_main_answer(dist):
         assert page.count('class="faint wayon"') == 1, path
         assert '<a href="/me/">Sign in with Steam</a>: your latest analysed ranked game graded A to F, free.' in page
         assert page.index(answer) < page.index('class="faint wayon"'), path
+        line = page[page.index('class="faint wayon"'):].split("</p>")[0]
+        founders = '<a class="wayon-fnd" href="/premium/">Founders: up to 20 games</a>'
+        assert (founders in line) == (path == hero / "index.html" and bs.founders_cfg()["enabled"]), path
 
 
 def test_no_sign_in_line_while_the_games_report_is_off(monkeypatch):

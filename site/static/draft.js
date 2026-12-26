@@ -314,8 +314,11 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     const eg = $(".draft-eg");   // another hero's example: with nothing free left it stays behind the locked panel's button
     if (eg) eg.hidden = !left() && !!(mine || enemies.length);
     if (premium) { quota.replaceChildren(star(), " Founder: unlimited counter builds"); return; }
+    const more = el("a");
+    more.href = "/premium/";
+    more.append(star(), " Founders: unlimited");   // star inside, so the two never wrap apart
     quota.replaceChildren((left() > 0 ? `${left()} of ${FREE} free counter builds left today` : "No free counter builds left today") + " · ",
-                          star(), " Founders: unlimited");
+                          more);
   };
   // Only ask /api/me when the wpa_hint cookie says a session exists. Always fresh (not the 5-minute nav cache),
   // so a founder who just paid gets unlimited counter builds straight away.

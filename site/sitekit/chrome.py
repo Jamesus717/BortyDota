@@ -69,6 +69,7 @@ def asset_version() -> str:
 _ASSET_V: str | None = None
 # Nav items with a founder perk: shown in yellow with a star.
 PREMIUM_NAV = {"draft"}
+FREE_DRAFTS = int(cfg["premium"].get("free_draft_uses_per_day", 3))  # Counter builds a day without paying
 WORDMARK = wordmark(NAME)
 
 
@@ -160,15 +161,13 @@ HOME_PICKS = 12  # hero tiles on the home picker, most played first (phones show
 
 
 def home_paths() -> str:
-    # drawn, like the sidebar's star: the display font has no ★ glyph (it showed as a box)
-    STAR = '<span class="prem-star vm vm-star" aria-hidden="true">★</span><span class="sr-only"> (premium feature)</span>'  # noqa: N806
     paths = (("/heroes/", "Heroes", "What to buy on your hero, by role and timing"),
              ("/items/", "Items", "Every item ranked by the win chance it adds"),
              (ITEM_TIER_LIST_PATH, "Tier list", "S to D, or make your own"),
-             ("/draft/", "Counter build", "Your hero against their five: the items for that game"),
+             ("/draft/", "Counter build", f"{FREE_DRAFTS} free a day. Your hero against their five: the items for that game"),
              ("/grade/", "Grade a game", "Type in the items from a game you played"))
     links = "".join(
-        f'<li><a href="{href}"><b>{title}{STAR if href == "/draft/" else ""}</b><span>{text}</span></a></li>'
+        f'<li><a href="{href}"><b>{title}</b><span>{text}</span></a></li>'
         for href, title, text in paths)
     return f'<nav class="paths start" aria-label="Start here"><ul>{links}</ul></nav>'
 
