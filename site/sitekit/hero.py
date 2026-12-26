@@ -282,14 +282,16 @@ ROLE_ITEM_ROWS = 5  # best and worst this many items per role
 ITEM_STATES = ("behind", "even", "ahead")
 
 
+STATE_NOTE = """<p class="faint view-note state-note">Behind, Even and Ahead: the buyer's team was over 3,000 net worth behind, within 3,000, or over 3,000 ahead
+when the item was bought. A pattern in past games, not proof. Items with overlapping likely ranges are too close to call, so don't read much into one place up or down.</p>"""
+
+
 def state_switch() -> str:
     """Hidden until site.js wakes it, like the filter bar, so the page without JS is unchanged."""
     buttons = "".join(f'<button type="button" data-state="{k}" aria-pressed="{"false" if k else "true"}">{label}</button>'
                       for k, label in (("", "All games"), ("behind", "Behind"), ("even", "Even"), ("ahead", "Ahead")))
     return f"""<div data-states="/items/states.json" data-for="items-table" hidden>
 <div class="view-toggle" role="group" aria-label="Game state when the item was bought">{buttons}</div>
-<p class="faint view-note">Behind, Even and Ahead: the buyer's team was over 3,000 net worth behind, within 3,000, or over 3,000 ahead
-when the item was bought. A pattern in past games, not proof. Items with overlapping likely ranges are too close to call, so don't read much into one place up or down.</p>
 <p class="faint" role="status"></p></div>"""
 
 

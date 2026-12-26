@@ -74,7 +74,7 @@ from sitekit.hero import (  # noqa: F401 - re-exported
     HERO_SUBS, ITEM_STATES, METHOD_PATH, NEW_BADGE, PEEK_ROWS, PROOF_CSS, ROLE_ITEM_ROWS, SITE_CARD_PATH, VERSUS_LINKS,
     article, curve_verdict, draft_try, fit_title, five_min_scale, fold, hb_block, hb_fold, hb_modules,
     hb_path, hb_relink, hero_nav, hero_role_links, ingame_slim, item_title, jump_links, matchup_card_rows, matchup_peek,
-    matchup_table, playing_link, pool_rows, role_nav, role_slug, split_top_bottom, state_switch, svg_curve, svg_line, with_draft,
+    matchup_table, playing_link, pool_rows, role_nav, role_slug, split_top_bottom, STATE_NOTE, state_switch, svg_curve, svg_line, with_draft,
     unsure_tag, wilson_pct,
 )
 from sitekit.compare import (  # noqa: F401 - re-exported
@@ -1948,8 +1948,8 @@ def item_list_views(rows_old: list[dict]) -> str:
         return f"""<p class="faint view-note">Every buy of each item, at any time in the game, ranked by the win chance it added in
 the 5 minutes after. A part built straight into a bigger item counts as the bigger item. The letter is the item's
 tier on the <a href="{ITEM_TIER_LIST_PATH}">item tier list</a>.</p>
-{state_switch() if item_states(now) else ""}
-{table_tools('items-table', 'items', search=True)}
+{table_tools('items-table', 'items', search=True, more=state_switch() if item_states(now) else "")}
+{STATE_NOTE if item_states(now) else ""}
 {item_rows(now, five_min_scale(now), blurbs=True, table_id='items-table', dw_label=DW5, chips=True)}"""
     core = order_rows("1")
     first = sort_rows(BUILD["first_item"]["overall"]) if BUILD and "first_item" in BUILD else []
@@ -2813,6 +2813,8 @@ def build_tiers() -> None:
                             f'<p>Under {MIN} games, or too few to count yet. We show no win rate or verdict for these.</p></div><ul class="plain-list">{links}</ul></div></section>')
         jumps = jump_links([(k, f"{t} ({fc[k]})") for k, t, *_ in TIER_DEFS] + ([("thin", f"Not enough games ({len(thin)})")] if thin else []) + ([("hero-grid", "Hero grid for Dota 2")] if grid and not kind else []))
         body = f"""<section><div class="wrap"><div class="head tiers-head"><h1 class="page-title">{pre}Dota 2 hero tier list, patch {e(S['scope']['patch'])}</h1>
+<div class="tools" data-tier-search hidden><label class="tool-search"><span class="sr">Filter heroes</span><input type="search" placeholder="Filter heroes" autocomplete="off"></label>
+<span class="faint num" data-count aria-live="polite"></span></div>
 {tier_answer(rows, kind, label, roles).removesuffix("</div>")}{way_on()}</div>
 <p>Heroes ranked by overall win rate in {site_matches():,} ranked games ({e(S['scope']['rank'])}). Each win rate has a 95% likely range.
 A hero only moves out of "about average" when the whole range is above or below 50%. What is a {gl("tier", "tier")}? What is a {gl("wilson-range", "Wilson range")}?
@@ -2820,9 +2822,7 @@ A hero only moves out of "about average" when the whole range is above or below 
 <p class="faint">Player skill and the draft are mixed into win rate. Order inside a tier is just by win rate, so close neighbours are not really different.</p>
 {attr_nav}{role_filt}
 {pos_tier_nav()}{role_tag_note(role) if role else ""}
-{jumps}
-<div class="tools" data-tier-search hidden><label class="tool-search"><span class="sr">Filter heroes</span><input type="search" placeholder="Filter heroes" autocomplete="off"></label>
-<span class="faint num" data-count aria-live="polite"></span></div></div></div></section>
+{jumps}</div></div></section>
 {''.join(sections)}{"" if kind else grid}"""
         title = f"{pre}Dota 2 hero tier list, patch {S['scope']['patch']} | {NAME}"
         page(f"{TIERS_PATH}role/{role_slug(role)}/" if role else tier_path(attr), title,
