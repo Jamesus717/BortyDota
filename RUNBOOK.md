@@ -103,6 +103,8 @@ $PY src/export_v2.py --out $DATA_DIR/export --data $DATA_DIR --tables $DATA_DIR/
 ```
 
 ## 6. After the run: retrain, exports, checks, swap (in this order)
+**Settle this before step A.** Stage 3 (`actions`) extracts only each player's **first** core item. The published stats were scored on **every** core purchase (`src/extract_all_purchases.py`, about 4 buys per player, with `core_order`). Exports from a first-item run would have no 2nd or 3rd item numbers and much thinner draft item numbers, so `after_retrain.sh` stops on it. Fixing it changes the run's code id and its state rows: HQ's call.
+
 **A. Retrain (HQ only, HQ also judges the win model).** Run it from a checkout of `91644a2`, the code id of the run folder; `full_run.sh` from a newer checkout stops:
 ```bash
 git worktree add ../retrain-91644a2 91644a2 && ../retrain-91644a2/scripts/full_run.sh --full --hq-retrain

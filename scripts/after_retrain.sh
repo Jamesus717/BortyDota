@@ -22,7 +22,7 @@ while [ $# -gt 0 ]; do
 done
 
 STEPS="keep_old:keep a copy of the published stats (for DOTAWPA_PREVIOUS)
-first_core:core_order into a copy of actions.csv, then wpa/scored_first_core.csv
+first_core:wpa/scored_first_core.csv
 aggregate:wpa/results.json from the first-core buys
 site_data:site.json
 build_data:build data into site.json
@@ -67,6 +67,10 @@ done
 for f in wpa/scored_actions.csv wpa/minute_wp.csv model/crossfit_metrics.json export/meta.json; do
   [ "$RUN/$f" -nt "$RUN/done/matrix" ] || die "$RUN/$f is older than this run (done/matrix): it is from an earlier one"
 done
+# scripts/full_run.sh extracts only each player's first core item. Without every core buy (as the published
+# stats have, src/extract_all_purchases.py) the 2nd/3rd item and draft item numbers would be empty or thin.
+head -n 1 "$RUN/wpa/actions.csv" | tr -d '\r' | grep -qE '(^|,)core_order(,|$)' ||
+  die "$RUN/wpa/actions.csv has no core_order: it holds first core items only, the site needs every core buy (RUNBOOK section 6)"
 for f in site.json draft.json matchups.json proof.json; do
   [ -s "$PUB/$f" ] || die "no published $f in $PUB; name the published stats folder with --published"
 done
@@ -83,7 +87,7 @@ avail=$(awk '/^MemAvailable/ {print int($2 / 1048576)}' /proc/meminfo)
 
 WORK=$OUT/work NEW=$OUT/stats PREV=$OUT/previous CHECK=$OUT/work/check
 mkdir -p "$WORK"/{wpa,model,tmp}
-for f in wpa/scored_actions.csv wpa/minute_wp.csv model/crossfit_metrics.json constants; do
+for f in wpa/actions.csv wpa/scored_actions.csv wpa/minute_wp.csv model/crossfit_metrics.json constants; do
   ln -sfn "$RUN/$f" "$WORK/$f"
 done
 export DATA_DIR=$WORK REPO RUN PUB PY OUT WORK NEW PREV CHECK
@@ -99,7 +103,6 @@ keep_old() {
   rm -rf "$NEW/site.json" "$NEW/draft.json" "$NEW/matchups.json" "${NEW:?}/$FOLDER"
 }
 first_core() {
-  "$PY" scripts/add_core_order.py "$RUN/wpa/actions.csv" "$WORK/wpa/actions.csv"
   "$PY" -c 'import sys; sys.path[:0] = ["pipeline", "src"]
 from pathlib import Path
 from patch_day import first_core_subset
