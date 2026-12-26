@@ -538,6 +538,19 @@ document.querySelectorAll("[data-compare]").forEach(form => {
 const clearFirst = rows => [rows.filter(r => r.v !== "unsure"), rows.filter(r => r.v === "unsure")];
 /* end clear first */
 
+/* My heroes: the heroes a visitor says they play, kept in this browser only (never in a link). */
+const POOL_KEY = "dotawpa-my-heroes", POOL_MAX = 20;
+// Blocked storage, broken JSON or a hero no longer listed: whatever is still good, else an empty list.
+function loadPool(known) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(POOL_KEY));
+    return Array.isArray(saved) ? [...new Set(saved)].filter(id => known.has(id)).slice(0, POOL_MAX) : [];
+  } catch { return []; }
+}
+function savePool(pool) {
+  try { localStorage.setItem(POOL_KEY, JSON.stringify(pool)); return true; } catch { return false; }
+}
+
 /* Counter picks: up to 5 enemy heroes, best combined matchups from /assets/compare-data.json (aggregates only).
    Same rule as counter_scores() in build_site.py: average the per-enemy edges, need data on at least half the picks. */
 document.querySelectorAll("[data-counter]").forEach(form => {
@@ -559,13 +572,29 @@ document.querySelectorAll("[data-counter]").forEach(form => {
     }
     return res.sort((a, b) => b.edge - a.edge || (a.id < b.id ? -1 : 1));
   }
+  const box = document.querySelector("[data-pool]"), only = box.querySelector("[data-pool-only]");
+  let pool = [], shown = null;   // shown: the enemies of the result on screen
   function draw(enemies) {
+    shown = enemies;
     out.replaceChildren();
     if (!enemies.length) { out.append(el("p", "Pick at least one enemy hero.")); return; }
+    if (only.checked && !pool.length) { out.append(el("p", "Your hero list is empty. Add heroes under My heroes, or switch off Only my heroes.")); return; }
     const names = enemies.map(e => data.heroes[e][0]).join(", ");
-    const res = scores(enemies).slice(0, ROWS);
-    out.append(el("h2", `Best against ${names}`));
-    if (!res.length) { out.append(el("p", `Not sure yet. We need ${data.min}+ games against at least half of these enemies for any hero, and no hero has that.`)); return; }
+    const all = scores(enemies), res = only.checked ? all.filter(r => pool.includes(r.id)) : all.slice(0, ROWS);
+    out.append(el("h2", only.checked ? `Your heroes against ${names}` : `Best against ${names}`));
+    if (res.length) drawRanked(res, enemies);
+    else if (!only.checked) out.append(el("p", `Not sure yet. We need ${data.min}+ games against at least half of these enemies for any hero, and no hero has that.`));
+    else out.append(el("p", "None of your heroes can be ranked against these enemies."));
+    if (only.checked) drawLeftOut(res, enemies);
+  }
+  function drawLeftOut(res, enemies) {
+    const named = ids => ids.map(id => data.heroes[id][0]).join(", ");
+    const taken = pool.filter(id => enemies.includes(id));
+    const thin = pool.filter(id => !enemies.includes(id) && !res.some(r => r.id === id));
+    if (taken.length) out.append(el("p", `On the enemy team, so left out: ${named(taken)}.`));
+    if (thin.length) out.append(el("h3", "Not enough games"), el("p", `${named(thin)}. We need ${data.min}+ games overall and against at least half of these enemies.`));
+  }
+  function drawRanked(res, enemies) {
     /* Answer first: the top 3 clear counters with edge, range and games. Only "Clearly good" heroes are called counters. */
     const good = res.filter(r => r.v === "helps").slice(0, 3), box = el("div", null, "qa"), list = el("ol", null, "qa-list");
     box.append(el("h3", good.length ? "Best picks" : "No clear counter yet", "qa-h"));
@@ -599,9 +628,53 @@ document.querySelectorAll("[data-counter]").forEach(form => {
     const wrap = el("div", null, "table-wrap pair"); wrap.append(table);
     return wrap;
   }
+  /* The My heroes box. Portraits and nicknames come from the page's own hero list. */
+  function setUpPool() {
+    const heroes = new Map();
+    for (const a of document.querySelectorAll("[data-hero-list] a")) {
+      const id = a.dataset.id;
+      if (data.heroes[id]) heroes.set(id, { id, name: data.heroes[id][0], img: a.querySelector("img").getAttribute("src"), aliases: a.dataset.alias ? a.dataset.alias.split("|") : [] });
+    }
+    const input = box.querySelector("input[type=search]"), chips = box.querySelector("[data-pool-chips]");
+    const clear = box.querySelector("[data-pool-clear]"), note = box.querySelector("[data-pool-note]");
+    pool = loadPool(heroes);
+    function show() {
+      chips.replaceChildren(...pool.map(id => {
+        const hero = heroes.get(id), chip = el("span", null, "chip"), x = el("button", "×", "x");
+        x.type = "button";
+        x.setAttribute("aria-label", `Remove ${hero.name}`);
+        x.addEventListener("click", () => { pool = pool.filter(p => p !== id); changed(); input.focus(); });
+        chip.append(...heroRow(hero), x);
+        return chip;
+      }));
+      box.querySelector("[data-pool-count]").textContent = `(${pool.length})`;
+      clear.hidden = !pool.length;
+    }
+    function changed(full) {
+      note.textContent = !savePool(pool) ? "Your browser is not saving this list, so it lasts until you leave the page."
+        : full ? `That is ${POOL_MAX} heroes, the most. Remove one to add another.` : "";
+      show();
+      if (only.checked && shown) draw(shown);
+    }
+    combo(input, box.querySelector("ul"), {
+      options: text => searchMatches([...heroes.values()].filter(h => !pool.includes(h.id)), text),
+      draw: heroRow,
+      choose: hero => {
+        input.value = "";
+        const full = pool.length >= POOL_MAX;
+        if (!full) pool.push(hero.id);
+        changed(full);
+      },
+    });
+    clear.addEventListener("click", () => { pool = []; changed(); input.focus(); });
+    only.addEventListener("change", () => { if (shown) draw(shown); });
+    show();
+    box.hidden = false;
+  }
   fetch("/assets/compare-data.json", FRESH).then(r => r.json()).then(d => {
     data = d;
     form.hidden = false;
+    setUpPool();
     form.addEventListener("submit", ev => {
       ev.preventDefault();
       draw([...new Set([...form.querySelectorAll("select")].map(s => s.value).filter(Boolean))]);
