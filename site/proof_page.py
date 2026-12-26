@@ -10,6 +10,9 @@ from __future__ import annotations
 import html
 from collections.abc import Callable
 
+import web_images
+from sitekit.markup import bar
+
 e = html.escape
 PATH = "/proof/"
 
@@ -35,7 +38,7 @@ def _axes(W: int, H: int, L: int, B: int, sx: Callable, sy: Callable, xs: list[f
 
 
 def calibration_svg(cal: list[dict]) -> str:
-    W, H, L, B = 440, 300, 52, 42
+    W, H, L, B = 440, 300, 62, 42   # L: room for "100%" beside the turned axis label
     def sx(v: float) -> float:
         return L + v / 100 * (W - L - R)
 
@@ -51,7 +54,7 @@ def calibration_svg(cal: list[dict]) -> str:
             f'<line x1="{sx(0)}" y1="{sy(0)}" x2="{sx(100)}" y2="{sy(100)}" stroke="var(--fog)" stroke-dasharray="4 4"/>'
             f'<polyline points="{pts}" fill="none" stroke="var(--gold)" stroke-width="2.5"/>{dots}'
             f'<text x="{(L + W) / 2:.0f}" y="{H - 4}" fill="var(--haze)" font-size="14" text-anchor="middle">Model said (win chance)</text>'
-            f'<text x="17" y="{(H - B) / 2:.0f}" fill="var(--haze)" font-size="14" text-anchor="middle" transform="rotate(-90 17 {(H - B) / 2:.0f})">Actually won</text>'
+            f'<text x="14" y="{(H - B) / 2:.0f}" fill="var(--haze)" font-size="14" text-anchor="middle" transform="rotate(-90 14 {(H - B) / 2:.0f})">Actually won</text>'
             '</svg>')
 
 
@@ -117,6 +120,29 @@ def stat(r: dict, label: str = "") -> str:
 
 # ---------- sections ----------
 
+def fold(anchor: str, title: str, inner: str) -> str:
+    """A closed fold; site.js opens it when a link points at it or into it."""
+    return f'<details class="more-table pfold" id="{anchor}"><summary>{title}</summary><div class="pfold-body">{inner}</div></details>'
+
+
+def item_img(d: Data, key: str) -> str:
+    img = d.S["items"].get(key, {}).get("img")
+    return f'<img src="{e(img)}" alt="" width="44" height="32" loading="lazy">' if img else ""
+
+
+def hero_img(d: Data, hid: str) -> str:
+    img = d.heroes.get(hid, {}).get("img")
+    return f'<img src="{e(web_images.small(img))}" alt="" width="44" height="25" loading="lazy">' if img else ""
+
+
+def stat_tiles(m: dict) -> str:
+    return f"""<div class="proof-stats">
+<div><b>{m['accuracy']:.1f}%</b><span>calls the winner (every minute of every game)</span></div>
+<div><b>{m['auc']:.2f}</b><span>AUC (0.5 is a coin flip, 1.0 is perfect)</span></div>
+<div><b>{m['ece']:.1f} pts</b><span>average calibration error</span></div>
+<div><b>{m['matches']:,}</b><span>games, {m['rows']:,} game minutes</span></div>
+</div>"""
+
 def model_section(d: Data) -> str:
     m = (d.P or {}).get("model")
     if not m:
@@ -139,19 +165,15 @@ def model_section(d: Data) -> str:
                   " where at least one core item buy could be scored." if site_n and site_n != m["matches"] else "")
     minutes ="".join(f'<tr><td>{r["m"]} min</td><td class="r num">{r["acc"]:.1f}%</td><td class="r num">{r["nw"]:.1f}%</td>'
                       f'<td class="r num">{r["auc"]:.3f}</td></tr>' for r in (at(5), m10, at(15), m20, at(25), m30, at(40), at(50)) if r)
+    tested = f"""<p><strong>How it's tested.</strong> {m['folds']}-fold cross-fitting: the games are split into {m['folds']} groups, and each group is scored by a model trained only on the other {m['folds'] - 1}.
+So every number on this page and on the site comes from a model that had never seen that game. The model is also <strong>item-blind</strong>:
+it sees gold, XP, net worth, levels, buildings and wards, but not which items anyone bought, so an item can't leak into its own score.{count_note}</p>"""
+    table = f"""<div class="method-table"><table><thead><tr><th scope="col">Minute</th><th scope="col" class="r">Model right</th>
+<th scope="col" class="r">Net worth lead right</th><th scope="col" class="r">AUC</th></tr></thead><tbody>{minutes}</tbody></table></div>"""
     return f"""<section><div class="wrap"><div class="head" id="model"><h2>1. Is the win chance model any good?</h2>
 <p>Every ΔW is built on a model that reads the game state each minute and gives each team a chance to win.
 If that model were wrong, every ΔW would be wrong. So it gets tested on games it never trained on.</p></div>
-<div class="proof-stats">
-<div><b>{m['accuracy']:.1f}%</b><span>calls the winner (every minute of every game)</span></div>
-<div><b>{m['auc']:.2f}</b><span>AUC (0.5 is a coin flip, 1.0 is perfect)</span></div>
-<div><b>{m['ece']:.1f} pts</b><span>average calibration error</span></div>
-<div><b>{m['matches']:,}</b><span>games, {m['rows']:,} game minutes</span></div>
-</div>
 <div class="prose">
-<p><strong>How it's tested.</strong> {m['folds']}-fold cross-fitting: the games are split into {m['folds']} groups, and each group is scored by a model trained only on the other {m['folds'] - 1}.
-So every number on this page and on the site comes from a model that had never seen that game. The model is also <strong>item-blind</strong>:
-it sees gold, XP, net worth, levels, buildings and wards, but not which items anyone bought, so an item can't leak into its own score.{count_note}</p>
 <p><strong>Against simple rules.</strong> A coin flip gets 50%, and so does always picking Radiant ({b['radiant']:.1f}%).
 "The team ahead in net worth wins" gets <strong>{b['nw_lead']:.1f}%</strong>. The model gets <strong>{m['accuracy']:.1f}%</strong>,
 {gain:.1f} points better than net worth alone between minutes 10 and 40{", and ahead at every minute" if every else ""}.</p>
@@ -169,60 +191,80 @@ That's what the calibration chart below checks. Brier score {m['brier']:.3f} (al
 {minute_svg(bm)}
 <p class="dim">{f"{m10['acc']:.0f}% at 10 minutes, {m20['acc']:.0f}% at 20, " if m10 and m20 else ""}peaks at {peak['acc']:.0f}% around minute {peak['m']}. Games that go long are the close ones, so it dips after.</p></figure>
 </div>
-<div class="method-table"><table><thead><tr><th scope="col">Minute</th><th scope="col" class="r">Model right</th>
-<th scope="col" class="r">Net worth lead right</th><th scope="col" class="r">AUC</th></tr></thead><tbody>{minutes}</tbody></table></div>
+<div class="prose">{fold("how-tested", "How the model is tested", tested)}</div>
+{fold("by-minute", "Accuracy at set minutes, in a table", table)}
 </div></section>"""
 
 
-def sanity_rows(d: Data) -> list[tuple[str, str, str]]:
-    """(claim a Dota player already believes, what the data says, why it fits). Each skips itself if its data is missing."""
-    out: list[tuple[str, str, str]] = []
+def sanity_rows(d: Data) -> list[tuple[str, str, str, str, bool]]:
+    """(claim a Dota player already believes, what the data says, why it fits, icons, does the data still agree).
+    Each skips itself if its data is missing. The agree flag is worked out, so a data refresh can't leave a false mark."""
+    out: list[tuple[str, str, str, str, bool]] = []
+
+    def icons(key: str, *heroes: str) -> str:
+        return item_img(d, key) + "".join(hero_img(d, h) for h in heroes if d.first_row(h, key))
     early, late = d.curve("bfury", 10.5, 12.5), d.curve("bfury", 18, 20)
     if early and late:
         out.append(("A late Battle Fury is a trap",
                     f"Bought around minute {early['m']:.0f}: {stat(early)}. Around minute {late['m']:.0f}: {stat(late)}.",
-                    "Battle Fury is a farming item. Late, the farm it would speed up is already gone."))
+                    "Battle Fury is a farming item. Late, the farm it would speed up is already gone.",
+                    icons("bfury"), late["dw"] < early["dw"]))
     early, late = d.curve("radiance", 12.5, 14.5), d.curve("radiance", 20, 22.5)
     if early and late:
         out.append(("Radiance is a timing item",
                     f"Around minute {early['m']:.0f}: {stat(early)}. Around minute {late['m']:.0f}: {stat(late)}.",
-                    "Its burn matters most while enemy heroes are small. The value falls as they get tanky."))
+                    "Its burn matters most while enemy heroes are small. The value falls as they get tanky.",
+                    icons("radiance"), late["dw"] < early["dw"]))
     rad = [(d.hero(h), d.first_row(h, "radiance")) for h in ("36", "42", "54")]  # Necrophos, Wraith King, Lifestealer
     rad = [(n, r) for n, r in rad if r]
     if rad:
         out.append(("Radiance first on Necrophos, Wraith King, Lifestealer",
-                    " ".join(f"{e(n)} {stat(r)}." for n, r in rad), "The textbook Radiance heroes all show clear gains as a first core item."))
+                    " ".join(f"{e(n)} {stat(r)}." for n, r in rad), "The textbook Radiance heroes all show clear gains as a first core item.",
+                    icons("radiance", "36", "42", "54"), all(r["lo"] > 0 for _, r in rad)))
     dif = [(d.hero(h), d.first_row(h, "diffusal_blade")) for h in ("32", "93")]  # Riki, Slark
     dif = [(n, r) for n, r in dif if r]
     if dif:
         out.append(("Diffusal on Riki and Slark",
-                    " ".join(f"{e(n)} {stat(r)}." for n, r in dif), "Mana burn plus the slow is how these heroes catch and kill."))
+                    " ".join(f"{e(n)} {stat(r)}." for n, r in dif), "Mana burn plus the slow is how these heroes catch and kill.",
+                    icons("diffusal_blade", "32", "93"), all(r["lo"] > 0 for _, r in dif)))
     blk = [(d.hero(h), d.first_row(h, "blink")) for h in ("7", "16")]  # Earthshaker, Sand King
     blk = [(n, r) for n, r in blk if r]
     if blk:
         out.append(("Blink makes Earthshaker and Sand King",
-                    " ".join(f"{e(n)} {stat(r)}." for n, r in blk), "Blink into Echo Slam or Epicenter is the hero. Without it they can't start fights."))
+                    " ".join(f"{e(n)} {stat(r)}." for n, r in blk), "Blink into Echo Slam or Epicenter is the hero. Without it they can't start fights.",
+                    icons("blink", "7", "16"), all(r["lo"] > 0 for _, r in blk)))
     bf = [(d.hero(h), d.first_row(h, "bfury")) for h in ("70", "8", "44", "1")]  # Ursa, Jugg, PA, AM
-    bf = [(n, r) for n, r in bf if r and r["lo"] > 0]
+    bf = [(n, r) for n, r in bf if r]
     if len(bf) >= 3:
+        gain = sum(r["lo"] > 0 for _, r in bf)
+        every = gain == len(bf)
+        why = ("The heroes who farm with it all gain." if every
+               else "Most of the heroes who farm with it gain." if gain > len(bf) / 2 else "")
         out.append(("Battle Fury on its usual carries",
-                    " ".join(f"{e(n)} {signed(r['dw'])}." for n, r in bf) + " <span class=\"dim\">(every range above 0)</span>",
-                    "The heroes who farm with it all gain."))
+                    " ".join(f"{e(n)} {signed(r['dw'])}." for n, r in bf)
+                    + (" <span class=\"dim\">(every range above 0)</span>" if every else ""),
+                    why, icons("bfury", "70", "8", "44", "1"), every))
     mid = d.any.get("hand_of_midas")
     if mid:
+        says = "a small gain, close to 0" if mid["lo"] > 0 else "a small loss" if mid["hi"] < 0 else "the range crosses 0"
         out.append(("Hand of Midas doesn't win the next fight",
-                    f"{stat(mid)}: the range crosses 0. Win rate only {mid['wr']:.1f}%.",
-                    f"Midas is a slow investment, not a fight item. Its low win rate is mostly who buys it: their team was at {mid['w0']:.1f}% when they did."))
+                    f"{stat(mid)}: {says}. Win rate only {mid['wr']:.1f}%.",
+                    f"Midas is a slow investment, not a fight item. Its low win rate is mostly who buys it: their team was at {mid['w0']:.1f}% when they did.",
+                    icons("hand_of_midas"), mid["lo"] <= 0))
     rap = d.any.get("rapier")
     if rap:
+        average = ("it helps a little" if rap["lo"] > 0 else "it doesn't save the game" if rap["hi"] < 0
+                   else "it doesn't move the game")
         out.append(("Divine Rapier is a desperation buy",
                     f"{stat(rap)}. Buyers' team was at {rap['w0']:.1f}% when bought.",
-                    "Usually bought from behind to force a comeback. On average it doesn't move the game."))
+                    f"Usually bought from behind to force a comeback. On average {average}.",
+                    icons("rapier"), rap["w0"] < 50))
     a1, a2 = d.curve("aeon_disk", 31, 35), d.curve("aeon_disk", 41, 50)
     if a1 and a2:
         out.append(("Aeon Disk is a late-game item",
                     f"Around minute {a1['m']:.0f}: {stat(a1)}. Around minute {a2['m']:.0f}: {stat(a2)}.",
-                    "Late fights are about who gets caught and dies first. That's exactly what it stops."))
+                    "Late fights are about who gets caught and dies first. That's exactly what it stops.",
+                    icons("aeon_disk"), a2["dw"] > a1["dw"]))
     return out
 
 
@@ -258,11 +300,16 @@ def sanity_section(d: Data) -> str:
     rows = sanity_rows(d)
     if not rows:
         return ""
-    body = "".join(f"<tr><td><strong>{c}</strong></td><td>{what}</td><td class=\"dim\">{why}</td></tr>" for c, what, why in rows)
+    heads = ("What players say", "What ΔW says", "Why that fits")
+    mark = '<span class="agree">✓ ΔW agrees</span>'
+    body = "".join(f'<tr><td><span class="picons">{icons}</span><strong>{c}</strong>{mark if ok else ""}</td>'
+                   f'<td data-l="{heads[1]}">{what}</td><td class="dim"{f' data-l="{heads[2]}"' if why else ""}>{why}</td></tr>'
+                   for c, what, why, icons, ok in rows)
+    cols = "".join(f'<th scope="col">{h}</th>' for h in heads)
     return f"""<section><div class="wrap"><div class="head" id="sanity"><h2>2. Does it agree with what good players know?</h2>
 <p>If a stat said Midas wins games or late Battle Fury is great, you'd be right to ignore it. Here are {len(rows)} things experienced players already believe, and what ΔW says.
 All are the 5 minutes after the buy, Ancient 2+.</p></div>
-<div class="method-table proof-table"><table><thead><tr><th scope="col">What players say</th><th scope="col">What ΔW says</th><th scope="col">Why that fits</th></tr></thead>
+<div class="method-table proof-table"><table><thead><tr>{cols}</tr></thead>
 <tbody>{body}</tbody></table></div>
 <div class="prose">{surprises(d)}</div></div></section>"""
 
@@ -278,26 +325,33 @@ def winrate_section(d: Data) -> str:
     def rank(key: str, field: str) -> int:
         return next(i for i, r in enumerate(sorted(d.any.values(), key=lambda r: -r[field]), 1) if r["key"] == key)
 
-    def row(name: str, r: dict) -> str:
+    wr_scale = max(abs(r["wr"] - 50) for r in (hi, lo)) * 1.05 or 1
+    dw_scale = max(abs(r[k]) for r in (hi, lo) for k in ("dw", "lo", "hi")) * 1.05 or 1
+
+    def card(key: str, name: str, r: dict) -> str:
         s = st.get(r["key"])
         swr = f"{s['wr']:.1f}%" if s else "–"
-        return (f'<tr><td>{name}</td><td class="r num">{r["wr"]:.1f}% <span class="dim">(#{rank(r["key"], "wr")})</span></td>'
-                f'<td class="r num">{swr}</td><td class="r num">{r["w0"]:.1f}%</td>'
-                f'<td class="r num">{signed(r["dw"])} <span class="dim">(#{rank(r["key"], "dw")})</span></td><td class="r num">{r["n"]:,}</td></tr>')
+        return f"""<div class="duel"><h3>{item_img(d, key)}{name}</h3>
+<p>Win rate <b class="num">{r["wr"]:.1f}%</b> <span class="dim">(#{rank(r["key"], "wr")})</span></p>
+{bar({"dw": r["wr"] - 50, "lo": None}, wr_scale, "")}
+<p>ΔW (5 min) <b class="num">{signed(r["dw"])}</b> <span class="dim">(#{rank(r["key"], "dw")})</span></p>
+{bar(r, dw_scale, "helps" if r["lo"] > 0 else "hurts" if r["hi"] < 0 else "unsure")}
+<dl><dt>STRATZ win rate</dt><dd class="num">{swr}</dd><dt>Win chance when bought</dt><dd class="num">{r["w0"]:.1f}%</dd>
+<dt>Buys</dt><dd class="num">{r["n"]:,}</dd></dl></div>"""
 
     s_hi = st.get("octarine_core")
     confirm = f" STRATZ, with different games, has it at {s_hi['wr']:.1f}%, so this isn't a quirk of our sample." if s_hi else ""
-    return f"""<section><div class="wrap prose" id="winrate"><h2 class="bone">3. Why ΔW beats win rate: Octarine Core</h2>
-<p>Octarine Core's buyers win <strong>{hi['wr']:.1f}%</strong> of their games: #{rank('octarine_core', 'wr')} of {n} core items. On a win rate site it looks like a must-buy.{confirm}</p>
-<p>But look at when it's bought. At the moment of purchase, the buyer's team already had a <strong>{hi['w0']:.1f}%</strong> chance to win.
+    why = f"""<p>But look at when it's bought. At the moment of purchase, the buyer's team already had a <strong>{hi['w0']:.1f}%</strong> chance to win.
 Octarine is a late, luxury item: teams that can afford it are usually already winning, and would have won about {hi['w0']:.0f}% of the time anyway.</p>
 <p>ΔW asks a different question: <strong>after the buy, did the win chance go up?</strong> Over the next 5 minutes it moved by just {signed(hi['dw'])} points
 (range {rng(hi)}, {hi['n']:,} buys): #{rank('octarine_core', 'dw')} of {n}.</p>
-<p>Radiance is the opposite. Its buyers win only {lo['wr']:.1f}%, because it's often bought from an even or losing spot ({lo['w0']:.1f}% when bought). But it adds {signed(lo['dw'])} points, #{rank('radiance', 'dw')} of {n}.</p>
-<div class="method-table"><table><thead><tr><th scope="col">Item</th><th scope="col" class="r">Win rate</th><th scope="col" class="r">STRATZ win rate</th><th scope="col" class="r">Win chance when bought</th>
-<th scope="col" class="r">ΔW (5 min)</th><th scope="col" class="r">Buys</th></tr></thead><tbody>
-{row("Octarine Core", hi)}{row("Radiance", lo)}</tbody></table></div>
-<p>The two swap places. Win rate rewards items bought while already winning. ΔW only gives credit for what happens after the buy.</p></div></section>"""
+<p>Radiance is the opposite. Its buyers win only {lo['wr']:.1f}%, because it's often bought from an even or losing spot ({lo['w0']:.1f}% when bought). But it adds {signed(lo['dw'])} points, #{rank('radiance', 'dw')} of {n}.</p>"""
+    return f"""<section><div class="wrap prose" id="winrate"><h2 class="bone">3. Why ΔW beats win rate: Octarine Core</h2>
+<div class="duels">{card("octarine_core", "Octarine Core", hi)}{card("radiance", "Radiance", lo)}</div>
+<p class="dim">Bars: win rate from 50%, ΔW from zero.</p>
+<p>Octarine Core's buyers win <strong>{hi['wr']:.1f}%</strong> of their games: #{rank('octarine_core', 'wr')} of {n} core items. On a win rate site it looks like a must-buy.{confirm}</p>
+<p>The two swap places. Win rate rewards items bought while already winning. ΔW only gives credit for what happens after the buy.</p>
+{fold("why-swap", "Why the two items swap places", why)}</div></section>"""
 
 
 def limits_section(d: Data) -> str:
@@ -350,6 +404,8 @@ Our ΔW falls the same way ({signed(o_bf1['dw'])} to {signed(o_bf2['dw'])}), but
     if s_bkb1 and s_bkb2 and o_bkb1 and o_bkb2:
         timing += f"""<p><strong>And here ΔW tells you something win rate can't.</strong> On STRATZ, BKB bought at minute {s_bkb1[0]} wins {s_bkb1[2]:.1f}%; at minute {s_bkb2[0]}, only {s_bkb2[2]:.1f}%.
 Win rate says a late BKB is bad. ΔW says a late BKB adds <em>more</em> ({signed(o_bkb1['dw'])} to {signed(o_bkb2['dw'])}). Both are true: late BKB buyers are usually behind, and the BKB helps them anyway.</p>"""
+    table = f"""<div class="method-table"><table><thead><tr><th scope="col">Item</th><th scope="col" class="r">Our win rate</th><th scope="col" class="r">STRATZ win rate</th>
+<th scope="col" class="r">STRATZ games</th><th scope="col" class="r">Our ΔW</th></tr></thead><tbody>{rows}</tbody></table></div>"""
     weeks = st.get("weeks") or []
     w = d.S.get("data", {})
     return f"""<section><div class="wrap prose" id="cross"><h2 class="bone">5. Checked against an independent source</h2>
@@ -358,9 +414,8 @@ Win rate says a late BKB is bad. ΔW says a late BKB adds <em>more</em> ({signed
 STRATZ uses different games, a higher rank band and its own processing.</p>
 <p>Across the {n} core items both have with 1,000+ games, the rankings agree well (rank correlation <strong>{rho:.2f}</strong>; 1 would be the same order).
 The typical gap is {median:.1f} points, and {close} of {n} items are within 2 points.</p>
-<div class="method-table"><table><thead><tr><th scope="col">Item</th><th scope="col" class="r">Our win rate</th><th scope="col" class="r">STRATZ win rate</th>
-<th scope="col" class="r">STRATZ games</th><th scope="col" class="r">Our ΔW</th></tr></thead><tbody>{rows}</tbody></table></div>
-{timing}
+{fold("stratz-items", "Item by item: our numbers against STRATZ", table)}
+{fold("stratz-timing", "Timing checks: Battle Fury and BKB", timing) if timing else ""}
 <p><strong>Where they differ.</strong> The biggest gaps: {worst_txt}. Likely reasons: we count an item only when it's a player's 1st, 2nd or 3rd core item (2,000+ gold), while STRATZ counts every first purchase,
 4th and 5th items included; STRATZ is Divine and Immortal only, we start at Ancient 2; and their week isn't exactly our {e(w.get('first_match', ''))} to {e(w.get('last_match', ''))} window.
 We haven't pinned the Meteor Hammer gap down yet, which is why it isn't our worked example. Neither source publishes ΔW: it needs minute-by-minute game state, which is why we built the model.</p></div></section>"""
@@ -370,11 +425,12 @@ def body(S: dict, P: dict | None, name: str) -> str:
     d = Data(S, P or {})
     jumps = [("model", "Model check"), ("sanity", "Sanity checks"), ("winrate", "ΔW vs win rate"), ("limits", "Limits"), ("cross", "Cross-check")]
     links = "".join(f'<a href="#{a}">{t}</a>' for a, t in jumps)
-    return f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Can you trust these numbers?</h1>
-<p>{e(name)} ranks items by <strong>ΔW</strong>: how much the buyer's win chance moved in the 5 minutes after the buy.
-This page shows the checks behind it, with real numbers from the {S['totals']['matches']:,} games in the item tables ({P['model']['matches']:,} for the model check), including where it gets things wrong.</p>
-<p class="dim">Short on time? The model calls the winner {P['model']['accuracy']:.0f}% of the time on games it never saw, when it says 70% teams win about 70%, it agrees with what experienced players already know, and an independent source (STRATZ) agrees on most items' win rates, with a few big gaps we list below.</p></div>
+    return f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Can you trust these numbers?</h1></div>
+<div class="qa proof-short"><p>Short on time? The model calls the winner {P['model']['accuracy']:.0f}% of the time on games it never saw, when it says 70% teams win about 70%, it agrees with what experienced players already know, and an independent source (STRATZ) agrees on most items' win rates, with a few big gaps we list below.</p></div>
+{stat_tiles(P['model'])}
+<div class="head"><p>{e(name)} ranks items by <strong>ΔW</strong>: how much the buyer's win chance moved in the 5 minutes after the buy.
+This page shows the checks behind it, with real numbers from the {S['totals']['matches']:,} games in the item tables ({P['model']['matches']:,} for the model check), including where it gets things wrong.</p></div>
 <nav class="jump" aria-label="On this page">{links}</nav></div></section>
 {model_section(d)}{sanity_section(d)}{winrate_section(d)}{limits_section(d)}{cross_section(d)}
-<section><div class="wrap prose"><p>More detail: <a href="/how-it-works/">How it works</a> · <a href="/how-dw-works/">How ΔW works</a> · <a href="/glossary/">Glossary</a>.</p></div>
-<div class="wrap"><p class="go-row"><a class="btn primary" href="/grade/">Grade a game</a><a class="btn line" href="/heroes/">Find your hero's build</a></p></div></section>""" if P and P.get("model") else ""
+<section><div class="wrap prose"><p>More detail: <a href="/how-it-works/">How it works</a> · <a href="/how-dw-works/">How ΔW works</a> · <a href="/glossary/">Glossary</a> · <a href="/heroes/">Find your hero's build</a>.</p></div>
+<div class="wrap"><p class="go-row"><a class="btn primary" href="/grade/">Grade a game</a></p></div></section>""" if P and P.get("model") else ""

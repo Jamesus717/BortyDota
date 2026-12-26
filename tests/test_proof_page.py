@@ -43,3 +43,42 @@ def test_sanity_rows_skip_missing_data():
     d = proof_page.Data({"items": {}, "heroes": [], "build": {}}, {})
     assert proof_page.sanity_rows(d) == []
     assert proof_page.body({"items": {}, "heroes": [], "build": {}, "totals": {"matches": 0}}, {}, "X") == ""
+
+
+RANGES = {"above": (0.1, 0.4), "crossing": (-0.2, 0.3), "below": (-0.5, -0.1)}
+
+
+def made_up(lo, hi, key):
+    return {"key": key, "dw": (lo + hi) / 2, "lo": lo, "hi": hi, "n": 1000, "wr": 45.0, "w0": 46.0}
+
+
+def claim_row(claim, any_rows=(), by_hero=None):
+    d = proof_page.Data({"items": {}, "heroes": [], "build": {"any": list(any_rows), "order": {"1": {"by_hero": by_hero or {}}}}}, {})
+    return next(r for r in proof_page.sanity_rows(d) if r[0].startswith(claim))
+
+
+@pytest.mark.parametrize("case, says, agrees", [("above", "a small gain, close to 0.", False),
+                                               ("crossing", "the range crosses 0.", True), ("below", "a small loss.", True)])
+def test_midas_words_follow_the_range(case, says, agrees):
+    _, what, _, _, ok = claim_row("Hand of Midas", [made_up(*RANGES[case], "hand_of_midas")])
+    assert says in what and ok is agrees
+    assert ("crosses 0" in what) is (case == "crossing")
+
+
+@pytest.mark.parametrize("case, says", [("above", "it helps a little."), ("crossing", "it doesn't move the game."),
+                                        ("below", "it doesn't save the game.")])
+def test_rapier_words_follow_the_range(case, says):
+    _, _, why, _, ok = claim_row("Divine Rapier", [made_up(*RANGES[case], "rapier")])
+    assert why.endswith("On average " + says) and ok is True  # still bought from behind
+
+
+@pytest.mark.parametrize("cases, why, every", [
+    (("above",) * 4, "The heroes who farm with it all gain.", True),
+    (("above", "above", "above", "below"), "Most of the heroes who farm with it gain.", False),
+    (("above", "above", "crossing", "below"), "", False),
+])
+def test_battle_fury_keeps_every_hero(cases, why, every):
+    heroes = {h: [made_up(*RANGES[c], "bfury")] for h, c in zip(("70", "8", "44", "1"), cases)}
+    _, what, got, _, ok = claim_row("Battle Fury on its usual", by_hero=heroes)
+    assert got == why and ok is every and ("every range above 0" in what) is every
+    assert all(f"{h} " in what for h in heroes)  # no hero dropped
