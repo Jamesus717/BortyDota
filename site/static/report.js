@@ -1166,10 +1166,14 @@
     status.textContent = "Loading your games… your report appears here.";
     const limit = () => ({ signal: AbortSignal.timeout(10000) });
     try {
+      // Each body is read as soon as its answer is in: a fetch's time limit also kills a body still unread.
+      const read = (url, opts) => fetch(url, opts).then(async x => ({ ok: x.ok, status: x.status, body: await x.json() }));
+      // A data file that fails must not hide what /api/games says, so it only counts after that is checked.
+      const file = url => read(url, { signal: AbortSignal.timeout(18000) }).catch(() => ({ ok: false }));
       const [d, r, g] = await Promise.all([
-        fetch("/data/draft.json", limit()), fetch("/data/report.json", limit()), fetch(seen?.prev ? `/api/games?since=${seen.prev.newest}` : "/api/games", { credentials: "same-origin", signal: AbortSignal.timeout(18000) }),   // the server waits up to 15 s for STRATZ
+        file("/data/draft.json"), file("/data/report.json"), read(seen?.prev ? `/api/games?since=${seen.prev.newest}` : "/api/games", { credentials: "same-origin", signal: AbortSignal.timeout(18000) }),   // the server waits up to 15 s for STRATZ
       ]);
-      const data = await g.json();
+      const data = g.body;
       if (!g.ok) {
         signedOut = g.status === 401;
         canRetry = !signedOut;
@@ -1185,11 +1189,11 @@
         return;
       }
       if (!d.ok || !r.ok) throw new Error("data");
-      const D = await d.json();
+      const D = d.body;
       const split = await fetch("/data/draft-roles.json", limit()).then(x => x.json()).catch(() => null);
       D.all = split?.all;   // buy shares
       D.roles = split?.roles;   // per-role numbers, for the enemy box
-      draw(D, await r.json(), root, data);
+      draw(D, r.body, root, data);
       if (seen) showSince(root, D, data, seen.prev, now);
       // Only a fresh report with games counts as seen, so a saved or empty one doesn't use up the new games.
       const keep = seen && !data.stale && seenAfter(seen, data);
