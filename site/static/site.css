@@ -482,7 +482,7 @@ form[data-counter] .btn { justify-self: start; }
 .my-heroes > label { display: inline-flex; align-items: center; gap: 10px; }
 .my-heroes input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--gold); }
 .my-heroes summary { line-height: 44px; font-weight: 600; }
-.my-heroes .search { margin: 0 0 10px; }
+.my-heroes .search { margin: 0 0 10px; z-index: 5; }   /* its opening animation traps the list's z-index: lift the whole box over the chips */
 .my-heroes .chip .x { min-width: 44px; min-height: 44px; }
 .my-heroes .btn { min-height: 44px; margin-top: 10px; }
 @media (scripting: enabled) { form[data-compare][hidden] { display: flex !important; visibility: hidden; } }

@@ -132,3 +132,12 @@ def test_hidden_picker_only_takes_space_when_scripts_run():
     rules = [line for line in css.splitlines() if "form[data-compare][hidden]" in line]
     assert rules
     assert all("(scripting: enabled)" in line for line in rules)
+
+
+def test_head_to_head_and_overall_lines_say_which_is_which(monkeypatch):
+    a, b = hero_list(2)
+    fake(monkeypatch, [a, b], [[20000, 55.0], [20000, 45.0]], {(0, 1): [115, 47.0, 38.1, 56.0]})
+    html = bs.compare_answer(bs.compare_facts(a), bs.compare_facts(b))
+    assert '<p class="qa-vs">Head to head: ' in html and "Not sure yet" in html
+    assert "<strong>Overall, against all opponents: " in html
+    assert 'vs.prepend("Head to head: ")' in (bs.SITE / "static" / "site.js").read_text()   # the picker says the same

@@ -154,3 +154,9 @@ test("kept games: 403, a failed call or nothing extra means the latest games sta
   assert.equal(await keptGames(reply(true, [1]), 1), null);
   assert.deepEqual(await keptGames(reply(true, [1, 2]), 1), [1, 2]);
 });
+
+test("My heroes search box sits above the chips", () => {
+  // The details opening animation gives .search its own layer, so the list's z-index alone can't beat the chips after it.
+  const css = readFileSync(new URL("../site/static/site.css", import.meta.url), "utf8");
+  assert.match(css, /\.my-heroes \.search \{[^}]*z-index: [1-9]/);
+});

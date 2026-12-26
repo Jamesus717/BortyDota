@@ -532,6 +532,7 @@ document.querySelectorAll("[data-compare]").forEach(form => {
     if (h) head.append(`${A[0]} wins `, el("strong", `${h[1].toFixed(1)}%`), ` of games with ${B[0]} on the other team (likely range ${h[2].toFixed(1)}% to ${h[3].toFixed(1)}%, ${h[0].toLocaleString("en-US")} games).`);
     else head.append(`Fewer than ${data.min} games with these two on opposite teams, so we show no matchup.`);
     const vs = head.cloneNode(true);
+    vs.prepend("Head to head: ");
     if (v) vs.append(" ", el("span", v === "unsure" ? "Not sure yet" : `${(v === "helps" ? A : B)[0]} clearly ahead`, `v ${v}`));
     const rows = pick.rows.map((label, n) => `<tr><th scope="row">${label}</th>${[[A, X], [B, Y]].map(([H, P]) => `<td data-l="${H[0]}"${label === "Games" ? ' class="num"' : ""}>${P[2][n + 1]}</td>`).join("")}</tr>`).join("");
     const box = el("div"), table = el("div", null, "table-wrap pair"), go = el("p", null, "qa-go"), note = el("p");
