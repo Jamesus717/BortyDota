@@ -658,7 +658,10 @@ document.querySelectorAll("[data-counter]").forEach(form => {
   const icon = id => heroes.has(id) ? [heroRow(heroes.get(id))[0]] : [];
   /* The choices live in this history entry: reload, Back and Forward bring them back, a menu link starts fresh. */
   const tab = typeof history === "undefined" ? null : history;
-  const keep = () => tab?.replaceState({ ...tab.state, counter: { vs: [...picks], shown, only: only.checked, open: !!fold?.open } }, "");
+  const keep = () => {
+    try { tab?.replaceState({ ...tab.state, counter: { vs: [...picks], shown, only: only.checked, open: !!fold?.open } }, ""); }
+    catch { /* the browser refused (Safari, too many calls): the page works, this choice is not kept */ }
+  };
   const fold = box.querySelector("details");   // My heroes, open or shut: its height decides where everything below sits
   /* Kept choices are drawn after the data arrives: hold the section unseen till then, and the scroll where it was. */
   const unseen = on => { if (form.parentNode) form.parentNode.style.visibility = on ? "hidden" : ""; };

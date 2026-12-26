@@ -62,3 +62,11 @@ test("junk and removed heroes in the kept state are ignored", async () => {
     assert.equal(page.out.children.length, 0);
   }
 });
+
+test("a browser that refuses replaceState leaves the page working", async () => {
+  const page = await load({ state: null, replaceState() { throw new Error("SecurityError"); } });
+  page.pick("2");
+  page.form.fire("submit");
+  assert.equal(page.count(), "1 of 5");
+  assert.ok(page.out.children.length > 0);
+});
