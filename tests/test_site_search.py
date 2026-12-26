@@ -145,5 +145,5 @@ def test_daily_quiz_and_pairs_in_either_order_are_searchable(monkeypatch):
     rows = {r[0]: r for r in bs.search_index(bs.S["heroes"])}
     assert rows["Daily item question"][1] == "/daily/" and "questionoftheday" in rows["Daily item question"][3]
     assert rows["Dota 2 item quiz"][1] == "/quiz/" and "dota2quiz" in rows["Dota 2 item quiz"][3]
-    short = rows["Black King Bar vs Blade Mail"][3]
-    assert {"bkbvsblademail", "blademailvsbkb", "blademailvsblackkingbar"} <= set(short)
+    # either order and short names are site.js's work (tests/search.test.mjs): the pair row carries no aliases
+    assert len(rows["Black King Bar vs Blade Mail"]) == 3
