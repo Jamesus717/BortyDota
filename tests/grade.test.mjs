@@ -105,7 +105,7 @@ function page(search, net = { up: true }) {
   let focused = null;
   const node = (tag, id) => ({
     tag, id, className: "", children: [], parentNode: null, attrs: {}, dataset: {}, on: {}, hidden: false, textContent: "",
-    classList: { remove() {} }, style: {},
+    classList: { remove() {}, toggle() {} }, style: {},
     append(...kids) { for (const k of kids) { if (typeof k === "object") { k.parentNode = this; this.children.push(k); } else this.textContent += k; } },
     replaceChildren(...kids) { this.children = []; this.append(...kids); },
     setAttribute(a, v) { this.attrs[a] = v; }, removeAttribute(a) { delete this.attrs[a]; },
@@ -126,7 +126,7 @@ function page(search, net = { up: true }) {
   }
   const ids = {};
   for (const id of ["status", "retry", "empty", "hero", "pos", "vs", "items-none", "items", "more", "bought-box", "bought",
-    "example", "clear", "share", "share-status", "url", "card", "jump", "result", "said", "q", "r", "vq", "vr"])
+    "example", "eg", "clear", "share", "share-status", "url", "card", "jump", "result", "said", "q", "r", "vq", "vr"])
     ids[id] = add(root, "div", `g-${id}`);
   add(ids.more, "div");
   add(ids.card, "div").dataset["report-games"] = "";
@@ -206,4 +206,22 @@ test("only one short line is announced, not the whole card", async () => {
   const p = page("?hero=juggernaut&items=blink.14,good.16");
   await p.ready();
   assert.equal(p.ids.said.textContent, "Grade B, 2 items judged");
+});
+
+test("an empty form shows the example, marked and not announced; a hero replaces it and Clear brings it back", async () => {
+  const p = page("");
+  await p.ready();
+  const shown = example => {
+    assert.equal(p.ids.card.hidden, false);
+    assert.equal(p.ids.eg.hidden, !example);
+    assert.equal(p.ids.card.attrs["aria-label"], example ? "Example grade, not your game" : undefined);
+    assert.equal(p.ids.said.textContent, example ? "" : "Grade B, 2 items judged");
+  };
+  shown(true);
+  assert.equal(p.ids.jump.hidden, true);
+  assert.ok(!p.location.search.includes("hero"));
+  p.ids.example.on.click();
+  shown(false);
+  p.ids.clear.on.click();
+  shown(true);
 });

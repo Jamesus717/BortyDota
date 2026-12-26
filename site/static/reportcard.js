@@ -177,7 +177,7 @@
     if (card.drop) box.append(el("p", "rc-drop", card.drop));
     if (card.lines.length) {
       box.append(el("ul", "rc-lines", ...card.lines.map(l => el("li", `rc-line rc-${l.kind}`,
-        TAG[l.kind] ? el("span", "rc-tag", TAG[l.kind]) : null, el("b", null, l.head, ". "), l.text, l.small ? " " : null, l.small ? smallTag() : null))));
+        TAG[l.kind] ? el("span", "rc-tag", TAG[l.kind]) : null, el("b", null, l.head, ". "), el("span", "rc-text", l.text), l.small ? " " : null, l.small ? smallTag() : null))));
     }
     return box;
   }

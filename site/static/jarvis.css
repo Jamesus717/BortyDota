@@ -381,13 +381,25 @@ h2 > .st { position: relative; top: -0.15em; }
 .rnm .when { color: var(--haze); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .draft-lay { display: grid; gap: 28px; }
 .draft-eg { min-width: 0; padding: 4px 16px 14px; border: 1px dashed var(--fog); border-radius: 12px; }
-.draft-eg .eg-tag { display: inline-block; margin: 12px 0 8px; padding: 1px 8px; border: 1px dashed var(--dusk); border-radius: 6px; color: var(--haze); font-size: 0.75rem; font-weight: 700; }
+.eg-tag { display: inline-block; margin-right: 6px; padding: 1px 8px; border: 1px dashed var(--dusk); border-radius: 6px; color: var(--haze); font-size: 0.75rem; font-weight: 700; }
+.draft-eg .eg-tag { margin: 12px 0 8px; }
+.draft-eg h3 { margin: 0 0 8px; font: 600 var(--fs-sm)/1.3 var(--body); color: var(--haze); }
 .draft-eg h2 { margin: 0 0 12px; font-size: 1.05rem; line-height: 1.3; color: var(--bone); }
 .draft-eg .recs { gap: 6px; }
 .draft-eg .rec { grid-template-columns: 16px 40px minmax(0, 1fr) auto; gap: 6px 10px; padding: 10px; }
 .draft-eg .rec > img { width: 40px; height: 29px; }
 .draft-eg .faint { margin: 12px 0 0; font-size: var(--fs-sm); }
 .draft-eg .rk { font-size: 0.95rem; }
+/* item rows: the buy minute always under the name; the evidence, reason and enemy tags run under the score too */
+:is(.draft-eg, .draft-lay + .out) .rec { grid-template-areas: none; row-gap: 4px; }
+:is(.draft-eg, .draft-lay + .out) .rn { display: contents; }
+:is(.draft-eg, .draft-lay + .out) .rec > .rk { grid-area: 1 / 1; }
+:is(.draft-eg, .draft-lay + .out) .rec > img { grid-area: 1 / 2; }
+:is(.draft-eg, .draft-lay + .out) .rec .rnm { grid-area: 1 / 3; }
+:is(.draft-eg, .draft-lay + .out) .rec > .rs { grid-area: 1 / 4; }
+:is(.draft-eg, .draft-lay + .out) .rec :is(.conf, .why, .adj) { grid-area: auto; grid-column: 3 / -1; }
+:is(.draft-eg, .draft-lay + .out) .rnm > :first-child { flex-basis: 100%; }
+@media (max-width: 640px) { :is(.draft-eg, .draft-lay + .out) .rec :is(.conf, .why) { grid-column: 2 / -1; } }
 section:has(> .wrap > .out:not(:empty)) .draft-eg { display: none; }
 @media (min-width: 1200px) {
   .draft-lay { grid-template-columns: minmax(0, 1fr) minmax(320px, 390px); gap: 36px; align-items: start; }

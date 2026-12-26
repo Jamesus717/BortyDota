@@ -42,5 +42,11 @@
 #g-card .rg { margin: 0; }
 .g-skipped { margin: 12px 0 0; font-size: 0.875rem; }
 #g-card .rg-key { margin: 14px 0; }
+/* the example result: dashed like /draft/'s, and only what shows what you get */
+#g-card.g-eg { padding: 12px; border: 1px dashed var(--fog); border-radius: 12px; }
+.g-eg-note { margin: 0 0 10px; font-size: 0.875rem; color: var(--haze); }
+.g-eg .rc-share, .g-eg .g-row, .g-eg .g-next { display: none; }
+.g-eg .rg-key { margin-bottom: 0; }
+@media (max-width: 1099px) { .g-eg .rc-text, .g-eg .rg-key { display: none; } }   /* stacked under the form: keep it short */
 .g-next { max-width: 60ch; margin: 18px 0 0; }
 .g-next a { display: inline-block; padding: 10px 0; }
