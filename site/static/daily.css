@@ -4,10 +4,11 @@
 .daily [data-dq-result] p::before { position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; border: 2px solid;
   display: grid; place-items: center; line-height: 1; }
 .daily [data-dq-result] .right::before { content: "\2713"; content: "\2713" / ""; color: var(--helps-text); }
-.daily [data-dq-result] .wrong::before { content: "\2715"; content: "\2715" / ""; color: var(--hurts-text); }
+.daily [data-dq-result] .wrong::before { content: "\00d7"; content: "\00d7" / ""; color: var(--hurts-text); }
 .dq-streak { display: flex; align-items: center; gap: 16px; padding: 12px 16px; background: var(--tint); border: 1px solid var(--gold-dim); border-radius: 12px; }
 .dq-streak svg { flex: none; color: var(--gold); }
 .dq-streak p { margin: 0; }
+.daily .hp-go { margin: 16px 0 12px; }
 .dq-streak b { display: block; font: 700 1.6rem/1.2 var(--display); }
 .dq-enemy { display: flex; align-items: center; gap: 16px; margin: 20px 0; }
 .dq-enemy img { flex: none; width: clamp(88px, 24vw, 128px); height: auto; border-radius: 8px; }
