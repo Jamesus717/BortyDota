@@ -666,6 +666,24 @@ document.querySelectorAll("[data-counter]").forEach(form => {
   let heroes = new Map();        // portraits and nicknames, from the page's own hero list
   const picks = [];              // the enemy heroes picked in the form
   const icon = id => heroes.has(id) ? [heroRow(heroes.get(id))[0]] : [];
+  /* The choices live in this history entry: reload, Back and Forward bring them back, a menu link starts fresh. */
+  const tab = typeof history === "undefined" ? null : history;
+  const keep = () => {
+    try { tab?.replaceState({ ...tab.state, counter: { vs: [...picks], shown, only: only.checked, open: !!fold?.open } }, ""); }
+    catch { /* the browser refused (Safari, too many calls): the page works, this choice is not kept */ }
+  };
+  const fold = box.querySelector("details");   // My heroes, open or shut: its height decides where everything below sits
+  /* Kept choices are drawn after the data arrives: hold the section unseen till then, and the scroll where it was. */
+  const unseen = on => { if (form.parentNode) form.parentNode.style.visibility = on ? "hidden" : ""; };
+  if (tab?.state?.counter) { unseen(true); if (document.body) document.body.style.overflowAnchor = "none"; }
+  function restore() {
+    const kept = tab?.state?.counter || {};
+    const ids = list => Array.isArray(list) ? [...new Set(list)].filter(id => heroes.has(id)).slice(0, 5) : [];
+    only.checked = kept.only === true;
+    if (fold) { fold.open = kept.open === true; fold.addEventListener("toggle", keep); }
+    picks.push(...ids(kept.vs));
+    if (ids(kept.shown).length) draw(ids(kept.shown));
+  }
   function draw(enemies) {
     shown = enemies;
     out.replaceChildren();
@@ -729,7 +747,7 @@ document.querySelectorAll("[data-counter]").forEach(form => {
         const hero = heroes.get(id), chip = el("span", null, "chip"), x = el("button", "×", "x");
         x.type = "button";
         x.setAttribute("aria-label", `Remove ${hero.name}`);
-        x.addEventListener("click", () => { picks.splice(picks.indexOf(id), 1); combo.said.textContent = ""; show(); input.focus(); });
+        x.addEventListener("click", () => { picks.splice(picks.indexOf(id), 1); combo.said.textContent = ""; show(); keep(); input.focus(); });
         chip.append(...heroRow(hero), x);
         return chip;
       }));
@@ -745,11 +763,14 @@ document.querySelectorAll("[data-counter]").forEach(form => {
         input.value = "";
         picks.push(hero.id);
         show();
+        keep();
         if (!input.disabled) return;
         form.querySelector("button[type=submit]").focus();
         combo.said.textContent = `${MAX} of ${MAX} picked. Remove one to change it.`;   // after focus(): the input's blur empties it
       },
     });
+    restore();
+    show();
   }
   /* The My heroes box. Portraits and nicknames come from the page's own hero list. */
   function setUpPool() {
@@ -793,7 +814,7 @@ document.querySelectorAll("[data-counter]").forEach(form => {
       },
     });
     clear.addEventListener("click", () => { pool = []; changed(); input.focus(); });
-    only.addEventListener("change", () => { if (shown) draw(shown); });
+    only.addEventListener("change", () => { keep(); if (shown) draw(shown); });
     show();
     box.hidden = false;
     return heroes;
@@ -806,11 +827,15 @@ document.querySelectorAll("[data-counter]").forEach(form => {
     form.addEventListener("submit", ev => {
       ev.preventDefault();
       draw([...picks]);
+      keep();
       const head = out.querySelector?.("h2");   // bring the answer to the top of the screen
       if (head) { head.tabIndex = -1; head.focus({ preventScroll: true }); }
       (head || out).scrollIntoView?.({ block: head ? "start" : "nearest" });
     });
-  }).catch(() => pickerFailed(form, out));
+    // newhero.js draws its pick late too: wait for it, but never for long.
+    if (box.drawn) Promise.race([box.drawn, new Promise(done => setTimeout(done, 3000))]).finally(() => unseen(false));
+    else unseen(false);
+  }).catch(() => { unseen(false); pickerFailed(form, out); });
 });
 
 /* A long list starts short; the button under it opens the rest. Without JS the whole list shows. */

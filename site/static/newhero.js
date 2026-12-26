@@ -137,7 +137,12 @@
     out.replaceChildren(el("p", null, el("b", null, h.name), ` ${stat(pick, pos)}.`), link,
       el("p", "faint", `${scopeLine(R)} Not in your list, and the highest low end of the range for this role. ${NOT_WIN}`));
   }
-  select.addEventListener("change", show);
-  spot.closest("[data-pool]").addEventListener("pool", show);   // site.js: the list changed
+  const pool = spot.closest("[data-pool]"), redraw = () => { pool.drawn = show(); };   // site.js waits on drawn
+  select.addEventListener("change", () => {
+    try { history.replaceState({ ...history.state, role: select.value }, ""); } catch { /* refused: not kept */ }
+    redraw();
+  });
+  pool.addEventListener("pool", redraw);   // site.js: the list changed
   spot.append(el("h2", null, "Hero to add to your pool"), label, out);
+  if (["1", "2", "3", "4", "5"].includes(history.state?.role)) { select.value = history.state.role; redraw(); }
 })();
