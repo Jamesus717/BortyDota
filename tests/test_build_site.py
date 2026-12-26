@@ -117,7 +117,8 @@ def test_item_page_has_a_report_card(out):
     page = (out / "items" / "black-king-bar" / "index.html").read_text(encoding="utf-8")
     card = page.split('id="report-card"')[1].split("</section>")[0]
     assert "Report card" in card and "Any core slot" in card and "Best as" in card and "Strongest bin" in card
-    assert re.search(r'class="grade g-[abcdfq]"><b>[ABCDF?]</b>', card)
+    t = bs.page_tier(key)["tier"]
+    assert (f'class="grade g-{t.lower()}" href="/tier-list/"><b>{t}</b>' in card) if t else 'class="grade' not in card
     assert "Helps most" in card and "Hurts most" in card
 
 
@@ -139,7 +140,7 @@ def test_item_page_takes_one_answer_from_the_7_42a_file(out):
     card = page.split('id="report-card"')[1].split("</section>")[0]
     assert f"{f['buys']:,} buys, range" in card
     facts = bs.card_facts(key)
-    assert facts["grade"] == bs.grade({"n": f["buys"], "dw": f["dw5"], "lo": f["lo"], "hi": f["hi"]})
+    assert facts["tier"] == bs.page_tier(key)["tier"]
 
 
 def _cheap(rows):
@@ -231,10 +232,10 @@ def test_repo_config_grades_match_the_doc():
     assert f'"a_min_dw": {cut["a_min_dw"]}' in doc and f'"f_max_dw": {cut["f_max_dw"]}' in doc
 
 
-def test_how_it_works_explains_grades_with_live_cut_offs(out):
+def test_how_it_works_says_items_have_tiers_and_games_have_grades(out):
     bs.build_how()
     page = (out / "how-it-works" / "index.html").read_text(encoding="utf-8")
-    assert 'id="grades"' in page and f"at least {bs.signed(bs.GRADE_CUT['a_min_dw'])} points" in page
+    assert 'id="grades"' in page and ">tiers</a>, S to D; your own games have" in page
 
 
 def test_item_page_has_a_share_image_and_link_preview(out, monkeypatch):
@@ -250,9 +251,9 @@ def test_item_page_has_a_share_image_and_link_preview(out, monkeypatch):
     assert png[:8] == b"\x89PNG\r\n\x1a\n"
     assert int.from_bytes(png[16:20], "big") == 1200 and int.from_bytes(png[20:24], "big") == 630
     page = (folder / "index.html").read_text(encoding="utf-8")
-    g = bs.card_facts(key)["grade"]
+    assert bs.card_facts(key)["tier"] is None  # no tier list without the 7.42a data: no letter, no guess
     assert f'<meta property="og:image" content="{bs.BASE}/items/black-king-bar/report-card.png">' in page
-    assert 'content="summary_large_image"' in page and f'content="Report card {g} (' in page
+    assert 'content="summary_large_image"' in page and f'content="Tier ' not in page and 'Report card: tier' not in page
     assert 'href="/items/black-king-bar/report-card.png" download=' in page
 
 
@@ -289,19 +290,10 @@ def test_how_dw_works_page_builds_with_live_numbers(out):
     assert "<h1 class=\"page-title\">How ΔW works</h1>" in page
     for anchor in ('id="what"', 'id="sizes"', 'id="core"', 'id="grades-cut"'):
         assert anchor in page
-    cut = bs.grade_cutoffs()
-    assert f"ΔW is {bs.signed(cut['a_min_dw'])}% or more" in page and f"ΔW is {bs.signed(cut['f_max_dw'])}% or less" in page
-    assert f"Fewer than {cut['min_buys']:,} buys" in page
+    assert all(f"<li><b>{t}</b>: {d}.</li>" in page for t, d in bs.ITEM_TIERS) and "A to F" not in page
     assert f"{bs.BUILD['rule']['min_cost']:,} gold or more" in page
     big, _ = bs.method_examples()
     assert f"{big['n']:,} buys" in page
-
-
-def test_how_dw_works_follows_changed_grade_cut_offs(out, monkeypatch):
-    monkeypatch.setattr(bs, "GRADE_CUT", {"a_min_dw": 2.5, "f_max_dw": -0.5, "min_buys": 400})
-    bs.build_method()
-    page = (out / "how-dw-works" / "index.html").read_text(encoding="utf-8")
-    assert "ΔW is +2.5% or more" in page and "ΔW is −0.5% or less" in page and "Fewer than 400 buys" in page
 
 
 def test_every_page_footer_links_to_how_dw_works(out):
@@ -624,6 +616,19 @@ def test_hero_v2_is_split_into_section_pages_with_a_nav(out):
     items = (out / "heroes" / h["slug"] / "items" / "index.html").read_text(encoding="utf-8")
     assert 'id="paths"' in items and 'class="hbnav-sub"' in items
     assert f'<link rel="canonical" href="{bs.BASE}{base}items/">' in items or f"{bs.BASE}{base}items/" in items
+
+
+@pytest.mark.skipif(not bs.HB, reason="no 7.42a stats")
+def test_every_item_page_letter_is_the_tier_list_letter(out):
+    """One letter per item: card_facts (page box and share image) against the rows /tier-list/ draws."""
+    listed = {r["key"]: t for t, rows in bs.item_tier_rows().items() if t != "?" for r in rows}
+    keys = [r["key"] for r in bs.HB.index["items"] if r["key"] in bs.S["items"]]
+    facts = {k: bs.card_facts(k) for k in keys}
+    assert listed and all(f["tier"] == listed.get(k) for k, f in facts.items() if f)
+    for key in (next(k for k, f in facts.items() if f and f["tier"]), next((k for k, f in facts.items() if f and not f["tier"]), None)):
+        if key:
+            card = bs.report_card(key)
+            assert (f"<b>{listed[key]}</b>" in card) if key in listed else 'class="grade' not in card
 
 
 @pytest.mark.skipif(not bs.HB, reason="no 7.42a stats")

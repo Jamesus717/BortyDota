@@ -1030,6 +1030,13 @@ def item_heroes_section(key: str) -> str:
             f'{hb.close_group(len(close), CLOSE_WHY, block("Heroes", close) if close else "")}</div></section>')
 
 
+def page_tier(key: str) -> dict:
+    """An item's one letter, the same as on /tier-list/. None (no letter) if it has no tier there."""
+    r = next((r for r in (HB.index.get("items") or []) if r["key"] == key), None) if HB else None
+    t = item_tier(r) if r and r.get("dw5") is not None else "?"
+    return {"tier": None, "label": "No tier yet"} if t == "?" else {"tier": t, "label": dict(ITEM_TIERS)[t]}
+
+
 def card_facts_new(key: str) -> dict | None:
     """The report card from the item's 7.42a file, the same numbers as the rest of its page. None without one."""
     f = HB.item_file(key) if HB else None
@@ -1057,11 +1064,10 @@ def card_facts_new(key: str) -> dict | None:
     def picks(rows: list[dict]) -> list[tuple[dict, float]]:
         return [(heroes[str(r["hero"])], r["dw5"]) for r in rows if str(r.get("hero")) in heroes][:3]
     hurt = [r for r in solid((f.get("heroes") or {}).get("worst")) if r["hi"] < 0]
-    g = grade(s)
     rated = [r for r in HB.item_heroes(key) if r.get("buy_rate") is not None]
     lists = (f" Helps most and hurts most: only heroes who buy it in {hb.LIST_MIN_RATE:.0f}% of games or more."
              if rated and not hb.common_rows(rated)[1] else "" if rated else f" {hb.NO_RATE}")
-    return {"key": key, "name": S["items"][key]["name"], "grade": g, "label": GRADES[g], "row": s, "cells": cells,
+    return {"key": key, "name": S["items"][key]["name"], **page_tier(key), "row": s, "cells": cells,
             "lists": lists, "best": picks(hb_mod("itempage").clear_heroes(HB, f, key, k=None)),
             "worst": picks(sorted(hurt, key=lambda r: r["dw5"]))}
 
@@ -1088,18 +1094,18 @@ def card_facts(key: str) -> dict | None:
 
     def picks(entries: list) -> list[tuple[dict, float]]:
         return [(heroes[str(hid)], dw) for hid, dw, *_ in entries if str(hid) in heroes]
-    g = grade(s)
-    return {"key": key, "name": S["items"][key]["name"], "grade": g, "label": GRADES[g], "row": s, "cells": cells,
+    return {"key": key, "name": S["items"][key]["name"], **page_tier(key), "row": s, "cells": cells,
             "lists": "", "best": picks(card.get("best", [])), "worst": picks(card.get("worst", []))}
 
 
 def report_card(key: str, image: str = "") -> str:
-    """One box per item page: grade, any-order ΔW, best slot, best minute, heroes it helps and hurts most.
+    """One box per item page: tier, any-order ΔW, best slot, best minute, heroes it helps and hurts most.
     image: the share image's URL, if one was made."""
     f = card_facts(key)
     if not f:
         return ""
-    g = f["grade"]
+    t = f["tier"]
+    badge = f'<a class="grade g-{t.lower()}" href="{ITEM_TIER_LIST_PATH}"><b>{t}</b><span>{f["label"]}</span></a>' if t else ""
 
     def names(found: list) -> str:
         return ", ".join(f'<a href="/heroes/{h["slug"]}/">{e(h["name"])}</a> <span class="num">{hb.dwp(dw)}</span>' for h, dw in found)
@@ -1108,10 +1114,10 @@ def report_card(key: str, image: str = "") -> str:
     share = (f'<p class="card-share"><a href="{image}" download="{f["key"].replace("_", "-")}-report-card.png">Save the card as an image</a>'
              f' <span class="faint">or share this page: the link shows the card.</span></p>') if image else ""
     return f"""<section><div class="wrap"><div class="card" id="report-card" aria-label="Report card">
-<div class="grade g-{'q' if g == '?' else g.lower()}"><b>{g}</b><span>{f['label']}</span></div>
+{badge}
 <div class="card-body"><h2>Report card</h2>
 <p class="faint">As any core item ({core_rule_text()}), all heroes, win chance added in the 5 minutes after the buy.{f['lists']}
-<a href="/how-it-works/#grades">How grades work</a></p>
+<a href="{ITEM_TIER_LIST_PATH}">Item tier list</a></p>
 <div class="card-cells">{cell_html}</div>
 <p class="card-heroes"><span class="k">Helps most</span> {best or '<span class="faint">no hero clearly yet</span>'}</p>
 <p class="card-heroes"><span class="k">Hurts most</span> {worst or '<span class="faint">no hero clearly</span>'}</p>
@@ -1952,8 +1958,7 @@ tier on the <a href="{ITEM_TIER_LIST_PATH}">item tier list</a>.</p>
 <button type="button" data-show="first" aria-pressed="false">First item bought <span class="faint">old rule</span></button>
 </div>
 <div class="view" data-view="core"><p class="faint view-note">Core items: each player's first item worth {rule}, ranked by
-the win chance it added in the 5 minutes after the buy. Each item's page also has a <a href="/how-it-works/#grades">report card grade</a>
-for it as any core item, which can differ.</p>
+the win chance it added in the 5 minutes after the buy.</p>
 {table_tools('items-table', 'items', search=True)}
 {item_rows(core, five_min_scale(core), blurbs=True, table_id='items-table', dw_label=DW5)}</div>
 <div class="view" data-view="first"><p class="faint view-note">First item bought, old rule: the first item worth 1,900+ gold,
@@ -2236,7 +2241,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
 {ip.first_line(HB, key) if top else ""}{top}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so it is not counted as a core item. The by hero table below uses the old first-item rule (1,900+ gold, or Drum, Vanguard, Veil, Distiller, Mekansm), counted until it is sold or the game ends.</p>' if not_core and not now_rows and key not in EXPORT_ONLY else ''}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so builds don&#8217;t count it as a core item.</p>' if not_core and now_rows else ''}{f'<p class="faint small iblurb">What it does: {e(blurb)}</p>' if blurb else ''}{jump_links([("when", "Timing")] * bool(when) + [("against", "Against heroes")] * bool(against) + [("by-hero", "All heroes")] + [("report-card", "Report card")] * bool(facts))}</div></section>
 {ad('item-top')}
 {against}
-{fold(f"Report card: grade {facts['grade']}", report_card(key, image)) if facts else ''}
+{fold(f"Report card: tier {facts['tier']}" if facts['tier'] else "Report card", report_card(key, image)) if facts else ''}
 {item_heroes_section(key) if five and not when else ''}
 {orders}
 <details class="ifold"><summary class="wrap">All heroes: {len(rows)} in the table</summary><section><div class="wrap"><div class="head" id="by-hero"><h2>{name} by hero</h2>
@@ -2248,7 +2253,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
     new = card_facts_new(key)  # the headline's row, also for items under the core cost
     shown = new["row"] if new else overall
     helped = [(s["n"] >= HOME_MIN_BUYS, s["dw"], h["name"]) for h, s in named if verdict(s) == "helps"]  # 500+ buys first
-    card = f"Report card {facts['grade']} ({facts['label'].lower()}). " if facts else ""
+    card = f"Tier {facts['tier']} ({facts['label'].lower()}). " if facts and facts['tier'] else ""
     asks = " and ".join(["when to buy"] * bool(when) + ["who it did better or worse against"] * bool(against))
     desc = fit(f"{card}{it['name']}{': ' + asks if asks else ' item stats'}, patch {S['scope']['patch']}.",
                f"{hb.dwp(shown['dw'])} win chance added from {shown['n']:,} buys.",
@@ -2258,7 +2263,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
         cut = cut + len("</section>") if cut >= 0 else 0
         body = body[:cut] + fold("When to buy: chart and numbers", f'<div class="wrap">{when}</div>') + body[cut:]
     page(item_url(key), item_title(it["name"], S["scope"]["patch"], bool(when), bool(against)), desc, body, active="items",
-         extra_head=hb_css((ip.head_assets() if when else []) + ["hb-card.css"] * bool(against)) + crumbs_ld(("Items", "/items/"), (it["name"], item_url(key))), image=image, image_alt=f"{it['name']} report card: grade {facts['grade']}, {facts['label'].lower()}" if facts else "")
+         extra_head=hb_css((ip.head_assets() if when else []) + ["hb-card.css"] * bool(against)) + crumbs_ld(("Items", "/items/"), (it["name"], item_url(key))), image=image, image_alt=f"{it['name']} report card: {'tier ' + facts['tier'] + ', ' if facts['tier'] else ''}{facts['label'].lower()}" if facts else "")
 
 
 def site_share_image() -> str:
@@ -2297,17 +2302,9 @@ def hero_share_image(path: str, name: str, facts: dict | None) -> tuple[str, str
 
 
 def grades_section() -> str:
-    """How the item report card grades work, with the live cut-offs from config/core_items.json."""
-    if not BUILD or "any" not in BUILD:
-        return ""
-    c = GRADE_CUT
-    return f"""<section><div class="wrap prose" id="grades"><h2 class="bone">Report card grades</h2>
-<p>Each item page grades the item as any core item ({core_rule_text()}), all heroes, over the 5 minutes after the buy.</p>
-<p><strong>A</strong>: clearly helps (the whole likely range is above 0) and adds at least {signed(c['a_min_dw'])} points.
-<strong>B</strong>: clearly helps, by less. <strong>C</strong>: the range crosses 0, so we can't tell yet.
-<strong>D</strong>: clearly hurts. <strong>F</strong>: clearly hurts by {signed(c['f_max_dw'])} points or more.
-<strong>?</strong>: under {c['min_buys']:,} buys.</p>
-<p>More on sample sizes, core items and grades: <a href="/how-dw-works/">How ΔW works</a>.</p></div></section>"""
+    """One line on /how-it-works/: items get tiers, games get grades."""
+    return f"""<section><div class="wrap prose" id="grades"><h2 class="bone">Tiers and grades</h2>
+<p>Items have <a href="{ITEM_TIER_LIST_PATH}">tiers</a>, S to D; your own games have <a href="{GRADE_PATH}">grades</a>, A to F.</p></div></section>"""
 
 
 def window_note() -> str:
@@ -2334,7 +2331,7 @@ def build_how() -> None:
                    "How often the model calls the winner, by game minute")
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">How it works</h1>
 <p>Win rate tells you who bought an item and won. We want to know whether the item helped them win.</p>
-<p>This page covers the win chance model and how it is checked. For what a ΔW number means, sample sizes, core items and grade cut-offs, see <a href="/how-dw-works/">How ΔW works</a>.</p></div>
+<p>This page covers the win chance model and how it is checked. For what a ΔW number means, sample sizes, core items and item tiers, see <a href="/how-dw-works/">How ΔW works</a>.</p></div>
 <ol class="steps">
 <li><span><strong>Read the game state</strong>Every minute of {site_matches():,} ranked games: gold, XP, net worth, wards and buildings for all ten players.</span></li>
 <li><span><strong>Estimate win chance</strong>A model trained on those games gives each team's chance to win at any moment. It never sees items, so the item can't sneak into the answer.</span></li>
@@ -2376,19 +2373,10 @@ def method_examples() -> tuple[dict | None, dict | None]:
     return big, (min(small, key=lambda r: r["n"]) if small else None)
 
 
-def grade_counts() -> dict[str, int]:
-    """How many core items get each grade today (as any core item, all heroes, 5 minutes)."""
-    counts = {g: 0 for g in GRADES}
-    for r in (BUILD or {}).get("any", []):
-        new = card_facts_new(r["key"])  # the same letter the item's page shows
-        counts[new["grade"] if new else grade(r)] += 1
-    return counts
-
-
 def build_method() -> None:
     """How ΔW works: a plain-English methodology page. Every number comes from site.json or config/core_items.json,
     so it stays right when the data or the cut-offs change."""
-    c, rule = GRADE_CUT, (BUILD or {}).get("rule")
+    rule = (BUILD or {}).get("rule")
     big, small = method_examples()
     five = "the 5 minutes after the buy" if BUILD else "the time until the item is upgraded, sold or the game ends"
 
@@ -2426,22 +2414,11 @@ Under the old rule (1,900+ gold plus a few cheaper items), {rule['moved']:.0%} o
 
     pn = hb.parts_note(HB.meta) if HB else ""  # 7.42a hero pages: parts built straight into a bigger item
     parts = f"<p>On hero pages: {e(pn[0].lower() + pn[1:])}</p>" if pn else ""
-    counts = grade_counts() if BUILD else {}
-    today = ", ".join(f"{n} {g}" for g, n in counts.items() if g != "?") if counts else ""
-    grades = f"""<div class="method-table"><table><thead><tr><th scope="col">Grade</th><th scope="col">Rule</th>
-<th scope="col" class="r">Items today</th></tr></thead><tbody>
-<tr><td><b>A</b> {GRADES['A']}</td><td>Whole range above 0, and ΔW is {hb.dwp(c['a_min_dw'])} or more</td><td class="r num">{counts.get('A', '–')}</td></tr>
-<tr><td><b>B</b> {GRADES['B']}</td><td>Whole range above 0, ΔW under {hb.dwp(c['a_min_dw'])}</td><td class="r num">{counts.get('B', '–')}</td></tr>
-<tr><td><b>C</b> {GRADES['C']}</td><td>Range crosses 0</td><td class="r num">{counts.get('C', '–')}</td></tr>
-<tr><td><b>D</b> {GRADES['D']}</td><td>Whole range below 0, ΔW above {hb.dwp(c['f_max_dw'])}</td><td class="r num">{counts.get('D', '–')}</td></tr>
-<tr><td><b>F</b> {GRADES['F']}</td><td>Whole range below 0, and ΔW is {hb.dwp(c['f_max_dw'])} or less</td><td class="r num">{counts.get('F', '–')}</td></tr>
-<tr><td><b>?</b> {GRADES['?']}</td><td>Fewer than {c['min_buys']:,} buys</td><td class="r num">{counts.get('?', '–')}</td></tr>
-</tbody></table></div>"""
-
+    tiers = "".join(f"<li><b>{t}</b>: {d}.</li>" for t, d in ITEM_TIERS)
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">How ΔW works</h1>
-<p>Item verdicts, grades and build advice on {e(NAME)} come from ΔW. Hero tiers, counter picks and hero compare use plain win rate instead, and say so. Here is what ΔW means, how sure we are about it, and how the grades are set. No maths needed.</p>
+<p>Item verdicts, tiers and build advice on {e(NAME)} come from ΔW. Hero tiers, counter picks and hero compare use plain win rate instead, and say so. Here is what ΔW means, how sure we are about it, and how item tiers are set. No maths needed.</p>
 <p>This page explains the numbers. For short definitions, see the <a href="/glossary/">glossary</a>. For how the win chance model is built and checked, see <a href="/how-it-works/">How it works</a>.</p></div>
-{jump_links([("what", "What ΔW means"), ("sizes", "Sample sizes"), ("core", "Core items"), ("grades-cut", "Grades")])}</div></section>
+{jump_links([("what", "What ΔW means"), ("sizes", "Sample sizes"), ("core", "Core items"), ("grades-cut", "Tiers")])}</div></section>
 <section><div class="wrap prose" id="what"><h2 class="bone">What ΔW means</h2>
 <p>At every moment of a game, our model gives each team a chance to win, from gold, XP, net worth, wards and buildings.
 It never sees items, so an item can't sneak into its own score.</p>
@@ -2463,18 +2440,15 @@ and <span class="v thin">{LABEL['thin']}</span> under {MIN:,} buys, where we don
 <p>The same rules sort heroes on the <a href="/tiers/">hero tier list</a>: a hero is only "clearly" above or below average when the whole 95% range is, and under {MIN:,} games there is no verdict.</p></div></section>
 <section><div class="wrap prose" id="core"><h2 class="bone">What counts as a core item</h2>
 {core}{parts}</div></section>
-<section><div class="wrap prose" id="grades-cut"><h2 class="bone">Report card grades</h2>
-<p>Each item page has a grade from A to F. It uses the item as any core item (1st, 2nd or 3rd), all heroes, over {five}.
-The grade follows the range first, then the size of the ΔW.</p>
-{grades}
-<p>{f"Today: {today}. " if today else ""}Almost every core item adds some win chance, so D and F are rare: buying a big item is rarely a mistake,
-the question is which one adds most. The cut-offs live in one settings file, so we can tune them without touching the data.</p></div></section>
+<section><div class="wrap prose" id="grades-cut"><h2 class="bone">Item tiers</h2>
+<p>Each item has one tier on the <a href="{ITEM_TIER_LIST_PATH}">item tier list</a>, from every buy of it, over the 5 minutes after the buy.</p>
+<ul>{tiers}</ul></div></section>
 <section><div class="wrap prose"><h2 class="bone">What ΔW can't tell you</h2>
 <p><strong>It's not cause and effect.</strong> We take out "bought it while already winning", but not player skill or the enemy draft.</p>
 <p><strong>It's an average.</strong> An item can be great on one hero and poor on another. Hero pages split it out.</p>
 <p>How the win chance model is built and checked: <a href="/how-it-works/">How it works</a>.</p></div></section>"""
-    page(METHOD_PATH, f"How ΔW works: sample sizes, core items and grades | {NAME}",
-         f"What ΔW means on {NAME}, how sample sizes and likely ranges work, what counts as a core item, and how A to F grades are set.",
+    page(METHOD_PATH, f"How ΔW works: sample sizes, core items and tiers | {NAME}",
+         f"What ΔW means on {NAME}, how sample sizes and likely ranges work, what counts as a core item, and how item tiers are set.",
          body, active="method")
 
 
@@ -2512,7 +2486,7 @@ def build_proof() -> None:
 
 def glossary_terms() -> list[tuple[str, str, str]]:
     """(anchor, term, plain-English entry HTML). Numbers come from the live config, so they stay right."""
-    cut, rule = GRADE_CUT, core_rule_text()
+    rule = core_rule_text()
     gold = f"worth {rule}" if rule else "above the cost cut-off on the methodology page"
     return [
         ("delta-w", "ΔW", f"""<p>Say &#8220;delta W&#8221;. It is how many points of win chance the buyer's team gained in the 5 minutes after the buy, vs where they already were, averaged over every buy.
@@ -2528,7 +2502,7 @@ We draw it as the thin line on a bar, and write it like &#8220;52.1% to 54.3%&#8
 <p>Under {MIN:,} we show no verdict at all. Under about 300, a range is still wide.</p>"""),
         ("core-item", "Core item", f"""<p>A big purchase that defines a build, not a cheap pickup. Here, any item {gold}. Cheap pickups don&#8217;t count.
 A player&#8217;s core items are numbered 1st, 2nd and 3rd by when they were bought.</p>
-<p>Item grades A to F use the range first, then size (A is {hb.dwp(cut['a_min_dw'])} or more). See <a href="{METHOD_PATH}#core">what counts as a core item</a>.</p>"""),
+<p>Items are ranked in <a href="{ITEM_TIER_LIST_PATH}">tiers</a>, S to D. See <a href="{METHOD_PATH}#core">what counts as a core item</a>.</p>"""),
         ("tier", "Tier", """<p>A group of heroes on the <a href="/tiers/">hero tier list</a>. A hero is &#8220;clearly above average&#8221; or &#8220;clearly below&#8221; only when the whole win rate range is above or below 50%.
 Otherwise it is &#8220;about average&#8221;. Order inside a tier is just by win rate, so close neighbours are not really different.</p>"""),
         ("not-sure-yet", "Not sure yet", """<p>The range crosses 0 (or 50%), so the data can&#8217;t say whether the item or hero helps or hurts. It is not a bad score: it just means more games are needed.</p>
