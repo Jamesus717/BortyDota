@@ -327,3 +327,5 @@ main:has([data-tier-search] input:not(:placeholder-shown)) .show-all { display: 
   :is(.items-list, .tiers-list) tbody .col-dw br { display: none; }
   :is(.items-list, .tiers-list) tbody .col-dw .range { display: inline-block; min-width: 8.5em; margin-left: 6px; text-align: left; }
 }
+/* HOLD_BOOT (chrome.py): kept choices not put back yet. The room stays. */
+.hold main > section ~ section, .hold .items-page .items-list, .hold .items-page .items-list ~ *, .hold footer { visibility: hidden; }
