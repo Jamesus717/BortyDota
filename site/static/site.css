@@ -466,15 +466,31 @@ section > .wrap#timing > .chart:first-child { margin-top: 0; }
 .tools .btn { min-height: 44px; }
 th .name { display: inline-block; padding: 13px 0; min-width: 44px; color: var(--bone); text-decoration: none; }
 [data-compare-result] > .qa + .table-wrap { margin-bottom: 20px; }
-/* counter picker: five equal columns, or one aligned column on narrow screens */
-form[data-counter]:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 420px; }
-form[data-counter] .tool-sort { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); }
-form[data-counter] select { width: 100%; font-size: 1rem; }
-form[data-counter] .btn { justify-self: start; }
-@media (min-width: 700px) {
-  form[data-counter]:not([hidden]) { grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: none; }
-  form[data-counter] .tool-sort { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  form[data-counter] .btn { grid-column: 1 / -1; }
+/* counter picker: one search box, a portrait chip per enemy; two chips a row on phones */
+form[data-counter] { max-width: 780px; margin-bottom: 14px; }
+form[data-counter] label { display: block; margin-bottom: 6px; font-weight: 600; }
+form[data-counter] .search { margin: 0 0 10px; z-index: 5; }
+form[data-counter] .chips { margin-bottom: 10px; }
+form[data-counter] .chip .x { min-width: 44px; min-height: 44px; }
+form[data-counter] .btn { min-height: 48px; }
+@media (max-width: 599px) {
+  form[data-counter] .chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  form[data-counter] .chips:empty { display: none; }
+  form[data-counter] .chip { gap: 6px; min-width: 0; font-size: 0.875rem; line-height: 1.2; }
+  form[data-counter] .chip img { width: 32px; height: 18px; }
+  form[data-counter] .chip .x { margin-left: auto; }
+  form[data-counter] .btn { width: 100%; }
+}
+@media (scripting: enabled) { form[data-counter][hidden] { display: block !important; visibility: hidden; } }
+[data-counter-result] h2 { scroll-margin-top: 64px; }
+[data-counter-result] .qa-list li > img { align-self: center; border-radius: 4px; }
+[data-counter-result] td .name { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+[data-counter-result] td img { border-radius: 4px; }
+[data-hero-list]:has(+ [data-show-all]:not([hidden])) li:nth-child(n+13) { display: none; }
+[data-show-all] { min-height: 44px; }
+/* /counter/ on phones: the short links in the answer notes get a 44px tap area without moving the text */
+@media (max-width: 640px) {
+  form[data-counter] ~ .qa .qa-note a { position: relative; display: inline-block; min-width: 44px; text-align: center; padding-block: 14px; margin-block: -12px; }
 }
 /* keep the picker's space while its data loads, so the popular matchups below don't jump */
 .my-heroes { margin-bottom: 18px; }

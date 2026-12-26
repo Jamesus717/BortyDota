@@ -3343,8 +3343,6 @@ def build_counter(heroes: list[dict]) -> list[str]:
         return []
     have = [h for h in sorted(heroes, key=lambda h: h["name"]) if h["id"] in MATCHUPS.get("hero", {})]
     scope = f"{e(S['scope']['rank'])}, patch {e(S['scope']['patch'])}"
-    opts = '<option value="">None</option>' + "".join(f'<option value="{h["id"]}">{e(h["name"])}</option>' for h in have)
-    sels = "".join(f'<label class="tool-sort">Enemy hero {i}<select name="e{i}">{opts}</select></label>' for i in range(1, COUNTER_MAX + 1))
     aliases = search_aliases()   # data-id and data-alias: the My heroes search reads this list (site.js)
     plain = "".join(f'<li><a href="{hero_matchups_href(h)}" data-id="{h["id"]}" data-alias="{e("|".join(aliases.get(h["name"], [])))}">{row_img(h)}{e(h["name"])}</a></li>' for h in have)
     by_id = {h["id"]: h for h in heroes}
@@ -3354,10 +3352,12 @@ def build_counter(heroes: list[dict]) -> list[str]:
                           f"Named only with {MIN}+ games and the whole range above 0. {OWN_USUAL} {dw_line(EDGE_NOT_DW)}",
                           f"No hero has a clear one-on-one edge with {MIN}+ games yet.")
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Counter picks</h1>
-{answer}
 </div>
 <p>Pick up to {COUNTER_MAX} enemy heroes. We list the heroes that do best against them all together, best first. Ranked games, {scope}.</p>
-<form class="tools" data-counter hidden>{sels}
+<form data-counter hidden>
+<label for="q-enemy">Enemy heroes <span class="faint num" data-enemy-count>0 of {COUNTER_MAX}</span></label>
+<div class="search"><input id="q-enemy" type="search" placeholder="Like Sniper" autocomplete="off"><ul id="r-enemy"></ul></div>
+<div class="chips" data-enemy-chips></div>
 <button class="btn primary" type="submit">Find counters</button></form>
 <div class="my-heroes" data-pool hidden><label><input type="checkbox" data-pool-only> Only my heroes</label>
 <details><summary>My heroes <span data-pool-count></span></summary>
@@ -3369,6 +3369,7 @@ def build_counter(heroes: list[dict]) -> list[str]:
 <p class="faint" data-pool-note role="status"></p></details>
 <div data-newhero></div></div>
 <div data-counter-result role="status" aria-live="polite"></div>
+{answer}
 {next_step("/draft/", "Pick your hero and their 5: get your items")}
 <div class="prose"><h2>How we combine them</h2>
 <p>For each hero we take its {gl("win-rate", "win rate")} against every enemy you picked, but only where the two have met {MIN}+ times ({gl("sample-size", "sample size")}).
@@ -3378,6 +3379,7 @@ Otherwise it says {gl("not-sure-yet", "Not sure yet")}.</p>
 <p class="faint">Skill and the rest of the draft are mixed in, so treat it as a hint, not a rule.</p></div>
 <div class="prose"><h2>Every hero&#8217;s matchups</h2><p class="faint">With JavaScript on, the form above combines your picks. Without it, each link jumps to that hero&#8217;s best and worst matchups.</p></div>
 <ul class="hrows names" data-hero-list>{plain}</ul>
+<button class="btn line" type="button" data-show-all hidden>Show all {len(have)} heroes</button>
 </div></section>"""
     image, image_alt = draft_share_image()
     page(COUNTER_PATH, f"Dota 2 counter picks: best heroes against your enemy team, patch {S['scope']['patch']} | {NAME}",

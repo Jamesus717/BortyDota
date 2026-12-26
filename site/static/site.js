@@ -618,6 +618,9 @@ document.querySelectorAll("[data-counter]").forEach(form => {
   }
   const box = document.querySelector("[data-pool]"), only = box.querySelector("[data-pool-only]");
   let pool = [], shown = null;   // shown: the enemies of the result on screen
+  let heroes = new Map();        // portraits and nicknames, from the page's own hero list
+  const picks = [];              // the enemy heroes picked in the form
+  const icon = id => heroes.has(id) ? [heroRow(heroes.get(id))[0]] : [];
   function draw(enemies) {
     shown = enemies;
     out.replaceChildren();
@@ -645,7 +648,7 @@ document.querySelectorAll("[data-counter]").forEach(form => {
     for (const r of good.length ? good : res.slice(0, 3)) {
       const li = el("li"), a = el("a", r.name, "name");
       a.href = `/heroes/${r.slug}/matchups/`;
-      li.append(a, el("b", sg(r.edge), "num"), el("span", `range ${sg(r.lo)} to ${sg(r.hi)}`, "range"), el("span", `${r.n.toLocaleString()} games`, "qa-n num"),
+      li.append(...icon(r.id), a, el("b", sg(r.edge), "num"), el("span", `range ${sg(r.lo)} to ${sg(r.hi)}`, "range"), el("span", `${r.n.toLocaleString()} games`, "qa-n num"),
         el("span", r.v === "helps" ? "Clearly good" : "Not sure yet", `v ${r.v === "helps" ? "helps" : "unsure"}`));
       list.append(li);
     }
@@ -662,6 +665,7 @@ document.querySelectorAll("[data-counter]").forEach(form => {
     for (const r of rows) {
       const tr = el("tr", null, r.v), a = el("a", r.name, "name"), td = el("td"), verdict = el("td"), tag = el("span", { helps: "Clearly good", hurts: "Clearly bad", unsure: "Not sure yet" }[r.v], `v ${r.v}`);
       a.href = `/heroes/${r.slug}/matchups/`;
+      a.prepend?.(...icon(r.id));
       td.append(a);
       verdict.append(tag);
       tr.append(td, el("td", `${sg(r.edge)} (${sg(r.lo)} to ${sg(r.hi)})`, "r"), el("td", `${r.k} of ${picked}`, "r"), verdict);
@@ -671,6 +675,36 @@ document.querySelectorAll("[data-counter]").forEach(form => {
     table.append(thead, body);
     const wrap = el("div", null, "table-wrap pair"); wrap.append(table);
     return wrap;
+  }
+  /* Enemy picks: one search box; each pick is a chip with its portrait. */
+  function setUpPicker() {
+    const input = form.querySelector("input"), chips = form.querySelector("[data-enemy-chips]"), MAX = 5;
+    function show() {
+      chips.replaceChildren(...picks.map(id => {
+        const hero = heroes.get(id), chip = el("span", null, "chip"), x = el("button", "×", "x");
+        x.type = "button";
+        x.setAttribute("aria-label", `Remove ${hero.name}`);
+        x.addEventListener("click", () => { picks.splice(picks.indexOf(id), 1); show(); input.focus(); });
+        chip.append(...heroRow(hero), x);
+        return chip;
+      }));
+      form.querySelector("[data-enemy-count]").textContent = `${picks.length} of ${MAX}` + (picks.length >= MAX ? ". Remove one to change." : "");
+      input.disabled = picks.length >= MAX;
+    }
+    combo(input, form.querySelector("ul"), {
+      options: text => searchMatches([...heroes.values()].filter(h => !picks.includes(h.id)), text),
+      draw: heroRow,
+      empty: "No hero by that name",
+      picked: () => picks.map(id => heroes.get(id)), pickedAs: "picked",
+      choose: hero => {
+        input.value = "";
+        picks.push(hero.id);
+        show();
+        if (!input.disabled) return;
+        form.querySelector("button[type=submit]").focus();
+        combo.said.textContent = `${MAX} of ${MAX} picked. Remove one to change it.`;   // after focus(): the input's blur empties it
+      },
+    });
   }
   /* The My heroes box. Portraits and nicknames come from the page's own hero list. */
   function setUpPool() {
@@ -717,16 +751,31 @@ document.querySelectorAll("[data-counter]").forEach(form => {
     only.addEventListener("change", () => { if (shown) draw(shown); });
     show();
     box.hidden = false;
+    return heroes;
   }
   fetch("/assets/compare-data.json", FRESH).then(r => r.json()).then(d => {
     data = d;
     form.hidden = false;
-    setUpPool();
+    heroes = setUpPool();
+    setUpPicker();
     form.addEventListener("submit", ev => {
       ev.preventDefault();
-      draw([...new Set([...form.querySelectorAll("select")].map(s => s.value).filter(Boolean))]);
+      draw([...picks]);
+      const head = out.querySelector?.("h2");   // bring the answer to the top of the screen
+      if (head) { head.tabIndex = -1; head.focus({ preventScroll: true }); }
+      (head || out).scrollIntoView?.({ block: head ? "start" : "nearest" });
     });
   }).catch(() => pickerFailed(form, out));
+});
+
+/* A long list starts short; the button under it opens the rest. Without JS the whole list shows. */
+document.querySelectorAll("[data-show-all]").forEach(btn => {
+  btn.hidden = false;
+  btn.addEventListener("click", () => {
+    const next = btn.previousElementSibling.querySelectorAll("li a")[12];
+    btn.hidden = true;
+    next?.focus({ preventScroll: true });
+  });
 });
 
 /* Item compare: any two items, drawn from /assets/compare-items-data.json (aggregates only).
