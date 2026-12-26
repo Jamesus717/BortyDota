@@ -2941,7 +2941,7 @@ def dota_grid_block() -> str:
     (OUT / "data").mkdir(parents=True, exist_ok=True)
     (OUT / GRID_FILE.lstrip("/")).write_text(json.dumps(dota_grid(), separators=(",", ":")), encoding="utf-8")
     return f"""<section id="hero-grid"><div class="wrap"><div class="head"><h2>Hero grid for Dota 2</h2>
-<p>The position tier lists above as a file for the Dota 2 hero pick screen: a row per position, a box per tier.</p>
+<p>Our tier lists by position (Carry to Hard support) as a file for the Dota 2 hero pick screen: a row per position, a box per tier.</p>
 <p><a class="btn primary" href="{GRID_FILE}" download="hero_grid_config.json">Download hero_grid_config.json</a></p></div>
 <div class="prose"><ol>
 <li>Close Dota 2.</li>
