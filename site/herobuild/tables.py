@@ -25,7 +25,7 @@ TALENT_LEVELS = (10, 15, 20, 25)
 
 # --- small helpers -----------------------------------------------------------------
 WHAT = {  # one plain-English line per section: what it shows, before any detail
-    "paths": "Whole core builds (2 or 3 big items in order), ranked by how well every step is supported.",
+    "paths": "Whole core builds (2 or 3 big items in order), most played first.",
     "situational": "Big items outside the best build, and whether they help more when you're behind, even or ahead.",
     "starting": "The items players start the game with, and how their lane went.",
     "early": "Small items and boots bought before the first big item.",
@@ -131,8 +131,8 @@ def _paths(stats: d.Stats, build: dict) -> str:
         body += _table("paths", "Core build paths, most played first", heads, rows(threes))
     if twos:
         body += '<h3 class="hbt-h3">First two items</h3>' + _table("paths", "First two items, most played first", heads, rows(twos))
-    intro = ("Each chip is the win chance gained in the 5 minutes after that buy, given the earlier items. Read each "
-             "step on its own: the chips are never added into one score.")
+    intro = ("Each chip is the win chance gained in the 5 minutes after that buy. Each row counts only games that went "
+             "on to buy all of it, so one item differs between rows.")
     repeat = d.repeat_note(allp)
     if repeat:
         intro += " " + repeat
