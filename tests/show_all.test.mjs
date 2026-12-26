@@ -36,16 +36,21 @@ test("/timings/: 30 shown, all after the click, search and filter reach past 30"
   const chips = ["all", "1", "2"].map(v => node({ dataset: { v }, click() { this.fire("click"); } }));
   const sort = node({ value: "az:-1", selectedIndex: 0 });
   const tools = node({
-    dataset: { tools: "timing-hub" }, hidden: true, parentElement: { querySelector: () => more },
+    dataset: { tools: "timing-hub" }, hidden: true, parentElement: { querySelector: s => (s === ".thub-more" ? more : null) },
     querySelector: s => ({ "[data-count]": count, input: text, select: sort })[s] ?? null,
     querySelectorAll: () => chips,
   });
   const body = { rows, dataset: {}, parentElement: {}, append() {} };
-  const document = { createElement: () => node(), querySelector: () => null, getElementById: () => ({ querySelector: () => body }) };
+  const document = {
+    createElement: () => node(), querySelector: () => null, getElementById: () => ({ querySelector: () => body }),
+    querySelectorAll: s => (s === "[data-tools]" ? [tools] : []),
+  };
+  // The line that starts the controls on the page: without it they stay hidden and every row shows.
+  const wiring = JS.match(/^document\.querySelectorAll\("\[data-tools\]"\).*$/m)?.[0] ?? "";
   const code = from("/* search ranking", "/* end search ranking") + from("/* A row's data-v", "/* Filter chips")
     + from("function tableTools(", "\n}\n") + "\n}";
-  new Function("document", "location", "URLSearchParams", "nothingFound", `${code}; return tableTools;`)(
-    document, { search: "" }, URLSearchParams, () => {})(tools);
+  new Function("document", "location", "URLSearchParams", "nothingFound", `${code};\n${wiring}`)(
+    document, { search: "" }, URLSearchParams, () => {});
   const cut = () => !tools.hidden && !tools.attrs.has("data-all") && !tools.attrs.has("data-filtered");
   const shown = () => rows.filter((r, i) => !r.hidden && !(cut() && i >= 30)).map(r => r.dataset.name);
   const type = v => { text.value = v; text.fire("input"); };

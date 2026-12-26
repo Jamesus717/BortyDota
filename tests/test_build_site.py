@@ -636,3 +636,10 @@ def test_pages_without_their_own_card_share_the_site_card(out, monkeypatch, tmp_
     assert 'content="summary_large_image"' in page
     png = (out / "share-card.png").read_bytes()
     assert int.from_bytes(png[16:20], "big") == 1200 and int.from_bytes(png[20:24], "big") == 630
+
+
+def test_phone_item_chip_has_a_44px_tap_area_inside_its_row():
+    """22px padding box plus 11px above and below; 8px above the row's middle keeps it in a 52px row, left of the name."""
+    css = (bs.SITE / "static" / "fix.css").read_text(encoding="utf-8")
+    assert "left: 24px; top: calc(50% - 8px); margin: 0;" in css
+    assert ".items-list .table-wrap .gchip::after { inset: -11px -11px -11px -15px; }" in css

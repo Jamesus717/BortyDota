@@ -153,4 +153,7 @@ def test_tier_page_leads_with_search_filter_and_list(out, monkeypatch):
              'aria-label="Filter by attribute"', 'class="qa"', 'id="above"', "Across all heroes:"]
     assert [page.index(x) for x in order] == sorted(page.index(x) for x in order)
     assert page.index('id="below"') < page.index("How this list works")
-    assert '<details class="myth-fold tiers-picks" data-wide-open>' in page   # shut on phones: the long answer box is not above the list
+    # Shut below 1200px: from there it is a side column, under that it would push the list down.
+    assert '<details class="myth-fold tiers-picks" data-wide-open="1200">' in page
+    assert f'</details>{bs.OPEN_WIDE.replace("601px", "1200px")}' in page
+    assert "${fold.dataset.wideOpen || 601}px" in (bs.SITE / "static" / "site.js").read_text(encoding="utf-8")

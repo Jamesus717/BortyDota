@@ -165,9 +165,10 @@
   .items-list .table-wrap .item .name { min-height: 0; padding: 0; }
   .items-list .table-wrap .item .name::after { content: ""; position: absolute; inset: 0; }
   .items-list .table-wrap tbody tr { min-height: 50px; }
-  /* The tier letter is a badge on the icon; its tap area is the whole icon column, apart from the row's own link. */
-  .items-list .table-wrap .gchip { position: absolute; z-index: 1; left: 33px; top: 50%; margin: 0; background: var(--slate); }
-  .items-list .table-wrap .gchip::after { inset: -24px -2px -2px -30px; }
+  /* The tier letter is a badge on the icon; its tap area is the icon column: 44px centred on the badge, inside its own
+     row and left of the name, so it covers no neighbour and none of the row link's text. */
+  .items-list .table-wrap .gchip { position: absolute; z-index: 1; left: 24px; top: calc(50% - 8px); margin: 0; background: var(--slate); }
+  .items-list .table-wrap .gchip::after { inset: -11px -11px -11px -15px; }
   .items-list .table-wrap .v { line-height: 18px; }
   .items-page .jump { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .items-page .jump a { flex: none; outline-offset: -2px; }
