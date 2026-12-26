@@ -8,7 +8,7 @@ const source = readFileSync(new URL("../site/static/me.js", import.meta.url), "u
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r)); };
 
 /* Just enough DOM: one stand-in element per selector, and a record of where focus went. */
-function page({ api, search = "", store = {}, local = {}, blocked = false }) {
+function page({ api, search = "", store = {}, local = {}, blocked = false, late = [], window = {} }) {
   const els = new Map(), state = { active: null, calls: [], limits: [] };
   const make = name => ({
     name, hidden: false, textContent: "", dataset: {}, attrs: {}, listeners: {}, kids: [], added: [], parent: null,
@@ -28,8 +28,8 @@ function page({ api, search = "", store = {}, local = {}, blocked = false }) {
     return { getItem: k => (check(), data[k] ?? null), setItem: (k, v) => { check(); data[k] = String(v); }, removeItem: k => { check(); delete data[k]; } };
   };
   vm.runInNewContext(source, {
-    document: { get activeElement() { return state.active; }, querySelector: get, querySelectorAll: s => (s === "[data-me-state]" ? panels : []), createElement: () => make("new") },
-    location: { search, pathname: "/me/" }, history: { replaceState() {} }, window: {},
+    document: { get activeElement() { return state.active; }, querySelector: get, querySelectorAll: s => (s === "[data-me-state]" ? panels : s === "script[data-me-late]" ? late.map(src => ({ getAttribute: () => src })) : []), createElement: () => make("new"), head: get("head") },
+    location: { search, pathname: "/me/" }, history: { replaceState() {} }, window,
     sessionStorage: storage(store), localStorage: storage(local),
     URL, URLSearchParams, Date, Number, JSON, encodeURIComponent, setTimeout: () => 0,
     AbortSignal: { timeout: ms => { state.limits.push(ms); return {}; } },
@@ -203,4 +203,21 @@ test("queue card states: no games or under 3 on every hero shows nothing, one he
   assert.deepEqual(picks([]), []);
   assert.deepEqual(picks(games(2)), []);
   assert.equal(picks(games(3)).length, 1);
+});
+
+test("report scripts load only once signed in, in order, and the report is drawn after them", async () => {
+  const late = ["/assets/draft.js", "/assets/report.js"], drawn = [];
+  const window = { dotawpaReport: u => drawn.push(u.steam_id) };
+  const out = page({ api: () => [200, { signedIn: false }], late, window });
+  await settle();
+  assert.equal(out.get("head").added.length, 0);
+  const p = page({ api: u => (u === "/api/me" ? me() : friends), late, window });
+  await settle();
+  const tags = p.get("head").added;
+  assert.deepEqual(tags.map(t => [t.src, t.async]), [["/assets/draft.js", false], ["/assets/report.js", false]]);
+  assert.equal(drawn.length, 0);
+  tags[0].onload();
+  tags[1].onerror();   // a script that fails still leaves the rest working
+  await settle();
+  assert.deepEqual(drawn, ["1"]);
 });

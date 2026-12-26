@@ -104,6 +104,10 @@ def test_me_page_has_the_report_and_one_founder_button_per_state(out, monkeypatc
     assert 'data-where="report"' in page and "data-founder-link" in page
     scripts = [page.index(f"/assets/{n}.js") for n in ("draft", "report", "reportcard", "heropool", "goals", "progress", "me")]
     assert scripts == sorted(scripts)
+    # signed-out visitors don't run or download the report: me.js loads it after sign-in
+    for n in ("draft", "usual", "report", "reportcard", "behind", "heropool", "newhero", "goals", "progress"):
+        assert f'<script type="text/plain" data-me-late src="/assets/{n}.js' in page
+        assert f'<script src="/assets/{n}.js' not in page
     assert "/assets/reportcard.css" in page and "/assets/heropool.css" in page
     assert {"reportcard.js", "reportcard.css", "heropool.js", "heropool.css", "goals.js", "goals.css", "progress.js", "progress.css"} <= set(bs.STATIC_ASSETS)
     assert "not proof an item caused anything" in page

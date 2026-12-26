@@ -178,6 +178,16 @@
   }
 
   let meAgain = null;
+  /* Only a signed-in visitor needs the report scripts, so they load then, in the order build_site.py lists them. */
+  let late;
+  const reportScripts = () => late ||= Promise.all([...document.querySelectorAll("script[data-me-late]")].map(tag => new Promise(done => {
+    const s = document.createElement("script");
+    s.src = tag.getAttribute("src");
+    s.async = false;
+    s.onload = s.onerror = done;
+    document.head.append(s);
+  })));
+
   async function load() {
     let data;
     try {
@@ -269,7 +279,7 @@
     show("in");
     if (refocus) focusOn($("[data-me-name]"));
     const intro = $("[data-me-intro]"); if (intro) intro.hidden = true;   // "Sign in with Steam to see…" is for signed-out visitors
-    if (window.dotawpaReport) window.dotawpaReport(u);   // report.js: the "your games" report
+    reportScripts().then(() => window.dotawpaReport?.(u));   // report.js: the "your games" report
     loadFriends();
     resumeFounderClick(isPremium, u.steam_id);
   }
