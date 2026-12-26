@@ -190,3 +190,16 @@ test("/search/ list: matches come first in the page, in ranking order; an empty 
   assert.equal(searchList(ul, rows, "   "), 4);
   assert.deepEqual(order, rows.map(r => r.li));
 });
+
+test("a jump link's new history entry keeps the filter, sort and Show all of the last one", () => {
+  const history = { state: null, replaceState(state) { this.state = state; } };
+  const on = {};
+  const listen = (type, fn) => { on[type] = fn; };
+  new Function("document", "history", "addEventListener", between("jump state"))({ addEventListener: listen }, history, listen);
+  const kept = { q: "anti", sort: { 0: [0, "asc"] }, all: [0] };
+  history.state = kept;
+  on.click();
+  history.state = null;   // the browser's new entry for #avg
+  on.hashchange();
+  assert.deepEqual(history.state, kept);
+});

@@ -485,13 +485,19 @@ function tierSearch(box) {
   // The text stays with this history entry: Back and reload bring it back, a new visit starts empty.
   const save = () => history.replaceState({ ...history.state, q: input.value }, "");
   input.addEventListener("input", () => { apply(); save(); });
-  addEventListener("hashchange", save);   // a jump link makes a new entry
   input.value = history.state?.q || "";
   box.hidden = false;
   apply();
 }
 /* end tier search */
 document.querySelectorAll("[data-tier-search]").forEach(tierSearch);
+
+/* jump state: a jump link makes a new, empty history entry: it takes over what the last one held (filter, sort,
+   "Show all"). (tests/search.test.mjs runs this block) */
+let carried = null;
+document.addEventListener("click", () => { carried = history.state; }, true);
+addEventListener("hashchange", () => { if (!history.state && carried) history.replaceState(carried, ""); });
+/* end jump state */
 
 /* Item pages opened from a hero's quick guide (?from=<hero>[/all|/pos-n]) get one link back to that build,
    named for the hero. Only a hero in the search index counts; anything else shows nothing. */
