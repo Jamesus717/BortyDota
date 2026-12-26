@@ -1,5 +1,5 @@
 {
- "_source": "OpenDota public hero constants, https://api.opendota.com/api/constants/heroes (field: roles). Copied from the local constants file fetched 2026-10-18; committed 2026-11-09. Names and roles only, no match data.",
+ "_source": "OpenDota public hero constants, https://api.opendota.com/api/constants/heroes (field: roles). Copied from the local constants file fetched 2026-10-18; committed 2026-11-09. Bex (id 150) added 2026-12-26 from the same field, constants fetched 2026-12-22. Names and roles only, no match data.",
  "roles": [
   "Carry",
   "Disabler",
@@ -1127,6 +1127,16 @@
     "Carry",
     "Escape",
     "Disabler"
+   ]
+  },
+  "150": {
+   "name": "Bex",
+   "roles": [
+    "Support",
+    "Disabler",
+    "Initiator",
+    "Pusher",
+    "Durable"
    ]
   },
   "155": {

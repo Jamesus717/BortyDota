@@ -101,8 +101,10 @@ def test_sign_in_line_sits_once_under_the_main_answer(dist):
     hero = next(p for p in sorted((dist / "heroes").glob("*/matchups/index.html"))).parent.parent
     pages = {hero / "index.html": 'class="ans', hero / "matchups" / "index.html": 'class="mu-answer"',
              dist / "tiers" / "index.html": 'class="qa"', dist / "tiers" / "role" / "carry" / "index.html": 'class="qa"'}
-    pages.update({dist / "tiers" / slug / "index.html": "<table" for _pos, slug, _label in bs.POS_TIERS
-                  if (dist / "tiers" / slug / "index.html").exists()})
+    # A position page's main answer is its "Clearly above average" group: a table, or the words saying it is empty.
+    pages.update({dist / "tiers" / slug / "index.html":
+                  "<table" if any(r["tier"] == "above" for r in bs.pos_tier_rows(pos)) else "No hero is here yet"
+                  for pos, slug, _label in bs.POS_TIERS if (dist / "tiers" / slug / "index.html").exists()})
     for path, answer in pages.items():
         page = path.read_text(encoding="utf-8")
         assert page.count('class="faint wayon"') == 1, path
