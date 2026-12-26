@@ -27,7 +27,7 @@ def split_names(s):
 
 
 def test_item_line_sits_before_the_first_h2_and_matches_the_tables(dist):
-    seen = dict.fromkeys(("minute", "window", "most"), 0)
+    seen = dict.fromkeys(("minute", "most"), 0)
     for f in (dist / "items").glob("*/index.html"):
         page = f.read_text(encoding="utf-8")
         m = re.search(r'<p class="ifirst">(.*?)</p>', page)
@@ -38,9 +38,7 @@ def test_item_line_sits_before_the_first_h2_and_matches_the_tables(dist):
         if said := re.search(r"bought at (\d+) min\.", line):
             seen["minute"] += 1
             assert f"median buy {said[1]}m<" in page, f
-        if said := re.search(r"helps when bought between (\d+) and (\d+) min\.", line):
-            seen["window"] += 1
-            assert f'between <b class="num">{said[1]} and {said[2]} min</b>' in page, f
+        assert "helps when bought" not in line, f  # said once, in "When it has helped" below
         if said := re.search(r"Most buys( of the heroes below)?: (.*?)\.$", line):
             seen["most"] += 1
             names = split_names(said[2])
@@ -121,8 +119,9 @@ def test_no_sign_in_line_while_the_games_report_is_off(monkeypatch):
 
 
 @pytest.mark.parametrize("lo,hi,helps", [(0.5, 2.0, True), (-2.0, -0.5, False), (-1.0, 1.0, False), (None, None, False)])
-def test_item_line_reads_as_a_sentence_for_every_verdict(lo, hi, helps):
-    """Clearly helps, clearly hurts, not sure yet and too few buys: only the first gets a timing sentence."""
+def test_item_window_is_said_once_for_every_verdict(lo, hi, helps):
+    """Clearly helps, clearly hurts, not sure yet and too few buys: only the first gets a timing sentence,
+    in "When it has helped" and not also in the line under the heading."""
     item = {"timing": [{"from": 18, "to": 60, "n": 1000, "lo": lo, "hi": hi}]}
 
     class One:
@@ -132,8 +131,9 @@ def test_item_line_reads_as_a_sentence_for_every_verdict(lo, hi, helps):
         def item_heroes(self, key):
             return []
 
-    line = bs.hb_mod("itempage").first_line(One(), "black_king_bar")
-    assert line == ('<p class="ifirst">It clearly helps when bought between 18 and 60 min.</p>' if helps else "")
+    ip = bs.hb_mod("itempage")
+    assert ip.first_line(One(), "black_king_bar") == ""
+    assert ('Clearly helps when bought between <b class="num">18 and 60 min</b>.' in ip._best_when(item)) == helps
 
 
 def test_item_heading_has_the_cost_only_when_the_data_does(monkeypatch):

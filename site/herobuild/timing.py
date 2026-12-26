@@ -53,15 +53,15 @@ def verdict_text(item: dict) -> str:
     """One plain-words line about ΔW by minute, from the buckets that have enough games."""
     bs = _counted(item)
     if len(bs) < 2:
-        return "Too few games to read timing"
+        return "There are too few games to read timing."
     win = data.good_window(item)
     parts: list[str] = []
     after = None
     if win and win.get("from") is not None and win.get("to") is not None:
         if win["from"] <= bs[0]["from"] + 0.01:
-            parts.append(f"Clearly helps if bought by {_m(win['to'])} min")
+            parts.append(f"It clearly helps if bought by {_m(win['to'])} min.")
         else:
-            parts.append(f"Clearly helps when bought between {_m(win['from'])} and {_m(win['to'])} min")
+            parts.append(f"It clearly helps when bought between {_m(win['from'])} and {_m(win['to'])} min.")
         after = win["to"]
     verdicts = [verdict(b) for b in bs]
     if after is not None:
@@ -71,14 +71,14 @@ def verdict_text(item: dict) -> str:
     if later:
         start = later[0]["from"]
         if all(verdict(b) == "hurts" for b in bs if b["from"] >= start and verdict(b) != "thin"):
-            parts.append(f"After {_m(start)} min it costs you")
+            parts.append(f"When it is bought after {_m(start)} min, your win chance tends to drop.")
         else:  # only some windows hurt: name those
-            parts.append(f"Costs you {_windows(later)}")
+            parts.append(f"Your win chance tends to drop when it is bought {_windows(later)}.")
     if parts:
-        return ". ".join(parts)
+        return " ".join(parts)
     if all(v in ("unsure", "thin") for v in verdicts):
-        return "Timing doesn't change much"
-    return "No clear best time to buy"
+        return "Timing doesn't change much."
+    return "There is no clear best time to buy it."
 
 
 def _nice_step(span: float, max_ticks: int) -> float:
@@ -252,7 +252,7 @@ def card(stats: Stats, key: str, item: dict, light: bool = False, source: str = 
     ov = dict(item)
     ov.setdefault("n", ov.get("buys", 0))
     text = verdict_text(item)
-    label = f"{name}: {text}. ΔW by the minute bought."
+    label = f"{name}: {text} ΔW by the minute bought."
     med = item.get("median_min")
     meta = f'<span class="sub">median buy {minute(med)}</span>' if med is not None else ""
     chart = "" if light else svg_chart(item, label)  # light cards (beyond the first 8) keep the verdict, drop the chart

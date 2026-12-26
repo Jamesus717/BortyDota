@@ -39,17 +39,18 @@ def test_after_n_min_only_when_every_later_window_hurts():
         return timing.verdict_text({"timing": [bucket(*w) for w in windows]})
 
     good = (10, 13, *HELPS)
-    assert said(good, (13, 16, *HURTS), (16, 19, *UNSURE)) == "Clearly helps if bought by 13 min. Costs you between 13 and 16 min"
-    assert said(good, (13, 16, *HURTS), (16, 19, *HURTS), (19, 22, *UNSURE, 50)).endswith("After 13 min it costs you")
+    assert said(good, (13, 16, *HURTS), (16, 19, *UNSURE)) == (
+        "It clearly helps if bought by 13 min. Your win chance tends to drop when it is bought between 13 and 16 min.")
+    assert said(good, (13, 16, *HURTS), (16, 19, *HURTS), (19, 22, *UNSURE, 50)).endswith("after 13 min, your win chance tends to drop.")
     # windows that touch read as one span; separate ones are both named
     assert said(good, (13, 16, *HURTS), (16, 19, *HURTS), (19, 22, *UNSURE), (22, 25, *HURTS), (25, 28, *UNSURE)).endswith(
-        "Costs you between 13 and 19 min and between 22 and 25 min")
+        "Your win chance tends to drop when it is bought between 13 and 19 min and between 22 and 25 min.")
 
 
 def test_costs_you_around_on_a_hero_curve():
     pts = [[8, 0.1, -1, 1, 300], [12, -2, -3, -1, 300], [16, 0.1, -1, 1, 300], [20, -2, -3, -1, 300],
            [24, -2, -3, -1, 300], [28, 0.1, -1, 1, 300]]
-    assert timing.verdict_text({"timing": timing.from_curve(pts)}) == "Costs you around 12 min and between 20 and 24 min"
+    assert timing.verdict_text({"timing": timing.from_curve(pts)}) == "Your win chance tends to drop when it is bought around 12 min and between 20 and 24 min."
 
 
 def test_six_slot_says_the_real_count(monkeypatch):
