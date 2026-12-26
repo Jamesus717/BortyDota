@@ -2772,6 +2772,11 @@ def tiers_share_image(facts: dict) -> str:
     return url
 
 
+# Right after a fold that is open in the page (so it shows without JavaScript): shuts it below 1200px before first paint.
+SHUT_NARROW = ('<script>if(!matchMedia("(min-width: 1200px)").matches)'
+               'document.currentScript.previousElementSibling.open=false</script>')
+
+
 def build_tiers() -> None:
     """/tiers/ (and one page per attribute): heroes by overall win rate with a 95% Wilson range and games.
     Tiers come from whether the range clears 50%, so heroes that can't be told apart share a tier.
@@ -2821,8 +2826,8 @@ def build_tiers() -> None:
 <div class="tools" data-tier-search hidden><label class="tool-search"><span class="sr">Filter heroes</span><input type="search" placeholder="Filter heroes" autocomplete="off"></label>
 <span class="faint num" data-count aria-live="polite"></span></div>
 {attr_nav}
-<details class="myth-fold tiers-fold" data-wide-open="1200"><summary>Roles and positions</summary>{role_filt}
-{pos_tier_nav()}{role_tag_note(role) if role else ""}</details>
+<details class="myth-fold tiers-fold" data-wide-open="1200"{" open" if role else ""}><summary>Roles and positions</summary>{role_filt}
+{pos_tier_nav()}{role_tag_note(role) if role else ""}</details>{SHUT_NARROW if role else ""}
 {jumps}
 <details class="myth-fold tiers-picks" data-wide-open="1200"><summary>Strongest picks right now</summary>{picks}</details>{OPEN_WIDE.replace("601px", "1200px")}</div></div></section>
 {''.join(sections)}<section><div class="wrap prose"><h2 class="bone">How this list works</h2>

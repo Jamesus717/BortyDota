@@ -167,4 +167,7 @@ def test_role_tier_page_keeps_the_roles_fold_shut_below_1200px(out, monkeypatch)
     pages = list((out / "tiers" / "role").glob("*/index.html"))
     assert pages
     for p in pages:
-        assert '<details class="myth-fold tiers-fold" data-wide-open="1200">' in p.read_text(encoding="utf-8")
+        page = p.read_text(encoding="utf-8")
+        # Open in the page (seen without JavaScript), shut by the script right after it on narrower screens.
+        assert '<details class="myth-fold tiers-fold" data-wide-open="1200" open>' in page
+        assert f"</details>{bs.SHUT_NARROW}" in page

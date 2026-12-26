@@ -279,7 +279,7 @@ def surprises(d: Data) -> str:
         bought = round(helm["w0"], 1)  # the number as shown
         spot = (", so it is often bought from a losing spot, which hides its value in the win rate" if bought < 50
                 else ", so it is often bought from a winning spot" if bought > 50 else ", an even spot")
-        items.append(f"""<li><strong>Helm of the Dominator has {rank}</strong> ({stat(helm)}), yet its buyers win {"only " if round(helm["wr"], 1) < 50 else ""}{helm['wr']:.1f}% of games.
+        items.append(f"""<li><strong>Helm of the Dominator has {rank}</strong> ({stat(helm)}), {"yet" if round(helm["wr"], 1) <= 50 else "and"} its buyers win {"only " if round(helm["wr"], 1) < 50 else ""}{helm['wr']:.1f}% of games.
 <br><span class="dim">Why it's plausible:</span> it is bought by push heroes ({", ".join(heroes)}) who turn a dominated creep into towers straight away.
 Its buyers' team was at {helm['w0']:.1f}% when they bought it{spot}.</li>""")
     b1, b2 = d.curve("black_king_bar", 21, 23), d.curve("black_king_bar", 31, 33)

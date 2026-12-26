@@ -113,7 +113,7 @@ def test_radiance_only_follows_the_number(wr, words):
     assert words in proof_page.winrate_section(d)
 
 
-@pytest.mark.parametrize("wr, words", [(47.4, "yet its buyers win only 47.4%"), (52.6, "yet its buyers win 52.6%"), (49.97, "yet its buyers win 50.0%")])
+@pytest.mark.parametrize("wr, words", [(47.4, "yet its buyers win only 47.4%"), (52.6, "and its buyers win 52.6%"), (49.97, "yet its buyers win 50.0%")])
 def test_helm_only_follows_the_number(wr, words):
     helm = made_up(*RANGES["above"], "helm_of_the_dominator") | {"wr": wr}
     d = proof_page.Data({"items": {}, "heroes": [], "build": {"any": [helm], "order": {}}}, {})
