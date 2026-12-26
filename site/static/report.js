@@ -337,7 +337,7 @@
       h.games += 1;
       h.wins += g.won ? 1 : 0;
     }
-    const latest = games[0];
+    const latest = games.find(g => g.buys);   // free: locked rows carry no buys
     let latestBuys;   // worked out only when a late item needs them
     const pool = typeof window === "undefined" ? require("./heropool.js") : window.dotawpaPoolMaths;
     return [...heroes.values()].filter(h => h.games >= 3).sort((a, b) => b.games - a.games).slice(0, 3).map(h => {
@@ -352,7 +352,7 @@
           coreBuys(D, R, g).map(({ key, t }) => ({ key, minute: Math.max(0, t / 60) }))), LATE_MINUTES))
         : target?.hero === h.hero ? [target] : [])
         .filter(t => t.late && D.items[t.key]
-          && !(latest.hero === h.hero && swappedOut(latestBuys ||= compareGame(D, R, latest).buys, said, t.key) && !fixFor(t.key)))
+          && !(latest?.hero === h.hero && swappedOut(latestBuys ||= compareGame(D, R, latest).buys, said, t.key) && !fixFor(t.key)))
         .sort((a, b) => (b.you - b.usual) - (a.you - a.usual))[0];
       const fix = late && fixFor(late.key);
       if (late) return fix ? { ...h, late, fix } : { ...h, late };
@@ -697,7 +697,8 @@
       const allNew = data.since?.games && data.since.games === s.last.games;   // then the since line is not shown
       const habit = key && { name: item(key).name, late: data.habit.late, of: data.habit.of, looked: data.habit.looked };
       const button = s.last.games
-        ? weekShare({ label: lines.weeks[0].label, games: s.last.games, won: s.last.won, results, week: s.habit?.last, habit }) : null;
+        ? weekShare({ label: lines.weeks[0].label, games: s.last.games, won: s.last.won, results, week: s.habit?.last, habit,
+          starts: [...games, ...(data.locked || [])].map(g => g.start) }) : null;
       const free = founder ? null : el("div", "rg-list rg-week", el("h3", null, "Your week"));
       const { box, body } = free ? { box: free, body: free }
         : weekFrame(el, `Your week: ${gamesWord(s.last.games)}, ${s.last.won} won`, button);

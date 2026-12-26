@@ -20,7 +20,8 @@ class El {
 }
 const require = createRequire(import.meta.url);
 require("../site/static/report.js");   // before the fake window, so it loads as maths only
-globalThis.window = {};
+const heard = {};   // window listeners goals.js adds
+globalThis.window = { addEventListener: (k, f) => { heard[k] = f; } };
 globalThis.document = { createElement: tag => new El(tag), getElementById: () => null, querySelector: () => null, activeElement: null };
 
 const { loadGoals, saveGoals, tally, goalWeeks, streak, heroItems, freeGoal, suggestions, judge, targetFact } = require("../site/static/goals.js");
@@ -339,4 +340,16 @@ test("founder: nothing to suggest leaves the item empty and required; picking on
   assert.deepEqual([by("goal-item").value, by("goal-minute").value], ["manta", "21"]);
   send();
   assert.match(box.text, /Manta Style on Juggernaut by 21 min/);
+});
+
+test("founder, two tabs: a goal saved in the other tab survives this tab's next save", async () => {
+  const storage = memory("[]");
+  const box = await draw("premium", storage);
+  saveGoals(storage, [{ hero: 8, key: "manta", minute: 20 }]);   // the other tab
+  heard.storage?.({ key: "dotawpa-goals" });
+  const item = box.all.find(x => x.id === "goal-item");
+  item.value = "bfury";
+  item.on.change();
+  box.all.find(x => x.tag === "form").on.submit({ preventDefault() {} });
+  assert.deepEqual(loadGoals(storage).map(g => g.key), ["manta", "bfury"]);
 });

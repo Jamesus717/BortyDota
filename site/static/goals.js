@@ -376,13 +376,15 @@
     return box;
   }
 
-  let run = 0, redraw = null;
+  let run = 0, redraw = null, sync = null;
+  // Another tab saved goals: take them over, or the next save here would drop them.
+  window.addEventListener?.("storage", e => { if (e.key === KEY) sync?.(); });
   window.dotawpaGoalsSaid = said => redraw?.(said);   // report.js, once behind.js has drawn its line
   window.dotawpaGoals = async ({ results, D, R, data, root, compareGame, kept }) => {
     const box = panel(root), mine = ++run, n = names(D), at = data.week?.at ?? Math.floor(Date.now() / 1000);
     const slim = r => ({ start: r.game.start, hero: r.game.hero, position: r.game.position, buys: r.buys });
     box.hidden = !results.length;
-    redraw = null;
+    redraw = sync = null;
     if (!results.length) return;
     if (data.plan !== "premium") {
       const pool = root.querySelector("[data-pool]"), note = pool?.querySelector(".hpc-note");
@@ -399,6 +401,7 @@
       if (focus) box.querySelector(`#${focus}`)?.focus();
     };
     redraw = said => { state.said = said; again(); };
+    sync = () => { Object.assign(state, { goals: loadGoals(storage), auto: true, edit: null }); again(); };
     founder(n, D, R, box, state);
     try {
       const reply = await kept;
