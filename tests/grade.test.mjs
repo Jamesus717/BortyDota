@@ -141,12 +141,13 @@ function page(search, net = { up: true }) {
     dotawpaCard: () => { const b = node("span"); b.className = "rc-grade"; b.textContent = "B"; find(ids.card, "div").append(b); },
   };
   const history = { replaceState: (a, b, url) => { location.search = url.slice(url.indexOf("?")); } };
+  const combos = {};
   runInNewContext(readFileSync(new URL("../site/static/grade.js", import.meta.url), "utf8"), {
-    document, window, location, history, URLSearchParams, FRESH: {}, combo() {}, heroRow() {}, copyLink() {},
+    document, window, location, history, URLSearchParams, FRESH: {}, combo(input, list, o) { combos[input.id] = o; }, heroRow() {}, copyLink() {},
     fetch: async url => ({ ok: net.up, json: async () => (url.includes("roles") ? {} : url.includes("report") ? R : D) }),
   });
   return {
-    ids, location, focused: () => focused,
+    ids, location, combos, focused: () => focused,
     ready: () => new Promise(done => setImmediate(done)),
     row: n => ({ input: find(ids.bought.children[n], "input"), remove: find(ids.bought.children[n], ".g-remove"),
       error: find(ids.bought.children[n], ".g-err") }),
@@ -225,6 +226,18 @@ test("an empty form shows the example, marked and not announced; a hero replaces
   shown(false);
   p.ids.clear.on.click();
   shown(true);
+});
+
+test("the hero boxes name an already picked hero apart from an unknown name", async () => {
+  const p = page("");
+  await p.ready();
+  p.ids.example.on.click();
+  const hero = D.heroes.find(h => String(h[0]) === String(p.combos["g-q"].picked()[0]?.id));
+  assert.ok(hero, "the example's hero is listed as picked");
+  for (const box of ["g-q", "g-vq"]) {
+    const { empty, pickedAs, picked } = p.combos[box];
+    assert.deepEqual([empty, pickedAs, picked()[0].name], ["No hero by that name", "picked", hero[1]]);
+  }
 });
 
 test("picking a hero preselects its usual position, but keeps one the visitor or a link chose", () => {

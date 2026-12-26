@@ -21,7 +21,7 @@ function el() {
 }
 
 test("Esc closes and keeps the text, ArrowDown reopens, aria-expanded follows", () => {
-  const combo = new Function("document", `${src}; return combo;`)({ createElement: el });
+  const combo = new Function("document", `${src}; return combo;`)({ createElement: el, body: el() });
   const input = el(), list = el();
   combo(input, list, { options: q => ["Sniper", "Slardar"].filter(n => n.toLowerCase().startsWith(q)), draw: n => [n], choose() {} });
   const key = k => { let stopped = false; input.on.keydown({ key: k, preventDefault() { stopped = true; } }); return stopped; };
@@ -40,12 +40,31 @@ test("Esc closes and keeps the text, ArrowDown reopens, aria-expanded follows", 
 
 test("a choice left out because it is already picked is named, not \"No match\"", () => {
   const searchMatches = (index, q) => index.filter(o => o.name.toLowerCase().startsWith(q));
-  const combo = new Function("document", "searchMatches", `${src}; return combo;`)({ createElement: el }, searchMatches);
+  const combo = new Function("document", "searchMatches", `${src}; return combo;`)({ createElement: el, body: el() }, searchMatches);
   const input = el(), list = el();
   combo(input, list, { options: () => [], draw() {}, choose() {}, picked: () => [{ name: "Sniper" }], pickedAs: "in your pool" });
   const typed = v => { input.value = v; input.on.input(); return list.children[0].textContent; };
   assert.equal(typed("sni"), "Sniper is already in your pool");
   assert.equal(typed("zz"), "No match");
+});
+
+test("the message is read out by one shared status line and is not a choice", () => {
+  const body = el();
+  const combo = new Function("document", `${src}; return combo;`)({ createElement: el, body });
+  const boxes = [[el(), el()], [el(), el()]];
+  for (const [input, list] of boxes) combo(input, list, { options: q => q === "s" ? ["Sniper"] : [], draw: n => [n], choose() {} });
+  const [[input, list]] = boxes;
+  assert.equal(body.children.length, 1);
+  const said = body.children[0];
+  assert.deepEqual([said.className, said.attrs.role], ["sr-only", "status"]);
+  const type = v => { input.value = v; input.on.input(); };
+  type("zz");
+  assert.deepEqual([said.textContent, list.children[0].attrs.role], ["No match", "presentation"]);
+  type("s");
+  assert.equal(said.textContent, "");
+  type("zz");
+  input.on.blur();
+  assert.equal(said.textContent, "");
 });
 
 test("in the menu, Esc closes only an open list; with the list closed it closes the menu", () => {
@@ -61,7 +80,7 @@ test("in the menu, Esc closes only an open list; with the list closed it closes 
   link.closest = btn.closest = () => side;
   let focusOpts;
   input.focus = o => { focused = input; focusOpts = o; };
-  const document = { createElement: el, addEventListener: (_, f) => docKeys.push(f),
+  const document = { createElement: el, body: el(), addEventListener: (_, f) => docKeys.push(f),
     querySelectorAll: s => s === "[data-menu]" ? [btn] : [link] };
   const window = { scrollY: 0, addEventListener() {}, matchMedia: () => ({ matches: false }) };
   const combo = new Function("document", `${src}; return combo;`)(document);
@@ -99,7 +118,7 @@ test("index arriving late: no list after Esc or leaving the box, typing or Arrow
     let arrive, loading;
     const fetch = () => loading = new Promise(r => { arrive = () => r({ json: () => [["Sniper", "/heroes/sniper/", "Hero"]] }); });
     const form = { querySelector: s => s === "input" ? input : list };
-    const document = { createElement: el, querySelectorAll: () => [form] };
+    const document = { createElement: el, body: el(), querySelectorAll: () => [form] };
     const searchMatches = (index, q) => index.filter(o => o.name.toLowerCase().startsWith(q));
     input.dispatchEvent = () => input.on.input();
     new Function("document", "fetch", "searchMatches", "FRESH", "Event", `${src}; ${block}`)(document, fetch, searchMatches, {}, class {});

@@ -11,7 +11,8 @@ const FRESH = { cache: "no-cache" };
 
 /* Accessible search box. options(text) gives the matches, draw(option) the row's
    content, choose(option) acts on a pick. Arrow keys move, Enter picks, Esc closes.
-   picked() gives the choices options() leaves out: typing one says it is already pickedAs. */
+   picked() gives the choices options() leaves out: typing one says it is already pickedAs.
+   A list with nothing to pick also says so in one hidden live region, for screen readers. */
 function combo(input, list, { options, draw, choose, empty = "No match", picked, pickedAs }) {
   let active = -1, shown = [];
   input.setAttribute("role", "combobox");
@@ -19,8 +20,15 @@ function combo(input, list, { options, draw, choose, empty = "No match", picked,
   input.setAttribute("aria-expanded", "false");
   input.setAttribute("aria-controls", list.id);
   list.setAttribute("role", "listbox");
+  if (!combo.said) {  // one for all boxes, on the page before its first message so screen readers hear it
+    combo.said = document.createElement("p");
+    combo.said.className = "sr-only";
+    combo.said.setAttribute("role", "status");
+    document.body.append(combo.said);
+  }
 
   function close() {
+    combo.said.textContent = "";
     list.innerHTML = ""; shown = []; active = -1;
     input.setAttribute("aria-expanded", "false");
     input.removeAttribute("aria-activedescendant");
@@ -42,7 +50,8 @@ function combo(input, list, { options, draw, choose, empty = "No match", picked,
     if (!shown.length) {
       const li = document.createElement("li");
       const had = picked && searchMatches(picked(), text)[0];
-      li.className = "none"; li.textContent = had ? `${had.name} is already ${pickedAs}` : empty;
+      li.className = "none"; li.textContent = combo.said.textContent = had ? `${had.name} is already ${pickedAs}` : empty;
+      li.setAttribute("role", "presentation");  // a message, not a choice
       list.append(li);
       input.setAttribute("aria-expanded", "true");
       return;

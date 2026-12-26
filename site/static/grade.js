@@ -144,7 +144,8 @@
         options: text => searchMatches([...H.values()].filter(h => h.id !== s.hero && !s.vs.includes(h.id)), text),   // site.js
         draw: heroRow,
         choose: h => { input.value = ""; chosen(h.id); },
-        empty: "No hero by that name, or already picked",
+        empty: "No hero by that name",
+        picked: () => [...H.values()].filter(h => h.id === s.hero || s.vs.includes(h.id)), pickedAs: "picked",
       });
     }
     picker($("#g-q"), $("#g-r"), id => {
