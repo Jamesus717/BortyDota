@@ -78,8 +78,8 @@ def test_build_works_without_js_and_ships_no_raw_data(out):
     assert "<table>" in pair and "Best hero" in pair
     raw = (out / "assets" / "compare-items-data.json").read_text(encoding="utf-8")
     data = json.loads(raw)
-    assert data["items"] and all(len(v) == 10 for v in data["items"].values())
-    assert "match_id" not in raw and len(raw) < 60_000
+    assert data["items"] and all(len(v) == 6 for v in data["items"].values())
+    assert "match_id" not in raw and len(raw) < 150_000  # holds each item's ready-made HTML
 
 
 def test_index_lists_are_rows_with_item_icons(out):

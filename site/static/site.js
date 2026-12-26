@@ -718,34 +718,30 @@ document.querySelectorAll("[data-icompare]").forEach(form => {
   const out = document.querySelector("[data-icompare-result]");
   let data = null;
   const el = (tag, text, cls) => { const x = document.createElement(tag); if (text != null) x.textContent = text; if (cls) x.className = cls; return x; };
-  const sg = signedNum;
-  const end = v => v !== 0 && Math.abs(v) < 0.05 ? signedNum(v, 2) : sg(v);
-  const dw = i => i[5] == null ? `Not enough games yet (${i[2].toLocaleString()}; we need ${data.min}+)` : `${sg(i[4])}% (${span(i[5], i[6])})`;
-  /* Same as dw_range() in build_site.py: ends that print alike at one decimal get two. */
-  const span = (lo, hi) => end(lo) === end(hi) ? `${signedNum(lo, 2)}% to ${signedNum(hi, 2)}%` : `${end(lo)}% to ${end(hi)}%`;
-  const best = i => i[8] ? `${i[8]} (ΔW ${sg(i[9])}%)` : "No clear one yet";
+  // Same as bar() in sitekit/markup.py; both bars share the pair's scale.
+  const bar = ([dw, lo, hi], scale, v) => {
+    const x = n => 50 + Math.max(-scale, Math.min(scale, n)) / scale * 50, left = x(Math.min(dw, 0));
+    return `<div class="bar" aria-hidden="true"><span class="z"></span><span class="f ${v}" style="left:${left.toFixed(1)}%;width:${(x(Math.max(dw, 0)) - left).toFixed(1)}%"></span>` +
+      `<span class="ci" style="left:${x(lo).toFixed(1)}%;width:${(x(hi) - x(lo)).toFixed(1)}%"></span></div>`;
+  };
+  /* The pair page's answer box and table (sitekit/compare.py), from the HTML and wording it wrote into the data. */
   function draw(a, b) {
-    const A = data.items[a], B = data.items[b];
+    const A = data.items[a], B = data.items[b], say = data.say;
     out.replaceChildren();
     keepPair(data.items, a, b);
     if (a === b) { out.append(el("p", "Pick two different items.")); return; }
-    const row = (label, x, y) => { const tr = el("tr"), th = el("th", label); th.scope = "row"; tr.append(th, ...[x, y].map((v, n) => { const td = el("td", v); td.dataset.l = [A, B][n][0]; return td; })); return tr; };
-    const table = el("table"), head = el("tr"), body = el("tbody"), thead = el("thead");
-    ["Measure", A[0], B[0]].forEach(t => { const th = el("th", t); th.scope = "col"; head.append(th); });
-    thead.append(head);
-    body.append(row("Win chance added (ΔW, 95% range)", dw(A), dw(B)), row("Win rate", `${A[3].toFixed(1)}%`, `${B[3].toFixed(1)}%`),
-      row("Buys", A[2].toLocaleString(), B[2].toLocaleString()), row("Best hero", best(A), best(B)));
-    table.append(thead, body);
-    const wrap = el("div", null, "table-wrap pair"); wrap.append(table);
-    let note = "At least one item has too few buys for a verdict.";
-    if (A[5] != null && B[5] != null) note = A[5] > B[6] ? `${A[0]}'s whole range is above ${B[0]}'s: a real difference.`
-      : B[5] > A[6] ? `${B[0]}'s whole range is above ${A[0]}'s: a real difference.` : "The two ranges overlap, so we can't say either adds more win chance.";
-    // Every item in the data has its own page (build_site.py builds one for each).
-    const title = el("h2"), link = X => { const x = el("a", X[0]); x.href = `/items/${X[1]}/`; return x; };
-    title.append(link(A), " vs ", link(B));
-    const go = el("p", null, "qa-go"), grade = el("a", "Grade your game", "btn primary");
+    const fill = (text, x, y) => text.replace("{a}", () => x[0]).replace("{b}", () => y[0]);
+    const R = A[2], S = B[2], ranged = [R, S].filter(Boolean);
+    const scale = Math.max(0, ...ranged.flat().map(Math.abs)) * 1.05 || 1;
+    const verdict = !R || !S ? say.thin : R[1] > S[2] ? fill(say.above, A, B) : S[1] > R[2] ? fill(say.above, B, A) : say.overlap;
+    const sides = [A, B].map(X => `<li>${X[4]}${X[2] ? bar(X[2], scale, X[3]) : ""}</li>`).join("");
+    const rows = data.rows.map((label, n) => `<tr><th scope="row">${label}</th>${[A, B].map(X => `<td data-l="${X[0]}"${label === "Buys" ? ' class="num"' : ""}>${X[5][n + 1]}</td>`).join("")}</tr>`).join("");
+    const box = el("div"), table = el("div", null, "table-wrap pair"), go = el("p", null, "qa-go"), grade = el("a", "Grade your game", "btn primary");
+    box.innerHTML = `<div class="qa qa-pair" role="region" aria-labelledby="qa-pick"><h2 class="qa-h" id="qa-pick">${fill(say.q, A, B)}</h2>` +
+      `<p class="qa-verdict"><strong>${verdict}</strong></p><ol class="qa-list">${sides}</ol><p class="qa-note">${ranged.length ? say.key : ""}${data.note}</p></div>`;
+    table.innerHTML = `<table><thead><tr><th scope="col">Measure</th><th scope="col">${A[5][0]}</th><th scope="col">${B[5][0]}</th></tr></thead><tbody>${rows}</tbody></table>`;
     grade.href = "/grade/"; go.append(grade);
-    out.append(title, el("p", note), copyRow(), wrap, go);
+    out.append(box.firstChild, copyRow(), table, go);
   }
   fetch("/assets/compare-items-data.json", FRESH).then(r => r.json()).then(d => {
     data = d;
