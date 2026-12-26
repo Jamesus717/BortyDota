@@ -10,6 +10,8 @@ import sys
 
 from conftest import ROOT
 
+import build_site as bs
+import item_stats
 from herobuild import data as hb_data
 from sitekit.config import DRAFT, MATCHUPS_PATH, STATS
 
@@ -61,5 +63,11 @@ def test_descriptions_fit_with_the_longest_names(tmp_path):
         if found:
             descriptions[page.relative_to(tmp_path / "out").as_posix()] = html.unescape(found[1])
     assert any(hero in d for d in descriptions.values()) and any(item in d for d in descriptions.values())
+    # A stat page lists every item tied for most, so renaming them all to one long name makes a list that can't happen.
+    # Those pages are checked below with their real tied names; a single winner still gets the longest name.
+    for slug, s in bs.stat_rankings().items():
+        solo = {rows[0]["key"] for f in ("amount", "per") if len(rows := item_stats.best(s["rows"], f)) == 1}
+        descriptions[f"items/by-stat/{slug}/index.html"] = item_stats.answer(
+            s, lambda k: item if k in solo else (bs.S["items"].get(k) or {}).get("name") or bs.HB.item_name(k))
     long = {p: (len(d), d) for p, d in descriptions.items() if len(d) > 160}
     assert not long, f"{len(long)} too long, e.g. {sorted(long.items(), key=lambda x: -x[1][0])[:40:3]}"
