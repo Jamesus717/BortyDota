@@ -32,11 +32,11 @@ scripts/full_run.sh --full --hq-retrain  # HQ only, after judging the win model:
 | cross-fit (HQ) | 3-6 h (guess) | ~3.7 GB fit; scoring unknown | 1 GiB |
 | aggregate (HQ) | 15-20 min (guess) | 1-4 GB (guess) | 0.6 GiB |
 | flatten + pack (HQ) | 5 min | under 1 GB (guess) | 0.7 + 1.9 GiB |
-| export (HQ) | about 100 min (slice x 76), more if swapping; an older estimate said 30-40 min | estimate 4.0 GB, cautious 5.1 GB | under 1 GiB |
+| export (HQ) | about 100 min (slice x 76), more if swapping; an older estimate said 30-40 min | estimate 4.1 GB | under 1 GiB |
 
 Measured in the full run of 26 Dec (commit 91644a2, `timing.txt`, `du`): 228,887 games listed, all in the snapshot manifest; 228,791 used (96 have no accepted item action, cause not checked). Games date from 25 Nov to 21 Dec 2026. The matrix has 9,247,441 rows x 507 features, and there are 7,035,718 state rows. Preparation took about half an hour; the run folder was then about 5.6 GiB.
 
-Still estimates: every HQ row. Times and disk there are the 3k slice of 24 Dec (cross-fit 160 s, aggregate 13 s, flatten 3 s, export 77 s) times 76, about 4-7 h in total. Cross-fit RAM comes from `docs/rust-port.md`. Export RAM is from 15k and 30k game runs on 26 Dec (443 and 689 MB peak): the line through them gives 4.0 GB at 228,887 games; the cautious 5.1 GB uses the slope from 3k to 15k. If the export fails on the server, take `kirbyon-export-inputs.tar` from the run folder to Kirbyon (stage 5).
+Still estimates: every HQ row. Times and disk there are the 3k slice of 24 Dec (cross-fit 160 s, aggregate 13 s, flatten 3 s, export 77 s) times 76, about 4-7 h in total. Cross-fit RAM comes from `docs/rust-port.md`. Export RAM is from synthetic 3k, 15k, 30k and 45k game runs on 26 Dec (178, 443, 689 and 903 MB peak): the line through them gives about 4.1 GB at 228,887 games, five times past the largest run. If the export fails on the server, take `kirbyon-export-inputs.tar` from the run folder to Kirbyon (stage 5).
 
 **Next step:** judge the better win model (HQ only, section 6 and `pipeline/holdout_check.py`), then run `scripts/full_run.sh --full --hq-retrain`. It refuses to start without 5 GB available RAM, 3 GB free swap and 12.1 GiB of disk (free space plus what the run folder already holds). Do not change `rust/`, `src/`, `config/` or the script before it, or the finished stages cannot be reused.
 
@@ -91,7 +91,7 @@ rust/target/release/flatten --chunks-dir $DATA/full --constants-dir $DATA_DIR/co
   --wp $DATA_DIR/wpa/minute_wp.csv --out $DATA_DIR/tables
 tar -C $DATA_DIR -cf $DATA/kirbyon-export-inputs.tar constants tables wpa/minute_wp.csv wpa/scored_actions.csv model/crossfit_metrics.json   # ~2 GB at 228k (extrapolated)
 ```
-The export needs an estimated 4.0 GB at 228k, cautious 5.1 GB. `--hq-retrain` runs it on the server; the cautious figure is just over the 5 GB cap, so it may swap. **If it fails there, run it on Kirbyon.** Fetch the tar over Tailscale into the folder above the repo, then from the repo root on an up-to-date main (not rehearsed on Kirbyon; keep the data outside the public repo):
+The export needs an estimated 4.1 GB at 228k, under the 5 GB cap. `--hq-retrain` runs it on the server. **If it fails there, run it on Kirbyon.** Fetch the tar over Tailscale into the folder above the repo, then from the repo root on an up-to-date main (not rehearsed on Kirbyon; keep the data outside the public repo):
 ```bash
 mkdir ../retrain
 tar -xf ../kirbyon-export-inputs.tar -C ../retrain
