@@ -87,6 +87,6 @@ def test_the_question_has_room_held_before_it_arrives_and_none_without_javascrip
     for build, name in ((bs.build_daily, "daily"), (bs.build_quiz, "quiz")):
         build()
         html = (tmp_path / name / "index.html").read_text(encoding="utf-8")
-        assert f"<noscript><style>[data-{name}] {{ min-height: 0; }}</style>" in html
+        assert f"<noscript><style>[data-{name}] {{ display: none; }}</style>" in html
         assert f"[data-{name}] {{ min-height: " in css
     assert bs.DAILY_DONE_BOOT in (tmp_path / "daily" / "index.html").read_text(encoding="utf-8")

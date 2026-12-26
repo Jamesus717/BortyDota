@@ -3921,7 +3921,7 @@ def build_daily() -> str:
     (OUT / "data").mkdir(parents=True, exist_ok=True)
     (OUT / "data" / "daily.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
     body = f"""<section><div class="wrap daily"><h1 class="page-title">Daily item question</h1>
-<noscript><style>[data-daily] {{ min-height: 0; }}</style><p>The daily question needs JavaScript. Every item&#8217;s numbers against each enemy are on the <a href="/items/">item pages</a>.</p></noscript>
+<noscript><style>[data-daily] {{ display: none; }}</style><p>The daily question needs JavaScript. Every item&#8217;s numbers against each enemy are on the <a href="/items/">item pages</a>.</p></noscript>
 <div data-daily>{DAILY_DONE_BOOT}<p class="faint" data-daily-msg role="status"></p>
 <div data-daily-play hidden>
 {QUESTION_HTML}
@@ -3944,7 +3944,7 @@ def build_daily() -> str:
 def build_quiz() -> str:
     """/quiz/: rounds of 10 from the list build_daily() wrote (site/static/quiz.js picks them). Returns the sitemap path."""
     body = f"""<section><div class="wrap daily"><h1 class="page-title">Dota 2 item quiz</h1>
-<noscript><style>[data-quiz] {{ min-height: 0; }}</style><p>The Dota 2 item quiz needs JavaScript. Every item&#8217;s numbers against each enemy are on the <a href="/items/">item pages</a>.</p></noscript>
+<noscript><style>[data-quiz] {{ display: none; }}</style><p>The Dota 2 item quiz needs JavaScript. Every item&#8217;s numbers against each enemy are on the <a href="/items/">item pages</a>.</p></noscript>
 <div data-quiz><p class="faint" data-quiz-msg role="status"></p>
 <div data-quiz-play hidden><p class="num" id="quiz-count" data-quiz-count></p>
 {QUESTION_HTML}
