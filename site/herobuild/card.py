@@ -969,8 +969,10 @@ def quick(stats: Stats, build: dict, uid: str, back: str, pages: set | None = No
         mins = [m for m in (p.get("avg_min") or []) if m is not None]
         extra = _qlate(stats, build, late, back, pages, max(mins) if mins else None)
         h = " hidden" if hidden else ""
+        # slim puts the kicker beside the name; a step with its own icon and verdict has no room for that
+        cls = "hbq-steps hbq-slim" if p is best else "hbq-steps"
         # the ΔW example sits in the panel: it quotes a chip from this panel, so it switches with the toggle
-        return (f'<div id="{pid}"{h}>{caption}{note}<ol class="hbq-steps hbq-slim">{start}{steps}{extra}</ol>'
+        return (f'<div id="{pid}"{h}>{caption}{note}<ol class="{cls}">{start}{steps}{extra}</ol>'
                 f'{_example(stats, build, p, defined=True)}</div>')
 
     two = bool(most) and most["path"] != best["path"]

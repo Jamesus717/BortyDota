@@ -56,18 +56,19 @@ def stats_for(items, path=None, files=None):
 def test_good_up_to():
     it = row("a", timing=[bucket(10, 13, 2, 1, 3), bucket(13, 16, 1, 0.2, 2), bucket(16, 19, 0, -1, 1)],
              window={"from": 10, "to": 16})
-    assert timing.verdict_text(it) == "Clearly helps if bought by 16 min"
+    assert timing.verdict_text(it) == "It clearly helps if bought by 16 min."
 
 
 def test_best_between_and_costs():
     it = row("a", timing=[bucket(8, 11, 0, -1, 1), bucket(11, 14, 2, 1, 3), bucket(14, 17, -2, -3, -1)],
              window={"from": 11, "to": 14})
-    assert timing.verdict_text(it) == "Clearly helps when bought between 11 and 14 min. After 14 min it costs you"
+    assert timing.verdict_text(it) == ("It clearly helps when bought between 11 and 14 min. "
+                                       "When it is bought after 14 min, your win chance tends to drop.")
 
 
 def test_unsure_everywhere():
     it = row("a", timing=[bucket(8, 11, 0.1, -1, 1), bucket(11, 14, 0, -1, 1)])
-    assert timing.verdict_text(it) == "Timing doesn't change much"
+    assert timing.verdict_text(it) == "Timing doesn't change much."
 
 
 def test_strongest_is_the_biggest_clear_gain_on_the_page():
@@ -85,7 +86,7 @@ def test_no_strongest_line_without_a_clear_gain_or_from_all_heroes():
 
 def test_too_few():
     it = row("a", timing=[bucket(8, 11, 2, 1, 3), bucket(11, 14, 0, -1, 1, n=10, tier="too_few")])
-    assert timing.verdict_text(it) == "Too few games to read timing"
+    assert timing.verdict_text(it) == "There are too few games to read timing."
 
 
 def test_card_has_id_chart_table_context():
@@ -171,7 +172,7 @@ def test_hero_curve_when_the_role_has_no_timing():
     html = timing.render(stats, "1", "1", curves={"1:yasha": pts})
     assert re.findall(r'id="timing-(\w+)"', html) == ["yasha"]
     assert "Chart: Anti-Mage, all roles, 900 buys as a core item." in html
-    assert '<p class="tverdict">All roles: clearly helps' in html  # the borrowed verdict names its games
+    assert '<p class="tverdict">All roles: it clearly helps' in html  # the borrowed verdict names its games
     assert "Position 1 has no per-minute numbers of its own" in html
     assert "+1.9%" in html  # the headline chip is this role's ΔW, as on the Build tab
     assert "Win rate" not in html and "grey line" not in html  # curves have no win rate

@@ -124,7 +124,7 @@ def render(stats: Stats, key: str, split: bool = True) -> str:
         timing_html = '<p class="tempty">Not enough games to read timing yet.</p>'
     else:
         text = timing.verdict_text(item)
-        label = f"{name}: {text}. ΔW by the minute bought."
+        label = f"{name}: {text} ΔW by the minute bought."
         # chart and core slots beside the by-minute numbers on wide screens (hb-item.css .iwhen)
         timing_html = (f'<p class="tverdict">{e(text)}</p><div class="iwhen"><div class="iwhen-a">{timing.svg_chart(item, label)}'
                        f'{order}</div>{_open(timing.numbers_table(item))}</div>')
@@ -173,7 +173,7 @@ def hero_list(stats: Stats, item: dict, key: str) -> str:
 
 
 def first_line(stats: Stats, key: str, full: bool = True) -> str:
-    """One line under the h1: usual buy minute, minutes it helps and who buys it most.
+    """One line under the h1: usual buy minute and who buys it most. The minutes it helps are in top_block, just below.
     Each part is a number the page shows below; a part without data is left out. "" when there are none.
     full: False on a page without the all-heroes table, so only heroes in its "when to buy" tables are named."""
     item = stats.item_file(key)
@@ -182,9 +182,6 @@ def first_line(stats: Stats, key: str, full: bool = True) -> str:
     parts = []
     if item.get("median_min") is not None:
         parts.append(f"Usually bought at {round(item['median_min'])} min.")
-    win = data.good_window(item)
-    if win.get("from") is not None and win.get("to") is not None:
-        parts.append(f"It clearly helps when bought between {round(win['from'])} and {round(win['to'])} min.")
 
     def name(r: dict) -> str:
         return (stats.hero_meta(str(r.get("hero"))) or {}).get("name") or ""
