@@ -140,7 +140,7 @@ def test_table_rows_carry_the_same_nicknames_as_search():
 
 
 def test_daily_quiz_and_pairs_in_either_order_are_searchable(monkeypatch):
-    pair = ({"name": "Black King Bar"}, {"name": "Blade Mail"})
+    pair = ({"name": "Black King Bar", "key": "black_king_bar"}, {"name": "Blade Mail", "key": "blade_mail"})
     monkeypatch.setattr(bs, "NAMED_BUILT", [pair])
     rows = {r[0]: r for r in bs.search_index(bs.S["heroes"])}
     assert rows["Daily item question"][1] == "/daily/" and "questionoftheday" in rows["Daily item question"][3]
