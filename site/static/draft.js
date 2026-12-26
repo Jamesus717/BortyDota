@@ -426,7 +426,11 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   function drawPicks() {
     const m = $("#mine");
     m.innerHTML = "";
-    if (mine) m.append(chip(mine, () => { mine = null; changed(); }));
+    if (mine) m.append(chip(mine, () => {
+      mine = null; last = null;   // removed stays removed after a reload
+      try { localStorage.removeItem(LAST); } catch { /* storage blocked */ }
+      changed();
+    }));
     $("#mine-box").hidden = !!mine;
     if (prefilled && mine) m.append(button("btn line", "Change", () => { mine = null; changed(); $("#q-mine").focus(); }));
     const en = $("#enemies");
