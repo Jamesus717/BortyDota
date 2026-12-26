@@ -675,6 +675,7 @@ document.querySelectorAll("[data-counter]").forEach(form => {
       }));
       box.querySelector("[data-pool-count]").textContent = `(${pool.length})`;
       clear.hidden = !pool.length;
+      box.dispatchEvent?.(new Event("pool"));   // newhero.js
     }
     function changed(full) {
       note.textContent = !savePool(pool) ? "Your browser is not saving this list, so it lasts until you leave the page."
