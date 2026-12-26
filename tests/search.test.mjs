@@ -100,8 +100,11 @@ test("tier search: nickname match, count, empty sections and empty state", () =>
   };
   const box = { querySelector: s => s === "input" ? input : count, after() {} };
   let empty = "";
-  new Function("document", "nothingFound", `${between("search ranking")}${between("tier search")}; return tierSearch;`)(
-    document, (p, text) => { empty = text; })(box);
+  // One history entry, as the browser keeps it across Back and reload.
+  const history = { state: null, replaceState(state) { this.state = state; } };
+  const build = new Function("document", "nothingFound", "history", "addEventListener", `${between("search ranking")}${between("tier search")}; return tierSearch;`)(
+    document, (p, text) => { empty = text; }, history, () => {});
+  build(box);
   assert.equal(count.textContent, "2 of 2");
   input.value = "AM";
   input.input();
@@ -114,6 +117,12 @@ test("tier search: nickname match, count, empty sections and empty state", () =>
   input.value = "";
   input.input();
   assert.deepEqual([nav.hidden, links.map(l => l.hidden), links[1].textContent], [false, [false, false], "Above (1)"]);
+  // Back: the page is built again with an empty box and the same history entry.
+  input.value = "AM";
+  input.input();
+  input.value = "";
+  build(box);
+  assert.deepEqual([input.value, rows.map(r => r.hidden), count.textContent], ["AM", [false, true], "1 of 2"]);
 });
 
 test("items list address: search text from the address is capped at 50 characters", () => {

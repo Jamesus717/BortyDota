@@ -127,6 +127,17 @@ function setupTable(table) {
     // In a closed <details> (All items) the note costs no layout shift, so it can go in now.
     if (hasThin && !shown) addNote();
     ths.forEach(addButton);
+    // Tier lists: a header sort stays with this history entry, like the filter text (site.js).
+    if (table.closest(".tiers-list")) {
+      const i = [...document.querySelectorAll("main .tiers-list table")].indexOf(table);
+      const [col, dir] = history.state?.sort?.[i] || [];
+      if (dir) {
+        buttons[col].click();
+        if (buttons[col].dataset.dir !== dir) buttons[col].click();
+      }
+      buttons.forEach((btn, n) => btn.addEventListener("click", () =>
+        history.replaceState({ ...history.state, sort: { ...history.state?.sort, [i]: [n, btn.dataset.dir] } }, "")));
+    }
 
     // The older tables' own Sort menu (site.js) reorders too: it wins and our arrows clear.
     // A header sort blanks that menu, so it never claims an order the table no longer has.
