@@ -189,6 +189,7 @@
   })));
 
   async function load() {
+    const intro = $("[data-me-intro]");
     let data;
     try {
       const r = await fetch("/api/me", { credentials: "same-origin", signal: limit() });
@@ -196,6 +197,7 @@
       if (!r.ok) throw new Error(data && data.error);
     } catch {
       show("out");
+      if (intro) intro.hidden = true;   // it holds its room unseen until we know: don't leave that as a gap
       note("Sign-in isn't working right now. Try again later.");
       $(".me-signin").hidden = true;   // signing in would fail too: retrying is the one thing to do
       if (!meAgain) err.after(meAgain = retryButton(() => { note("Checking if you're signed in…"); return load(); }));
@@ -212,7 +214,7 @@
     try { sessionStorage.removeItem("dotawpa-me"); } catch { /* storage off */ }
     if (!data.signedIn) {
       show("out");
-      $("[data-me-intro]")?.removeAttribute("style");   // hidden until we know they are signed out; its room is held
+      if (intro) { intro.hidden = false; intro.removeAttribute("style"); }   // unseen until we know they are signed out
       if (founderParam) note("Sign in with Steam first, so your payment is linked to your account. The payment form opens straight after.");
       // A middle click or "open in new tab" never ran site.js's click handler: remember it here.
       if (founderParam === "signin") try { sessionStorage.setItem("dotawpa-founder-intent", String(Date.now())); } catch { /* storage off */ }
@@ -280,7 +282,7 @@
     await reportScripts();   // before the profile shows, so the report draws with it and nothing jumps
     show("in");
     if (refocus) focusOn($("[data-me-name]"));
-    const intro = $("[data-me-intro]"); if (intro) intro.hidden = true;   // "Sign in with Steam to see…" is for signed-out visitors
+    if (intro) intro.hidden = true;   // "Sign in with Steam to see…" is for signed-out visitors
     if (window.dotawpaReport) window.dotawpaReport(u);   // report.js: the "your games" report
     loadFriends();
     resumeFounderClick(isPremium, u.steam_id);

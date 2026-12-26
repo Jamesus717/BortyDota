@@ -1,5 +1,16 @@
 /* /daily/ and /quiz/: one question. The two item buttons stay side by side on every width and take their numbers once answered. */
 .daily { max-width: 640px; }
+/* Holds the question's room while it loads so the note below does not jump: the tallest of all questions at 375 and 768.
+   Answered: the shortest answered state, enough to keep the note off the screen. */
+[data-daily], [data-quiz] { display: flow-root; }
+[data-daily] { min-height: 306px; }
+[data-quiz] { min-height: 352px; }
+[data-daily].dq-done { min-height: 800px; }
+@media (min-width: 700px) {
+  [data-daily] { min-height: 270px; }
+  [data-quiz] { min-height: 315px; }
+  [data-daily].dq-done { min-height: 715px; }
+}
 .daily [data-dq-result] p { position: relative; min-height: 28px; margin: 16px 0; padding-left: 40px; font-weight: 600; }
 .daily [data-dq-result] p::before { position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; border: 2px solid;
   display: grid; place-items: center; line-height: 1; }

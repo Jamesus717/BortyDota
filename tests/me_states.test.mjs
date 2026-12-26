@@ -232,3 +232,14 @@ test("the sign-in intro shows only once signed out is known", async () => {
     assert.equal(!("style" in p.get("[data-me-intro]").attrs), shown);
   }
 });
+
+test("a failed sign-in check leaves no room held for the intro; a signed-out retry brings it back", async () => {
+  let answer = "offline";
+  const p = page({ api: () => answer });
+  await settle();
+  assert.equal(p.get("[data-me-intro]").hidden, true);
+  answer = [200, { signedIn: false }];
+  await p.retry("[data-me-error]").click();
+  await settle();
+  assert.equal(p.get("[data-me-intro]").hidden, false);
+});
