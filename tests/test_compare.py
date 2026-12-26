@@ -69,6 +69,7 @@ def test_pages_work_without_js_and_ship_aggregates_only(out, monkeypatch):
     fake(monkeypatch, hs, [[5000, 52.0], [5000, 48.0], [5000, 50.0], [50, 70.0]], vs)
     paths = bs.build_compare(hs)
     assert paths[0] == "/compare/" and len(paths) == 3
+    assert "plain-list" not in (full_site / "compare" / "index.html").read_text(encoding="utf-8")
     hub = (out / "compare" / "index.html").read_text(encoding="utf-8")
     for p in paths[1:]:
         assert f'href="{p}"' in hub                        # plain links, no JS needed

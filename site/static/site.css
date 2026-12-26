@@ -97,7 +97,7 @@ main section + section { border-top: 1px solid var(--line); }
 .hsearch small { color: var(--haze); margin-left: 6px; }
 .plain-list { columns: 3 180px; padding-left: 18px; }
 .plain-list a { color: var(--bone); }
-/* hero rows with portraits: popular pairs on /compare/, every hero on /counter/ */
+/* list rows with a portrait or item icon: /compare/, /compare-items/, /counter/ */
 .hrows { columns: 2 330px; column-gap: 32px; list-style: none; padding: 0; margin: 0 0 1em; }
 .hrows.names { columns: 4 170px; }
 .hrows li { display: flex; align-items: center; gap: 8px; break-inside: avoid; border-bottom: 1px solid var(--line); }
@@ -106,9 +106,11 @@ main section + section { border-top: 1px solid var(--line); }
 .hrows img { width: 44px; height: 25px; object-fit: cover; border-radius: 4px; background: var(--slate-2); flex: none; }
 .hrows em { font-style: normal; font-size: 0.875rem; color: var(--dusk); white-space: nowrap; }
 .hpair { display: flex; gap: 2px; flex: none; }
+.hrows.items img { height: 32px; }
 @media (max-width: 599px) {
   .hpair { flex-direction: column; }
   .hrows .hpair img { width: 32px; height: 18px; }
+  .hrows.items .hpair img { height: 23px; }
   .hrows a { font-size: 0.9375rem; }
 }
 /* search */

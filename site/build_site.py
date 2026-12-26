@@ -3173,6 +3173,11 @@ def row_img(h: dict) -> str:
     return f'<img src="{e(web_images.small(h["img"]))}" alt="" width="44" height="25" loading="lazy">'
 
 
+def item_row_img(key: str) -> str:
+    """An item's icon in a list row; the name is always next to it."""
+    return f'<img src="{e(S['items'][key]['img'])}" alt="" width="44" height="32" loading="lazy">'
+
+
 def build_compare(heroes: list[dict]) -> list[str]:
     """/compare/ plus pre-built pages for the most-played pairs. The picker needs JS for any other pair;
     without JS the page lists the popular pairs and every hero. Returns the paths built."""
@@ -3211,7 +3216,7 @@ The items below are the most bought, not the best: the ΔW next to each says how
     opts = "".join(f'<option value="{f["hero"]["id"]}">{e(f["hero"]["name"])}</option>' for f in by_name)
     plain = "".join(f'<li><a href="{compare_path(a, b)}"><span class="hpair">{row_img(a)}{row_img(b)}</span>{e(a["name"])} vs {e(b["name"])}</a>'
                     f'<em class="num">{n:,} games</em></li>' for a, b, n in pairs)
-    allh = "".join(f'<li><a href="/heroes/{f["hero"]["slug"]}/">{e(f["hero"]["name"])}</a></li>' for f in by_name)
+    allh = "".join(f'<li><a href="/heroes/{f["hero"]["slug"]}/">{row_img(f["hero"])}{e(f["hero"]["name"])}</a></li>' for f in by_name)
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Compare two Dota 2 heroes</h1></div>
 <form class="tools" data-compare hidden>
 <label class="tool-sort">Hero 1 <select name="a">{opts}</select></label>
@@ -3222,7 +3227,7 @@ The items below are the most bought, not the best: the ΔW next to each says how
 {compare_index_answer(pairs)}
 <p>{gl("win-rate", "Win rate")} with a 95% {gl("wilson-range", "likely range")}, games played ({gl("sample-size", "sample size")}), most-bought {gl("core-item", "core items")} and, when we have {MIN}+ games, how one does against the other. Ranked games, {scope}.</p>
 {wide_fold("Popular pairs", f'<p class="faint">With JavaScript on, the picker above compares any two heroes. These pages work without it. Game counts are head to head.</p><ul class="hrows">{plain}</ul>')}
-{wide_fold("All heroes", f'<ul class="plain-list">{allh}</ul>')}
+{wide_fold("All heroes", f'<ul class="hrows names">{allh}</ul>')}
 </div></section>"""
     page(COMPARE_PATH, f"Compare Dota 2 heroes: win rate, items, matchup, patch {S['scope']['patch']} | {NAME}",
          f"Pick two Dota 2 heroes and compare win rate with 95% ranges, games, top core items and head to head. Patch {S['scope']['patch']}, {S['scope']['rank']}.",
@@ -3372,8 +3377,9 @@ def build_item_compare(heroes: list[dict]) -> list[str]:
              body, active="items")
     by_name = sorted(facts.values(), key=lambda f: f["name"].lower())
     opts = "".join(f'<option value="{f["key"]}">{e(f["name"])}</option>' for f in by_name)
-    plain = "".join(f'<li><a href="{icompare_path(a, b)}">{e(a["name"])} vs {e(b["name"])}</a></li>' for a, b in pairs)
-    alli = "".join(f'<li><a href="{item_url(f["key"])}">{e(f["name"])}</a></li>' for f in by_name)
+    plain = "".join(f'<li><a href="{icompare_path(a, b)}"><span class="hpair">{item_row_img(a["key"])}{item_row_img(b["key"])}</span>{e(a["name"])} vs {e(b["name"])}</a></li>'
+                    for a, b in pairs)
+    alli = "".join(f'<li><a href="{item_url(f["key"])}">{item_row_img(f["key"])}{e(f["name"])}</a></li>' for f in by_name)
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Compare two Dota 2 items</h1>
 {icompare_index_answer(facts)}
 <p>{gl("delta-w", "ΔW")} with a 95% {gl("wilson-range", "likely range")}, {gl("win-rate", "win rate")}, buys and the best hero for each item. A hero needs {MIN}+ buys to be named. Ranked games, {scope}.</p></div>
@@ -3382,8 +3388,8 @@ def build_item_compare(heroes: list[dict]) -> list[str]:
 <label class="tool-sort">Item 2 <select name="b">{opts}</select></label>
 <button class="btn primary" type="submit">Compare</button></form>
 <div data-icompare-result role="status" aria-live="polite"></div>
-{wide_fold("Popular pairs", f'<p class="faint">With JavaScript on, the picker above compares any two items. These pages work without it.</p><ul class="plain-list">{plain}</ul>')}
-{wide_fold("All items", f'<ul class="plain-list">{alli}</ul>')}
+{wide_fold("Popular pairs", f'<p class="faint">With JavaScript on, the picker above compares any two items. These pages work without it.</p><ul class="hrows items">{plain}</ul>')}
+{wide_fold("All items", f'<ul class="hrows names items">{alli}</ul>')}
 </div></section>"""
     page(ICOMPARE_PATH, f"Compare Dota 2 items: win chance added, patch {S['scope']['patch']} | {NAME}",
          f"Pick two Dota 2 items and compare ΔW with 95% ranges, win rate, buys and best hero. Patch {S['scope']['patch']}, {S['scope']['rank']}.",
