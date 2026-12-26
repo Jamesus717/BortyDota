@@ -333,9 +333,9 @@ h2 > .st { position: relative; top: -0.15em; }
 /* ---- Hero tiers: on desktop the answer box sits beside the intro, so the tiers start near the top ---- */
 @media (min-width: 1200px) {
   .head.tiers-head { max-width: none; grid-template-columns: minmax(0, 68ch) minmax(340px, 420px);
-    grid-template-rows: repeat(6, auto) 1fr; column-gap: 36px; align-items: start; }
+    grid-template-rows: repeat(7, auto) 1fr; column-gap: 36px; align-items: start; }
   .tiers-head > * { grid-column: 1; }
-  .tiers-head > .qa { grid-column: 2; grid-row: 1 / -1; margin: 0; }
+  .tiers-head > .tiers-picks { grid-column: 2; grid-row: 1 / -1; }
   /* mouse-sized rows here (the 9px tap padding stays on phones), caveat note kept, one step smaller */
   .tiers-head .qa-list .name { padding: 2px 0; }
   .tiers-head .qa-note { font-size: var(--fs-cap); }
