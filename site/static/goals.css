@@ -10,7 +10,6 @@
 .goal-mark.hit { color: var(--on-gold); background: var(--gold); border-color: var(--gold); }
 .goal-mark.missed { color: var(--hurts-text); border-color: currentColor; }
 .goal-mark.few { border-style: dashed; }
-.goals .hpc-targets > summary { min-height: 44px; box-sizing: border-box; padding: 12px 0; }
 .goal-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .goal-form { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; padding-top: 12px; border-top: 1px solid var(--line); }
 .goal-field { display: grid; gap: 4px; flex: 1 1 180px; min-width: 0; font-size: 0.9rem; }

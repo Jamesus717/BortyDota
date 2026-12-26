@@ -429,7 +429,6 @@
   }
   const dwText = v => el("b", v > 0 ? "dw helps" : v < 0 ? "dw hurts" : "dw", draft.signedTenths(v));
 
-  let pairs = null;   // compare-data.json, asked for once, only when the enemies block shows
   /* A heading over a group of boxes in the report. */
   function groupHead(id, text) {
     const h = el("h2", "rg-group", text);
@@ -762,12 +761,13 @@
         return el("li", null, img(h.img, 48, 27), text);
       }));
       fill(null);
-      pairs ||= fetch("/assets/compare-data.json", { signal: AbortSignal.timeout(10000) }).then(r => (r.ok ? r.json() : null)).catch(() => null);
-      pairs.then(C => C && fill(C));
+      // Asked for once, shared with the hero pool coach (newhero.js).
+      (window.dotawpaPairs ||= fetch("/assets/compare-data.json", { signal: AbortSignal.timeout(10000) }).then(r => (r.ok ? r.json() : null)).catch(() => null))
+        .then(C => C && fill(C));
       const note = el("div", null, el("p", "faint", `In your last ${founder ? games.length : data.enemies.of} games.`),
         rows.some(r => r.n <= 6) && el("p", "faint", "3 to 6 games is a small sample."));
       return founder
-        ? folded("rg-list rg-enemies", `Enemies you keep meeting: ${hero(rows[0].id).name}, ${rows[0].n} times`, note, list)
+        ? folded("rg-list rg-enemies", `Enemies you keep meeting (${rows.length}): most often ${hero(rows[0].id).name}, ${rows[0].n} times`, note, list)
         : el("div", "rg-list rg-enemies", el("h3", null, "Enemies you keep meeting"), note, list);
     }
 
@@ -1004,8 +1004,9 @@
       games.append(...(there.some(b => !b.hidden) ? [groupHead(id, text)] : []), ...there);
     };
     group("work", "What to work on", find("[data-goals]"), find(".rg-habit"), find(".rg-enemies"));
-    group("doing", "How you're doing", find("[data-progress]"), find("[data-pool]"), find(".rg-week"),
-      season, find("[data-report-summary]"));
+    // Short boxes first; the hero pool is the longest, so it ends the group.
+    group("doing", "How you're doing", find(".rg-week"), find("[data-progress]"),
+      season, find("[data-report-summary]"), find("[data-pool]"));
     group("games", "Your games", earlier, find("[data-report-builds]"));
     jumpLinks(root, games, premium);
   }
@@ -1014,8 +1015,8 @@
   function jumpLinks(root, games, premium) {
     root.querySelector(".rg-jump")?.remove();
     const find = sel => root.querySelector(sel);
-    const links = [["goals", premium ? "Goals" : "Goal", find("[data-goals]")], ["changes", "What changed", find(".rg-changes")], ["improving", "Am I improving?", find("[data-progress]")],
-      ["pool", premium ? "Hero pool" : "Timing target", find("[data-pool]")], ["week", "Your week", find(".rg-week")],
+    const links = [["goals", premium ? "Goals" : "Goal", find("[data-goals]")], ["changes", "What changed", find(".rg-changes")], ["week", "Your week", find(".rg-week")],
+      ["improving", "Am I improving?", find("[data-progress]")], ["pool", premium ? "Hero pool" : "Timing target", find("[data-pool]")],
       ["earlier", "Earlier games", find(".rg-earlier")], ["others", "Other games", find(".rg-others")]]
       .filter(([, , box]) => box && !box.hidden)
       .map(([id, text, box]) => {
@@ -1032,9 +1033,8 @@
     if (links.length < 2) return;
     const nav = el("nav", "jump rg-jump", ...links);
     nav.setAttribute("aria-label", "On this page");
-    const about = games.querySelector(".rg-about");
-    if (about) about.after(nav);
-    else games.before(nav);
+    // At the top of the report. On the first draw "Before you queue" isn't there yet and lands under this.
+    (find(".rg-queue") || games).before(nav);
   }
 
   window.dotawpaCompare = compareGame;   // /grade/ (grade.js) scores a typed-in game with it
