@@ -87,3 +87,29 @@ def test_index_lists_are_rows_with_item_icons(out):
     index = (out / "compare-items" / "index.html").read_text(encoding="utf-8")
     assert "plain-list" not in index and '<ul class="hrows names items">' in index
     assert 'width="44" height="32" loading="lazy">' in index
+
+
+def test_named_pairs_are_listed_once_in_either_order():
+    keys = [frozenset(p) for p in bs.icompare_named.__globals__["NAMED_PAIRS"]]
+    assert len(set(keys)) == len(keys) and all(len(k) == 2 for k in keys)
+
+
+def test_named_pairs_dedupe_and_skip_missing_or_thin_items(monkeypatch):
+    facts = {k: fact(k, 5000, 1.0, 0.5, 1.5) for k in "ab"}
+    facts["t"] = fact("t", 5, 1.0, None, None)
+    monkeypatch.setitem(bs.icompare_named.__globals__, "NAMED_PAIRS", (("b", "a"), ("a", "b"), ("a", "gone"), ("t", "a")))
+    assert [(a["key"], b["key"]) for a, b in bs.icompare_named(facts)] == [("a", "b")]
+
+
+def test_named_pairs_get_a_page_links_and_search(out):
+    paths = bs.build_item_compare(heroes())
+    assert len(paths) == len(set(paths)) and bs.NAMED_BUILT
+    index = (out / "compare-items" / "index.html").read_text(encoding="utf-8")
+    search = {r[1]: r for r in bs.search_index(heroes())}
+    for a, b in bs.NAMED_BUILT:
+        path = bs.icompare_path(a, b)
+        assert path in paths and f'href="{path}"' in index and path in search
+        assert (out / path.strip("/") / "index.html").exists()
+        assert f'href="{path}"' in bs.icompare_links(a["key"]) and f'href="{path}"' in bs.icompare_links(b["key"])
+    bkb = search.get("/compare-items/black-king-bar-vs-nullifier/")
+    assert bkb is None or "bkbvsnullifier" in bkb[3]

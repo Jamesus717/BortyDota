@@ -82,7 +82,7 @@ from sitekit.compare import (  # noqa: F401 - re-exported
     EMBED_W, ICOMPARE_BEST, ICOMPARE_PATH, ICOMPARE_TOP, TIERS_PATH, TIER_AVG, TIER_DEFS, TIER_PICKS_ALL, TIER_PICKS_SUB,
     WR_NOT_DW, compare_cell, compare_items, compare_path, compare_side, compare_title, compare_verdict, dw_line, dw_range,
     embed_code, embed_html, embed_path, h2h_tag, icompare_answer, icompare_best, icompare_cell, icompare_index_answer,
-    icompare_pairs, icompare_path, icompare_side, icompare_table, icompare_top, icompare_verdict, quick_answer,
+    icompare_named, icompare_pairs, icompare_path, icompare_side, icompare_table, icompare_top, icompare_verdict, quick_answer,
     tier_card_facts, tier_path, tier_pick_line, tier_picks, wide_fold,
 )
 from sitekit.members import (  # noqa: F401 - re-exported
@@ -425,9 +425,14 @@ def search_index(heroes: list[dict]) -> list[list]:
     rows.append(["Compare heroes", COMPARE_PATH, "Page"])
     rows.append(["Compare items", ICOMPARE_PATH, "Page"])
     rows.append(["Counter picks", COUNTER_PATH, "Page"])
+    rows += [[f"{a['name']} vs {b['name']}", icompare_path(a, b), "Page"] for a, b in NAMED_BUILT]
     rows.append(["Glossary", GLOSSARY_PATH, "Page"])
     rows += item_stats.search_rows(stat_rankings())
     aliases = search_aliases()
+    for a, b in NAMED_BUILT:  # "bkb vs nullifier" finds the pair: each item's aliases work in the pair's name
+        x, y = ([f["name"], *aliases.get(f["name"], [])] for f in (a, b))
+        if len(x) + len(y) > 2:
+            aliases[f"{a['name']} vs {b['name']}"] = [f"{i}vs{j}".replace(" ", "").lower() for i in x for j in y][1:]  # site.js ignores spaces
     return [[*r, aliases[r[0]]] if r[0] in aliases else r for r in rows]
 
 
@@ -2232,7 +2237,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
 <div><p class="ifrom" data-from hidden></p><p class="crumbs"><a href="/items/">Items</a> / {name}</p>
 <h1>{name}: which heroes it helps{cost_tag(key)}</h1>
 {'' if top else f'<p class="answer num">{lead}</p>'}
-{new_items_link(key)}</div></div>
+{new_items_link(key)}{icompare_links(key)}</div></div>
 {ip.first_line(HB, key) if top else ""}{top}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so it is not counted as a core item. The by hero table below uses the old first-item rule (1,900+ gold, or Drum, Vanguard, Veil, Distiller, Mekansm), counted until it is sold or the game ends.</p>' if not_core and not now_rows and key not in EXPORT_ONLY else ''}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so builds don&#8217;t count it as a core item.</p>' if not_core and now_rows else ''}{f'<p class="faint small iblurb">What it does: {e(blurb)}</p>' if blurb else ''}{jump_links([("when", "Timing")] * bool(when) + [("against", "Against heroes")] * bool(against) + [("by-hero", "All heroes")] + [("report-card", "Report card")] * bool(facts))}</div></section>
 {ad('item-top')}
 {against}
@@ -3377,9 +3382,19 @@ def icompare_facts(heroes: list[dict]) -> dict[str, dict]:
     return out
 
 
+NAMED_BUILT: list[tuple[dict, dict]] = []  # the named pair pages of this build, for search and item pages
+
+
+def icompare_links(key: str) -> str:
+    """An item page's links to the named pair pages that item is in."""
+    links = [f'<a href="{icompare_path(a, b)}">{e(a["name"])} vs {e(b["name"])}</a>' for a, b in NAMED_BUILT if key in (a["key"], b["key"])]
+    return f'<p class="more">Compare: {" · ".join(links)}</p>' if links else ""
+
+
 def build_item_compare(heroes: list[dict]) -> list[str]:
-    """/compare-items/ plus pre-built pages for the most-bought pairs; the JS picker handles any pair.
+    """/compare-items/ plus pre-built pages for the named and most-bought pairs; the JS picker handles any pair.
     A sortable /items/ index already exists, so this is the new view. Returns the paths built."""
+    NAMED_BUILT.clear()
     facts = icompare_facts(heroes)
     if not facts:
         return []
@@ -3389,7 +3404,11 @@ def build_item_compare(heroes: list[dict]) -> list[str]:
                                   for k, f in facts.items()}}   # aggregates only: no match ids
     (OUT / "assets").mkdir(parents=True, exist_ok=True)
     (OUT / "assets" / "compare-items-data.json").write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
-    pairs = icompare_pairs({k: f for k, f in facts.items() if k not in EXPORT_ONLY})  # pair page addresses don't move
+    NAMED_BUILT.extend(icompare_named(facts))
+    top = icompare_pairs({k: f for k, f in facts.items() if k not in EXPORT_ONLY})  # pair page addresses don't move
+    named = {icompare_path(a, b) for a, b in NAMED_BUILT}
+    top = [(a, b) for a, b in top if icompare_path(a, b) not in named]
+    pairs = NAMED_BUILT + top
     scope = f"{e(S['scope']['rank'])}, patch {e(S['scope']['patch'])}"
     for fa, fb in pairs:
         body = f"""<section><div class="wrap"><div class="head"><p class="crumbs"><a href="{ICOMPARE_PATH}">Compare items</a> / {e(fa['name'])} vs {e(fb['name'])}</p>
@@ -3403,8 +3422,10 @@ def build_item_compare(heroes: list[dict]) -> list[str]:
              body, active="items", extra_head=COPY_LINK_JS)
     by_name = sorted(facts.values(), key=lambda f: f["name"].lower())
     opts = "".join(f'<option value="{f["key"]}">{e(f["name"])}</option>' for f in by_name)
-    plain = "".join(f'<li><a href="{icompare_path(a, b)}"><span class="hpair">{item_row_img(a["key"])}{item_row_img(b["key"])}</span>{e(a["name"])} vs {e(b["name"])}</a></li>'
-                    for a, b in pairs)
+    def pair_list(rows: list[tuple[dict, dict]]) -> str:
+        lis = "".join(f'<li><a href="{icompare_path(a, b)}"><span class="hpair">{item_row_img(a["key"])}{item_row_img(b["key"])}</span>{e(a["name"])} vs {e(b["name"])}</a></li>'
+                      for a, b in rows)
+        return f'<ul class="hrows items">{lis}</ul>'
     alli = "".join(f'<li><a href="{item_url(f["key"])}">{item_row_img(f["key"])}{e(f["name"])}</a></li>' for f in by_name)
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Compare two Dota 2 items</h1>
 {icompare_index_answer(facts)}
@@ -3414,7 +3435,8 @@ def build_item_compare(heroes: list[dict]) -> list[str]:
 <label class="tool-sort">Item 2 <select name="b">{opts}</select></label>
 <button class="btn primary" type="submit">Compare</button></form>
 <div data-icompare-result role="status" aria-live="polite"></div>
-{wide_fold("Popular pairs", f'<p class="faint">With JavaScript on, the picker above compares any two items. These pages work without it.</p><ul class="hrows items">{plain}</ul>')}
+{wide_fold("Popular pairs", f'<p class="faint">With JavaScript on, the picker above compares any two items. These pages work without it.</p>{pair_list(NAMED_BUILT or top)}')}
+{fold("More pairs among the most-bought items", pair_list(top)) if NAMED_BUILT else ""}
 {wide_fold("All items", f'<ul class="hrows names items">{alli}</ul>')}
 </div></section>"""
     page(ICOMPARE_PATH, f"Compare Dota 2 items: win chance added, patch {S['scope']['patch']} | {NAME}",
