@@ -333,8 +333,8 @@ document.querySelectorAll("[data-site-search]").forEach(form => {
     loading = loading || fetch("/assets/search-index.json", FRESH).then(r => r.json())
       .then(rows => {
         index = rows.map(([name, url, kind, aliases]) => ({ name, url, kind, aliases }));
-        // Typed before the index arrived: redraw the list for what is in the box now.
-        if (document.activeElement === input && input.value.trim()) input.dispatchEvent(new Event("input"));
+        // Typed before the index arrived: redraw the list, unless Esc or leaving the box has closed it since.
+        if (input.getAttribute("aria-expanded") === "true") input.dispatchEvent(new Event("input"));
       })
       .catch(() => { loading = null; });
     return loading;
@@ -798,7 +798,7 @@ document.querySelectorAll("[data-menu]").forEach(btn => {
     if (ev.key !== "Escape" || ev.defaultPrevented || !side.classList.contains("open")) return;
     const back = side.opener || btn;
     set(false);
-    back.focus();
+    back.focus({ preventScroll: true });  // or scroll-padding moves the page to "show" a button in the sticky bar
   });
 });
 
