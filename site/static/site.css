@@ -538,7 +538,7 @@ form[data-counter] .btn { justify-self: start; }
 .qa-pair .qa-list .bar { order: 1; flex: 0 0 100%; }
 .qa-pair .qa-list :is(.range, .qa-n, .v, .qa-none) { order: 2; }
 .qa-heroes .qa-list img { height: 25px; }  /* hero portraits are wider than item icons */
-.pair + .qa-go { margin-bottom: 20px; }
+.pair + .qa-go, .stat-hub + .qa-go { margin-bottom: 20px; }
 .pair.table-wrap a.name { padding-block: 12px; }  /* 44px+ tap; inline, so the rows stay as they are */
 .pair .plain-list { columns: 1; }  /* core items: one list, also for long names */
 .roles { margin: 6px 0 0; font-size: 0.9375rem; color: var(--haze); }
