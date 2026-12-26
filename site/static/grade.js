@@ -234,26 +234,33 @@
     function result() {
       const typed = { ...s, items: s.items.filter(i => i.bad === undefined) };
       history.replaceState(null, "", location.pathname + toQuery(typed, D));
-      const ready = s.hero != null && typed.items.length > 0;
+      // until there's a hero of the visitor's own: the example game, graded the same way and marked as not theirs
+      const eg = s.hero == null, game = eg ? example(D, R) : typed;
+      const ready = game.hero != null && game.items.length > 0;
+      const box = $("#g-card");
+      box.classList.toggle("g-eg", eg);
+      if (eg) { box.setAttribute("role", "group"); box.setAttribute("aria-label", "Example grade, not your game"); }
+      else { box.removeAttribute("role"); box.removeAttribute("aria-label"); }
+      $("#g-eg").hidden = !eg;
       $("#g-empty").hidden = ready;
-      $("#g-card").hidden = !ready;
-      $("#g-jump").hidden = !ready;
+      box.hidden = !ready;
+      $("#g-jump").hidden = eg || !ready;
       $("#g-share-status").textContent = "";
       $("#g-url").hidden = true;
       const games = $("#g-card [data-report-games]");
       if (!ready) { games.replaceChildren(); say(""); return; }
-      const hero = H.get(s.hero), r = window.dotawpaCompare(D, R, toGame(typed, R));
-      const vs = el("span", "rg-vs", el("span", "faint", "vs"), ...s.vs.map(id => img(H.get(id).img, 36, 20, H.get(id).name)));
+      const hero = H.get(game.hero), r = window.dotawpaCompare(D, R, toGame(game, R));
+      const vs = el("span", "rg-vs", el("span", "faint", "vs"), ...game.vs.map(id => img(H.get(id).img, 36, 20, H.get(id).name)));
       const head = el("div", "rg-head", img(hero.img, 64, 36),
-        el("div", "rg-who", el("h3", null, hero.name), el("span", "faint", s.pos ? `pos ${s.pos}` : "any role")), s.vs.length ? vs : null);
+        el("div", "rg-who", el("h3", null, hero.name), el("span", "faint", game.pos ? `pos ${game.pos}` : "any role")), game.vs.length ? vs : null);
       const card = el("article", "rg", head, el("div", "rg-calls"));
-      const skipped = typed.items.filter(i => !r.compared.some(b => b.key === i.key)).map(i => item(i.key)[0]);
+      const skipped = game.items.filter(i => !r.compared.some(b => b.key === i.key)).map(i => item(i.key)[0]);
       if (skipped.length) card.append(el("p", "faint g-skipped", `Not enough games to compare: ${skipped.join(", ")}.`));
       games.replaceChildren(card);
       window.dotawpaCard([r], D, R, { games: [r.game], plan: "free" });
       const badge = $("#g-card .rc-grade"), n = r.compared.length;
       const grade = badge && badge.textContent !== "–" ? `Grade ${badge.textContent}` : "No grade yet";
-      say(`${grade}, ${n} ${n === 1 ? "item" : "items"} judged`);
+      say(eg ? "" : `${grade}, ${n} ${n === 1 ? "item" : "items"} judged`);
     }
 
     // the one line a screen reader hears; unchanged text is left alone so it isn't read again

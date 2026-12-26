@@ -97,6 +97,20 @@ main section + section { border-top: 1px solid var(--line); }
 .hsearch small { color: var(--haze); margin-left: 6px; }
 .plain-list { columns: 3 180px; padding-left: 18px; }
 .plain-list a { color: var(--bone); }
+/* hero rows with portraits: popular pairs on /compare/, every hero on /counter/ */
+.hrows { columns: 2 330px; column-gap: 32px; list-style: none; padding: 0; margin: 0 0 1em; }
+.hrows.names { columns: 4 170px; }
+.hrows li { display: flex; align-items: center; gap: 8px; break-inside: avoid; border-bottom: 1px solid var(--line); }
+.hrows a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 48px; color: var(--bone); text-decoration: none; }
+.hrows a:hover { color: var(--gold-text); text-decoration: underline; }
+.hrows img { width: 44px; height: 25px; object-fit: cover; border-radius: 4px; background: var(--slate-2); flex: none; }
+.hrows em { font-style: normal; font-size: 0.875rem; color: var(--dusk); white-space: nowrap; }
+.hpair { display: flex; gap: 2px; flex: none; }
+@media (max-width: 599px) {
+  .hpair { flex-direction: column; }
+  .hrows .hpair img { width: 32px; height: 18px; }
+  .hrows a { font-size: 0.9375rem; }
+}
 /* search */
 .search { position: relative; max-width: 440px; margin-top: 18px; }
 .search input { width: 100%; font: inherit; color: var(--bone); background: var(--slate); border: 1px solid var(--line); border-radius: 10px; padding: 13px 14px; }
@@ -448,6 +462,16 @@ section > .wrap#timing > .chart:first-child { margin-top: 0; }
 th .name { display: inline-block; padding: 13px 0; min-width: 44px; color: var(--bone); text-decoration: none; }
 [data-compare-result] table th[scope="row"] { white-space: nowrap; }
 [data-compare-result] > .qa + .table-wrap { margin-bottom: 20px; }
+/* counter picker: five equal columns, or one aligned column on narrow screens */
+form[data-counter]:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 420px; }
+form[data-counter] .tool-sort { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); }
+form[data-counter] select { width: 100%; font-size: 1rem; }
+form[data-counter] .btn { justify-self: start; }
+@media (min-width: 700px) {
+  form[data-counter]:not([hidden]) { grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: none; }
+  form[data-counter] .tool-sort { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  form[data-counter] .btn { grid-column: 1 / -1; }
+}
 /* keep the picker's space while its data loads, so the popular matchups below don't jump */
 @media (scripting: enabled) { form[data-compare][hidden] { display: flex !important; visibility: hidden; } }
 @media (scripting: enabled) and (max-width: 600px) { form[data-compare][hidden] { display: grid !important; } }
@@ -646,7 +670,7 @@ h2 .newbadge { margin: 0 6px 0 0; }
 main section > .wrap > .head:has(> h2) { border-left: 4px solid var(--gold); padding: 2px 0 2px 16px; }
 main section > .wrap > .head:has(> h2) > p:first-of-type { color: var(--haze); font-size: 0.98rem; }
 .prose h2, main section > .wrap > h2 { border-left: 4px solid var(--gold); padding-left: 12px; }
-.prose h2 { margin-top: 1.6em; margin-bottom: 0.5em; }
+.prose h2 { margin-top: 1.6em; margin-bottom: 0.5em; color: var(--bone); }
 .premium { border-left: 4px solid var(--gold); }
 .latebadge { display: inline-block; padding: 1px 7px; border: 1px dashed var(--gold); border-radius: 999px; color: var(--gold-text); font-size: 0.72rem; font-weight: 600; white-space: nowrap; }
 .ilate { margin: 4px 0 6px; }
