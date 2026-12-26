@@ -10,7 +10,7 @@
 import draft from "../../site/static/draft.js";
 import { BRAND, DOMAIN } from "./brand";
 
-/** One role's guide: item keys per category, plus [ΔW 5 min in points, minute, buys] tooltips. */
+/** One role's guide: item keys per category, plus [ΔW 5 min in points, minute, buys, 1 if the minute is an average] tooltips. */
 export interface PositionGuide {
   games: number;
   start: string[];
@@ -21,7 +21,7 @@ export interface PositionGuide {
   core_n: number;
   boots: string | null;
   situational: string[];
-  tips: Record<string, [number, number, number]>;
+  tips: Record<string, [number, number, number, number?]>;
 }
 
 export interface HeroBuildFile {
@@ -187,7 +187,7 @@ export function guideText(file: HeroBuildFile, pos: string, now: number, enemies
       seen.add(k);
       const t = g.tips[k], v = vsByKey.get(k);
       const parts: string[] = [];
-      if (t) parts.push(`${POS_LABEL[pos]}: ΔW ${signed(t[0])} · ~${t[1]} min · ${buys(t[2])}`);
+      if (t) parts.push(`${POS_LABEL[pos]}: ΔW ${signed(t[0])} · ~${t[1]} min${t[3] ? " avg" : ""} · ${buys(t[2])}`);
       if (v) parts.push(`vs this lineup ${signed(v.score / 10)} = ${signed(v.base / 10)} on ${file.name} (${v.fallback || !file.roles?.[pos] ? "all roles" : POS_LABEL[pos]}) ${enemyWords((v.score - v.base) / 10)} · ${buys(v.n)}`);
       if (parts.length) tips.push(`\t\t\t${kv(`item_${k}`)}\t\t${kv(parts.join(" · "))}`);
     }
