@@ -81,7 +81,7 @@ from sitekit.compare import (  # noqa: F401 - re-exported
     ATTR_PAGES, COMPARE_ITEMS, COMPARE_PATH, COMPARE_TOP, COUNTER_TOP, EDGE_NOT_DW, EMBED_CSS, EMBED_H, EMBED_MAX_BYTES,
     EMBED_W, ICOMPARE_BEST, ICOMPARE_PATH, ICOMPARE_TOP, TIERS_PATH, TIER_AVG, TIER_DEFS, TIER_PICKS_ALL, TIER_PICKS_SUB,
     WR_NOT_DW, compare_cell, compare_items, compare_path, compare_side, compare_title, compare_verdict, dw_line, dw_range,
-    embed_code, embed_html, embed_path, h2h_tag, icompare_answer, icompare_best, icompare_cell, icompare_index_answer,
+    embed_code, embed_html, embed_path, h2h_tag, icompare_answer, icompare_data, icompare_best, icompare_cell, icompare_index_answer,
     icompare_named, icompare_pairs, icompare_path, icompare_side, icompare_table, icompare_top, icompare_verdict, quick_answer,
     tier_card_facts, tier_path, tier_pick_line, tier_picks, wide_fold,
 )
@@ -3413,10 +3413,7 @@ def build_item_compare(heroes: list[dict]) -> list[str]:
     facts = icompare_facts(heroes)
     if not facts:
         return []
-    data = {"min": MIN, "items": {k: [f["name"], k.replace("_", "-"), f["row"]["n"], round(f["row"]["wr"], 1), round(f["row"]["dw"], 1),
-                                       None if f["v"] == "thin" else round(f["row"]["lo"], 2), None if f["v"] == "thin" else round(f["row"]["hi"], 2),
-                                       f["v"], f["best"]["name"] if f["best"] else None, f["best"]["dw"] if f["best"] else None]
-                                  for k, f in facts.items()}}   # aggregates only: no match ids
+    data = icompare_data(facts, item_row_img)
     (OUT / "assets").mkdir(parents=True, exist_ok=True)
     (OUT / "assets" / "compare-items-data.json").write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     NAMED_BUILT.extend(icompare_named(facts))

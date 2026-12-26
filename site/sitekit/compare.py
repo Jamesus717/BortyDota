@@ -187,28 +187,54 @@ def icompare_best(f: dict) -> str:
     return f'<a class="name" href="/heroes/{b["slug"]}/">{e(b["name"])}</a> <span class="faint">(ΔW {hb.dwp(b["dw"])})</span>'
 
 
+ICOMPARE_ROWS = ("Win chance added (ΔW, 95% range)", "Verdict", "Win rate", "Buys", "Best hero")
+
+
+def icompare_cells(f: dict) -> list[str]:
+    """One item's table column: the heading, then a cell for each of ICOMPARE_ROWS."""
+    r = f["row"]
+    return [f'<a class="name" href="{item_url(f["key"])}">{e(f["name"])}</a>', icompare_cell(f), vtag(f["v"]),
+            f"{r['wr']:.1f}%", f"{r['n']:,}", icompare_best(f)]
+
+
 def icompare_table(fa: dict, fb: dict) -> str:
-    def head(f: dict) -> str:
-        return f'<a class="name" href="{item_url(f["key"])}">{e(f["name"])}</a>'
-    ra, rb = fa["row"], fb["row"]
-    return f"""<div class="table-wrap pair"><table><thead><tr><th scope="col">Measure</th><th scope="col">{head(fa)}</th><th scope="col">{head(fb)}</th></tr></thead><tbody>
-<tr><th scope="row">Win chance added (ΔW, 95% range)</th><td data-l="{e(fa['name'])}">{icompare_cell(fa)}</td><td data-l="{e(fb['name'])}">{icompare_cell(fb)}</td></tr>
-<tr><th scope="row">Verdict</th><td data-l="{e(fa['name'])}">{vtag(fa['v'])}</td><td data-l="{e(fb['name'])}">{vtag(fb['v'])}</td></tr>
-<tr><th scope="row">Win rate</th><td data-l="{e(fa['name'])}">{ra['wr']:.1f}%</td><td data-l="{e(fb['name'])}">{rb['wr']:.1f}%</td></tr>
-<tr><th scope="row">Buys</th><td data-l="{e(fa['name'])}" class="num">{ra['n']:,}</td><td data-l="{e(fb['name'])}" class="num">{rb['n']:,}</td></tr>
-<tr><th scope="row">Best hero</th><td data-l="{e(fa['name'])}">{icompare_best(fa)}</td><td data-l="{e(fb['name'])}">{icompare_best(fb)}</td></tr></tbody></table></div>"""
+    (ha, *ca), (hb_, *cb) = icompare_cells(fa), icompare_cells(fb)
+    def td(f: dict, label: str, cell: str) -> str:
+        num = ' class="num"' if label == "Buys" else ""
+        return f'<td data-l="{e(f["name"])}"{num}>{cell}</td>'
+    rows = "\n".join(f'<tr><th scope="row">{label}</th>{td(fa, label, x)}{td(fb, label, y)}</tr>' for label, x, y in zip(ICOMPARE_ROWS, ca, cb))
+    return f"""<div class="table-wrap pair"><table><thead><tr><th scope="col">Measure</th><th scope="col">{ha}</th><th scope="col">{hb_}</th></tr></thead><tbody>
+{rows}</tbody></table></div>"""
+
+
+# The answer's wording, shared with the picker on /compare-items/ (site.js fills the {a} and {b}).
+ICOMPARE_SAY = {
+    "q": "Which adds more win chance: {a} or {b}?",
+    "thin": "At least one item has too few buys for a ΔW range, so there is no verdict.",
+    "above": "{a}&#8217;s whole ΔW range is above {b}&#8217;s: a real difference.",
+    "overlap": "The two ΔW ranges overlap, so we can&#8217;t say either item adds more win chance.",
+    "key": "Bars start at zero; the thin line is the likely range. ",
+}
 
 
 def icompare_verdict(fa: dict, fb: dict) -> str:
-    a, b = fa["name"], fb["name"]
+    a, b = e(fa["name"]), e(fb["name"])
     if fa["v"] == "thin" or fb["v"] == "thin":
-        return "At least one item has too few buys for a ΔW range, so there is no verdict."
+        return ICOMPARE_SAY["thin"]
     ra, rb = fa["row"], fb["row"]
     if ra["lo"] > rb["hi"]:
-        return f"{e(a)}&#8217;s whole ΔW range is above {e(b)}&#8217;s: a real difference."
+        return ICOMPARE_SAY["above"].format(a=a, b=b)
     if rb["lo"] > ra["hi"]:
-        return f"{e(b)}&#8217;s whole ΔW range is above {e(a)}&#8217;s: a real difference."
-    return "The two ΔW ranges overlap, so we can&#8217;t say either item adds more win chance."
+        return ICOMPARE_SAY["above"].format(a=b, b=a)
+    return ICOMPARE_SAY["overlap"]
+
+
+def icompare_data(facts: dict[str, dict], img) -> dict:
+    """What the picker draws from: per item the pair page's own HTML, and the numbers for its bar and verdict.
+    img: item key -> its icon. Aggregates only."""
+    return {"say": ICOMPARE_SAY, "rows": ICOMPARE_ROWS, "note": dw_line(),
+            "items": {k: [e(f["name"]), k.replace("_", "-"), None if f["v"] == "thin" else [f["row"][x] for x in ("dw", "lo", "hi")],
+                          f["v"], img(k) + icompare_side(f, True), icompare_cells(f)] for k, f in facts.items()}}
 
 
 ICOMPARE_BEST = 3  # items in the answer box on /compare-items/
@@ -234,8 +260,8 @@ def icompare_answer(fa: dict, fb: dict, imgs: tuple[str, str] = ("", "")) -> str
     ranged = [f["row"] for f in (fa, fb) if f["v"] != "thin"]
     scale = max((abs(v) for r in ranged for v in (r["dw"], r["lo"], r["hi"])), default=0) * 1.05 or 1
     sides = [img + icompare_side(f) + ("" if f["v"] == "thin" else bar(f["row"], scale, f["v"])) for f, img in zip((fa, fb), imgs)]
-    key = "Bars start at zero; the thin line is the likely range. " if ranged else ""
-    html = quick_answer(f"Which adds more win chance: {e(fa['name'])} or {e(fb['name'])}?", sides, key + dw_line(),
+    key = ICOMPARE_SAY["key"] if ranged else ""
+    html = quick_answer(ICOMPARE_SAY["q"].format(a=e(fa["name"]), b=e(fb["name"])), sides, key + dw_line(),
                         lead=f'<p class="qa-verdict"><strong>{icompare_verdict(fa, fb)}</strong></p>')
     return html.replace('class="qa"', 'class="qa qa-pair"', 1)
 
