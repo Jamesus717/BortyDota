@@ -158,3 +158,13 @@ def test_tier_page_leads_with_search_filter_and_list(out, monkeypatch):
     assert '<details class="myth-fold tiers-picks" data-wide-open="1200">' in page
     assert f'</details>{bs.OPEN_WIDE.replace("601px", "1200px")}' in page
     assert "${fold.dataset.wideOpen || 601}px" in (bs.SITE / "static" / "site.js").read_text(encoding="utf-8")
+
+
+def test_role_tier_page_keeps_the_roles_fold_shut_below_1200px(out, monkeypatch):
+    a, b = hero_ids(2)
+    fake(monkeypatch, {a: [5000, 55.0], b: [5000, 45.0]})
+    bs.build_tiers()
+    pages = list((out / "tiers" / "role").glob("*/index.html"))
+    assert pages
+    for p in pages:
+        assert '<details class="myth-fold tiers-fold" data-wide-open="1200">' in p.read_text(encoding="utf-8")

@@ -185,7 +185,7 @@ main section.ans-wrap { padding: 14px 0 22px; border-top: 0; }
 
 /* ---- Quiet the yellow: section edges become neutral, yellow stays for the answer and actions ---- */
 .hbblock { border-left-color: var(--line); border-left-width: 1px; border-radius: 6px; }
-.hbblock > h2 { color: var(--bone); }
+.hbblock > h2, .hbblock > .cfold h2 { color: var(--bone); }
 
 /* ---- Chart axis text: readable (was --fog, under 4.5:1) ---- */
 .curve text.axis { fill: var(--dusk); }

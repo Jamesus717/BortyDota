@@ -1514,7 +1514,8 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                 "peek", f"{name}’s best and worst matchups",
                 "Only enemies where the whole likely range is above or below this hero's usual win rate. "
                 "Win rate, not ΔW.", peek)))
-        more_heroes = f'<section class="hbblock quiet" id="heroes"><h2>More heroes</h2>{hero_grid(neighbours)}</section>'
+        more_heroes = ('<section class="hbblock quiet" id="heroes"><details class="cfold" open data-wide-open data-shut-narrow>'
+                       f'<summary><h2>More heroes</h2></summary>{hero_grid(neighbours)}</details></section>')
         more_heroes = role_tier_links(h["id"]) + hero_versus(h) + more_heroes
         facts = card.share_facts(HB, build, pos) if card else None
         image, image_alt = hero_share_image(base, name, facts)
@@ -2820,7 +2821,7 @@ def build_tiers() -> None:
 <div class="tools" data-tier-search hidden><label class="tool-search"><span class="sr">Filter heroes</span><input type="search" placeholder="Filter heroes" autocomplete="off"></label>
 <span class="faint num" data-count aria-live="polite"></span></div>
 {attr_nav}
-<details class="myth-fold tiers-fold" data-wide-open="1200"{" open" if role else ""}><summary>Roles and positions</summary>{role_filt}
+<details class="myth-fold tiers-fold" data-wide-open="1200"><summary>Roles and positions</summary>{role_filt}
 {pos_tier_nav()}{role_tag_note(role) if role else ""}</details>
 {jumps}
 <details class="myth-fold tiers-picks" data-wide-open="1200"><summary>Strongest picks right now</summary>{picks}</details>{OPEN_WIDE.replace("601px", "1200px")}</div></div></section>
