@@ -239,15 +239,16 @@
   }
 
   /* "Enemies you keep meeting": for each row {id, n}, the recent hero with the best public matchup into it (draft.js
-     myHeroes over C = compare-data.json; null: no pair with enough games) and a /draft/ link. The link has no role,
-     so /draft/ only fills the picks: no build is drawn, no free one spent. */
+     myHeroes over C = compare-data.json; null: no pair with enough games), the enemy's matchups page (null: unknown
+     hero) and a /draft/ link. The link has no role, so /draft/ only fills the picks: no build is drawn, no free one spent. */
   function enemyLines(D, C, rows, games) {
     return rows.map(row => {
       const top = C && draft.myHeroes(C, games, [row.id])[0];
       const slug = D.heroes.find(h => h[0] === row.id)?.[2];
-      const best = top ? { id: top.id, wr: C.h2h[`${top.id}|${row.id}`][1], usual: C.heroes[top.id][3] } : null;
+      const [n, wr] = (top && C.h2h[`${top.id}|${row.id}`]) || [];
+      const best = top ? { id: top.id, games: n, wr, usual: C.heroes[top.id][3] } : null;
       const href = !slug ? null : (best && counterLink(D, { hero: best.id, enemies: [row.id] })) || `/draft/?vs=${slug}`;
-      return { ...row, best, href };
+      return { ...row, best, href, page: slug ? `/heroes/${slug}/matchups/` : null };
     });
   }
 
@@ -730,18 +731,19 @@
     }
 
     /* Free: the one enemy the server counted (data.enemies). Founders: top 5 counted here, with their own W-L,
-       first from the latest games, then from the kept ones. Hidden when nobody was met 3+ times. */
+       first from the latest games, then from the kept ones. Nobody met 3+ times: one line saying so. */
     function enemyBox(games) {
       const founder = data.plan === "premium";
       const rows = founder ? enemiesMet(games).slice(0, 5) : data.enemies?.top || [];
-      if (!rows.length) return null;
+      if (!rows.length) return el("div", "rg-list rg-enemies", el("h3", null, "Enemies you keep meeting"),
+        el("p", "faint", "Not enough games yet. An enemy shows here after you've met them in 3 games."));
       const list = el("ul");
       const fill = C => list.replaceChildren(...enemyLines(D, C, rows, [...games, ...(data.locked || [])]).map(r => {
         const h = hero(r.id), b = r.best;
         const text = el("span", null, el("b", null, h.name), `: met ${r.n} times`,
           `, you won ${r.won} and lost ${r.n - r.won}`,
           C && el("span", "faint", b
-            ? `Best of your recent heroes into them: ${hero(b.id).name}, ${b.wr.toFixed(1)}% in public games (usual ${b.usual.toFixed(1)}%).`
+            ? `Best of your recent heroes into them: ${hero(b.id).name}, ${b.wr.toFixed(1)}% in ${b.games.toLocaleString("en-GB")} public games (usual ${b.usual.toFixed(1)}%).`
             : "Your recent heroes into them: too few games."));
         const plan = enemyPlan(D, R, r, founder && games);
         if (plan) {
@@ -751,17 +753,19 @@
         }
         // With an item named, the link opens the same hero, role and enemy it was scored for.
         const href = plan ? counterLink(D, { hero: plan.hero, position: r.pos, enemies: [r.id] }) : r.href;
-        if (href) {
-          const a = el("a", "rg-counter", `Counter build vs ${h.name}`);
-          a.href = href;
-          text.append(a);
-        }
+        const links = [[href, `Counter build vs ${h.name}`], [r.page, `${h.name} matchups`]].filter(([to]) => to).map(([to, words]) => {
+          const a = el("a", "rg-counter", words);
+          a.href = to;
+          return a;
+        });
+        if (links.length) text.append(el("div", "rg-links", ...links));
         return el("li", null, img(h.img, 48, 27), text);
       }));
       fill(null);
       pairs ||= fetch("/assets/compare-data.json", { signal: AbortSignal.timeout(10000) }).then(r => (r.ok ? r.json() : null)).catch(() => null);
       pairs.then(C => C && fill(C));
-      const note = el("p", "faint", `In your last ${founder ? games.length : data.enemies.of} games.`);
+      const note = el("div", null, el("p", "faint", `In your last ${founder ? games.length : data.enemies.of} games.`),
+        rows.some(r => r.n <= 6) && el("p", "faint", "3 to 6 games is a small sample."));
       return founder
         ? folded("rg-list rg-enemies", `Enemies you keep meeting: ${hero(rows[0].id).name}, ${rows[0].n} times`, note, list)
         : el("div", "rg-list rg-enemies", el("h3", null, "Enemies you keep meeting"), note, list);

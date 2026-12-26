@@ -808,6 +808,7 @@ img[tabindex="0"]:focus-visible { outline: 2px solid var(--gold); outline-offset
 .rg-changes h4 { margin: 14px 0 8px; }
 .rg-enemies p { margin: 0 0 10px; }
 .rg-enemies li span span, .rg-enemies li a, .rg-queue li span span { display: block; }
+.rg-links { display: flex; flex-wrap: wrap; column-gap: 18px; }
 .rg-queue p { margin: 0 0 10px; }
 .rg-queue p:last-child { margin: 10px 0 0; }
 @media (min-width: 768px) {
