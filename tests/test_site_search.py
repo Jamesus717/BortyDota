@@ -29,6 +29,7 @@ def test_index_is_names_and_urls_only(built):
     if bs.new_items() and bs.hb_mod("itempage"):
         pages.append(bs.NEW_ITEMS_PATH)
     pages += [row[1] for row in bs.item_stats.search_rows(bs.stat_rankings())]
+    pages += [bs.icompare_path(a, b) for a, b in bs.NAMED_BUILT]  # named pair pages, when the compare pages were built
     expected = [f"/heroes/{h['slug']}/" for h in heroes] + [bs.item_url(k) for k in bs.home_pages()] + pages
     assert sorted(row[1] for row in idx) == sorted(expected)
     for row in idx:
