@@ -203,3 +203,18 @@ test("a jump link's new history entry keeps the filter, sort and Show all of the
   on.hashchange();
   assert.deepEqual(history.state, kept);
 });
+
+test("a kept filter, sort or Show all holds the list unseen until the scripts have run; a first visit does not", () => {
+  const boot = read("../site/sitekit/chrome.py").match(/^HOLD_BOOT = "(.*)"$/m)[1];
+  for (const [state, held] of [[null, false], [{ q: "" }, false], [{ q: "an" }, true], [{ all: [0] }, true], [{ sort: {} }, true]]) {
+    for (const release of ["DOMContentLoaded", "time limit"]) {
+      const on = {}, classes = new Set();
+      new Function("history", "document", "addEventListener", "setTimeout", boot)({ state },
+        { documentElement: { classList: { add: c => classes.add(c), remove: c => classes.delete(c) } } },
+        (type, fn) => { on[type] = fn; }, fn => { on["time limit"] = fn; });
+      assert.equal(classes.has("hold"), held);
+      on[release]?.();
+      assert.equal(classes.size, 0);
+    }
+  }
+});

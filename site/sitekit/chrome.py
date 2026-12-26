@@ -38,8 +38,13 @@ def wordmark(name: str) -> str:
             + (f'<span class="wm-b">{e(tail)}</span>' if tail else "") + "</span>")
 
 
+# A tier or item list with a saved filter, sort or "Show all" (Back, Forward, reload) stays unseen until the deferred
+# scripts have put it back, so it does not paint in full and then jump. They have run, or failed, by DOMContentLoaded;
+# 3 seconds is the limit for one that hangs (fix.css has .hold; tests/search.test.mjs runs this).
+HOLD_BOOT = "var s=history.state;if(s&&(s.q||s.all||s.sort)){var c=document.documentElement.classList,show=function(){c.remove('hold')};c.add('hold');addEventListener('DOMContentLoaded',show);setTimeout(show,3000)}"
 # Runs before paint: a saved choice wins, else the system setting, else dark.
-THEME_BOOT = ("document.documentElement.classList.add('js');try{var t=localStorage.getItem('dotawpa-theme');"
+THEME_BOOT = ("document.documentElement.classList.add('js');" + HOLD_BOOT + ";"
+              "try{var t=localStorage.getItem('dotawpa-theme');"
               "if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}")
 
 
