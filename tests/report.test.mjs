@@ -353,7 +353,7 @@ test("changes: unknown items, empty lists, other heroes and a bad file give no b
 
 test("a jump link puts focus on the target box's heading, and a fold's summary as it is", () => {
   const run = tagName => {
-    const seen = [], head = { tagName, focus: o => seen.push("focus", o.preventScroll) };
+    const seen = [], head = { tagName, closest: () => null, focus: o => seen.push("focus", o.preventScroll) };
     const loc = {}, box = { querySelector: () => head, scrollIntoView: () => seen.push("scroll") };
     jumpTo({ querySelector: h => (h === "#me-week" ? box : null) }, loc, "#me-week");
     assert.equal(loc.hash, "#me-week");
@@ -503,4 +503,37 @@ test("queue card, free: a locked newest game (no buys) doesn't break it", () => 
   const target = { hero: 8, pos: 1, key: "blink", usual: 14, you: 20, late: true };
   const [pick] = queueHeroes(P, Q, [locked(3), locked(2), full], [], target, false);
   assert.equal(pick.late, target);
+});
+
+/* A panel whose heading is the summary of a closed fold, itself inside another closed fold. */
+function foldedPanel() {
+  const outer = { open: false, parentElement: { closest: () => null } };
+  const inner = { open: false, parentElement: { closest: () => outer } };
+  const head = { tagName: "SUMMARY", focused: 0, closest: () => inner, focus() { this.focused++; } };
+  return { inner, outer, head, box: { querySelector: () => head, scrollIntoView() {} } };
+}
+
+test("a jump link opens the closed folds around the panel's heading", () => {
+  const p = foldedPanel();
+  jumpTo({ querySelector: () => p.box }, {}, "#me-week");
+  assert.deepEqual([p.inner.open, p.outer.open, p.head.focused], [true, true, 1]);
+});
+
+test("a direct link to a panel opens it, on page load and on hash change", async () => {
+  let p = foldedPanel();
+  const node = () => ({ textContent: "", children: [], lastChild: null, classList: { add() {}, remove() {} },
+    querySelector() { return (this.kid ||= node()); }, hasAttribute: () => false,
+    setAttribute() {}, append() {}, before() {}, after() {}, remove() {}, replaceChildren() {} });
+  const root = node(), on = {}, window = { addEventListener: (type, f) => { on[type] = f; } };
+  vm.runInNewContext(readFileSync(new URL("../site/static/report.js", import.meta.url), "utf8"), {
+    window, scoreDraft() {}, signedTenths: String, myHeroes() {}, enemyParts() {}, groupRows() {}, topItems() {},
+    document: { querySelector: s => (s === "[data-report]" ? root : s === "#me-week" ? p.box : null), createElement: node, getElementById: () => null },
+    location: { hash: "#me-week" }, localStorage: { getItem: () => null }, AbortSignal,
+    fetch: async url => ({ ok: true, json: async () => (url === "/api/games" ? { plan: "free", games: [], total: 0 } : { heroes: [], items: {} }) }),
+  });
+  await window.dotawpaReport({ plan: "free" });
+  assert.deepEqual([p.inner.open, p.head.focused], [true, 1], "page load");
+  p = foldedPanel();
+  on.hashchange();
+  assert.deepEqual([p.inner.open, p.head.focused], [true, 1], "hash change");
 });
