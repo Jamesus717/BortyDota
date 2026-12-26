@@ -201,6 +201,7 @@ function tableTools(tools) {
       seen += show;
     });
     count.textContent = `${seen} of ${rows.length}`;
+    tools.toggleAttribute("data-filtered", !!term || verdict !== "all");  // a filtered list is never cut short
     if (term && !seen) nothingFound(none, text.value.trim(), text);
     else none.textContent = "";
   }
@@ -248,6 +249,11 @@ function tableTools(tools) {
     apply();
     save();
   }
+  const more = tools.parentElement.querySelector(".thub-more");
+  if (more) more.addEventListener("click", () => {
+    tools.setAttribute("data-all", "");
+    body.rows[30].querySelector("a").focus({ preventScroll: true });  // the button is gone: go on at the first new row
+  });
   offer();
   chips.forEach(chip => chip.addEventListener("click", () => {
     verdict = chip.dataset.v;

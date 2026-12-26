@@ -1809,7 +1809,7 @@ def build_timings(heroes: list[dict]) -> list[str]:
         else:
             also = ", ".join(hb.POS_NAME[p].lower() for p in roles if p != pos)
             role = hb.POS_NAME[pos] + (f'<br><span class="faint thub-also">also {also}</span>' if also else "")
-        items = "".join(f'<li>{e(HB.item_name(k))} <b class="num">{hb.minute(m)}</b></li>' for k, m in core)
+        items = "".join(f'<li>{e(HB.item_name(k))} <b class="num">{hb.minute(m)}</b>{hb.item_icon(HB, k, 32, "")}</li>' for k, m in core)
         cell = f"<ul>{items}</ul>" if core else '<span class="faint">Few games</span>'
         rows.append(f'<tr data-v="{v}" data-az="{len(rows)}" data-n="{hero_games(h)}" {name_attrs(h["name"])}>'
                     f'<th scope="row"><a href="/heroes/{h["slug"]}/timing/"><img src="{e(h["img"])}" alt="" width="44" '
@@ -1818,6 +1818,8 @@ def build_timings(heroes: list[dict]) -> list[str]:
     buttons = "".join(f'<button type="button" data-v="{v}" aria-pressed="{str(v == "all").lower()}">{label}</button>'
                       for v, label in chips)
     patch = HB.meta["patch"]
+    # site.css shows the first 30 rows until this is pressed, a filter is on or a name is typed; all 127 without JavaScript
+    more = f'<button type="button" class="btn line thub-more">Show all {len(rows)} heroes</button>' if len(rows) > 30 else ""
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Dota 2 item timings by hero, patch {e(patch)}</h1>
 <p>The minute after each item is when that hero usually buys it (the middle buy) in our ranked games. It shows what players did,
 not proof that buying then wins. Open a hero to see how the minute changes its win chance added (ΔW).</p>
@@ -1827,7 +1829,8 @@ not proof that buying then wins. Open a hero to see how the minute changes its w
 <label><span class="sr">Sort</span><select><option value="az:-1">A to Z</option><option value="n:1">Most games</option></select></label>
 <span class="faint num" data-count aria-live="polite"></span></div><script>document.currentScript.previousElementSibling.hidden = false</script>
 <table class="thub" id="timing-hub"><thead><tr><th scope="col">Hero</th><th scope="col">Position</th><th scope="col">Core items and median minute bought</th></tr></thead>
-<tbody>{"".join(rows)}</tbody></table></div></section>"""
+<tbody>{"".join(rows)}</tbody></table>{more}
+<p class="qa-go"><a class="btn primary" href="{GRADE_PATH}">Grade your game</a></p></div></section>"""
     page(TIMINGS_PATH, fit_title("Dota 2 item timings by hero", f", patch {patch}", f" | {NAME}"),
          f"When each Dota 2 hero usually buys its core items, patch {patch}, {HB.meta['rank_floor']} ranked games.",
          body, active="items", extra_head=crumbs_ld(("Item timings", TIMINGS_PATH)), scope=hb_scope())

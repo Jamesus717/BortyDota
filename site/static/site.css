@@ -1127,21 +1127,25 @@ main section.tight { padding: 0 0 clamp(28px, 4vw, 48px); border-top: 0; }
 .pg-home .why-text h2, .pg-home .duo h2, .pg-home .trust-how h2 { font-size: clamp(1.45rem, 2.4vw, 1.9rem); line-height: 1.15; }
 @media (max-width: 599px) { .home-lead h1 { font-size: clamp(2.3rem, 11.5vw, 3.2rem); } }
 
-/* /timings/: one row per hero; on phones the items drop under the name */
-.thub th, .thub td { text-align: left; vertical-align: top; padding: 9px 8px; border-bottom: 1px solid var(--line); }
-.thub th a { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; }
-.thub th img { border-radius: 4px; }
+/* /timings/: one tight card per hero, as many columns as fit; the thead is for screen readers */
+.thub, .thub tbody { display: block; }
+.thub tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); column-gap: 24px; }
+.thub thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.thub tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-content: start; align-items: center; padding: 4px 0 8px; border-bottom: 1px solid var(--line); }
+.thub th, .thub td { text-align: left; padding: 0; border: 0; }
+.thub th a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+.thub th img, .thub li img { border-radius: 4px; }
+.thub td { text-align: right; font-size: 0.875rem; line-height: 1.3; }
+.thub td:last-child { grid-column: 1 / -1; text-align: left; }
 .thub-also { font-size: 0.8rem; }
-.thub ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.thub ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.thub li { display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 6px; align-content: start; align-items: center; font-size: 0.8rem; line-height: 1.25; }
+.thub li img, .thub li .iicon { grid-area: 1 / 1 / 3 / 2; }
+.thub li b { grid-area: 1 / 2; font-size: 1.05rem; }
 .thub tr[hidden] { display: none; }
-@media (max-width: 600px) {
-  .thub, .thub tbody { display: block; }
-  .thub thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .thub tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .thub tbody th, .thub tbody td { border: 0; padding: 2px 0; }
-  .thub tbody td { text-align: right; }
-  .thub tbody td:last-child { grid-column: 1 / -1; text-align: left; }
-}
+.thub-more { display: none; min-height: 44px; margin-top: 16px; }
+[data-tools="timing-hub"]:not([hidden], [data-all], [data-filtered]) ~ .thub tbody tr:nth-child(n+31) { display: none; }
+[data-tools="timing-hub"]:not([hidden], [data-all], [data-filtered]) ~ .thub-more { display: block; }
 
 /* glossary: short terms sit close; the body font keeps the capital W of ΔW readable */
 main section.gl { padding: clamp(20px, 2.5vw, 32px) 0; }
