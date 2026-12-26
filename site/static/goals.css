@@ -1,6 +1,7 @@
 /* Timing goals on /me/ (site/static/goals.js). The card itself is .hpc (heropool.css); colours from site.css tokens. */
 .goals .btn, .goal-form select, .goal-form input { min-height: 44px; }
 .goal-title { display: block; overflow-wrap: anywhere; }
+.week-challenge { display: grid; gap: 10px; padding: 0 0 12px; }
 .goal-list, .goal-weeks { list-style: none; margin: 0; padding: 0; }
 .goal { display: grid; gap: 6px; min-width: 0; padding: 12px 0; border-top: 1px solid var(--line); }
 .goal-streak { font-size: 0.9rem; color: var(--haze); }

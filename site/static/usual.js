@@ -42,6 +42,47 @@ globalThis.timingTargets = (posMinutes, hero, position, games, lateAt) => {
   }).sort((a, b) => a.usual - b.usual);
 };
 
+/* The week's item-time challenge, shown with the goals on /me/ (goals.js; functions/_lib/habit.ts for the free
+   plan): one per hero for the n most played, an item bought in 3+ games on that hero and position that has a usual
+   minute; of those, the one made on time least often. Picked from games before Monday 00:00 UTC, so it stays put all
+   week; with too few of those, from the oldest games that are enough. made / of: this week's games on that hero and
+   position. run: the newest of them in a row (any week) that made the minute. games: [{ hero, position, start,
+   buys: [{ key, minute }] }]. */
+globalThis.weekChallenges = (posMinutes, games, at, n) => {
+  const MIN = 3, WEEK = 7 * 86400, FIRST_MONDAY = 4 * 86400;
+  const monday = at - ((at - FIRST_MONDAY) % WEEK);
+  const oldest = [...games].sort((a, b) => a.start - b.start);
+  const bought = (g, key) => g.buys.find(b => b.key === key);
+  const made = (g, c) => !!bought(g, c.key) && Math.round(bought(g, c.key).minute) <= c.minute;
+  const own = (list, c) => list.filter(g => g.hero === c.hero && g.position === c.pos);
+  const pick = list => {
+    const played = new Map(), items = new Map();
+    for (const g of list) {
+      played.set(g.hero, (played.get(g.hero) || 0) + 1);
+      for (const { key } of g.buys) {
+        const row = usualRow(posMinutes, g.hero, g.position, key);
+        if (row) items.set(`${g.hero}:${g.position}:${key}`, { hero: g.hero, pos: g.position, key, minute: Math.round(row[0]) });
+      }
+    }
+    const best = new Map();
+    for (const c of items.values()) {
+      const mine = own(list, c), of = mine.filter(g => bought(g, c.key)).length;
+      if (of < MIN) continue;
+      const share = mine.filter(g => made(g, c)).length / mine.length, was = best.get(c.hero);
+      if (!was || share < was.share || (share === was.share && of > was.of)) best.set(c.hero, { c, share, of });
+    }
+    return [...best.values()].sort((a, b) => played.get(b.c.hero) - played.get(a.c.hero)).slice(0, n).map(x => x.c);
+  };
+  let list = pick(oldest.filter(g => g.start < monday));
+  for (let i = MIN; !list.length && i <= oldest.length; i++) list = pick(oldest.slice(0, i));
+  return list.map(c => {
+    const mine = own(oldest, c), week = mine.filter(g => g.start >= monday);
+    let run = 0;
+    while (run < mine.length && made(mine[mine.length - 1 - run], c)) run += 1;
+    return { ...c, made: week.filter(g => made(g, c)).length, of: week.length, run };
+  });
+};
+
 /* "Your week" on /me/ (report.js, functions/api/games.ts): 7-day weeks back from `at` (unix seconds), by a game's
    start. A game exactly 7 days old is in the older week only. full: the list is cut to the newest N games, so weeks
    older than its oldest game are unknown; games from before `patch` are never fetched. cut says which, if either. */

@@ -73,6 +73,11 @@ describe("/api/games habit", () => {
   it("founders also get the game ids", async () => {
     expect((await ask("premium", file)).habit?.ids).toEqual([102, 103]);
   });
+  it("free gets one weekly challenge as counts only; founders none", async () => {
+    const got = (await ask("free", file)) as { challenge?: unknown };
+    expect(got.challenge).toEqual({ hero: 8, pos: 1, key: "treads", minute: 10, made: expect.any(Number), of: expect.any(Number), run: 0 });
+    expect(await ask("premium", file)).not.toHaveProperty("challenge");
+  });
   it("answers as before when report.json is missing, broken or slow", async () => {
     for (const assets of [undefined, async () => new Response("no", { status: 404 }),
                           async () => new Response("<html>"), () => new Promise<Response>(() => {})]) {
