@@ -388,6 +388,10 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     if (enemies.length) p.set("vs", enemies.map(h => h.slug).join(","));
     history.replaceState(null, "", p.toString() ? `?${p}` : location.pathname);
   }
+  function forget() {   // a removed or cleared hero stays gone after a reload
+    last = null;
+    try { localStorage.removeItem(LAST); } catch { /* storage blocked */ }
+  }
   function chip(h, onRemove) {
     const c = el("span", "chip");
     c.append(heroImg(h, 44), h.name);
@@ -426,11 +430,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   function drawPicks() {
     const m = $("#mine");
     m.innerHTML = "";
-    if (mine) m.append(chip(mine, () => {
-      mine = null; last = null;   // removed stays removed after a reload
-      try { localStorage.removeItem(LAST); } catch { /* storage blocked */ }
-      changed();
-    }));
+    if (mine) m.append(chip(mine, () => { mine = null; forget(); changed(); }));
     $("#mine-box").hidden = !!mine;
     if (prefilled && mine) m.append(button("btn line", "Change", () => { mine = null; changed(); $("#q-mine").focus(); }));
     const en = $("#enemies");
@@ -507,7 +507,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   }
   picker("#q-mine", "#r-mine", h => { mine = h; }, () => enemies.map(h => h.id));
   picker("#q-enemy", "#r-enemy", h => { enemies.push(h); }, () => [...(mine ? [mine.id] : []), ...enemies.map(h => h.id)]);
-  $("#clear").addEventListener("click", () => { mine = null; enemies = []; pos = null; posManual = false; changed(); $("#q-mine").focus(); });
+  $("#clear").addEventListener("click", () => { mine = null; enemies = []; pos = null; posManual = false; forget(); changed(); $("#q-mine").focus(); });
 
   // The address bar already holds the share link (sync() keeps it up to date).
   $("#share").addEventListener("click", () => (prefilled = false, sync(), copyLink(location.href, navigator.clipboard, $("#share-url"), text => { $("#share-status").textContent = text; })));
