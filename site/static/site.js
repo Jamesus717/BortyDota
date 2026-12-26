@@ -506,6 +506,9 @@ const bar = ([dw, lo, hi], scale, v) => {
     `<span class="ci" style="left:${x(lo).toFixed(1)}%;width:${(x(hi) - x(lo)).toFixed(1)}%"></span></div>`;
 };
 
+/* A picker whose data did not load stays hidden: say so in its result box. */
+const pickerFailed = (form, out) => { if (form.hidden) out.textContent = "The picker could not load. Reload the page to try again."; };
+
 /* Hero compare: the form is hidden until JS runs. Any two heroes, drawn from /assets/compare-data.json (head to head)
    and compare-pick-data.json (aggregates only). Without JS the page links to pre-built popular pairs. */
 document.querySelectorAll("[data-compare]").forEach(form => {
@@ -553,7 +556,7 @@ document.querySelectorAll("[data-compare]").forEach(form => {
     form.addEventListener("submit", ev => { ev.preventDefault(); draw(sels[0].value, sels[1].value); });
     const linked = pairFromSearch(location.search, data.heroes);
     if (linked) { [sels[0].value, sels[1].value] = linked; draw(...linked); }
-  }).catch(() => {});
+  }).catch(() => pickerFailed(form, out));
 });
 
 /* clear first */
@@ -702,7 +705,7 @@ document.querySelectorAll("[data-counter]").forEach(form => {
       ev.preventDefault();
       draw([...new Set([...form.querySelectorAll("select")].map(s => s.value).filter(Boolean))]);
     });
-  }).catch(() => {});
+  }).catch(() => pickerFailed(form, out));
 });
 
 /* Item compare: any two items, drawn from /assets/compare-items-data.json (aggregates only).
@@ -738,7 +741,7 @@ document.querySelectorAll("[data-icompare]").forEach(form => {
     form.addEventListener("submit", ev => { ev.preventDefault(); draw(sels[0].value, sels[1].value); });
     const linked = pairFromSearch(location.search, data.items);
     if (linked) { [sels[0].value, sels[1].value] = linked; draw(...linked); }
-  }).catch(() => {});
+  }).catch(() => pickerFailed(form, out));
 });
 
 /* Embed card: add a copy button. Without JS the code is still in the <pre>. */
