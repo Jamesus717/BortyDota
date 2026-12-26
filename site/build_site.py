@@ -429,10 +429,14 @@ def search_index(heroes: list[dict]) -> list[list]:
     rows.append(["Glossary", GLOSSARY_PATH, "Page"])
     rows += item_stats.search_rows(stat_rankings())
     aliases = search_aliases()
-    for a, b in NAMED_BUILT:  # "bkb vs nullifier" finds the pair: each item's aliases work in the pair's name
+    for a, b in NAMED_BUILT:  # "bkb vs nullifier" finds the pair: either order, and each item's aliases work
         x, y = ([f["name"], *aliases.get(f["name"], [])] for f in (a, b))
-        if len(x) + len(y) > 2:
-            aliases[f"{a['name']} vs {b['name']}"] = [f"{i}vs{j}".replace(" ", "").lower() for i in x for j in y][1:]  # site.js ignores spaces
+        aliases[f"{a['name']} vs {b['name']}"] = [f"{i}vs{j}".replace(" ", "").lower()  # site.js ignores spaces
+                                                  for p, q in ((x, y), (y, x)) for i in p for j in q][1:]
+    for name, url, short in (("Daily item question", "/daily/", ["daily", "dailyquestion", "questionoftheday"]),
+                             ("Dota 2 item quiz", "/quiz/", ["quiz", "itemquiz", "dota2quiz"])):
+        rows.append([name, url, "Page"])
+        aliases[name] = short
     return [[*r, aliases[r[0]]] if r[0] in aliases else r for r in rows]
 
 
@@ -2288,6 +2292,16 @@ def share_image(facts: dict) -> str:
     return url
 
 
+def story_share_image(path: str, tag: str, question: str, big: str, caption: str) -> tuple[str, str]:
+    """A words-only card next to a page (the /insights/ layout); returns (URL, alt text), or ("", "") without Pillow."""
+    if not SHARE_IMAGES or not share_card.available(FONTS):
+        return "", ""
+    url = f"{path}share-card.png"
+    share_card.cached("story", {"tag": tag, "question": question, "big": big, "caption": caption},
+                      f"Patch {S['scope']['patch']} · {S['scope']['rank']}", NAME, FONTS, OUT / url.lstrip("/"), CARD_CACHE)
+    return url, f"{question}. {big}. {caption}"
+
+
 def hero_share_image(path: str, name: str, facts: dict | None) -> tuple[str, str]:
     """Draw a hero build page's card next to it (facts from card.share_facts); returns (URL, alt text), or
     ("", "") without a core order or Pillow."""
@@ -3409,6 +3423,9 @@ def build_item_compare(heroes: list[dict]) -> list[str]:
     named = {icompare_path(a, b) for a, b in NAMED_BUILT}
     top = [(a, b) for a, b in top if icompare_path(a, b) not in named]
     pairs = NAMED_BUILT + top
+    cards = {icompare_path(a, b): story_share_image(icompare_path(a, b), "Compare items", f"{a['name']} vs {b['name']}",
+                                                    "Which did better?", "Win chance added, win rate and buys for each.")
+             for a, b in NAMED_BUILT}
     scope = f"{e(S['scope']['rank'])}, patch {e(S['scope']['patch'])}"
     for fa, fb in pairs:
         body = f"""<section><div class="wrap"><div class="head"><p class="crumbs"><a href="{ICOMPARE_PATH}">Compare items</a> / {e(fa['name'])} vs {e(fb['name'])}</p>
@@ -3419,7 +3436,7 @@ def build_item_compare(heroes: list[dict]) -> list[str]:
 {icompare_table(fa, fb)}</div></section>"""
         page(icompare_path(fa, fb), f"{fa['name']} vs {fb['name']}: win chance added, patch {S['scope']['patch']} | {NAME}",
              f"{fa['name']} against {fb['name']} in Dota 2: ΔW with 95% ranges, win rate, buys and the best hero for each. Patch {S['scope']['patch']}.",
-             body, active="items", extra_head=COPY_LINK_JS)
+             body, active="items", extra_head=COPY_LINK_JS, **dict(zip(("image", "image_alt"), cards.get(icompare_path(fa, fb), ()))))
     by_name = sorted(facts.values(), key=lambda f: f["name"].lower())
     opts = "".join(f'<option value="{f["key"]}">{e(f["name"])}</option>' for f in by_name)
     def pair_list(rows: list[tuple[dict, dict]]) -> str:
@@ -3880,8 +3897,10 @@ def build_daily() -> str:
 </div></div>
 <p class="faint">{QUESTION_NOTE}</p>
 </div></section>"""
+    image, image_alt = story_share_image("/daily/", "Daily question", "Daily Dota 2 item question", "Which did better?",
+                                         "Two items, one enemy hero. A new question every day.")
     page("/daily/", f"Daily Dota 2 item question | {NAME}", "One Dota 2 item question a day: two items, one enemy hero. Which did better against them? Keep a streak and share your result.",
-         body, active="daily", extra_head=question_head("daily"), hooks=False)
+         body, active="daily", extra_head=question_head("daily"), hooks=False, image=image, image_alt=image_alt)
     return "/daily/"
 
 
@@ -3901,8 +3920,10 @@ def build_quiz() -> str:
 </div>
 <p class="faint">{QUESTION_NOTE}</p>
 </div></section>"""
+    image, image_alt = story_share_image("/quiz/", "Item quiz", "Dota 2 item quiz", "10 quick questions",
+                                         "Two items, one enemy hero. Which did better against them?")
     page("/quiz/", f"Dota 2 item quiz | {NAME}", "Dota 2 item quiz: 10 quick questions. Two items, one enemy hero. Which did better against them? Get your score and share it.",
-         body, active="quiz", extra_head=question_head("quiz"), hooks=False)
+         body, active="quiz", extra_head=question_head("quiz"), hooks=False, image=image, image_alt=image_alt)
     return "/quiz/"
 
 

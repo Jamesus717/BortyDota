@@ -21,7 +21,7 @@ def test_index_is_names_and_urls_only(built):
     raw = (out / "assets" / "search-index.json").read_text(encoding="utf-8")
     idx = json.loads(raw)
     # one row per hero and item page, then the pages this data builds: no more, no fewer
-    pages = [bs.NEW_HERO_PATH, bs.TIERS_PATH, bs.COMPARE_PATH, bs.ICOMPARE_PATH, bs.COUNTER_PATH, bs.GLOSSARY_PATH]
+    pages = [bs.NEW_HERO_PATH, bs.TIERS_PATH, bs.COMPARE_PATH, bs.ICOMPARE_PATH, bs.COUNTER_PATH, bs.GLOSSARY_PATH, "/daily/", "/quiz/"]
     if bs.neutral_rows()[0]:
         pages.append(bs.NEUTRAL_PATH)
     if bs.hb_has_positions():
@@ -35,7 +35,7 @@ def test_index_is_names_and_urls_only(built):
     for row in idx:
         assert len(row) in (3, 4) and all(isinstance(x, str) for x in row[:3])
         assert all(isinstance(a, str) for extra in row[3:] for a in extra)
-        assert row[1].startswith(("/heroes/", "/items/", "/tiers/", "/compare/", "/compare-items/", "/counter/", "/glossary/")) and row[1].endswith("/")
+        assert row[1].startswith(("/heroes/", "/items/", "/tiers/", "/compare/", "/compare-items/", "/counter/", "/glossary/", "/daily/", "/quiz/")) and row[1].endswith("/")
         assert row[2] in ("Hero", "Item", "Page")
     assert len(raw) < 60_000
 
@@ -137,3 +137,13 @@ def test_table_rows_carry_the_same_nicknames_as_search():
     assert 'data-alias="bkb"' in bs.row_attrs("Black King Bar", stats, "helps")
     assert 'data-alias="am"' in bs.row_attrs("Anti-Mage", stats, "helps")
     assert "data-alias" not in bs.row_attrs("No Such Item", stats, "helps")
+
+
+def test_daily_quiz_and_pairs_in_either_order_are_searchable(monkeypatch):
+    pair = ({"name": "Black King Bar", "key": "black_king_bar"}, {"name": "Blade Mail", "key": "blade_mail"})
+    monkeypatch.setattr(bs, "NAMED_BUILT", [pair])
+    rows = {r[0]: r for r in bs.search_index(bs.S["heroes"])}
+    assert rows["Daily item question"][1] == "/daily/" and "questionoftheday" in rows["Daily item question"][3]
+    assert rows["Dota 2 item quiz"][1] == "/quiz/" and "dota2quiz" in rows["Dota 2 item quiz"][3]
+    short = rows["Black King Bar vs Blade Mail"][3]
+    assert {"bkbvsblademail", "blademailvsbkb", "blademailvsblackkingbar"} <= set(short)

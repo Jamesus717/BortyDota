@@ -138,3 +138,29 @@ test("counter list: clear rows first, unsure after, order and rows unchanged", (
   const rows = [{ id: 1, v: "unsure" }, { id: 2, v: "helps" }, { id: 3, v: "unsure" }, { id: 4, v: "hurts" }];
   assert.deepEqual(clearFirst(rows).map(part => part.map(r => r.id)), [[2, 4], [1, 3]]);
 });
+
+const ranking = read("../site/static/site.js").split("/* search ranking")[1].split("/* end search ranking */")[0];
+
+test("daily and quiz pages are found in the top 3 by their short names", () => {
+  const py = read("../site/build_site.py");
+  const rows = [...py.matchAll(/\("([^"]+)", "\/(?:daily|quiz)\/", (\[[^\]]+\])\)/g)]
+    .map(([, name, short]) => ({ name, kind: "Page", aliases: JSON.parse(short) }));
+  assert.equal(rows.length, 2);
+  const others = Object.values(JSON.parse(read("../site/static/item-tips.json"))).map(t => ({ name: t.n, kind: "Item" }));
+  for (const [q, name] of [["daily", "Daily item question"], ["question of the day", "Daily item question"],
+    ["quiz", "Dota 2 item quiz"], ["dota 2 quiz", "Dota 2 item quiz"]]) {
+    assert.ok(searchMatches([...others, ...rows], q).slice(0, 3).some(o => o.name === name), q);
+  }
+});
+
+test("/search/ list: matches come first in the page, in ranking order; an empty box restores the list", () => {
+  const searchList = new Function(`/*${ranking}; return searchList;`)();
+  const rows = ["Compare heroes", "Desolator vs Daedalus notes", "Glossary", "Desolator vs Daedalus"].map(name => ({ name, li: { name } }));
+  let order = rows.map(r => r.li);
+  const ul = { prepend: (...lis) => { order = [...lis, ...order.filter(li => !lis.includes(li))]; } };
+  assert.equal(searchList(ul, rows, "desolator vs daedalus"), 2);
+  assert.deepEqual(order.slice(0, 2).map(li => li.name), ["Desolator vs Daedalus", "Desolator vs Daedalus notes"]);
+  assert.deepEqual(rows.map(r => r.li.hidden), [true, false, true, false]);
+  assert.equal(searchList(ul, rows, "   "), 4);
+  assert.deepEqual(order, rows.map(r => r.li));
+});

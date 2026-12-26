@@ -102,6 +102,13 @@ function searchMatches(options, text) {
   found.max = 7 + short.length;  // rows the box shows
   return found;
 }
+/* /search/: one list's matches go first, best first, so the page's order is the ranking. An empty search puts all back. */
+function searchList(ul, rows, text) {
+  const hits = searchNorm(text) ? searchMatches(rows, text) : rows;
+  rows.forEach(r => { r.li.hidden = !hits.includes(r); });
+  ul.prepend(...hits.map(r => r.li));
+  return hits.length;
+}
 /* end search ranking */
 
 /* nothing found: the line and clear button for a search with no match (tests/search.test.mjs runs this block) */
@@ -346,11 +353,9 @@ document.querySelectorAll("[data-site-search]").forEach(form => {
       const text = input.value.trim(), all = !searchNorm(text);
       let n = 0;
       lists.forEach(({ ul, rows }) => {
-        const hits = all ? rows : searchMatches(rows, text);
-        rows.forEach(r => { r.li.hidden = !hits.includes(r); });
-        ul.append(...hits.map(r => r.li));
-        ul.previousElementSibling.hidden = !hits.length;  // its heading
-        n += hits.length;
+        const found = searchList(ul, rows, text);
+        ul.previousElementSibling.hidden = !found;  // its heading
+        n += found;
       });
       if (all) note.textContent = "";
       else if (!n) { list.replaceChildren(); nothingFound(note, text, input); }  // the dropdown would cover the button
