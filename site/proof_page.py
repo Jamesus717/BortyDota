@@ -11,7 +11,6 @@ import html
 from collections.abc import Callable
 
 import web_images
-from sitekit.compare import compare_v
 from sitekit.markup import bar
 
 e = html.escape
@@ -328,7 +327,7 @@ def winrate_section(d: Data) -> str:
 <p>Win rate <b class="num">{r["wr"]:.1f}%</b> <span class="dim">(#{rank(r["key"], "wr")})</span></p>
 {bar({"dw": r["wr"] - 50, "lo": None}, wr_scale, "")}
 <p>ΔW (5 min) <b class="num">{signed(r["dw"])}</b> <span class="dim">(#{rank(r["key"], "dw")})</span></p>
-{bar(r, dw_scale, compare_v(r["dw"], r["lo"], r["hi"]))}
+{bar(r, dw_scale, "helps" if r["lo"] > 0 else "hurts" if r["hi"] < 0 else "unsure")}
 <dl><dt>STRATZ win rate</dt><dd class="num">{swr}</dd><dt>Win chance when bought</dt><dd class="num">{r["w0"]:.1f}%</dd>
 <dt>Buys</dt><dd class="num">{r["n"]:,}</dd></dl></div>"""
 

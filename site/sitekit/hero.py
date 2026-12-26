@@ -334,6 +334,7 @@ PROOF_CSS = """<style>
 .picons{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}.picons img{width:44px;height:32px;border-radius:4px;object-fit:cover}.picons img+img{height:25px;align-self:center}
 .proof-table strong{display:block}.agree{display:inline-block;margin-top:8px;padding:2px 10px;border:1px solid var(--arcane);border-radius:999px;color:var(--bone);font-size:.875rem;white-space:nowrap}
 .pfold{margin:18px 0}.pfold-body{padding:0 16px}.pfold .method-table{margin:0 -16px;border:0;background:none}
+@media(max-width:640px){.pfold-body{padding:0 10px}.pfold .method-table{margin:0 -10px}.pfold .method-table th,.pfold .method-table td{padding:8px 3px;font-size:.8125rem}.pfold .method-table th.r{white-space:normal}}
 .duels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0 8px}
 .duel{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--slate)}.duel p{margin:10px 0 2px}.duel b{font-size:1.375rem}
 .duel h3{margin:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:1.0625rem}.duel h3 img{width:44px;height:32px;border-radius:4px}
