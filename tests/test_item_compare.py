@@ -115,5 +115,3 @@ def test_named_pairs_get_a_page_links_and_search(out, monkeypatch):
         assert path in paths and f'href="{path}"' in index and path in search
         assert (out / path.strip("/") / "index.html").exists()
         assert f'href="{path}"' in bs.icompare_links(a["key"]) and f'href="{path}"' in bs.icompare_links(b["key"])
-    bkb = search.get("/compare-items/black-king-bar-vs-nullifier/")
-    assert bkb is None or "bkbvsnullifier" in bkb[3]

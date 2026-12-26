@@ -429,10 +429,6 @@ def search_index(heroes: list[dict]) -> list[list]:
     rows.append(["Glossary", GLOSSARY_PATH, "Page"])
     rows += item_stats.search_rows(stat_rankings())
     aliases = search_aliases()
-    for a, b in NAMED_BUILT:  # "bkb vs nullifier" finds the pair: either order, and each item's aliases work
-        x, y = ([f["name"], *aliases.get(f["name"], [])] for f in (a, b))
-        aliases[f"{a['name']} vs {b['name']}"] = [f"{i}vs{j}".replace(" ", "").lower()  # site.js ignores spaces
-                                                  for p, q in ((x, y), (y, x)) for i in p for j in q][1:]
     for name, url, short in (("Daily item question", "/daily/", ["daily", "dailyquestion", "questionoftheday"]),
                              ("Dota 2 item quiz", "/quiz/", ["quiz", "itemquiz", "dota2quiz"])):
         rows.append([name, url, "Page"])

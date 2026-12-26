@@ -93,9 +93,27 @@ function searchRank(name, aliases, q) {
   if ([words, main].some(list => list.length > 1 && list.map(w => searchNorm(w)[0]).join("") === q)) return 3;
   return n.includes(q) ? 4 : -1;
 }
+/* "bkb vs nullifier": each side is a hero or item by any of its names. Their pair page, else both; null when a
+   side matches nothing, so the text is searched as usual. */
+function searchPair(options, sides) {
+  const single = options.filter(o => o.kind !== "Page" && !o.name.includes(" vs "));
+  const [a, b] = sides.map(searchNorm).map(q => {
+    const ranked = single.map(o => [q ? searchRank(o.name, o.aliases || [], q) : -1, o]).filter(([r]) => r >= 0)
+      .sort((x, y) => x[0] - y[0]);
+    // a two-meaning short name ("ss") keeps both; otherwise the best one
+    return ranked.filter(([r], i) => !i || (r <= 1 && r === ranked[0][0])).map(([, o]) => o);
+  });
+  if (!a.length || !b.length) return null;
+  const names = a.flatMap(x => b.flatMap(y => [`${x.name} vs ${y.name}`, `${y.name} vs ${x.name}`]));
+  const pages = options.filter(o => names.includes(o.name));
+  return pages.length ? pages : [...new Set([...a, ...b])];
+}
 function searchMatches(options, text) {
   const q = searchNorm(text);
   if (!q) return [];
+  const sides = text.trim().split(/\s+vs\.?\s+/i);
+  const pair = sides.length === 2 && searchPair(options, sides);
+  if (pair) return pair;
   const rank = o => searchRank(o.name, o.aliases || [], q);
   // A page's short name ("as", "int") never outranks a hero or item: it goes after them, as an extra row on top of the 7.
   const short = options.filter(o => o.kind === "Page" && rank(o) === 1);
@@ -108,8 +126,8 @@ function searchMatches(options, text) {
   return found;
 }
 /* /search/: one list's matches go first, best first, so the page's order is the ranking. An empty search puts all back. */
-function searchList(ul, rows, text) {
-  const hits = searchNorm(text) ? searchMatches(rows, text) : rows;
+function searchList(ul, rows, text, all = rows) {  // all: every list's rows, so "X vs Y" finds a pair page
+  const hits = searchNorm(text) ? searchMatches(all, text).filter(r => rows.includes(r)) : rows;
   rows.forEach(r => { r.li.hidden = !hits.includes(r); });
   ul.prepend(...hits.map(r => r.li));
   return hits.length;
@@ -353,12 +371,14 @@ document.querySelectorAll("[data-site-search]").forEach(form => {
   if (page && form.closest("section")?.contains(page)) {  // /search/'s own box also filters the list under it
     const note = document.getElementById("search-note");
     const lists = [...page.querySelectorAll("ul")].map(ul =>
-      ({ ul, rows: [...ul.children].map(li => ({ li, name: li.textContent, aliases: li.dataset.alias.split(" ") })) }));
+      ({ ul, rows: [...ul.children].map(li => ({ li, name: li.textContent, aliases: li.dataset.alias.split(" "),
+        kind: ul.previousElementSibling.textContent === "Pages" ? "Page" : "" })) }));
+    const every = lists.flatMap(l => l.rows);
     const filter = () => {
       const text = input.value.trim(), all = !searchNorm(text);
       let n = 0;
       lists.forEach(({ ul, rows }) => {
-        const found = searchList(ul, rows, text);
+        const found = searchList(ul, rows, text, every);
         ul.previousElementSibling.hidden = !found;  // its heading
         n += found;
       });
