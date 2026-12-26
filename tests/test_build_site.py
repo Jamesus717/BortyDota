@@ -614,6 +614,9 @@ def test_item_tier_list_has_s_to_d_and_a_maker(out):
     assert 'id="tm-data"' in maker and "/assets/tiermaker.js" in maker and "Post (coming soon)" in maker
     data = _json.loads(maker.split('<script type="application/json" id="tm-data">')[1].split("</script>")[0])
     assert data["tiers"] == list("SABCD") and len(data["items"]) == sum(len(v) for v in tiers.values())
+    js = (bs.ROOT / "site" / "static" / "tiermaker.js").read_text(encoding="utf-8")
+    assert 'zone.setAttribute("role", "group")' in js  # a plain div may not carry the row's aria-label (axe)
+    assert 'data-tm-pool role="group" aria-label="Unplaced items"' in maker
 
 
 def test_me_page_has_steam_sign_in_sign_out_and_stays_out_of_search(out):

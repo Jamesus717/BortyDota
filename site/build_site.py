@@ -2498,7 +2498,7 @@ def build_proof() -> None:
     if not body:
         print("No proof.json (run src/proof_pack.py); skipping /proof/")
     if body:
-        page(proof_page.PATH, f"Can you trust {NAME}? Model checks and sanity tests | {NAME}",
+        page(proof_page.PATH, fit_title(f"Can you trust {NAME}? Model checks and sanity tests", f" | {NAME}"),
              f"How accurate and calibrated the {NAME} win chance model is on games it never saw, sanity checks against what good players know, and the limits.",
              body, active="proof", extra_head=PROOF_CSS)
 
@@ -3392,7 +3392,7 @@ Otherwise it says {gl("not-sure-yet", "Not sure yet")}.</p>
 <button class="btn line" type="button" data-show-all hidden>Show all {len(have)} heroes</button>
 </div></section>"""
     image, image_alt = draft_share_image()
-    page(COUNTER_PATH, f"Dota 2 counter picks: best heroes against your enemy team, patch {S['scope']['patch']} | {NAME}",
+    page(COUNTER_PATH, fit_title("Dota 2 counter picks: best heroes against your enemy team", f", patch {S['scope']['patch']}", f" | {NAME}"),
          f"Pick up to {COUNTER_MAX} enemy heroes and see which Dota 2 heroes have the best combined matchups against them. 95% ranges, {MIN}+ games, patch {S['scope']['patch']}.", body, active="counter", image=image, image_alt=image_alt,
          extra_head='<script src="/assets/newhero.js" defer></script>')
     return [COUNTER_PATH]
@@ -3461,7 +3461,7 @@ def build_item_compare(heroes: list[dict]) -> list[str]:
 <p class="faint"><a href="{ICOMPARE_PATH}">Compare another pair</a> or see <a href="/items/">every item ranked</a>.</p></div></div><div data-pair-copy></div></div>
 {icompare_table(fa, fb)}
 <p class="qa-go"><a class="btn primary" href="{GRADE_PATH}">Grade your game</a></p></div></section>"""
-        page(icompare_path(fa, fb), f"{fa['name']} vs {fb['name']}: win chance added, patch {S['scope']['patch']} | {NAME}",
+        page(icompare_path(fa, fb), fit_title(f"{fa['name']} vs {fb['name']}", ": win chance added", f", patch {S['scope']['patch']}", f" | {NAME}"),
              f"{fa['name']} against {fb['name']} in Dota 2: ΔW with 95% ranges, win rate, buys and the best hero for each. Patch {S['scope']['patch']}.",
              body, active="items", extra_head=COPY_LINK_JS, **dict(zip(("image", "image_alt"), cards.get(icompare_path(fa, fb), ()))))
     by_name = sorted(facts.values(), key=lambda f: f["name"].lower())
@@ -4037,7 +4037,7 @@ def build_item_tier_list() -> list[str]:
 </div></div>"""
     desc = (f"Dota 2 item tier list for patch {m['patch']}: S to D tiers by win chance added (ΔW), not win rate, "
             f"from {m['matches']:,} ranked games. Make and share your own tier list.")
-    page(ITEM_TIER_LIST_PATH, f"Dota 2 item tier list {m['patch']}: S to D by win chance added | {NAME}", desc, body,
+    page(ITEM_TIER_LIST_PATH, fit_title(f"Dota 2 item tier list {m['patch']}: S to D by win chance added", f" | {NAME}"), desc, body,
          active="tierlist", extra_head=hb_head(), scope=hb_scope())
     return [ITEM_TIER_LIST_PATH]
 
@@ -4081,13 +4081,13 @@ def build_tier_maker() -> list[str]:
 <p class="tm-status" role="status" aria-live="polite" data-tm-status></p>
 <label class="tm-link" hidden data-tm-linkwrap><span>Share link</span><input type="text" readonly data-tm-link></label>
 <div class="tm-poolhead"><h3>Items</h3><input type="search" placeholder="Search items" aria-label="Search items" data-tm-search></div>
-<div class="tm-pool" data-tier="" data-tm-pool aria-label="Unplaced items"></div>
+<div class="tm-pool" data-tier="" data-tm-pool role="group" aria-label="Unplaced items"></div>
 </div></section>
 </div></div>
 <script type="application/json" id="tm-data">{data}</script>
 <script src="/assets/tiermaker.js" defer></script>"""
     m = HB.meta
-    page(TIER_MAKER_PATH, f"Dota 2 item tier list maker {m['patch']}: make and share your own | {NAME}",
+    page(TIER_MAKER_PATH, fit_title(f"Dota 2 item tier list maker {m['patch']}: make and share your own", f" | {NAME}"),
          f"Make your own Dota 2 item tier list for patch {m['patch']}: drag items into S to D and share it by link. "
          "Start from our win-chance tiers or from scratch.", body, active="tierlist", extra_head=hb_head(),
          scope=hb_scope())

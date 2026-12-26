@@ -1,4 +1,4 @@
-"""Every page description stays within 160 characters even with the longest hero and item names everywhere:
+"""Every page description stays within 160 characters (and every title within 65) even with the longest hero and item names everywhere:
 a full build in its own process, on a copy of the stats where each name is replaced by the longest one."""
 import html
 import json
@@ -63,6 +63,11 @@ def test_descriptions_fit_with_the_longest_names(tmp_path):
         if found:
             descriptions[page.relative_to(tmp_path / "out").as_posix()] = html.unescape(found[1])
     assert any(hero in d for d in descriptions.values()) and any(item in d for d in descriptions.values())
+    titles = {p.relative_to(tmp_path / "out").as_posix(): html.unescape(m[1])
+              for p in (tmp_path / "out").rglob("*.html")
+              if (m := re.search(r"<title>(.*?)</title>", p.read_text(encoding="utf-8"), re.S))}
+    wide = {p: (len(x), x) for p, x in titles.items() if len(x) > 65 and not p.startswith("embed/")}
+    assert not wide, f"{len(wide)} titles too long, e.g. {list(wide.items())[:5]}"
     # A stat page lists every item tied for most, so renaming them all to one long name makes a list that can't happen.
     # Those pages are checked below with their real tied names; a single winner still gets the longest name.
     for slug, s in bs.stat_rankings().items():
