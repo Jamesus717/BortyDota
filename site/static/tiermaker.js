@@ -34,6 +34,7 @@
     label.addEventListener("click", () => place(t));
     const zone = document.createElement("div");
     zone.className = "tm-zone";
+    zone.setAttribute("role", "group");
     zone.setAttribute("aria-label", `Tier ${t} items`);
     zone.addEventListener("click", e => { if (e.target === zone) place(t); });
     row.append(label, zone);
