@@ -3168,6 +3168,11 @@ def compare_index_answer(pairs: list[tuple[dict, dict, int]]) -> str:
                         f"No pair has {MIN}+ games head to head yet.")
 
 
+def row_img(h: dict) -> str:
+    """A hero's small portrait in a list row; the name is always next to it."""
+    return f'<img src="{e(web_images.small(h["img"]))}" alt="" width="44" height="25" loading="lazy">'
+
+
 def build_compare(heroes: list[dict]) -> list[str]:
     """/compare/ plus pre-built pages for the most-played pairs. The picker needs JS for any other pair;
     without JS the page lists the popular pairs and every hero. Returns the paths built."""
@@ -3204,7 +3209,8 @@ The items below are the most bought, not the best: the ΔW next to each says how
             COMPARE_LINKS.setdefault(hero["id"], []).append((other["name"], compare_path(a, b)))
     by_name = sorted(facts.values(), key=lambda f: f["hero"]["name"])
     opts = "".join(f'<option value="{f["hero"]["id"]}">{e(f["hero"]["name"])}</option>' for f in by_name)
-    plain = "".join(f'<li><a href="{compare_path(a, b)}">{e(a["name"])} vs {e(b["name"])}</a> <span class="faint">({n:,} games head to head)</span></li>' for a, b, n in pairs)
+    plain = "".join(f'<li><a href="{compare_path(a, b)}"><span class="hpair">{row_img(a)}{row_img(b)}</span>{e(a["name"])} vs {e(b["name"])}</a>'
+                    f'<em class="num">{n:,} games</em></li>' for a, b, n in pairs)
     allh = "".join(f'<li><a href="/heroes/{f["hero"]["slug"]}/">{e(f["hero"]["name"])}</a></li>' for f in by_name)
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Compare two Dota 2 heroes</h1></div>
 <form class="tools" data-compare hidden>
@@ -3215,7 +3221,7 @@ The items below are the most bought, not the best: the ΔW next to each says how
 <div data-compare-result role="status" aria-live="polite"></div>
 {compare_index_answer(pairs)}
 <p>{gl("win-rate", "Win rate")} with a 95% {gl("wilson-range", "likely range")}, games played ({gl("sample-size", "sample size")}), most-bought {gl("core-item", "core items")} and, when we have {MIN}+ games, how one does against the other. Ranked games, {scope}.</p>
-{wide_fold("Popular pairs", f'<p class="faint">With JavaScript on, the picker above compares any two heroes. These pages work without it.</p><ul class="plain-list">{plain}</ul>')}
+{wide_fold("Popular pairs", f'<p class="faint">With JavaScript on, the picker above compares any two heroes. These pages work without it. Game counts are head to head.</p><ul class="hrows">{plain}</ul>')}
 {wide_fold("All heroes", f'<ul class="plain-list">{allh}</ul>')}
 </div></section>"""
     page(COMPARE_PATH, f"Compare Dota 2 heroes: win rate, items, matchup, patch {S['scope']['patch']} | {NAME}",
@@ -3283,7 +3289,7 @@ def build_counter(heroes: list[dict]) -> list[str]:
     scope = f"{e(S['scope']['rank'])}, patch {e(S['scope']['patch'])}"
     opts = '<option value="">None</option>' + "".join(f'<option value="{h["id"]}">{e(h["name"])}</option>' for h in have)
     sels = "".join(f'<label class="tool-sort">Enemy hero {i}<select name="e{i}">{opts}</select></label>' for i in range(1, COUNTER_MAX + 1))
-    plain = "".join(f'<li><a href="{hero_matchups_href(h)}">{e(h["name"])}</a></li>' for h in have)
+    plain = "".join(f'<li><a href="{hero_matchups_href(h)}">{row_img(h)}{e(h["name"])}</a></li>' for h in have)
     by_id = {h["id"]: h for h in heroes}
     tops = [r for r in top_counters() if r["id"] in by_id and r["enemy"] in by_id]
     answer = quick_answer("Clearest one-on-one counters right now", [counter_line(r, by_id) for r in tops],
@@ -3292,19 +3298,20 @@ def build_counter(heroes: list[dict]) -> list[str]:
                           f"No hero has a clear one-on-one edge with {MIN}+ games yet.")
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Counter picks</h1>
 {answer}
-{next_step("/draft/", "Pick your hero and their 5: get your items")}
-<p>Pick up to {COUNTER_MAX} enemy heroes. We list the heroes that do best against them all together, best first. Ranked games, {scope}.</p></div>
+</div>
+<p>Pick up to {COUNTER_MAX} enemy heroes. We list the heroes that do best against them all together, best first. Ranked games, {scope}.</p>
 <form class="tools" data-counter hidden>{sels}
 <button class="btn primary" type="submit">Find counters</button></form>
 <div data-counter-result role="status" aria-live="polite"></div>
+{next_step("/draft/", "Pick your hero and their 5: get your items")}
 <div class="prose"><h2>How we combine them</h2>
 <p>For each hero we take its {gl("win-rate", "win rate")} against every enemy you picked, but only where the two have met {MIN}+ times ({gl("sample-size", "sample size")}).
 We subtract the hero&#8217;s usual win rate to get its edge against that enemy, then average the edges. The {gl("wilson-range", "likely range")} is averaged the same way.
 A hero needs data against at least half of your picks to be listed. It is called &#8220;Clearly good&#8221; only when the whole averaged range is above 0.
 Otherwise it says {gl("not-sure-yet", "Not sure yet")}.</p>
 <p class="faint">Skill and the rest of the draft are mixed in, so treat it as a hint, not a rule.</p></div>
-<h2>Every hero&#8217;s matchups</h2><p class="faint">With JavaScript on, the form above combines your picks. Without it, each link jumps to that hero&#8217;s best and worst matchups.</p>
-<ul class="plain-list">{plain}</ul>
+<div class="prose"><h2>Every hero&#8217;s matchups</h2><p class="faint">With JavaScript on, the form above combines your picks. Without it, each link jumps to that hero&#8217;s best and worst matchups.</p></div>
+<ul class="hrows names">{plain}</ul>
 </div></section>"""
     image, image_alt = draft_share_image()
     page(COUNTER_PATH, f"Dota 2 counter picks: best heroes against your enemy team, patch {S['scope']['patch']} | {NAME}",
