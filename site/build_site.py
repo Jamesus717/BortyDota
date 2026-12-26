@@ -2480,7 +2480,7 @@ def build_insights() -> list[str]:
             image = s["path"] + "share-card.png"
             share_card.cached("story", {k: s[k] for k in ("question", "big", "caption")}, when.split(". Updated")[0],
                               NAME, FONTS, OUT / image.lstrip("/"), CARD_CACHE)
-        page(s["path"], f"{s['question']} | {NAME}", s["answer"], insights.body(s, when), extra_head=insights.CSS,
+        page(s["path"], f"{s['question']} | {NAME}", s["answer"], insights.body(s, when, GRADE_PATH), extra_head=insights.CSS,
              image=image, image_alt=sentences(s["big"], s["caption"]) if image else "", hooks=False)
     page(insights.PATH, f"Dota 2 questions answered with match data | {NAME}",
          "Positions and items in Dota 2, checked against ranked matches, with sample sizes and limits.",

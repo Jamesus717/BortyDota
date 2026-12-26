@@ -38,7 +38,7 @@ def test_rows_carry_the_numbers_from_the_stats():
     assert first["marks"] == [("Position 1", 44.0, 43.0, 45.0, 4000), ("Position 2", 51.0, 50.0, 52.0, 1500)]
     assert first["slug"] == "hero-0"
     assert got["item-by-position"]["rows"][0]["marks"] == [("Position 1", 2.0, 1.7, 2.3, 900), ("Position 2", -1.5, -1.8, -1.2, 700)]
-    body = insights.body(got["best-position"], "Updated today.")
+    body = insights.body(got["best-position"], "Updated today.", "/grade/")
     assert "4,000 games" in body and 'href="/heroes/hero-0/"' in body
 
 
@@ -70,6 +70,17 @@ def test_hero_line_only_for_listed_heroes():
     got = insights.stories(heroes(5, block(4000, 44.0), block(1500, 51.0)), ITEMS, str.title)
     assert "/insights/best-position/" in insights.hero_line(got, "0")
     assert insights.hero_line(got, "99") == ""
+
+
+def test_hub_and_home_show_the_same_short_answer():
+    got = insights.stories(heroes(5, block(4000, 44.0, [row("kaya", 2.0)]), block(1500, 51.0, [row("kaya", -1.5)])),
+                           {**ITEMS, "kaya": {**ITEMS["kaya"], "img": "/kaya.png"}}, str.title)
+    hub, home = insights.index_body(got), insights.home_row(got)
+    for story in got:
+        assert story["answer"].startswith(story["short"])
+        assert story["short"] in hub and story["short"] in home and story["big"] in hub
+    assert 'src="/h0.png"' in hub and 'src="/kaya.png"' in hub
+    assert 'href="/grade/">Grade your game</a>' in insights.body(got[0], "Updated today.", "/grade/")
 
 
 def test_story_card_file(tmp_path):

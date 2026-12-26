@@ -12,6 +12,7 @@ from __future__ import annotations
 import html
 from collections.abc import Callable
 
+import item_stats
 import report_data
 from sitekit.chrome import fit
 
@@ -109,15 +110,17 @@ def stories(heroes: dict, items: dict, item_name: Callable[[str], str]) -> list[
             for r in rows:
                 h = heroes[r["id"]]
                 r.update(hero=h["name"], slug=h["slug"], img=h.get("img", ""),
-                         item_name=item_name(r["item"]) if r["item"] else "")
+                         item_name=item_name(r["item"]) if r["item"] else "",
+                         item_img=items.get(r["item"], {}).get("img", ""))
             out.append({"slug": slug, "path": f"{PATH}{slug}/", "rows": rows, **story})
 
     rows = position_rows(heroes)
     if rows:
         r = rows[0]
         name, (top, best) = heroes[r["id"]]["name"], r["marks"]
-        add("best-position", rows, question="Is your hero's most played position the best one?",
-            answer=f"Not always: on {len(rows)} heroes a less played position wins more, and {name} wins {r['gap']:.1f} points "
+        short = f"Not always: on {len(rows)} heroes a less played position wins more"
+        add("best-position", rows, question="Is your hero's most played position the best one?", short=short,
+            answer=f"{short}, and {name} wins {r['gap']:.1f} points "
                    f"more in {best[0].lower()} than in {top[0].lower()}.",
             big=f"+{r['gap']:.1f} points", caption=f"{name}: win rate in {best[0].lower()} against {top[0].lower()}, the most played",
             chart="Win rate in the most played position and in the better one, with 95% ranges",
@@ -131,9 +134,10 @@ def stories(heroes: dict, items: dict, item_name: Callable[[str], str]) -> list[
     if rows:
         r = rows[0]
         name, item, dw = heroes[r["id"]]["name"], item_name(r["item"]), signed(r["marks"][0][1])
-        add("most-bought-item", rows, question="Does the item everyone buys on your hero help?",
-            answer=fit(f"Not always: after the most bought big item, win chance clearly rises on {up} of {seen} heroes, "
-                       f"falls on {len(rows)}.", f"Lowest: {item} on {name}, {dw}."),   # long names: the caption has them
+        short = (f"Not always: after the most bought big item, win chance clearly rises on {up} of {seen} heroes, "
+                 f"falls on {len(rows)}.")
+        add("most-bought-item", rows, question="Does the item everyone buys on your hero help?", short=short,
+            answer=fit(short, f"Lowest: {item} on {name}, {dw}."),   # long names: the caption has them
             big=dw, caption=f"Win chance in the 5 minutes after {name} buys {item}, the most bought big item",
             chart="Change in win chance after the most bought big item, with 95% ranges",
             sides=("Lower win chance",), unit="ΔW", sample="buys", ref=0.0,
@@ -147,8 +151,9 @@ def stories(heroes: dict, items: dict, item_name: Callable[[str], str]) -> list[
     if rows:
         r = rows[0]
         name, item, (a, b) = heroes[r["id"]]["name"], item_name(r["item"]), r["marks"]
-        add("item-by-position", rows, question="Can one item help in one position and not in another?",
-            answer=f"Yes: we found {len(rows)} cases, the widest being {item} on {name}, followed by {signed(a[1])} win chance "
+        short = f"Yes: we found {len(rows)} cases"
+        add("item-by-position", rows, question="Can one item help in one position and not in another?", short=short,
+            answer=f"{short}, the widest being {item} on {name}, followed by {signed(a[1])} win chance "
                    f"in {a[0].lower()} and {signed(b[1])} in {b[0].lower()}.",
             big=f"{signed(a[1])} / {signed(b[1])}", caption=f"{item} on {name}: {a[0].lower()} against {b[0].lower()}",
             chart="Change in win chance for the same hero and item in two positions, with 95% ranges",
@@ -163,7 +168,7 @@ def stories(heroes: dict, items: dict, item_name: Callable[[str], str]) -> list[
 
 # ---------- HTML ----------
 
-CSS = """<style>
+CSS = item_stats.CSS + """<style>
 .ins-answer { font-size: 1.25rem; line-height: 1.45; color: var(--bone); max-width: 58ch; text-wrap: pretty; }
 .ins-key { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0 0 14px; padding: 0; list-style: none; color: var(--haze); }
 .ins-key i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; background: var(--c); }
@@ -185,10 +190,15 @@ CSS = """<style>
 .ins-rows img { width: 64px; height: 36px; border-radius: 4px; object-fit: cover; }
 .ins-rows p { margin: 2px 0 0; color: var(--haze); font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
 .ins-rows a { font-weight: 600; }
-.ins-list { list-style: none; margin: 0; padding: 0; max-width: 70ch; }
-.ins-list li { border-top: 1px solid var(--line); padding: 18px 0; }
-.ins-list a { font: 700 1.15rem var(--display); }
-.ins-list p { margin: 6px 0 0; color: var(--haze); }
+.ins-rows li { position: relative; }
+.ins-rows a::after { content: ""; position: absolute; inset: 0; }  /* the whole row is the link */
+.ins-back { display: inline-block; padding: 11px 0; }
+.stat-hub.ins-hub { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1100px) { .stat-hub.ins-hub { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ins-eg { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ins-eg img { border-radius: 4px; object-fit: cover; }
+.ins-eg b { font: 700 1.6rem var(--display); font-variant-numeric: tabular-nums; margin-left: 4px; }
+.ins-eg + .faint { margin-top: 4px; }
 @media (max-width: 640px) { .ins-chart li { grid-template-columns: minmax(0, 1fr); } .ins-axis-row { grid-template-columns: minmax(0, 1fr); } .ins-axis-row > div:first-child { display: none; } }
 </style>"""
 
@@ -238,37 +248,47 @@ def row_list(story: dict) -> str:
     return f'<ul class="ins-rows">{"".join(out)}</ul>'
 
 
-def body(story: dict, when: str) -> str:
+def example(story: dict) -> str:
+    """The story's named example: its icons, the headline number and what the number is."""
+    r = story["rows"][0]
+    item = f'<img src="{e(r["item_img"])}" alt="" width="48" height="36">' if r["item_img"] else ""
+    return (f'<p class="ins-eg"><img src="{e(r["img"])}" alt="" width="64" height="36">{item}'
+            f'<b>{e(story["big"])}</b></p><p class="faint">{e(story["caption"])}</p>')
+
+
+def body(story: dict, when: str, grade: str) -> str:
     """when: the data's date and match count, as one sentence."""
     n = len(story["rows"])
     cut = n > CHART_ROWS   # the chart shows only the biggest; otherwise the list below repeats the same rows
     return f"""<section><div class="wrap"><div class="head"><h1 class="page-title">{e(story["question"])}</h1>
 <p class="ins-answer">{e(story["answer"])}</p>
+{example(story)}
 <p data-copy-link></p></div></div></section>
-<section><div class="wrap"><div class="head"><h2>{f"The {CHART_ROWS} biggest" if cut else "Side by side"}</h2><p>{e(story["chart"])}.</p></div>{chart(story)}</div></section>
+<section><div class="wrap"><div class="head"><h2>{f"The {CHART_ROWS} biggest" if cut else "Side by side"}</h2><p>{e(story["chart"])}.</p></div>{chart(story)}
+<p class="qa-go"><a class="btn primary" href="{grade}">Grade your game</a></p></div></section>
 <section><div class="wrap"><div class="head"><h2>{f"All {n}" if cut else "The numbers"}</h2></div>{row_list(story)}</div></section>
 <section><div class="wrap prose"><h2>How we counted</h2>
 <p>{e(story["how"])}</p><p>{e(when)}</p>
 <h2>What this does not show</h2>
 <p>{e(story["limit"])}</p>
-<p class="more"><a class="btn line" href="/draft/">Build items against your enemies</a></p>
-<p><a href="{PATH}">More questions answered</a></p></div></section>"""
+<p class="more"><a class="ins-back" href="{PATH}">More questions answered</a></p></div></section>"""
 
 
-def links(found: list[dict]) -> str:
-    return "".join(f'<li><a href="{s["path"]}">{e(s["question"])}</a><p>{e(s["answer"])}</p></li>' for s in found)
+def hub_card(story: dict) -> str:
+    return (f'<li><h2><a href="{story["path"]}">{e(story["question"])}</a></h2>{example(story)}'
+            f'<p>{e(story["short"])}</p></li>')
 
 
 def index_body(found: list[dict]) -> str:
     return (f'<section><div class="wrap"><div class="head"><h1 class="page-title">Questions our match data can answer</h1>'
             f'<p>Each page shows its numbers, how we counted them and what they do not prove.</p></div>'
-            f'<ul class="ins-list">{links(found)}</ul></div></section>')
+            f'<ul class="stat-hub ins-hub">{"".join(hub_card(s) for s in found)}</ul></div></section>')
 
 
 def home_row(found: list[dict]) -> str:
     if not found:
         return ""
-    items = "".join(f'<li><a href="{s["path"]}"><b>{e(s["question"])}</b></a></li>' for s in found)
+    items = "".join(f'<li><a href="{s["path"]}"><b>{e(s["question"])}</b><span>{e(s["short"])}</span></a></li>' for s in found)
     return (f'<section class="tight"><div class="wrap"><nav class="paths asks" aria-label="Questions the data answers">'
             f'<ul>{items}</ul></nav></div></section>')
 
