@@ -71,3 +71,11 @@ def test_page_data_and_sitemap(tmp_path, monkeypatch):
     quiz = (tmp_path / "quiz" / "index.html").read_text(encoding="utf-8")
     assert "<title>Dota 2 item quiz" in quiz and ">Dota 2 item quiz</h1>" in quiz
     assert "not proof of cause" in quiz and "<noscript>" in quiz and '<a href="/daily/">' in quiz
+
+
+def test_answered_daily_shows_the_streak_and_one_next_step(tmp_path, monkeypatch):
+    monkeypatch.setattr(bs, "OUT", tmp_path)
+    bs.build_daily()
+    after = (tmp_path / "daily" / "index.html").read_text(encoding="utf-8").split("data-dq-after", 1)[1].split("</section>")[0]
+    assert after.count("btn primary") == 1 and f'href="{bs.GRADE_PATH}">Grade your last game</a>' in after
+    assert after.index("dq-streak") < after.index("btn primary") < after.index("data-dq-copy")

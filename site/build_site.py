@@ -3887,6 +3887,8 @@ QUESTION_HTML = """<div class="dq-enemy"><img data-dq-hero alt="" width="128" he
 <div aria-live="polite" data-dq-result></div>"""
 COPY_HTML = """<p><button type="button" class="btn primary" data-dq-copy>Copy result</button> <span class="faint" role="status" data-dq-copied></span></p>
 <textarea readonly hidden rows="3" aria-label="Your result" data-dq-text></textarea>"""
+FLAME_SVG = ('<svg viewBox="0 0 24 24" width="40" height="40" fill="currentColor" aria-hidden="true">'
+             '<path d="M13 2c1 4-1.5 5.5-3 7.5-.8 1-1.3 2-1.2 3.3-1-.4-1.7-1.4-1.8-2.8C5.7 11.5 5 13.2 5 15a7 7 0 0 0 14 0c0-5-3.5-6.5-3-10-1.5.8-2.3 2.2-2.3 3.7C13 7 14 4.5 13 2Z"/></svg>')
 QUESTION_NOTE = ("How much better or worse than its usual each item did against this enemy hero, after taking off what all items "
                  "did against that hero, in points of win chance added. All buyers together: linked in past games, not proof of "
                  f'cause. <a href="{METHOD_PATH}">How ΔW works</a>')
@@ -3918,9 +3920,11 @@ def build_daily() -> str:
 <div data-daily><p class="faint" data-daily-msg role="status"></p>
 <div data-daily-play hidden>
 {QUESTION_HTML}
-<div data-dq-after hidden><p data-dq-links></p>
-<p class="num" data-dq-score></p>
-{COPY_HTML}
+<div data-dq-after hidden>
+<div class="dq-streak">{FLAME_SVG}<p class="num"><b data-dq-score></b><span data-dq-next></span></p></div>
+{next_step(GRADE_PATH, "Grade your last game")}
+{COPY_HTML.replace("btn primary", "btn line")}
+<p data-dq-links></p>
 <p data-dq-links><a href="/quiz/">Play the 10-question item quiz</a></p></div>
 </div></div>
 <p class="faint">{QUESTION_NOTE}</p>

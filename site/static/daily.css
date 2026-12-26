@@ -1,6 +1,15 @@
 /* /daily/ and /quiz/: one question. The two item buttons stay side by side on every width and take their numbers once answered. */
 .daily { max-width: 640px; }
-.daily [data-dq-result] p { margin: 16px 0 4px; }
+.daily [data-dq-result] p { position: relative; min-height: 28px; margin: 16px 0; padding-left: 40px; font-weight: 600; }
+.daily [data-dq-result] p::before { position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; border: 2px solid;
+  display: grid; place-items: center; line-height: 1; }
+.daily [data-dq-result] .right::before { content: "\2713"; content: "\2713" / ""; color: var(--helps-text); }
+.daily [data-dq-result] .wrong::before { content: "\00d7"; content: "\00d7" / ""; color: var(--hurts-text); }
+.dq-streak { display: flex; align-items: center; gap: 16px; padding: 12px 16px; background: var(--tint); border: 1px solid var(--gold-dim); border-radius: 12px; }
+.dq-streak svg { flex: none; color: var(--gold); }
+.dq-streak p { margin: 0; }
+.daily .hp-go { margin: 16px 0 12px; }
+.dq-streak b { display: block; font: 700 1.6rem/1.2 var(--display); }
 .dq-enemy { display: flex; align-items: center; gap: 16px; margin: 20px 0; }
 .dq-enemy img { flex: none; width: clamp(88px, 24vw, 128px); height: auto; border-radius: 8px; }
 .dq-enemy h2 { margin: 0; font-size: clamp(1.05rem, 4vw, 1.35rem); line-height: 1.35; }
@@ -15,6 +24,7 @@
 .dq-picks b { font: 600 1.5rem var(--display); }
 .dq-picks .up { color: var(--helps-text); } .dq-picks .down { color: var(--hurts-text); }
 .daily [data-quiz-list] a, .daily [data-dq-links] a { display: inline-flex; align-items: center; min-height: 44px; margin-right: 18px; }
+.daily [data-dq-links] img { flex: none; margin-right: 8px; border-radius: 4px; }
 .daily .btn { min-height: 44px; }
 .daily [data-quiz-list] li { margin-bottom: 8px; }
 .daily textarea { width: 100%; font: inherit; color: var(--bone); background: var(--slate); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }

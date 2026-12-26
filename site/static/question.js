@@ -36,7 +36,7 @@ function askQuestion(root, data, row, onPick) {
       add(buttons[i], "span", { className: "faint num", textContent: `${n.toLocaleString("en-GB")} buys` });
     });
     const [win, lose] = best === a ? sides : [sides[1], sides[0]];
-    add($("dq-result"), "p", { textContent: `${ok ? "Right" : "Wrong"}. ${data.items[win[0]][0]} did better against ${heroName}: ` +
+    add($("dq-result"), "p", { className: ok ? "right" : "wrong", textContent: `${ok ? "Right" : "Wrong"}. ${data.items[win[0]][0]} did better against ${heroName}: ` +
       `${pct(win[1])} against ${pct(lose[1])}.` });
   }
 
