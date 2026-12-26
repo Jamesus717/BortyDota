@@ -530,7 +530,7 @@ document.querySelectorAll("[data-compare]").forEach(form => {
       : "The two ranges overlap, so we can't say either hero wins more overall.";
     const lead = el("p", null, "qa-note"), strong = el("strong", verdict);
     lead.append(strong, " Items are the most bought, not the best: the ΔW next to each says how it did.");
-    /* Same box and order as compare_answer() in build_site.py. */
+    /* The picker keeps the plain box; pre-built pairs add portraits and bars (compare_answer in build_site.py). */
     const box = el("div", null, "qa"), list = el("ol", null, "qa-list"), vs = el("li");
     const v = !h ? "" : h[2] > 50 ? "helps" : h[3] < 50 ? "hurts" : "unsure";
     const line = el("span", h ? `${A[0]} wins ` : td.textContent + " ", "qa-vs");
