@@ -3,8 +3,8 @@
 /* Dark text on the yellow chips: var(--abyss) turns near-white in light mode. */
 .hbpos a[aria-current="page"], .hbtoggle button[aria-pressed="true"], .hbchip.talent { color: var(--on-gold); }
 /* helps / hurts used as text: the readable shades, not the bar colours. */
-.gchip.g-a, .gchip.g-b, .rs.helps b, .ac.helps, .myth b.helps, .grade.g-a b, .grade.g-b b, .rg-result.won, span:not(.dwchip) > b.num.helps, li > b.num.helps { color: var(--helps-text); }
-.gchip.g-d, .gchip.g-f, .rs.hurts b, .ac.hurts, .myth b.hurts, .grade.g-d b, .grade.g-f b, .rg-result.lost, span:not(.dwchip) > b.num.hurts, li > b.num.hurts { color: var(--hurts-text); }
+.gchip.g-s, .gchip.g-a, .gchip.g-b, .rs.helps b, .ac.helps, .myth b.helps, .grade.g-s b, .grade.g-a b, .grade.g-b b, .rg-result.won, span:not(.dwchip) > b.num.helps, li > b.num.helps { color: var(--helps-text); }
+.gchip.g-d, .rs.hurts b, .ac.hurts, .myth b.hurts, .grade.g-d b, .grade.g-f b, .rg-result.lost, span:not(.dwchip) > b.num.hurts, li > b.num.hurts { color: var(--hurts-text); }
 /* A thin-sample lineup chip stays muted: one class more than the two lines above. */
 .ac.weak.helps, .ac.weak.hurts { color: var(--dusk); }
 
@@ -160,7 +160,7 @@
   .items-list .table-wrap .item { align-items: center; }
   .items-list .table-wrap .item .name { min-height: 0; padding: 5px 0 0; margin-top: -5px; } /* 24px tap height clear of the grade chip */
   .items-list .table-wrap .item .name::after { content: ""; position: absolute; inset: 0; }
-  .items-list .table-wrap .gchip { position: relative; z-index: 1; margin-block: -3px; } /* 24px box, 18px row */
+  .items-list .table-wrap .gchip { position: relative; z-index: 1; margin-block: 3px -3px; } /* 24px box, 3px clear of the name */
   .items-list .table-wrap .gchip::after { inset: -10px; } /* still a 44px target */
   .items-list .table-wrap .v { line-height: 18px; }
   .items-list .tools:has(option[value^="wr"]:checked) ~ .table-wrap .col-wr { display: block; grid-area: auto; grid-column: 1 / -1; text-align: right; }

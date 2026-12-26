@@ -21,8 +21,8 @@ import brand
 W, H = 1200, 630
 BG, PANEL, PANEL_2, LINE = "#0c1024", "#141a31", "#1b2240", "#252c4a"
 BONE, HAZE, DUSK, GOLD = "#eceef7", "#9ca3c4", "#8d95b8", "#e8b54a"
-GRADE_COLOR = {"A": "#179dac", "B": "#179dac", "D": "#e2552a", "F": "#e2552a", "C": "#9ca3c4", "?": "#9ca3c4"}
-GRADE_BORDER = {"A": "#179dac", "B": "#179dac", "D": "#e2552a", "F": "#e2552a", "C": "#4a5275", "?": "#4a5275"}
+GRADE_COLOR = {"S": "#179dac", "A": "#179dac", "B": "#179dac", "D": "#e2552a", "F": "#e2552a", "C": "#9ca3c4", "?": "#9ca3c4"}
+GRADE_BORDER = {"S": "#179dac", "A": "#179dac", "B": "#179dac", "D": "#e2552a", "F": "#e2552a", "C": "#4a5275", "?": "#4a5275"}
 
 DISPLAY = "@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2"
 BODY = {400: "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2",
@@ -114,11 +114,12 @@ def render(facts: dict, scope: str, site: str, fonts: Path, target: Path) -> Pat
     scope is a line like 'Patch 7.39 · Ranked Legend+ · 120,000 games'; site the site's name and URL."""
     f, img, d = _frame(fonts, site, "Item report card")
 
-    # grade
-    g = facts["grade"]
-    d.rounded_rectangle((72, 140, 352, 470), radius=24, fill=PANEL_2, outline=GRADE_BORDER[g], width=5)
-    d.text((212, 280), g, font=f.display(190, "Bold"), fill=GRADE_COLOR[g], anchor="mm")
-    label_font, label = fit(d, facts["label"], lambda s: f.body(s, 600), 28, 250)
+    # tier letter; none for an item without one
+    g = facts["tier"]
+    d.rounded_rectangle((72, 140, 352, 470), radius=24, fill=PANEL_2, outline=GRADE_BORDER.get(g, LINE), width=5)
+    if g:
+        d.text((212, 280), g, font=f.display(190, "Bold"), fill=GRADE_COLOR[g], anchor="mm")
+    label_font, label = fit(d, "Item tier" if g else facts["label"], lambda s: f.body(s, 600), 28, 250)
     d.text((212, 425), label, font=label_font, fill=HAZE, anchor="mm")
 
     # name and cells
