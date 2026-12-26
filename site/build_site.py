@@ -3042,6 +3042,7 @@ so counts and shares are minimums and rarely picked items may not show at all. A
 
 COMPARE_LINKS: dict[str, list[tuple[str, str]]] = {}  # hero id -> (other hero, pair page); filled by build_compare
 COMPARE_PAIRS = 40   # pre-built pair pages: the pairs with the most head-to-head games
+COPY_LINK_JS = '<script src="/assets/draft.js" defer></script>'   # the pickers' "Copy link" button uses its copyLink
 
 
 def compare_facts(h: dict) -> dict | None:
@@ -3196,7 +3197,7 @@ The items below are the most bought, not the best: the ΔW next to each says how
 </div></section>"""
     page(COMPARE_PATH, f"Compare Dota 2 heroes: win rate, items, matchup, patch {S['scope']['patch']} | {NAME}",
          f"Pick two Dota 2 heroes and compare win rate with 95% ranges, games, top core items and head to head. Patch {S['scope']['patch']}, {S['scope']['rank']}.",
-         body, active="compare")
+         body, active="compare", extra_head=COPY_LINK_JS)
     return [COMPARE_PATH] + [compare_path(a, b) for a, b, _ in pairs]
 
 
@@ -3358,7 +3359,7 @@ def build_item_compare(heroes: list[dict]) -> list[str]:
 </div></section>"""
     page(ICOMPARE_PATH, f"Compare Dota 2 items: win chance added, patch {S['scope']['patch']} | {NAME}",
          f"Pick two Dota 2 items and compare ΔW with 95% ranges, win rate, buys and best hero. Patch {S['scope']['patch']}, {S['scope']['rank']}.",
-         body, active="items")
+         body, active="items", extra_head=COPY_LINK_JS)
     return [ICOMPARE_PATH] + [icompare_path(a, b) for a, b in pairs]
 
 
@@ -3669,7 +3670,7 @@ def build_grade() -> str:
 <p class="faint">The letter is mostly about which items you bought, so a new minute may not change it. Two or more late buys can lower it.</p><ul class="g-bought" id="g-bought"></ul></div></div>
 <div class="pick"><h2>Enemy heroes <span class="faint">(optional, changes the grade)</span></h2><div id="g-vs" class="chips"></div>
 <div class="search"><label class="sr-only" for="g-vq">Add an enemy</label><input id="g-vq" type="search" placeholder="Like Phantom Assassin…" autocomplete="off" spellcheck="false"><ul id="g-vr"></ul></div></div>
-<a id="g-jump" href="#g-result" hidden>See the grade</a>
+<a id="g-jump" class="btn primary" href="#g-result" hidden>See the grade</a>
 </div>
 <div id="g-result">
 <p class="sr-only" id="g-said" aria-live="polite"></p>

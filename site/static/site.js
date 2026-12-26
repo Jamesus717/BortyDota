@@ -442,6 +442,32 @@ function viewToggle(toggle) {
   show(savedView() || "core", false);
 }
 document.querySelectorAll("[data-view-toggle]").forEach(viewToggle);
+/* compare address: a compare result is kept in the address as ?a=slug&b=slug (tests/compare_link.test.mjs runs this block) */
+// Ids of the two rows the address names (row[1] is the slug). Unknown, same or only one: null, so the plain form shows.
+function pairFromSearch(search, rows) {
+  const q = new URLSearchParams(search);
+  const [a, b] = ["a", "b"].map(key => Object.keys(rows).find(id => rows[id][1] === q.get(key)));
+  return a && b && a !== b ? [a, b] : null;
+}
+/* end compare address */
+
+function keepPair(rows, a, b) {
+  const same = a === b;
+  history.replaceState(history.state, "", listAddress(location.href, { a: same ? "" : rows[a][1], b: same ? "" : rows[b][1] }));
+}
+
+// The Counter build page's share row; copyLink comes from draft.js, which both compare pages load.
+function copyRow() {
+  const row = document.createElement("p"), btn = document.createElement("button"), say = document.createElement("span"), field = document.createElement("input");
+  row.className = "go-row";
+  btn.type = "button"; btn.className = "btn line"; btn.textContent = "Copy link";
+  say.className = "faint"; say.setAttribute("role", "status");
+  field.type = "text"; field.readOnly = true; field.hidden = true; field.style.width = "100%"; field.setAttribute("aria-label", "Link to this comparison");
+  btn.addEventListener("click", () => copyLink(location.href, navigator.clipboard, field, text => { say.textContent = text; }));
+  row.append(btn, say, field);
+  return row;
+}
+
 /* Hero compare: the form is hidden until JS runs. Any two heroes, drawn from /assets/compare-data.json
    (aggregates only). Without JS the page links to pre-built popular pairs. */
 document.querySelectorAll("[data-compare]").forEach(form => {
@@ -453,6 +479,7 @@ document.querySelectorAll("[data-compare]").forEach(form => {
   function draw(a, b) {
     const A = data.heroes[a], B = data.heroes[b];
     out.replaceChildren();
+    keepPair(data.heroes, a, b);
     if (a === b) { out.append(el("p", "Pick two different heroes.")); return; }
     const row = (label, x, y) => { const tr = el("tr"); tr.append(el("th", label)); tr.firstChild.scope = "row"; tr.append(el("td", x), el("td", y)); tr.children[1].dataset.l = A[0]; tr.children[2].dataset.l = B[0]; return tr; };
     const table = el("table"), head = el("tr"), body = el("tbody");
@@ -489,7 +516,7 @@ document.querySelectorAll("[data-compare]").forEach(form => {
     const go = el("p", null, "qa-go"), link = el("a", `Counter build against ${B[0]}`, "btn primary");
     link.href = `/draft/?hero=${A[1]}&vs=${B[1]}`; go.append(link);
     box.append(el("h2", `Who wins more: ${A[0]} or ${B[0]}?`, "qa-h"), list, lead, go);
-    out.append(box, wrap);
+    out.append(box, copyRow(), wrap);
   }
   fetch("/assets/compare-data.json", FRESH).then(r => r.json()).then(d => {
     data = d;
@@ -500,6 +527,8 @@ document.querySelectorAll("[data-compare]").forEach(form => {
     form.addEventListener("change", redraw);
     form.querySelector("[data-swap]").addEventListener("click", () => { [sels[0].value, sels[1].value] = [sels[1].value, sels[0].value]; redraw(); });
     form.addEventListener("submit", ev => { ev.preventDefault(); draw(sels[0].value, sels[1].value); });
+    const linked = pairFromSearch(location.search, data.heroes);
+    if (linked) { [sels[0].value, sels[1].value] = linked; draw(...linked); }
   }).catch(() => {});
 });
 
@@ -594,6 +623,7 @@ document.querySelectorAll("[data-icompare]").forEach(form => {
   function draw(a, b) {
     const A = data.items[a], B = data.items[b];
     out.replaceChildren();
+    keepPair(data.items, a, b);
     if (a === b) { out.append(el("p", "Pick two different items.")); return; }
     const row = (label, x, y) => { const tr = el("tr"), th = el("th", label); th.scope = "row"; tr.append(th, ...[x, y].map((v, n) => { const td = el("td", v); td.dataset.l = [A, B][n][0]; return td; })); return tr; };
     const table = el("table"), head = el("tr"), body = el("tbody"), thead = el("thead");
@@ -606,7 +636,12 @@ document.querySelectorAll("[data-icompare]").forEach(form => {
     let note = "At least one item has too few buys for a verdict.";
     if (A[5] != null && B[5] != null) note = A[5] > B[6] ? `${A[0]}'s whole range is above ${B[0]}'s: a real difference.`
       : B[5] > A[6] ? `${B[0]}'s whole range is above ${A[0]}'s: a real difference.` : "The two ranges overlap, so we can't say either adds more win chance.";
-    out.append(el("h2", `${A[0]} vs ${B[0]}`), el("p", note), wrap);
+    // Every item in the data has its own page (build_site.py builds one for each).
+    const title = el("h2"), link = X => { const x = el("a", X[0]); x.href = `/items/${X[1]}/`; return x; };
+    title.append(link(A), " vs ", link(B));
+    const go = el("p", null, "qa-go"), grade = el("a", "Grade your game", "btn primary");
+    grade.href = "/grade/"; go.append(grade);
+    out.append(title, el("p", note), copyRow(), wrap, go);
   }
   fetch("/assets/compare-items-data.json", FRESH).then(r => r.json()).then(d => {
     data = d;
@@ -614,6 +649,8 @@ document.querySelectorAll("[data-icompare]").forEach(form => {
     const sels = form.querySelectorAll("select");
     if (sels[1].options.length > 1) sels[1].selectedIndex = 1;
     form.addEventListener("submit", ev => { ev.preventDefault(); draw(sels[0].value, sels[1].value); });
+    const linked = pairFromSearch(location.search, data.items);
+    if (linked) { [sels[0].value, sels[1].value] = linked; draw(...linked); }
   }).catch(() => {});
 });
 
