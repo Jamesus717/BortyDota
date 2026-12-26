@@ -11,6 +11,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "after_retrain.sh"
 sys.path.insert(0, str(ROOT / "scripts"))
+from add_core_order import add  # noqa: E402
 from check_same_data import problems  # noqa: E402
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="bash script for borty-server")
@@ -32,6 +33,16 @@ def test_end_check(tmp_path):
     assert problems(stats(tmp_path), "742a") == []
     assert problems(stats(tmp_path, draft=500), "742a") == ["the game counts differ"]
     assert problems(stats(tmp_path, last="2026-12-21"), "742a") == ["the date ranges differ"]
+
+
+def test_core_order_is_added_without_touching_the_input(tmp_path):
+    source, target = tmp_path / "run.csv", tmp_path / "work.csv"
+    text = "match_id,player_slot,candidate_status\n1,0,accepted\n1,1,accepted\n1,0,excluded\n1,0,accepted\n"
+    source.write_text(text)
+    target.symlink_to(source)
+    add(source, target)
+    assert source.read_text() == text and not target.is_symlink()
+    assert [line.split(",")[3] for line in target.read_text().splitlines()[1:]] == ["1", "1", "", "2"]
 
 
 def test_dry_run_lists_steps_in_order():
@@ -68,7 +79,7 @@ def test_stops_at_the_first_fault_and_goes_on_from_there(tmp_path):
 
     done, ran = go("export_draft")
     assert done.returncode == 1 and "STOP: step draft failed" in done.stderr
-    assert ran == ["aggregate_wpa", "export_data", "export_build", "slim_snapshots", "export_draft"]
+    assert ran == ["add_core_order", "aggregate_wpa", "export_data", "export_build", "slim_snapshots", "export_draft"]
     done, ran = go("check_same_data")
     assert done.returncode == 1 and "STOP: step same_data failed" in done.stderr
     assert ran == ["export_draft", "export_matchups", "proof_pack", "contract_check", "check_same_data"]
