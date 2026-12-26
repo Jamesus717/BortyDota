@@ -223,3 +223,12 @@ test("report scripts load only once signed in, in order, and the report is drawn
   assert.deepEqual(drawn, ["1"]);
   assert.equal(p.get("loading").hidden, true);
 });
+
+test("the sign-in intro shows only once signed out is known", async () => {
+  for (const [api, shown] of [[() => [200, { signedIn: false }], true], [() => me(), false], [() => "offline", false]]) {
+    const p = page({ api });
+    p.get("[data-me-intro]").attrs.style = "visibility:hidden";   // as the page is built
+    await settle();
+    assert.equal(!("style" in p.get("[data-me-intro]").attrs), shown);
+  }
+});

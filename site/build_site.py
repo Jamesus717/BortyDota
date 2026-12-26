@@ -464,6 +464,7 @@ def search_box(heroes: list[dict]) -> str:
 <input id="q" type="search" placeholder="Search a hero, like Sniper" autocomplete="off">
 <ul id="qres"></ul>
 </div>
+<noscript><style>[data-hero-search] {{ display: none; }}</style></noscript>
 <script type="application/json" id="hero-index">{data}</script>"""
 
 
@@ -3733,10 +3734,10 @@ def build_me() -> None:
              f"Sign in with Steam to see your own item buys next to the ΔW numbers, and which of your Steam friends use {e(NAME)}.")
     body = f"""<section><div class="wrap me">
 <div class="head"><h1 class="page-title">Your profile</h1>
-<p data-me-intro>{intro}</p></div>
+<p data-me-intro style="visibility:hidden">{intro}</p></div>
 <p class="me-note" role="alert" data-me-error hidden></p>
 <div class="me-panel" data-me-state="loading"><p class="muted">Checking if you're signed in… your report or the sign-in button appears here.</p></div>
-<noscript><p class="muted">Turn on JavaScript to sign in.</p><style>[data-me-state="loading"] {{ display: none; }}</style></noscript>
+<noscript><p class="muted">Turn on JavaScript to sign in.</p><style>[data-me-state="loading"] {{ display: none; }} [data-me-intro] {{ visibility: visible !important; }}</style></noscript>
 <div class="me-panel" data-me-state="out" hidden>
 <div class="me-signin">
 <a class="btn primary me-steam" href="/auth/steam/login">{STEAM_SVG}<span>Sign in with Steam</span></a>
