@@ -41,3 +41,9 @@ test("no name, id or match number reaches the picture", () => {
   const m = weekModel(D, facts({ results: [result(1234567, 8, ["bfury", 14, 17])] }));
   assert.ok(!JSON.stringify(m).includes(String(7000 + 1234567)));
 });
+
+test("free: a teaser older than this week's games gives the picture no item", () => {
+  // The one full game started at 1; the week's only game (start 100) is locked.
+  const m = weekModel(D, facts({ games: 1, won: 0, results: [result(1, 8, ["bfury", 14, 17])], starts: [100, 1] }));
+  assert.deepEqual(m.blocks, []);
+});

@@ -490,3 +490,11 @@ test("queue card: the pool's swap for the late item, founders only", () => {
   assert.equal(late({ ...T, roles: {} }, "blink"), undefined, "line is about Blink");
   assert.equal(own(S, games, "blink").fix.other, "x", "the card already says the swap");
 });
+
+test("queue card, free: a locked newest game (no buys) doesn't break it", () => {
+  const locked = start => ({ hero: 8, won: false, start });
+  const full = { ...played(8, 1)[0], start: 0 };
+  const target = { hero: 8, pos: 1, key: "blink", usual: 14, you: 20, late: true };
+  const [pick] = queueHeroes(P, Q, [locked(3), locked(2), full], [], target, false);
+  assert.equal(pick.late, target);
+});

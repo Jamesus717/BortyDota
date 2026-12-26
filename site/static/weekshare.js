@@ -6,10 +6,11 @@
   const LATE = 3;   // report.js LATE_MINUTES
 
   /* The words on the picture. games/won: the week card's "last" block. results: compareGame() of the games that
-     have a card (the newest `games` of them are this week's). week: the card's {late, of} for the habit item.
-     habit: {name, late, of, looked} from the repeat habit box, or null. */
-  function weekModel(D, { label, games, won, results, week, habit }) {
-    const recent = [...results].sort((a, b) => b.game.start - a.game.start).slice(0, games);
+     have a card. starts: every game's start, locked ones too (the newest `games` of them are this week's).
+     week: the card's {late, of} for the habit item. habit: {name, late, of, looked} from the repeat habit box, or null. */
+  function weekModel(D, { label, games, won, results, week, habit, starts = results.map(r => r.game.start) }) {
+    const from = [...starts].sort((a, b) => b - a).slice(0, games).at(-1);   // the week's oldest game
+    const recent = results.filter(r => r.game.start >= from).sort((a, b) => b.game.start - a.game.start);
     let work = null;
     if (habit && week?.late) work = { item: habit.name, text: `Late in ${week.late} of ${week.of} games`, sub: label };
     else if (habit?.late) work = { item: habit.name, text: `Late in ${habit.late} of ${habit.of} games`, sub: `In your latest ${habit.looked} games` };
