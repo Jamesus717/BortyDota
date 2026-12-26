@@ -11,6 +11,7 @@ function el() {
     children: [], attrs: {}, on: {}, value: "",
     set innerHTML(_) { e.children = []; },
     setAttribute(k, v) { e.attrs[k] = v; },
+    getAttribute(k) { return e.attrs[k]; },
     removeAttribute(k) { delete e.attrs[k]; },
     append(...c) { e.children.push(...c); },
     addEventListener(k, f) { e.on[k] = f; },
@@ -41,8 +42,9 @@ test("in the menu, Esc closes only an open list; with the list closed it closes 
   const shell = js.split("/* Shell:")[1].split("/* Theme:")[0];
   const input = el(), list = el(), link = el(), btn = el(), side = el(), docKeys = [];
   let focused = input;
-  link.focus = () => { focused = link; };
-  btn.focus = () => { focused = btn; };
+  const still = o => assert.equal(o?.preventScroll, true, "Esc must not scroll the page when focus goes back");
+  link.focus = o => { still(o); focused = link; };
+  btn.focus = o => { still(o); focused = btn; };
   btn.click = () => btn.on.click();
   side.classList = { has: false, contains() { return this.has; }, toggle(_, on) { this.has = on; } };
   side.querySelector = s => s === "[data-menu]" ? btn : input;
@@ -73,5 +75,36 @@ test("in the menu, Esc closes only an open list; with the list closed it closes 
     key("Escape");  // list closed
     assert.ok(!side.classList.has);
     assert.ok(focused === opener);
+  }
+});
+
+test("index arriving late: no list after Esc or leaving the box, typing or ArrowDown shows it", async () => {
+  const block = "document.querySelectorAll(\"[data-site-search]\")" +
+    js.split("document.querySelectorAll(\"[data-site-search]\")")[1].split("// Enter picks a suggestion")[0] + "});";
+  for (const [close, again] of [["Escape", "type"], ["Escape", "ArrowDown"], ["blur", "type"], ["blur", "ArrowDown"], [null]]) {
+    const input = el(), list = el();
+    input.addEventListener = (k, f) => { const prev = input.on[k]; input.on[k] = ev => { prev?.(ev); f(ev); }; };
+    let arrive, loading;
+    const fetch = () => loading = new Promise(r => { arrive = () => r({ json: () => [["Sniper", "/heroes/sniper/", "Hero"]] }); });
+    const form = { querySelector: s => s === "input" ? input : list };
+    const document = { createElement: el, querySelectorAll: () => [form] };
+    const searchMatches = (index, q) => index.filter(o => o.name.toLowerCase().startsWith(q));
+    input.dispatchEvent = () => input.on.input();
+    new Function("document", "fetch", "searchMatches", "FRESH", "Event", `${src}; ${block}`)(document, fetch, searchMatches, {}, class {});
+    const key = k => input.on.keydown({ key: k, preventDefault() {} });
+    input.value = "sn";
+    input.on.input();  // opens "No match" while the index loads
+    if (close === "Escape") key(close);
+    if (close === "blur") input.on.blur();
+    arrive();
+    await loading;
+    await new Promise(r => setImmediate(r));
+    if (close) {
+      assert.deepEqual([input.attrs["aria-expanded"], list.children.length], ["false", 0]);
+      if (again === "type") input.on.input();
+      else key(again);
+    }
+    assert.equal(input.attrs["aria-expanded"], "true");
+    assert.ok(!list.children[0].className, "a real result, not the No match row");
   }
 });
