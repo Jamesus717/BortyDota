@@ -1,4 +1,5 @@
 """Best 6-slot build: sample floor, no parts next to their big item, one per family, sensible boots, buy order."""
+import re
 import sys
 from pathlib import Path
 
@@ -142,3 +143,16 @@ def test_every_hero_lists_each_common_item_or_its_upgrade():
                 k = r["key"]
                 assert any(c == k or k in parts.get(c, ()) or sixslot.family(c) == sixslot.family(k)
                            for c in keys), (path.stem, pos, k)
+
+
+def test_tile_minute_is_the_item_rows_median_or_says_avg(monkeypatch):
+    """Same buys as the item row: its median. Other buys: their average, labelled. Order follows the shown minute."""
+    monkeypatch.setattr(sixslot, "parts_map", lambda stats=None: {})
+    monkeypatch.setattr(sixslot.data, "item_icon", lambda stats, key, size=44, label="": f"<img alt='{key}'>")
+    b = {"games": 2000, "items": [{**row("bfury", 1.0, mins=30), "median_min": 9.0},
+                                  {**row("manta", 1.0, mins=20), "median_min": 19.0},
+                                  {**row("skadi", 1.0, mins=25), "median_min": 24.0}],
+         "boots": [row("phase_boots", 0.6, n=300, mins=14)]}
+    assert [r["key"] for r in sixslot.pick(FakeStats(), b)] == ["bfury", "phase_boots", "manta", "skadi"]
+    html = sixslot.render(FakeStats(), b, "Hero", None)[0]
+    assert re.findall(r"any order · ([^<]+)<", html) == ["9m", "14m avg", "19m", "24m"]
