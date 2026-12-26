@@ -248,8 +248,7 @@ test("guide box: how to install starts closed and stays open across a new build"
 
 test("the guide box sits after the Core and lineup lists", async () => {
   const p = await open("?hero=juggernaut&pos=1&vs=axe", { split: { all: { 8: { g: 100, i: { bkb: 90 } } } } });
-  assert.deepEqual(p.$(".build").kids.slice(0, 5).map(k => (k.tag === "h3" ? k.textContent : k.className)), ["faint", "Core on Juggernaut", "recs", "Best against this lineup", "recs"]);
-  assert.equal(p.$(".build").kids[5].className, "dg-slot");
+  assert.deepEqual(p.$(".build").kids.slice(0, 5).map(k => (k.tag === "h3" ? k.textContent : k.className)), ["Core on Juggernaut", "recs", "Best against this lineup", "recs", "dg-slot"]);
 });
 
 const ITEMS = { a: ["Aaa", "a.png"], b: ["Bbb", "b.png"], c: ["Ccc", "c.png"], d: ["Ddd", "d.png"] };
@@ -263,7 +262,7 @@ test("answer strip: the top three of the list in the list's order, and a tap goe
   const p = await open(LINK, { data: FOUR });
   assert.equal(p.$("#out").kids[0].textContent, "Juggernaut carry against Axe");
   assert.equal(p.$(".foe-names").textContent, " against Axe");
-  assert.deepEqual(strip(p), ["Aaa ~22 min+4.0%", "Bbb ~12 min+3.0%", "Ccc+2.0%"]);
+  assert.deepEqual(strip(p), ["Aaa ~22 min · 400 buys+4.0%", "Bbb ~12 min · 400 buys+3.0%", "Ccc 400 buys+2.0%"]);
   assert.deepEqual(listed(p), ["Aaa", "Bbb", "Ccc", "Ddd"]);
   await p.$(".answer").querySelectorAll("button")[1].click();
   const row = p.$(".build").querySelectorAll(".rec")[1];
@@ -362,9 +361,23 @@ test("the example hides once any own hero or enemy is picked", async () => {
   assert.equal((await open("?hero=juggernaut")).$(".draft-eg").hidden, true);
 });
 
-test("answer box: says the core build is below only when core items are left out of it", async () => {
-  const line = /extras on top of the core build/;
-  const withCore = await open(LINK, { data: FOUR, split: { all: { 8: { g: 100, i: { a: 90 } } } } });
-  assert.match(withCore.$(".answer").textContent, line);
-  assert.doesNotMatch((await open(LINK, { data: FOUR })).$(".answer").textContent, line);
+test("answer box: the core build comes first, with the buys behind it", async () => {
+  const p = await open(LINK, { data: FOUR, split: { all: { 8: { g: 100, i: { a: 90 } } } } });
+  const answer = p.$(".answer");
+  assert.equal(answer.kids[0].textContent, "Core build");
+  assert.match(answer.querySelector("ol").textContent, /[\d,]+ buys/);
+});
+
+test("a disabled Recommend button says what is missing", async () => {
+  const why = async search => { const p = await open(search); return p.$("#go-why").hidden ? "" : p.$("#go-why").textContent; };
+  assert.equal(await why(""), "Pick your hero and role first.");
+  assert.equal(await why("?pos=1"), "Pick your hero first.");
+  assert.equal(await why("?hero=juggernaut"), "Pick your role first.");
+  assert.equal(await why("?hero=juggernaut&pos=1"), "");
+});
+
+test("a role that filled itself in says it is the hero's most played one", async () => {
+  const split = { roles: { 8: { 1: { g: 900, i: {} }, 3: { g: 500, i: {} } } } };
+  assert.match((await open("?hero=juggernaut", { split })).$("#role-note").textContent, /It is Juggernaut's most played role\./);
+  assert.doesNotMatch((await open("?hero=juggernaut&pos=3", { split })).$("#role-note").textContent, /most played/);
 });

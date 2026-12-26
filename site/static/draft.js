@@ -416,6 +416,8 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     else if (roleGames() < THIN_ROLE_GAMES)
       note.textContent = `Few games as ${POS_NAME[pos]} on ${mine.name} (${roleGames().toLocaleString("en-GB")}), so many numbers lean on the all-role value.`;
     else note.textContent = `${roleGames().toLocaleString("en-GB")} games as ${POS_NAME[pos]} on ${mine.name}.`;
+    // the role fills itself in from the hero: say why that one is lit
+    if (roleGames() && pos === defaultRole(D, mine.id)) note.textContent += ` It is ${mine.name}'s most played role.`;
   }
   document.querySelectorAll("#roles button").forEach(b => b.addEventListener("click", () => {
     pos = b.dataset.pos; posManual = true; changed();
@@ -442,6 +444,8 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     const example = $("#try");
     if (example) example.hidden = !!(mine || enemies.length);
     go.disabled = !mine || !pos;
+    $("#go-why").hidden = !go.disabled;
+    $("#go-why").textContent = `Pick your ${!mine ? (pos ? "hero" : "hero and role") : "role"} first.`;
     drawRoles();
     sync();
     $("#share-row").hidden = !mine && !enemies.length;
@@ -743,7 +747,6 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       const held = guide.contains(document.activeElement) ? document.activeElement : null;   // moving the box drops focus
       list.replaceChildren();
       drawAnswer(core, best, game.minute == null ? best : groupByMinute([...core, ...best], game.minute).flatMap(g => g[1]).filter(r => best.includes(r)));
-      list.append(el("p", "faint", "Score = win chance the item adds in the 5 minutes after buying it, on this hero in this role (items with few games in the role use the all-role number, tagged all roles), plus how much better or worse it does against each enemy than items usually do (faded = under 100 buys). Small samples are pulled toward zero, so thin numbers stay modest. Not cause and effect. \"All buys\" is the item on this hero before enemies, bought in any order. A hero page's core build counts only games with one exact order, so its % can differ."));
       let n = 1;
       const add = (head, group) => {
         if (!group.length) return;
@@ -777,6 +780,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       if (n === 1) list.append(el("p", "muted", rows.length ? "No other item to suggest here." : "You have every item we can rank here."));
       list.append(el("p", "faint", "This list covers items from 1,900 gold up. For invisible enemies, think of Dust and Sentry Wards."));
       list.append(el("p", "muted", hint(enemies.length, " The bars show how many games back it: three for plenty, two for a fair sample, one for an early sign.")));   // the answer first, how to read it after
+      list.append(el("p", "faint", "Score = win chance the item adds in the 5 minutes after buying it, on this hero in this role (items with few games in the role use the all-role number, tagged all roles), plus how much better or worse it does against each enemy than items usually do (faded = under 100 buys). Small samples are pulled toward zero, so thin numbers stay modest. Not cause and effect. \"All buys\" is the item on this hero before enemies, bought in any order. A hero page's core build counts only games with one exact order, so its % can differ."));
       list.append(el("p", "faint", "Behind, even and ahead compare how an item did when bought at that team net worth lead with how it did overall, "
         + `on this hero as ${POS_NAME[pos]}. Where that role has under 100 buys, the row uses all roles together and says so. `
         + "Only 100+ games move a score. The minute only groups by usual buy time. Not cause and effect."));
@@ -789,29 +793,33 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       held?.focus({ preventScroll: true });
     }
 
-    /** The top 3 of "Best against this lineup" that clearly help (a plus score from 100+ buys), in the list's own order. */
+    /** The core build first (buying order), then the top 3 of "Best against this lineup" that clearly help
+        (a plus score from 100+ buys), in the list's own order. Each row says how many buys are behind it. */
     function drawAnswer(core, best, shown) {
       const top = topItems(shown);
-      const ol = el("ol");
-      ol.setAttribute("aria-label", enemies.length ? "Top items against this lineup" : "Top items");
-      for (const r of top) {
-        const li = el("li"), name = el("span", "an-name"), img = el("img");
-        const b = button("", null, () => {
-          const row = [...list.querySelectorAll(".rec")].find(x => x.dataset.key === r.key);
-          row.focus({ preventScroll: true });
-          row.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
-        });
-        img.src = D.items[r.key][1]; img.alt = ""; img.width = 44; img.height = 32;
-        name.append(el("b", null, D.items[r.key][0]));
-        if (hasMinute(r)) name.append(el("span", "when", ` ~${Math.round(r.minute)} min`));
-        b.append(img, name, el("b", "an-score", signedTenths(r.score)));
-        li.append(b);
-        ol.append(li);
-      }
+      const strip = (head, label, rows) => {
+        const ol = el("ol");
+        ol.setAttribute("aria-label", label);
+        for (const r of rows) {
+          const li = el("li"), name = el("span", "an-name"), img = el("img");
+          const b = button("", null, () => {
+            const row = [...list.querySelectorAll(".rec")].find(x => x.dataset.key === r.key);
+            row.focus({ preventScroll: true });
+            row.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+          });
+          img.src = D.items[r.key][1]; img.alt = ""; img.width = 44; img.height = 32;
+          name.append(el("b", null, D.items[r.key][0]), el("span", "when", " " + (hasMinute(r) ? `~${Math.round(r.minute)} min · ` : "")
+            + `${r.n.toLocaleString("en-GB")} buys${r.fallback ? " · all roles" : ""}`));
+          b.append(img, name, el("b", `an-score${r.score < 0 ? " hurts" : ""}`, signedTenths(r.score)));
+          li.append(b);
+          ol.append(li);
+        }
+        answer.append(el("h3", null, head), ol);
+      };
       answer.replaceChildren();
-      if (top.length && core.length && top.every(r => r.tier !== "core"))   // the box ranks `best` only: say what it leaves out
-        answer.append(el("p", "muted", "These are extras on top of the core build, which is listed below."));
-      if (top.length) answer.append(ol);
+      if (core.length) strip("Core build", `Core build on ${mine.name}`, core);
+      if (top.length) strip(enemies.length ? "Against this lineup" : "Also helps",
+        enemies.length ? "Top items against this lineup" : "Top items", top);
       const against = enemies.length ? " against this lineup" : "";
       if (!best.length) answer.append(el("p", "muted", `No item to rank${against} here.`));
       else if (!top.length) answer.append(el("p", "muted", `No item clearly helps${against}. The full list is below.`));

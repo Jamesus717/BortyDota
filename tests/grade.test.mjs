@@ -126,7 +126,7 @@ function page(search, net = { up: true }) {
     }) ?? null;
   }
   const ids = {};
-  for (const id of ["status", "retry", "empty", "hero", "pos", "vs", "items-none", "items", "more", "bought-box", "bought",
+  for (const id of ["status", "retry", "empty", "hero", "pos", "pos-note", "vs", "items-none", "items", "more", "bought-box", "bought",
     "example", "eg", "clear", "share", "share-status", "url", "card", "jump", "result", "said", "q", "r", "vq", "vr"])
     ids[id] = add(root, "div", `g-${id}`);
   add(ids.more, "div");
@@ -143,7 +143,7 @@ function page(search, net = { up: true }) {
   const history = { replaceState: (a, b, url) => { location.search = url.slice(url.indexOf("?")); } };
   const combos = {};
   runInNewContext(readFileSync(new URL("../site/static/grade.js", import.meta.url), "utf8"), {
-    document, window, location, history, URLSearchParams, FRESH: {}, combo(input, list, o) { combos[input.id] = o; }, heroRow() {}, copyLink() {},
+    document, window, location, history, URLSearchParams, FRESH: {}, combo(input, list, o) { combos[input.id] = o; }, heroRow() {}, copyLink() {}, defaultRole: () => null,   // from draft.js, loaded before grade.js
     fetch: async url => ({ ok: net.up, json: async () => (url.includes("roles") ? {} : url.includes("report") ? R : D) }),
   });
   return {

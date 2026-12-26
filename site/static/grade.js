@@ -186,6 +186,7 @@
       $("#g-hero").replaceChildren(...(hero ? [chip(hero, () => { s = { ...s, hero: null, items: [] }; update(); $("#g-q").focus(); })] : []));
       $("#g-q").parentNode.hidden = !!hero;
       for (const b of $("#g-pos").children) b.setAttribute("aria-pressed", String(b.dataset.pos === s.pos));
+      $("#g-pos-note").textContent = hero && s.pos && s.pos === defaultRole(D, s.hero) ? `Pos ${s.pos} is ${hero.name}'s most played role.` : "";
       $("#g-vs").replaceChildren(...s.vs.map(id => chip(H.get(id), () => { s.vs = s.vs.filter(v => v !== id); update(); $("#g-vq").focus(); })));
       $("#g-vq").parentNode.hidden = s.vs.length >= MAX_ENEMIES;
 
