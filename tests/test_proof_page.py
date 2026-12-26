@@ -103,3 +103,11 @@ def test_radiance_spot_follows_the_number(w0, words):
     d = proof_page.Data({"items": {}, "heroes": [], "build": {"any": rows, "order": {}}}, {})
     said = proof_page.winrate_section(d)
     assert words in said and "even or losing" not in said
+
+
+@pytest.mark.parametrize("wr, words", [(47.4, "Its buyers win only 47.4%,"), (52.6, "Its buyers win 52.6%,"), (49.97, "Its buyers win 50.0%,")])
+def test_radiance_only_follows_the_number(wr, words):
+    rows = [made_up(*RANGES["above"], k) for k in ("octarine_core", "radiance")]
+    rows[1]["wr"] = wr
+    d = proof_page.Data({"items": {}, "heroes": [], "build": {"any": rows, "order": {}}}, {})
+    assert words in proof_page.winrate_section(d)

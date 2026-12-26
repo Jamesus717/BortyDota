@@ -1032,15 +1032,14 @@ document.querySelectorAll("[data-count]").forEach(el => {
   requestAnimationFrame(step);
 });
 
-/* Folds marked data-wide-open start closed on phones only; wider screens open them. */
-(() => {
-  const folds = document.querySelectorAll("details[data-wide-open]");
-  if (!folds.length) return;
-  const wide = matchMedia("(min-width: 601px)");
-  const open = () => { if (wide.matches) folds.forEach(f => { f.open = true; }); };
+/* Folds marked data-wide-open start closed on phones only; wider screens open them. A number as the value is the
+   width in px from which that fold opens. */
+document.querySelectorAll("details[data-wide-open]").forEach(fold => {
+  const wide = matchMedia(`(min-width: ${fold.dataset.wideOpen || 601}px)`);
+  const open = () => { if (wide.matches) fold.open = true; };
   wide.addEventListener("change", open);
   open();
-})();
+});
 
 /* Founder feature nav (/go-premium/): a jump scrolls to the feature (instantly under reduced motion) and moves focus
    there; while reading, the feature in view is marked with aria-current. Without JS the links are plain anchors. */

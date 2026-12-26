@@ -2813,17 +2813,17 @@ def build_tiers() -> None:
                             f'<p>Under {MIN} games, or too few to count yet. We show no win rate or verdict for these.</p></div><ul class="plain-list">{links}</ul></div></section>')
         jumps = jump_links([(k, f"{t} ({fc[k]})") for k, t, *_ in TIER_DEFS] + ([("thin", f"Not enough games ({len(thin)})")] if thin else []) + ([("hero-grid", "Hero grid for Dota 2")] if grid and not kind else []))
         # Phones: title, short intro, search, attribute filter, then the list. The rest folds shut or sits below the list;
-        # wider screens open the two folds (data-wide-open). From 1200px the picks box is the right-hand column (jarvis.css).
+        # both folds open only from 1200px (data-wide-open), where the picks box is the right-hand column (jarvis.css).
         picks = tier_answer(rows, kind, label, roles).removesuffix("</div>") + way_on() + "</div>"
         body = f"""<section><div class="wrap"><div class="head tiers-head"><h1 class="page-title">{pre}Dota 2 hero tier list, patch {e(S['scope']['patch'])}</h1>
 <p>Heroes ranked by overall win rate in {site_matches():,} ranked games ({e(S['scope']['rank'])}). Each win rate has a 95% likely range.</p>
 <div class="tools" data-tier-search hidden><label class="tool-search"><span class="sr">Filter heroes</span><input type="search" placeholder="Filter heroes" autocomplete="off"></label>
 <span class="faint num" data-count aria-live="polite"></span></div>
 {attr_nav}
-<details class="myth-fold tiers-fold" data-wide-open{" open" if role else ""}><summary>Roles and positions</summary>{role_filt}
+<details class="myth-fold tiers-fold" data-wide-open="1200"{" open" if role else ""}><summary>Roles and positions</summary>{role_filt}
 {pos_tier_nav()}{role_tag_note(role) if role else ""}</details>
 {jumps}
-<details class="myth-fold tiers-picks" data-wide-open><summary>Strongest picks right now</summary>{picks}</details>{OPEN_WIDE}</div></div></section>
+<details class="myth-fold tiers-picks" data-wide-open="1200"><summary>Strongest picks right now</summary>{picks}</details>{OPEN_WIDE.replace("601px", "1200px")}</div></div></section>
 {''.join(sections)}<section><div class="wrap prose"><h2 class="bone">How this list works</h2>
 <p>A hero only moves out of "about average" when the whole range is above or below 50%. What is a {gl("tier", "tier")}? What is a {gl("wilson-range", "Wilson range")}?
 {who}: {fc['above']} clearly above, {fc['below']} clearly below, {fc['avg']} about average and {fc['thin']} without {MIN}+ games yet.</p>

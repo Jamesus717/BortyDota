@@ -346,11 +346,12 @@ def winrate_section(d: Data) -> str:
     confirm = f" STRATZ, with different games, has it at {s_hi['wr']:.1f}%, so this isn't a quirk of our sample." if s_hi else ""
     bought = round(lo["w0"], 1)  # the number as shown
     lead, spot = (("because", "a losing") if bought < 50 else ("though", "a winning") if bought > 50 else ("though", "an even"))
+    only = "only " if round(lo["wr"], 1) < 50 else ""
     why = f"""<p>But look at when it's bought. At the moment of purchase, the buyer's team already had a <strong>{hi['w0']:.1f}%</strong> chance to win.
 Octarine is a late, luxury item: teams that can afford it are usually already winning, and would have won about {hi['w0']:.0f}% of the time anyway.</p>
 <p>ΔW asks a different question: <strong>after the buy, did the win chance go up?</strong> Over the next 5 minutes it moved by just {signed(hi['dw'])} points
 (range {rng(hi)}, {hi['n']:,} buys): #{rank('octarine_core', 'dw')} of {n}.</p>
-<p>Radiance is the opposite. Its buyers win only {lo['wr']:.1f}%, {lead} it's often bought from {spot} spot ({lo['w0']:.1f}% when bought). But it adds {signed(lo['dw'])} points, #{rank('radiance', 'dw')} of {n}.</p>"""
+<p>Radiance is the opposite. Its buyers win {only}{lo['wr']:.1f}%, {lead} it's often bought from {spot} spot ({lo['w0']:.1f}% when bought). But it adds {signed(lo['dw'])} points, #{rank('radiance', 'dw')} of {n}.</p>"""
     return f"""<section><div class="wrap prose" id="winrate"><h2 class="bone">3. Why ΔW beats win rate: Octarine Core</h2>
 <div class="duels">{card("octarine_core", "Octarine Core", hi)}{card("radiance", "Radiance", lo)}</div>
 <p class="dim">Bars: win rate from 50%, ΔW from zero.</p>

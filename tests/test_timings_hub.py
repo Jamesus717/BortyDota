@@ -37,6 +37,13 @@ def test_every_minute_is_the_hero_pages_minute(site):
     assert checked
 
 
+def test_show_all_button_follows_the_table(site):
+    """site.js looks for .thub-more next to the [data-tools] box; tests/show_all.test.mjs runs that side."""
+    hub, n = read(site, "/timings/"), len(rows(site))
+    assert 'data-tools="timing-hub"' in hub
+    assert n <= 30 or f'</table><button type="button" class="btn line thub-more">Show all {n} heroes</button>' in hub
+
+
 def test_every_link_resolves_and_the_hub_is_linked(site):
     hub = read(site, "/timings/")
     for href in set(re.findall(r'href="(/[^"#?]*)', hub)):
