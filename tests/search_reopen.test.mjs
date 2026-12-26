@@ -80,11 +80,6 @@ test("in the menu, Esc closes only an open list; with the list closed it closes 
   }
 });
 
-test("opening the menu does not scroll the page: scroll anchoring is off while it is open", () => {
-  const css = readFileSync(new URL("../site/static/site.css", import.meta.url), "utf-8");
-  assert.match(css, /html:has\(\.side\.open\) \{[^}]*overflow-anchor: none;/);
-});
-
 test("index arriving late: no list after Esc or leaving the box, typing or ArrowDown shows it", async () => {
   const block = "document.querySelectorAll(\"[data-site-search]\")" +
     js.split("document.querySelectorAll(\"[data-site-search]\")")[1].split("// Enter picks a suggestion")[0] + "});";

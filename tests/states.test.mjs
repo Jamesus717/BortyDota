@@ -77,7 +77,7 @@ test("a table row with several filter values shows under each of them only", () 
 test("the open phone menu locks the page, gives the scroll position back, and closes when the page is left", () => {
   const css = readFileSync(new URL("../site/static/site.css", import.meta.url), "utf-8");
   const narrow = css.slice(css.indexOf("@media (max-width: 1023px) {\n  .side {")).split("\n}")[0];
-  assert.match(narrow, /html:has\(\.side\.open\) \{ overflow: hidden; \}/);
+  assert.match(narrow, /html:has\(\.side\.open\) \{ overflow: hidden; overflow-anchor: none; \}/);
 
   const drawer = src.slice(src.indexOf('document.querySelectorAll("[data-menu]")'), src.indexOf("/* Theme:"));
   const on = {}, classes = new Set();
