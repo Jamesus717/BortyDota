@@ -20,9 +20,9 @@ Without that key they fall back to the "until sold or game end" numbers.
 Browser code lives in site/static/: site.js (search, table tools, the core items /
 first item bought toggle) on every page, draft.js on the draft page. Tables work without it.
 
-Item report cards: grades use the cut-offs in config/core_items.json ("grades",
-docs/report-card-grades.md). Each graded item page also gets report-card.png, a
-1200x630 share image used as its og:image (site/share_card.py, needs Pillow;
+Item report cards show the item's tier, S to D or ? (item_tier() in
+sitekit/members.py, docs/report-card-grades.md). Each item page with a report card
+also gets report-card.png, a 1200x630 share image used as its og:image (site/share_card.py, needs Pillow;
 DOTAWPA_SHARE_IMAGES=0 skips them).
 """
 

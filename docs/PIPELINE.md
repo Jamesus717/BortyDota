@@ -561,10 +561,10 @@ bought). That data is the `build` key in `site.json`, added by
 per run with `--min-cost 2500`). `src/core_items.py` re-ranks each player's
 buys 1st/2nd/3rd under that rule, so cheap pickups like Mask of Madness or Drum
 no longer take the 1st slot. Hero pages and the items list have a toggle back to
-the old "first item bought" view, and item pages show a report card (grade, best
+the old "first item bought" view, and item pages show a report card (tier, best
 slot, best minute, heroes it helps and hurts most) plus a `report-card.png` share
-image used for link previews (needs Pillow). Grade cut-offs live in
-`config/core_items.json` under `grades`: see [docs/report-card-grades.md](./report-card-grades.md)
+image used for link previews (needs Pillow). Item tiers run from S to D, or ? with
+too few buys: see [docs/report-card-grades.md](./report-card-grades.md)
 and [docs/ideas/core-items.md](./docs/ideas/core-items.md).
 
 Run the automated tests (no network; they take about 10 seconds):
