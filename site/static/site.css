@@ -1130,3 +1130,6 @@ main .gl h2 { margin-top: 0; }
 /* footer links are spaced, not dotted: a "·" would hang at a line end wherever the row wraps */
 footer .flinks { font-size: 0; }
 footer .flinks a { font-size: 0.875rem; margin-right: 16px; white-space: nowrap; }
+
+/* the matchup-page links end their box: no extra gap under them */
+#versus .jump { margin-bottom: 0; }
