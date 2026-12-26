@@ -3338,11 +3338,11 @@ def build_item_compare(heroes: list[dict]) -> list[str]:
 <h1 class="page-title">{e(fa['name'])} vs {e(fb['name'])}</h1>
 <div class="cmp-top">{icompare_answer(fa, fb)}<div class="cmp-why">
 <p>Numbers are for {"every buy, at any time in the game" if items_now() else "the first " + gl("core-item", "core item")}, {scope}, with a 95% {gl("wilson-range", "likely range")}. Terms: {gl("delta-w", "ΔW")}, {gl("win-rate", "win rate")}, {gl("sample-size", "buys")}.</p>
-<p class="faint"><a href="{ICOMPARE_PATH}">Compare another pair</a> or see <a href="/items/">every item ranked</a>.</p></div></div></div>
+<p class="faint"><a href="{ICOMPARE_PATH}">Compare another pair</a> or see <a href="/items/">every item ranked</a>.</p></div></div><div data-pair-copy></div></div>
 {icompare_table(fa, fb)}</div></section>"""
         page(icompare_path(fa, fb), f"{fa['name']} vs {fb['name']}: win chance added, patch {S['scope']['patch']} | {NAME}",
              f"{fa['name']} against {fb['name']} in Dota 2: ΔW with 95% ranges, win rate, buys and the best hero for each. Patch {S['scope']['patch']}.",
-             body, active="items")
+             body, active="items", extra_head=COPY_LINK_JS)
     by_name = sorted(facts.values(), key=lambda f: f["name"].lower())
     opts = "".join(f'<option value="{f["key"]}">{e(f["name"])}</option>' for f in by_name)
     plain = "".join(f'<li><a href="{icompare_path(a, b)}"><span class="hpair">{item_row_img(a["key"])}{item_row_img(b["key"])}</span>{e(a["name"])} vs {e(b["name"])}</a></li>'

@@ -456,7 +456,7 @@ function keepPair(rows, a, b) {
   history.replaceState(history.state, "", listAddress(location.href, { a: same ? "" : rows[a][1], b: same ? "" : rows[b][1] }));
 }
 
-// The Counter build page's share row; copyLink comes from draft.js, which the compare pages and hero pair pages load.
+// The Counter build page's share row; copyLink comes from draft.js, which the compare and pair pages load.
 function copyRow() {
   const row = document.createElement("p"), btn = document.createElement("button"), say = document.createElement("span"), field = document.createElement("input");
   row.className = "go-row";
