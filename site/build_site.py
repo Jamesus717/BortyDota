@@ -39,6 +39,7 @@ from pathlib import Path
 
 import brand
 import changes
+import daily
 import draft_roles
 import go_premium
 import guide_data
@@ -333,7 +334,7 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
 <main id="main">{body}</main>
 <footer><div class="wrap">
 <span><span translate="no">{e(NAME)}</span> ranks Dota 2 items by the win chance they add. Ranked All Pick, {e(S['scope']['rank'])}, patch {e(S['scope']['patch'])}.</span>
-<span class="flinks"><a href="/how-it-works/">How it works</a> · <a href="/how-dw-works/">How ΔW works</a> · <a href="/tiers/">Hero tiers</a>{timings_foot()}{neutral_foot()} · <a href="/compare/">Compare heroes</a> · <a href="/compare-items/">Compare items</a> · <a href="/counter/">Counter picks</a> · <a href="/glossary/">Glossary</a>{f' · <a href="{insights.PATH}">Insights</a>' if stories() else ""} · <a href="/draft/">Counter build</a> · <a href="{GRADE_PATH}">Grade a game</a> · <a href="/premium/">{"Free vs Founder" if founders_cfg()["enabled"] else "Premium"}</a>{_founders_foot()} · <a href="/privacy/">Privacy</a></span>
+<span class="flinks"><a href="/how-it-works/">How it works</a> · <a href="/how-dw-works/">How ΔW works</a> · <a href="/tiers/">Hero tiers</a>{timings_foot()}{neutral_foot()} · <a href="/compare/">Compare heroes</a> · <a href="/compare-items/">Compare items</a> · <a href="/counter/">Counter picks</a> · <a href="/daily/">Daily question</a> · <a href="/glossary/">Glossary</a>{f' · <a href="{insights.PATH}">Insights</a>' if stories() else ""} · <a href="/draft/">Counter build</a> · <a href="{GRADE_PATH}">Grade a game</a> · <a href="/premium/">{"Free vs Founder" if founders_cfg()["enabled"] else "Premium"}</a>{_founders_foot()} · <a href="/privacy/">Privacy</a></span>
 <span class="credit">Powered by <a href="https://stratz.com/" rel="noopener">STRATZ</a> and <a href="https://www.opendota.com/" rel="noopener">OpenDota</a>. Dota 2 and its art belong to Valve. Not affiliated with Valve.</span>
 </div></footer>
 </div>
@@ -3813,6 +3814,41 @@ If you're unhappy with the answer you can complain to the Information Commission
     page(PRIVACY_PATH, f"Privacy | {NAME}", f"What {NAME} stores when you sign in with Steam, our cookieless analytics, and your UK GDPR rights.", body)
 
 
+def build_daily() -> str:
+    """/daily/ and data/daily.json: one item question a day (site/daily.py picks them, site/static/daily.js asks the
+    day's). Always built, so the links to it never break; with no clear pair it says so. Returns the sitemap path."""
+    net, items, heroes = vs_net(), DRAFT_VS.get("items", {}), {str(h["id"]): h for h in S["heroes"]}
+    rows = []
+    if net:
+        costs = {k: items[k][2] for k in home_pages() if k in items}
+        rule = json.loads((ROOT / "config" / "core_items.json").read_text(encoding="utf-8"))
+        found = daily.pairs(net, costs, set(heroes), BUY_AGAINST_SD, DRAFT_VS["method"]["k_enemy"], rule)
+        rows = [[h, a, b, *net[a][h], *net[b][h]] for h, a, b in daily.questions(found)]
+    if len(rows) < daily.MIN_QUESTIONS:
+        print(f"WARNING: /daily/ has only {len(rows)} clear questions")
+    data = {"heroes": {r[0]: [heroes[r[0]]["name"], heroes[r[0]]["img"], hero_matchups_href(heroes[r[0]])] for r in rows},
+            "items": {k: [items[k][0], items[k][1], item_url(k)] for r in rows for k in r[1:3]}, "q": rows}
+    (OUT / "data").mkdir(parents=True, exist_ok=True)
+    (OUT / "data" / "daily.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+    body = f"""<section><div class="wrap daily"><h1 class="page-title">Daily item question</h1>
+<noscript><p>The daily question needs JavaScript. Every item&#8217;s numbers against each enemy are on the <a href="/items/">item pages</a>.</p></noscript>
+<div data-daily><p class="faint" data-daily-msg role="status"></p>
+<div data-daily-play hidden>
+<div class="dq-enemy"><img data-dq-hero alt="" width="128" height="72"><h2 data-dq-ask></h2></div>
+<div class="dq-picks" data-dq-picks></div>
+<div aria-live="polite" data-dq-result></div>
+<div data-dq-after hidden><p data-dq-links></p>
+<p class="num" data-dq-score></p>
+<p><button type="button" class="btn primary" data-dq-copy>Copy result</button> <span class="faint" role="status" data-dq-copied></span></p>
+<textarea readonly hidden rows="3" aria-label="Your result" data-dq-text></textarea></div>
+</div></div>
+<p class="faint">How much better or worse than its usual each item did against this enemy hero, after taking off what all items did against that hero, in points of win chance added. All buyers together: linked in past games, not proof of cause. <a href="{METHOD_PATH}">How ΔW works</a></p>
+</div></section>"""
+    page("/daily/", f"Daily Dota 2 item question | {NAME}", "One Dota 2 item question a day: two items, one enemy hero. Which did better against them? Keep a streak and share your result.",
+         body, active="daily", extra_head='<link rel="stylesheet" href="/assets/daily.css"><script src="/assets/draft.js" defer></script><script src="/assets/daily.js" defer></script>', hooks=False)
+    return "/daily/"
+
+
 def build_extras(paths: list[str]) -> None:
     urls = "".join(f"<url><loc>{BASE}{p}</loc><lastmod>{S.get("generated", TODAY)[:10]}</lastmod></url>" for p in paths)
     (OUT / "sitemap.xml").write_text(
@@ -4004,6 +4040,7 @@ def main() -> None:
     grade_paths = [build_grade()] if graded else []
     build_tiers()
     tier_list_paths = build_item_tier_list() + build_tier_maker()
+    daily_path = build_daily()
     build_search(heroes)
     embeds = build_embeds(heroes)
     if BUILD:
@@ -4037,7 +4074,7 @@ def main() -> None:
     if MATCHUPS:
         paths += [tier_path(a) for a in [""] + [a for a, _ in ATTR_PAGES]]
         paths += [f"{TIERS_PATH}role/{role_slug(r)}/" for r in site_roles(heroes)]
-    paths += build_pos_tiers() + build_new_items() + build_item_stats() + build_timings(by_data) + build_neutral_items()
+    paths += build_pos_tiers() + build_new_items() + build_item_stats() + build_timings(by_data) + build_neutral_items() + [daily_path]
     paths += grade_paths + compare_paths + tier_list_paths + [new_hero_path] + build_insights()
     build_extras(paths)
     web_images.use_webp(OUT, SITE / "static", IMG_CACHE)

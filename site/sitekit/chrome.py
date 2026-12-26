@@ -16,6 +16,7 @@ NAV_MAIN = (("home", "/", "Home"), ("heroes", "/heroes/", "Heroes"), ("items", "
             ("tierlist", "/tier-list/", "Tier List"), ("tiers", "/tiers/", "Hero tiers"),
             ("draft", "/draft/", "Counter build"), ("grade", "/grade/", "Grade a game"))
 NAV_MORE = (("compare", "/compare/", "Compare heroes"), ("counter", "/counter/", "Counter picks"),
+            ("daily", "/daily/", "Daily question"),
             ("method", "/how-dw-works/", "How ΔW works"), ("proof", proof_page.PATH, "Can you trust it?"))
 SPONSOR = {"enabled": True, "name": "SecretLeague", "url": "https://secretshopdota.co.uk/", "logo": "/assets/secretleague.png",
            **(cfg.get("sponsor") or {})}  # the sidebar badge; the brand itself no longer leans on SecretLeague
@@ -165,7 +166,8 @@ def home_paths() -> str:
              ("/items/", "Items", "Every item ranked by the win chance it adds"),
              (ITEM_TIER_LIST_PATH, "Tier list", "S to D, or make your own"),
              ("/draft/", "Counter build", f"{FREE_DRAFTS} free a day. Your hero against their five: the items for that game"),
-             ("/grade/", "Grade a game", "Type in the items from a game you played"))
+             ("/grade/", "Grade a game", "Type in the items from a game you played"),
+             ("/daily/", "Daily question", "Two items, one enemy hero. A new one every day"))
     links = "".join(
         f'<li><a href="{href}"><b>{title}</b><span>{text}</span></a></li>'
         for href, title, text in paths)
