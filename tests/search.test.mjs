@@ -153,6 +153,23 @@ test("daily and quiz pages are found in the top 3 by their short names", () => {
   }
 });
 
+test("'X vs Y' takes the short names single items do, either order: the pair page, else both items", () => {
+  const item = name => ({ name, kind: "Item", aliases: aliases[name] });
+  const rows = [...["Assault Cuirass", "Butterfly", "Black King Bar", "Nullifier", "Desolator", "Monkey King Bar",
+    "Shadow Shaman", "Storm Spirit", "Axe"].map(item),
+    { name: "Black King Bar vs Nullifier", kind: "Page" }, { name: "Desolator vs Monkey King Bar", kind: "Page" }];
+  const names = q => searchMatches(rows, q).map(o => o.name);
+  assert.deepEqual(names("assault vs butterfly"), ["Assault Cuirass", "Butterfly"]);
+  assert.deepEqual(names("butterfly vs. assault"), ["Butterfly", "Assault Cuirass"]);
+  for (const q of ["bkb vs nullifier", "Nullifier VS bkb"]) assert.deepEqual(names(q), ["Black King Bar vs Nullifier"], q);
+  for (const q of ["deso vs mkb", "mkb vs deso"]) assert.deepEqual(names(q), ["Desolator vs Monkey King Bar"], q);
+  assert.deepEqual(names("ss vs axe"), ["Shadow Shaman", "Storm Spirit", "Axe"]);
+  assert.deepEqual(names("bkb vs zzz"), []);
+  const searchList = new Function(`/*${ranking}; return searchList;`)();
+  const pages = rows.slice(-2).map(r => ({ ...r, li: {} }));
+  assert.equal(searchList({ prepend() {} }, pages, "deso vs mkb", [...rows.slice(0, -2), ...pages]), 1);
+});
+
 test("/search/ list: matches come first in the page, in ranking order; an empty box restores the list", () => {
   const searchList = new Function(`/*${ranking}; return searchList;`)();
   const rows = ["Compare heroes", "Desolator vs Daedalus notes", "Glossary", "Desolator vs Daedalus"].map(name => ({ name, li: { name } }));

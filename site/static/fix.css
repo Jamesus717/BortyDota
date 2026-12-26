@@ -37,6 +37,8 @@
   .sort-btn { min-height: 44px; }
   /* "How ΔW works" links after a line of text. Inline padding: the tap area grows, the lines do not move. */
   main a[href="/how-dw-works/"]:not(.more a) { padding-block: 12px; }
+  /* Smaller text, where 12px each side left the link under 44px. Inline links only, so nothing moves. */
+  main :is(.hp-go, .ans-more, .iv-eg, p.faint:not(.hbkey)) a[href="/how-dw-works/"] { padding-block: 14px; }
 }
 
 /* Items "overrated / underrated" cards: on narrow phones the name was crushed under the win rate. */
