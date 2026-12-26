@@ -66,3 +66,8 @@ def test_page_data_and_sitemap(tmp_path, monkeypatch):
         assert abs(x - y) >= daily.MIN_GAP and min(n, m) >= daily.MIN_BUYS
     html = (tmp_path / "daily" / "index.html").read_text(encoding="utf-8")
     assert '<link rel="canonical" href="' in html and "not proof of cause" in html and "<noscript>" in html
+    assert '<a href="/quiz/">' in html
+    assert bs.build_quiz() == "/quiz/"
+    quiz = (tmp_path / "quiz" / "index.html").read_text(encoding="utf-8")
+    assert "<title>Dota 2 item quiz" in quiz and ">Dota 2 item quiz</h1>" in quiz
+    assert "not proof of cause" in quiz and "<noscript>" in quiz and '<a href="/daily/">' in quiz

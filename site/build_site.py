@@ -334,7 +334,7 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
 <main id="main">{body}</main>
 <footer><div class="wrap">
 <span><span translate="no">{e(NAME)}</span> ranks Dota 2 items by the win chance they add. Ranked All Pick, {e(S['scope']['rank'])}, patch {e(S['scope']['patch'])}.</span>
-<span class="flinks"><a href="/how-it-works/">How it works</a> · <a href="/how-dw-works/">How ΔW works</a> · <a href="/tiers/">Hero tiers</a>{timings_foot()}{neutral_foot()} · <a href="/compare/">Compare heroes</a> · <a href="/compare-items/">Compare items</a> · <a href="/counter/">Counter picks</a> · <a href="/daily/">Daily question</a> · <a href="/glossary/">Glossary</a>{f' · <a href="{insights.PATH}">Insights</a>' if stories() else ""} · <a href="/draft/">Counter build</a> · <a href="{GRADE_PATH}">Grade a game</a> · <a href="/premium/">{"Free vs Founder" if founders_cfg()["enabled"] else "Premium"}</a>{_founders_foot()} · <a href="/privacy/">Privacy</a></span>
+<span class="flinks"><a href="/how-it-works/">How it works</a> · <a href="/how-dw-works/">How ΔW works</a> · <a href="/tiers/">Hero tiers</a>{timings_foot()}{neutral_foot()} · <a href="/compare/">Compare heroes</a> · <a href="/compare-items/">Compare items</a> · <a href="/counter/">Counter picks</a> · <a href="/daily/">Daily question</a> · <a href="/quiz/">Item quiz</a> · <a href="/glossary/">Glossary</a>{f' · <a href="{insights.PATH}">Insights</a>' if stories() else ""} · <a href="/draft/">Counter build</a> · <a href="{GRADE_PATH}">Grade a game</a> · <a href="/premium/">{"Free vs Founder" if founders_cfg()["enabled"] else "Premium"}</a>{_founders_foot()} · <a href="/privacy/">Privacy</a></span>
 <span class="credit">Powered by <a href="https://stratz.com/" rel="noopener">STRATZ</a> and <a href="https://www.opendota.com/" rel="noopener">OpenDota</a>. Dota 2 and its art belong to Valve. Not affiliated with Valve.</span>
 </div></footer>
 </div>
@@ -3814,6 +3814,22 @@ If you're unhappy with the answer you can complain to the Information Commission
     page(PRIVACY_PATH, f"Privacy | {NAME}", f"What {NAME} stores when you sign in with Steam, our cookieless analytics, and your UK GDPR rights.", body)
 
 
+# The parts /daily/ and /quiz/ share (drawn by site/static/question.js).
+QUESTION_HTML = """<div class="dq-enemy"><img data-dq-hero alt="" width="128" height="72"><h2 data-dq-ask></h2></div>
+<div class="dq-picks" data-dq-picks></div>
+<div aria-live="polite" data-dq-result></div>"""
+COPY_HTML = """<p><button type="button" class="btn primary" data-dq-copy>Copy result</button> <span class="faint" role="status" data-dq-copied></span></p>
+<textarea readonly hidden rows="3" aria-label="Your result" data-dq-text></textarea>"""
+QUESTION_NOTE = ("How much better or worse than its usual each item did against this enemy hero, after taking off what all items "
+                 "did against that hero, in points of win chance added. All buyers together: linked in past games, not proof of "
+                 f'cause. <a href="{METHOD_PATH}">How ΔW works</a>')
+
+
+def question_head(script: str) -> str:
+    return ('<link rel="stylesheet" href="/assets/daily.css">'
+            + "".join(f'<script src="/assets/{name}.js" defer></script>' for name in ("draft", "question", script)))
+
+
 def build_daily() -> str:
     """/daily/ and data/daily.json: one item question a day (site/daily.py picks them, site/static/daily.js asks the
     day's). Always built, so the links to it never break; with no clear pair it says so. Returns the sitemap path."""
@@ -3834,19 +3850,38 @@ def build_daily() -> str:
 <noscript><p>The daily question needs JavaScript. Every item&#8217;s numbers against each enemy are on the <a href="/items/">item pages</a>.</p></noscript>
 <div data-daily><p class="faint" data-daily-msg role="status"></p>
 <div data-daily-play hidden>
-<div class="dq-enemy"><img data-dq-hero alt="" width="128" height="72"><h2 data-dq-ask></h2></div>
-<div class="dq-picks" data-dq-picks></div>
-<div aria-live="polite" data-dq-result></div>
+{QUESTION_HTML}
 <div data-dq-after hidden><p data-dq-links></p>
 <p class="num" data-dq-score></p>
-<p><button type="button" class="btn primary" data-dq-copy>Copy result</button> <span class="faint" role="status" data-dq-copied></span></p>
-<textarea readonly hidden rows="3" aria-label="Your result" data-dq-text></textarea></div>
+{COPY_HTML}
+<p data-dq-links><a href="/quiz/">Play the 10-question item quiz</a></p></div>
 </div></div>
-<p class="faint">How much better or worse than its usual each item did against this enemy hero, after taking off what all items did against that hero, in points of win chance added. All buyers together: linked in past games, not proof of cause. <a href="{METHOD_PATH}">How ΔW works</a></p>
+<p class="faint">{QUESTION_NOTE}</p>
 </div></section>"""
     page("/daily/", f"Daily Dota 2 item question | {NAME}", "One Dota 2 item question a day: two items, one enemy hero. Which did better against them? Keep a streak and share your result.",
-         body, active="daily", extra_head='<link rel="stylesheet" href="/assets/daily.css"><script src="/assets/draft.js" defer></script><script src="/assets/daily.js" defer></script>', hooks=False)
+         body, active="daily", extra_head=question_head("daily"), hooks=False)
     return "/daily/"
+
+
+def build_quiz() -> str:
+    """/quiz/: rounds of 10 from the list build_daily() wrote (site/static/quiz.js picks them). Returns the sitemap path."""
+    body = f"""<section><div class="wrap daily"><h1 class="page-title">Dota 2 item quiz</h1>
+<noscript><p>The Dota 2 item quiz needs JavaScript. Every item&#8217;s numbers against each enemy are on the <a href="/items/">item pages</a>.</p></noscript>
+<div data-quiz><p class="faint" data-quiz-msg role="status"></p>
+<div data-quiz-play hidden><p class="num" id="quiz-count" data-quiz-count></p>
+{QUESTION_HTML}
+<p><button type="button" class="btn primary" data-quiz-next hidden></button></p></div>
+<div data-quiz-end hidden><h2 tabindex="-1" data-quiz-score></h2><p class="num" data-quiz-best></p>
+<ol data-quiz-list></ol>
+<p><button type="button" class="btn line" data-quiz-again>Play again</button></p>
+{COPY_HTML}
+<p data-dq-links><a href="/daily/">Today&#8217;s daily question</a></p></div>
+</div>
+<p class="faint">{QUESTION_NOTE}</p>
+</div></section>"""
+    page("/quiz/", f"Dota 2 item quiz | {NAME}", "Dota 2 item quiz: 10 quick questions. Two items, one enemy hero. Which did better against them? Get your score and share it.",
+         body, active="quiz", extra_head=question_head("quiz"), hooks=False)
+    return "/quiz/"
 
 
 def build_extras(paths: list[str]) -> None:
@@ -4074,7 +4109,7 @@ def main() -> None:
     if MATCHUPS:
         paths += [tier_path(a) for a in [""] + [a for a, _ in ATTR_PAGES]]
         paths += [f"{TIERS_PATH}role/{role_slug(r)}/" for r in site_roles(heroes)]
-    paths += build_pos_tiers() + build_new_items() + build_item_stats() + build_timings(by_data) + build_neutral_items() + [daily_path]
+    paths += build_pos_tiers() + build_new_items() + build_item_stats() + build_timings(by_data) + build_neutral_items() + [daily_path, build_quiz()]
     paths += grade_paths + compare_paths + tier_list_paths + [new_hero_path] + build_insights()
     build_extras(paths)
     web_images.use_webp(OUT, SITE / "static", IMG_CACHE)
