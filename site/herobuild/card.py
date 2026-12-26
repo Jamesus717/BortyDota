@@ -1038,10 +1038,11 @@ def situational(stats: Stats, build: dict, back: str, pages: set | None = None) 
         groups.append(f'<div class="hbsit-g"><h3>{title}</h3><ul>{lis}</ul></div>')
     if not groups:
         return ""
-    return (f'<section class="hbsit" aria-label="Situational items"><h2>Situational</h2>'
+    return (f'<section class="hbsit" aria-label="Situational items">'
+            f'<details class="cfold" open data-wide-open data-shut-narrow><summary><h2>Situational</h2></summary>'
             f'<p class="hbq-lead">Not in the build above, but these add clearly more in one game state. Many items '
             f'add more from behind, so use it to choose between options.</p>'
-            f'<div class="hbsit-gs">{"".join(groups)}</div></section>')
+            f'<div class="hbsit-gs">{"".join(groups)}</div></details></section>')
 
 
 def render_parts(stats: Stats, hero_id: str, pos: str, sub: str = "", updated: str = "",

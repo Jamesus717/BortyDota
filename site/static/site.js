@@ -1033,11 +1033,13 @@ document.querySelectorAll("[data-count]").forEach(el => {
 });
 
 /* Folds marked data-wide-open start closed on phones only; wider screens open them. A number as the value is the
-   width in px from which that fold opens. */
+   width in px from which that fold opens. data-shut-narrow: open in the page (so it shows without JavaScript),
+   shut here below that width. */
 document.querySelectorAll("details[data-wide-open]").forEach(fold => {
   const wide = matchMedia(`(min-width: ${fold.dataset.wideOpen || 601}px)`);
   const open = () => { if (wide.matches) fold.open = true; };
   wide.addEventListener("change", open);
+  if (fold.hasAttribute("data-shut-narrow") && !wide.matches && !fold.contains(document.getElementById(location.hash.slice(1)))) fold.open = false;
   open();
 });
 

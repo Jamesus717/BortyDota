@@ -33,6 +33,10 @@
   a.hk-name::after { content: ""; position: absolute; inset: -12px 0; }
   /* Standalone links, folds and sort buttons that were under 44px. */
   .ans-next > a, .ans-item a, .fnav-foot a { display: inline-flex; align-items: center; min-height: 44px; }
+  .ans-next > a { min-width: 44px; justify-content: center; }
+  /* Item pages: the crumb and the hero names in the "against" lists. Padding with the same negative margin: nothing moves. */
+  main:has(.itop) .crumbs a { padding: 13px 4px; margin-inline: -4px; }
+  main:has(.itop) .mn > a.name { padding-block: 9px; margin-block: -7px; }
   .hbg-how > summary { padding-block: 9px; }
   .sort-btn { min-height: 44px; }
   /* "How ΔW works" links after a line of text. Inline padding: the tap area grows, the lines do not move. */

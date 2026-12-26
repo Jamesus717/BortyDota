@@ -106,3 +106,17 @@ test("/items/ and /tiers/: a search or filter lifts the cut and hides the button
     'main:has([data-tier-search] input:not(:placeholder-shown)) .show-all { display: none; }',
   ]) assert.ok(FIX_CSS.includes(s), s);
 });
+
+test("data-shut-narrow: a fold open in the page shuts on phones, unless the address points inside it", () => {
+  const code = from('document.querySelectorAll("details[data-wide-open]")', "\n});\n") + "\n});";
+  const run = (wide, inside, shut = true) => {
+    const fold = node({ open: true, dataset: { wideOpen: "" }, hasAttribute: () => shut, contains: () => inside });
+    const document = { querySelectorAll: () => [fold], getElementById: () => null };
+    new Function("document", "location", "matchMedia", code)(document, { hash: "" }, () => ({ matches: wide, addEventListener() {} }));
+    return fold.open;
+  };
+  assert.equal(run(false, false), false);
+  assert.equal(run(true, false), true);
+  assert.equal(run(false, true), true);
+  assert.equal(run(false, false, false), true);   // a fold without the mark is left alone
+});
