@@ -102,7 +102,16 @@ To run the export on the server by hand, use the standard `MemoryMax=5G` wrap, w
 $PY src/export_v2.py --out $DATA_DIR/export --data $DATA_DIR --tables $DATA_DIR/tables
 ```
 
-## 6. Checks after the run (all must pass; thresholds from docs/retrain-111k.md)
+## 6. After the run: retrain, exports, checks, swap (in this order)
+**Settle this before step A.** Stage 3 (`actions`) extracts only each player's **first** core item. The published stats were scored on **every** core purchase (`src/extract_all_purchases.py`, about 4 buys per player, with `core_order`). Exports from a first-item run would have no 2nd or 3rd item numbers and much thinner draft item numbers, so `after_retrain.sh` stops on it. Fixing it changes the run's code id and its state rows: HQ's call.
+
+**A. Retrain (HQ only, HQ also judges the win model).** Run it from a checkout of `91644a2`, the code id of the run folder; `full_run.sh` from a newer checkout stops:
+```bash
+git worktree add ../retrain-91644a2 91644a2 && ../retrain-91644a2/scripts/full_run.sh --full --hq-retrain
+```
+It needs 12.1 GiB of disk (free space plus what the run folder already uses). **Do not delete the run folder or its `matrix/` before the exports (step C) are done**: draft, matchups and proof are made from the matrix.
+
+**B. Checks on the model (all must pass; thresholds from docs/retrain-111k.md).** They need `DATA_DIR=/srv/immich/borty-work/dota-data/run` and `PY` as above.
 Checks 2 and 3 need the live build's run folder, which is on Kirbyon. Copy its `wpa/minute_wp.csv`, `wpa/scored_actions.csv` and `model/crossfit_metrics.json` into the same subfolders here first (rehearsed only with stand-ins):
 ```bash
 export LIVE=$DATA/live && mkdir -p $LIVE/{wpa,model}
@@ -116,6 +125,12 @@ export LIVE=$DATA/live && mkdir -p $LIVE/{wpa,model}
 4. **500+ buys** (where the export is; the Kirbyon one is `../retrain/export`, with `python` for `$PY`): count item files with >= 500 buys (`$PY -c "import json,sys; x=json.load(open(sys.argv[1]))['items']; print(sum(i['buys']>=500 for i in x), 'of', len(x))" $DATA_DIR/export/index.json`; `config/core_items.json` `grades.min_buys`; 111k build had 115 of 119 and the floor is not enforced: Borty's call). Run `$PY site/contract_check.py $DATA_DIR/export` (data contract) and confirm the largest hero file <= 150 KB (the export prints it).
 5. Parity guard: `$PY -m pytest tests/test_rust_parity.py` and `cargo test -j 2 --release --manifest-path rust/Cargo.toml` stay green.
 
-6. **Keep the old published export** (for "what changed"): the new stats replace `web/public/stats/`, so first copy the published ones out of the repo, into a folder named after their own date: `prev=../previous-stats-$($PY -c "import json; print(json.load(open('web/public/stats/draft.json', encoding='utf-8'))['generated'][:10])") && mkdir "$prev" && cp -r web/public/stats/. "$prev"` (if `mkdir` says the folder exists, that data was already copied; nothing is overwritten). Then build with `DOTAWPA_PREVIOUS="$prev" $PY site/build_site.py` to write `data/changes.json`. Pass it on every build until the next data; without it the file is left out.
+**C. Every stats file the site needs, one command,** from a current checkout (not the `91644a2` one), after `npm ci --prefix web`:
+```bash
+scripts/after_retrain.sh --out /srv/immich/borty-work/dota-data/new-stats --published PUBLISHED_STATS_FOLDER
+```
+`PUBLISHED_STATS_FOLDER` holds the stats that are live now (`site.json`, `draft.json`, ...; default `web/public/stats` of the checkout). `--dry-run` lists the steps. It checks that the retrain outputs are there and newer than the run, needs 5 GB free disk and 3 GB available RAM (estimates), makes `site.json` with build data, `draft.json`, `matchups.json`, `proof.json` (its STRATZ block is carried over from the old one) and `742a/all`, stops if they disagree on games or dates, then builds the site in a copy and runs `seo_audit`, pytest and the node tests on it. It writes only inside `--out`. After a stop, the same command goes on from the failed step; use a new `--out` if the retrain was run again. If only `test_home_leaves_out_the_skipped_items` fails, that depends on the numbers (Borty's call); `touch OUT/done/pytest` goes past it.
+
+**D. Swap.** The last line of step C is the one command that swaps the stats in (the old folder is renamed, not deleted). To get `data/changes.json` ("what changed"), pass `DOTAWPA_PREVIOUS=OUT/previous` to every build until the next data.
 
 Do not merge or publish from this runbook; the checks go in the PR for Borty.
