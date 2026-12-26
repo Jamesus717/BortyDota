@@ -137,11 +137,13 @@ def test_compare_pair_page_leads_with_verdict_and_says_most_bought(out, monkeypa
                  {(a["id"], b["id"]): [800, 57.0, 53.6, 60.4], (b["id"], a["id"]): [800, 43.0, 39.6, 46.4]})
     bs.build_compare([a, b])
     page = (out / bs.compare_path(a, b).strip("/") / "index.html").read_text(encoding="utf-8")
-    box = qa(page)
+    box = page[page.index('class="qa qa-pair'):page.index("data-pair-copy")]
     fa = bs.compare_facts(a)
-    assert page.index('class="qa"') < page.index("<table")
+    assert page.index('class="qa qa-pair') < page.index("<table")
     assert "real difference" in box and f"{fa['wr']:.1f}%" in box and f"{fa['lo']:.1f}% to {fa['hi']:.1f}%" in box
     assert "20,000 games" in box and "57.0%" in box
+    assert box.count('<img ') == 2 and box.count('class="bar"') == 2 and box.index("real difference") < box.index("<ol")
+    assert f'class="btn primary" href="{bs.GRADE_PATH}"' in page
     assert "Most-bought core items" in page and "Top core items" not in page and "not the best" in page
     assert 'href="/how-dw-works/"' in page
     index = qa((out / "compare" / "index.html").read_text(encoding="utf-8"))

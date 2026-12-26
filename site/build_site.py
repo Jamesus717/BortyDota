@@ -3177,14 +3177,25 @@ def compare_table(fa: dict, fb: dict) -> str:
 
 
 def compare_answer(fa: dict, fb: dict) -> str:
-    """Answer box for a pair page: head to head, both win rates with range and games, verdict, then counter build."""
+    """The pair page's answer: head to head, the overall verdict, both heroes on one win rate scale, then counter build."""
     a, b = fa["hero"], fb["hero"]
     h = compare_h2h(a, b)
-    versus = f'<span class="qa-vs">{compare_head(a, b)} {h2h_tag(a, b, h) if h else ""}</span>'
-    return quick_answer(f"Who wins more: {e(a['name'])} or {e(b['name'])}?",
-                        [versus, compare_side(fa), compare_side(fb)],
-                        f'<strong>{compare_verdict(fa, fb)}</strong></p><p class="qa-go">'
-                        f'<a class="btn primary" href="/draft/?hero={a["slug"]}&amp;vs={b["slug"]}">Counter build against {e(b["name"])}</a>')
+    ranged = [f for f in (fa, fb) if f["wr"] is not None]
+    scale = max((abs(f[k] - TIER_AVG) for f in ranged for k in ("wr", "lo", "hi")), default=0) * 1.05 or 1
+    sides = []
+    for f in (fa, fb):
+        row = row_img(f["hero"]) + compare_side(f)
+        if f["wr"] is not None:
+            v = "helps" if f["lo"] > TIER_AVG else "hurts" if f["hi"] < TIER_AVG else "unsure"
+            row += bar({"dw": f["wr"] - TIER_AVG, "lo": f["lo"] - TIER_AVG, "hi": f["hi"] - TIER_AVG}, scale, v)
+        sides.append(row)
+    key = f"Bars: overall win rate; the middle line is {TIER_AVG:.0f}%, the thin line the likely range." if ranged else ""
+    html = quick_answer(f"Who wins more: {e(a['name'])} or {e(b['name'])}?", sides, key,
+                        lead=f'<p class="qa-vs">{compare_head(a, b)} {h2h_tag(a, b, h) if h else ""}</p>'
+                             f'<p class="qa-verdict"><strong>{compare_verdict(fa, fb)}</strong></p>')
+    go = (f'<p class="qa-go"><a class="btn line" href="/draft/?hero={a["slug"]}&amp;vs={b["slug"]}">'
+          f'Counter build against {e(b["name"])}</a></p></div>')
+    return html.removesuffix("</div>").replace('class="qa"', 'class="qa qa-pair qa-heroes"', 1) + go
 
 
 def compare_index_answer(pairs: list[tuple[dict, dict, int]]) -> str:
@@ -3241,6 +3252,7 @@ def build_compare(heroes: list[dict]) -> list[str]:
 <h1 class="page-title">{e(a['name'])} vs {e(b['name'])}</h1>
 {compare_answer(fa, fb)}<div data-pair-copy></div></div>
 {compare_table(fa, fb)}
+<p class="qa-go"><a class="btn primary" href="{GRADE_PATH}">Grade your game</a></p>
 <p>Win rates are from {site_matches():,} ranked games ({scope}), each with a 95% {gl("wilson-range", "likely range")}. Player skill and the draft are mixed into win rate.
 The items below are the most bought, not the best: the ΔW next to each says how it did. {dw_line()}</p>
 <p class="faint"><a href="{COMPARE_PATH}">Compare another pair</a> or see the <a href="{TIERS_PATH}">tier list</a>.</p></div></section>"""
