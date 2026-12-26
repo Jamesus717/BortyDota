@@ -1,5 +1,6 @@
 /* /daily/: one question. The two item buttons stay side by side on every width and take their numbers once answered. */
 .daily { max-width: 640px; }
+.daily [data-dq-result] p { margin: 16px 0 4px; }
 .dq-enemy { display: flex; align-items: center; gap: 16px; margin: 20px 0; }
 .dq-enemy img { flex: none; width: clamp(88px, 24vw, 128px); height: auto; border-radius: 8px; }
 .dq-enemy h2 { margin: 0; font-size: clamp(1.05rem, 4vw, 1.35rem); line-height: 1.35; }

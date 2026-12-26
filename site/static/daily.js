@@ -39,6 +39,7 @@ function showDaily(root, data, now) {
   const [heroName, heroImg, heroHref] = data.heroes[hero];
   const sides = [[a, adjA, nA], [b, adjB, nB]];
   const best = adjA > adjB ? a : b;
+  const pct = adj => `${adj > 0 ? "+" : ""}${(adj / 10).toFixed(1)}%`;
   const add = (parent, tag, props) => parent.appendChild(Object.assign(document.createElement(tag), props));
   $("dq-hero").src = heroImg;
   $("dq-ask").textContent = `${heroName} is on the enemy team. Which item gains more win chance against them, compared with its usual?`;
@@ -61,12 +62,12 @@ function showDaily(root, data, now) {
     sides.forEach(([key, adj, n], i) => {
       buttons[i].setAttribute("aria-disabled", "true");
       buttons[i].classList.toggle("best", key === best);
-      add(buttons[i], "b", { className: `num ${adj < 0 ? "down" : "up"}`, textContent: `${adj > 0 ? "+" : ""}${(adj / 10).toFixed(1)}%` });
+      add(buttons[i], "b", { className: `num ${adj < 0 ? "down" : "up"}`, textContent: pct(adj) });
       add(buttons[i], "span", { className: "faint num", textContent: `${n.toLocaleString("en-GB")} buys` });
     });
     const [win, lose] = best === a ? sides : [sides[1], sides[0]];
     add($("dq-result"), "p", { textContent: `${record.ok ? "Right" : "Wrong"}. ${data.items[win[0]][0]} did better against ${heroName}: ` +
-      `${(win[1] / 10).toFixed(1)}% to ${(lose[1] / 10).toFixed(1)}%.` });
+      `${pct(win[1])} against ${pct(lose[1])}.` });
     [[data.items[a][2], data.items[a][0]], [data.items[b][2], data.items[b][0]], [heroHref, `Against ${heroName}`]]
       .forEach(([href, text]) => add($("dq-links"), "a", { href, textContent: text }));
     $("dq-score").textContent = `Streak ${record.streak}, best ${record.best}. New one in ${hoursLeft(now)}h.` +
