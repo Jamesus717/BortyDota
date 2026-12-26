@@ -1116,7 +1116,7 @@ def report_card(key: str, image: str = "") -> str:
     return f"""<section><div class="wrap"><div class="card" id="report-card" aria-label="Report card">
 {badge}
 <div class="card-body"><h2>Report card</h2>
-<p class="faint">As any core item ({core_rule_text()}), all heroes, win chance added in the 5 minutes after the buy.{f['lists']}
+<p class="faint">The letter is the item's tier, from every buy. The numbers: as any core item ({core_rule_text()}), all heroes, win chance added in the 5 minutes after the buy.{f['lists']}
 <a href="{ITEM_TIER_LIST_PATH}">Item tier list</a></p>
 <div class="card-cells">{cell_html}</div>
 <p class="card-heroes"><span class="k">Helps most</span> {best or '<span class="faint">no hero clearly yet</span>'}</p>

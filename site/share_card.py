@@ -119,7 +119,7 @@ def render(facts: dict, scope: str, site: str, fonts: Path, target: Path) -> Pat
     d.rounded_rectangle((72, 140, 352, 470), radius=24, fill=PANEL_2, outline=GRADE_BORDER.get(g, LINE), width=5)
     if g:
         d.text((212, 280), g, font=f.display(190, "Bold"), fill=GRADE_COLOR[g], anchor="mm")
-    label_font, label = fit(d, facts["label"], lambda s: f.body(s, 600), 28, 250)
+    label_font, label = fit(d, "Item tier" if g else facts["label"], lambda s: f.body(s, 600), 28, 250)
     d.text((212, 425), label, font=label_font, fill=HAZE, anchor="mm")
 
     # name and cells
