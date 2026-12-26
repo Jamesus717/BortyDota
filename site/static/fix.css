@@ -35,6 +35,8 @@
   .ans-next > a, .ans-item a, .fnav-foot a { display: inline-flex; align-items: center; min-height: 44px; }
   .hbg-how > summary { padding-block: 9px; }
   .sort-btn { min-height: 44px; }
+  /* "How ΔW works" links after a line of text. Inline padding: the tap area grows, the lines do not move. */
+  main a[href="/how-dw-works/"]:not(.more a) { padding-block: 12px; }
 }
 
 /* Items "overrated / underrated" cards: on narrow phones the name was crushed under the win rate. */
