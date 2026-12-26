@@ -36,3 +36,42 @@ test("Esc closes and keeps the text, ArrowDown reopens, aria-expanded follows", 
   input.on.input();
   assert.deepEqual([input.attrs["aria-expanded"], list.children.length], ["true", 1]);  // the "No match" row shows
 });
+
+test("in the menu, Esc closes only an open list; with the list closed it closes the menu", () => {
+  const shell = js.split("/* Shell:")[1].split("/* Theme:")[0];
+  const input = el(), list = el(), link = el(), btn = el(), side = el(), docKeys = [];
+  let focused = input;
+  link.focus = () => { focused = link; };
+  btn.focus = () => { focused = btn; };
+  btn.click = () => btn.on.click();
+  side.classList = { has: false, contains() { return this.has; }, toggle(_, on) { this.has = on; } };
+  side.querySelector = s => s === "[data-menu]" ? btn : input;
+  link.closest = btn.closest = () => side;
+  input.focus = () => { focused = input; };
+  const document = { createElement: el, addEventListener: (_, f) => docKeys.push(f),
+    querySelectorAll: s => s === "[data-menu]" ? [btn] : [link] };
+  const window = { scrollY: 0, addEventListener() {}, matchMedia: () => ({ matches: false }) };
+  const combo = new Function("document", `${src}; return combo;`)(document);
+  new Function("document", "window", `/*${shell}`)(document, window);
+  combo(input, list, { options: () => ["Sniper"], draw: n => [n], choose() {} });
+  const key = k => {
+    const ev = { key: k, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    input.on.keydown(ev);
+    docKeys.forEach(f => f(ev));
+  };
+  for (const [opened, opener] of [[() => link.on.click({ preventDefault() {} }), link], [() => btn.click(), btn]]) {
+    opened();
+    input.focus();
+    input.value = "sn";
+    input.on.input();
+    key("Escape");  // list open
+    assert.deepEqual([side.classList.has, list.children.length], [true, 0]);
+    assert.ok(focused === input);
+    key("ArrowDown");
+    assert.equal(list.children.length, 1);
+    key("Escape");
+    key("Escape");  // list closed
+    assert.ok(!side.classList.has);
+    assert.ok(focused === opener);
+  }
+});

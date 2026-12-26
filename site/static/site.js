@@ -767,12 +767,12 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 
-/* Shell: the drawer menu below 1024px. Esc closes it and puts focus back on the button. */
+/* Shell: the drawer menu below 1024px. Esc closes it and puts focus back on the button that opened it. */
 document.querySelectorAll("[data-search-open]").forEach(link => {
   link.addEventListener("click", ev => {
     const side = link.closest(".side"), menu = side.querySelector("[data-menu]");
     ev.preventDefault();
-    if (!side.classList.contains("open")) menu.click();
+    if (!side.classList.contains("open")) { menu.click(); side.opener = link; }
     side.querySelector("[data-site-search] input").focus();
   });
 });
@@ -784,6 +784,7 @@ document.querySelectorAll("[data-menu]").forEach(btn => {
     const was = side.classList.contains("open");
     if (open) y = window.scrollY;
     side.classList.toggle("open", open);
+    side.opener = null;
     btn.setAttribute("aria-expanded", String(open));
     btn.textContent = open ? "Close" : "Menu";
     // The open menu is part of the page, so the browser may move the scroll when it goes: put the reader back.
@@ -793,7 +794,11 @@ document.querySelectorAll("[data-menu]").forEach(btn => {
   // A link in the menu leaves the page: Back must not bring it back open, with the page still locked.
   window.addEventListener("pagehide", () => set(false));
   document.addEventListener("keydown", ev => {
-    if (ev.key === "Escape" && side.classList.contains("open")) { set(false); btn.focus(); }
+    // An Esc a search box used to close its list is already prevented: the menu waits for the next one.
+    if (ev.key !== "Escape" || ev.defaultPrevented || !side.classList.contains("open")) return;
+    const back = side.opener || btn;
+    set(false);
+    back.focus();
   });
 });
 
