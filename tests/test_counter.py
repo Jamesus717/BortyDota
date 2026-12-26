@@ -53,7 +53,7 @@ def test_page_without_js_lists_every_hero_with_matchup_links(out):
     hs = [h for h in bs.S["heroes"] if bs.S["by_hero"].get(h["id"])]
     assert bs.build_counter(hs) == ["/counter/"]
     html = (out / "counter" / "index.html").read_text(encoding="utf-8")
-    assert html.count('name="e') == bs.COUNTER_MAX and "data-counter hidden" in html
+    assert 'id="q-enemy"' in html and f"0 of {bs.COUNTER_MAX}<" in html and "data-counter hidden" in html
     assert f'href="{bs.hero_matchups_href(hs[0])}"' in html
     rows = html.split('<ul class="hrows names" data-hero-list>')[1].split("</ul>")[0]
     assert rows.count('alt="" width="44" height="25" loading="lazy"') == rows.count("<li>") == len(hs)

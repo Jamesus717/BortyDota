@@ -39,22 +39,29 @@ async function open({ saved, blocked = false } = {}) {
   };
   const parts = Object.fromEntries(["only", "input[type=search]", "ul", "chips", "clear", "note", "count"].map(k => [k, node("div")]));
   const box = node("div", { querySelector: s => parts[s] || parts[s.replace(/^\[data-pool-|\]$/g, "")] });
-  const selects = [node("select"), node("select")];
-  const form = node("form", { querySelectorAll: () => selects }), out = node("div");
+  const enemy = Object.fromEntries(["input", "ul", "[data-enemy-chips]", "[data-enemy-count]", "button[type=submit]"].map(k => [k, node("div")]));
+  const form = node("form", { querySelector: s => enemy[s] }), out = node("div");
   const links = Object.keys(DATA.heroes).map(id => node("a", { dataset: { id }, querySelector: () => ({ getAttribute: () => "/h.png" }) }));
   const document = {
     createElement: node,
     querySelector: s => (s === "[data-pool]" ? box : out),
     querySelectorAll: s => (s === "[data-counter]" ? [form] : links),
   };
-  let picker;
+  const pickers = [];   // the enemy box, then My heroes: set up in reverse order
   new Function("document", "localStorage", "fetch", "signedNum", "FRESH", "combo", "heroRow", "searchMatches", CODE)(
     document, storage, async () => ({ json: async () => DATA }), v => String(v), {},
-    (input, list, o) => { picker = o; }, h => [h.name], list => list);
+    (input, list, o) => { pickers.push(o); }, h => [h.name], list => list);
   await new Promise(r => setImmediate(r));
+  const [picker, enemies] = pickers;
   return {
     out, parts, store,
-    find(...enemies) { selects.forEach((s, i) => { s.value = enemies[i] || ""; }); form.fire("submit"); return out.textContent; },
+    find(...ids) {
+      const chips = enemy["[data-enemy-chips]"];
+      while (chips.children.length) chips.children[0].children[1].fire("click");
+      ids.forEach(id => enemies.choose({ id }));
+      form.fire("submit");
+      return out.textContent;
+    },
     only(on) { parts.only.checked = on; parts.only.fire("change"); return out.textContent; },
     add(id) { picker.choose({ id }); },
     offered: () => picker.options("x").map(h => h.id),

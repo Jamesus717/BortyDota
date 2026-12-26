@@ -117,7 +117,7 @@ def test_counter_page_leads_with_top_counters(out, monkeypatch):
     bs.build_counter([a, b, c])
     page = (out / "counter" / "index.html").read_text(encoding="utf-8")
     box = qa(page)
-    assert page.index('class="qa"') < page.index("data-counter hidden") < page.index("How we combine them")
+    assert page.index("data-counter hidden") < page.index('class="qa"') < page.index("How we combine them")
     assert bs.e(a["name"]) in box and "+6.0" in box and "+2.7 to +9.2" in box and "900 games" in box and "Clearly good" in box
     assert 'href="/how-dw-works/"' in box
 
