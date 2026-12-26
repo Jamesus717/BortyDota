@@ -465,7 +465,6 @@ section > .wrap#timing > .chart:first-child { margin-top: 0; }
 /* hero compare */
 .tools .btn { min-height: 44px; }
 th .name { display: inline-block; padding: 13px 0; min-width: 44px; color: var(--bone); text-decoration: none; }
-[data-compare-result] table th[scope="row"] { white-space: nowrap; }
 [data-compare-result] > .qa + .table-wrap { margin-bottom: 20px; }
 /* counter picker: five equal columns, or one aligned column on narrow screens */
 form[data-counter]:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 420px; }

@@ -82,6 +82,9 @@ def test_pages_work_without_js_and_ship_aggregates_only(out, monkeypatch):
     data = json.loads((out / "assets" / "compare-data.json").read_text(encoding="utf-8"))
     assert set(data) == {"min", "heroes", "h2h"} and not re.search(r"match_id|steam|account", json.dumps(data))
     assert data["heroes"][hs[3]["id"]][3] is None          # thin hero: no win rate shipped
+    pick = json.loads((out / "assets" / "compare-pick-data.json").read_text(encoding="utf-8"))   # the picker draws the pair page from this
+    assert pick["heroes"][hs[3]["id"]][1] is None and "<img " in pick["heroes"][hs[3]["id"]][0]
+    assert not re.search(r"match_id|account_id|steam_?id", json.dumps(pick))
 
 
 def test_nav_search_sitemap_and_a11y_sample_include_compare(full_site):

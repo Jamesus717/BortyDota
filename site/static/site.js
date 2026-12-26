@@ -499,58 +499,54 @@ function copyRow() {
 }
 document.querySelectorAll("[data-pair-copy]").forEach(box => box.append(copyRow()));
 
-/* Hero compare: the form is hidden until JS runs. Any two heroes, drawn from /assets/compare-data.json
-   (aggregates only). Without JS the page links to pre-built popular pairs. */
+/* Both pair pickers: bar() as in sitekit/markup.py; the two bars of a pair share one scale. */
+const bar = ([dw, lo, hi], scale, v) => {
+  const x = n => 50 + Math.max(-scale, Math.min(scale, n)) / scale * 50, left = x(Math.min(dw, 0));
+  return `<div class="bar" aria-hidden="true"><span class="z"></span><span class="f ${v}" style="left:${left.toFixed(1)}%;width:${(x(Math.max(dw, 0)) - left).toFixed(1)}%"></span>` +
+    `<span class="ci" style="left:${x(lo).toFixed(1)}%;width:${(x(hi) - x(lo)).toFixed(1)}%"></span></div>`;
+};
+
+/* A picker whose data did not load stays hidden: say so in its result box. */
+const pickerFailed = (form, out) => { if (form.hidden) out.textContent = "The picker could not load. Reload the page to try again."; };
+
+/* Hero compare: the form is hidden until JS runs. Any two heroes, drawn from /assets/compare-data.json (head to head)
+   and compare-pick-data.json (aggregates only). Without JS the page links to pre-built popular pairs. */
 document.querySelectorAll("[data-compare]").forEach(form => {
   const out = document.querySelector("[data-compare-result]");
-  let data = null;
+  let data = null, pick = null;
   const el = (tag, text, cls) => { const x = document.createElement(tag); if (text != null) x.textContent = text; if (cls) x.className = cls; return x; };
-  const rate = h => h[3] == null ? `Not enough games yet (${h[2].toLocaleString()}; we need ${data.min}+)` : `${h[3].toFixed(1)}% (${h[4].toFixed(1)}% to ${h[5].toFixed(1)}%)`;
-  const items = h => h[6].length ? h[6].map(i => `${i[0]} (${i[1].toLocaleString()} buys, ΔW ${signedNum(i[2])}%)`).join("; ") : "No core item data";
+  /* The pair page (compare_answer and compare_table in build_site.py), from the HTML and wording the build wrote. */
   function draw(a, b) {
-    const A = data.heroes[a], B = data.heroes[b];
+    const A = data.heroes[a], B = data.heroes[b], say = pick.say;
     out.replaceChildren();
     keepPair(data.heroes, a, b);
     if (a === b) { out.append(el("p", "Pick two different heroes.")); return; }
-    const row = (label, x, y) => { const tr = el("tr"); tr.append(el("th", label)); tr.firstChild.scope = "row"; tr.append(el("td", x), el("td", y)); tr.children[1].dataset.l = A[0]; tr.children[2].dataset.l = B[0]; return tr; };
-    const table = el("table"), head = el("tr"), body = el("tbody");
-    ["Measure", A[0], B[0]].forEach(t => { const th = el("th", t); th.scope = "col"; head.append(th); });
-    const thead = el("thead"); thead.append(head);
-    body.append(row("Win rate (95% range)", rate(A), rate(B)), row("Games", A[2].toLocaleString(), B[2].toLocaleString()), row("Most-bought core items", items(A), items(B)));
-    const h = data.h2h[`${a}|${b}`], tr = el("tr"), th = el("th", "Head to head"), td = el("td",
-      h ? `${A[0]} wins ${h[1].toFixed(1)}% of games with ${B[0]} on the other team (likely range ${h[2].toFixed(1)}% to ${h[3].toFixed(1)}%, ${h[0].toLocaleString()} games).`
-        : `Fewer than ${data.min} games with these two on opposite teams, so we show no matchup.`);
-    th.scope = "row"; td.colSpan = 2; tr.append(th, td); body.append(tr);
-    table.append(thead, body);
-    const wrap = el("div", null, "table-wrap pair"); wrap.append(table);
-    /* Same verdict rule as compare_verdict() in build_site.py: a real difference only when the ranges don't overlap. */
-    const verdict = A[3] == null || B[3] == null ? "At least one hero has too few games for a win rate, so there is no verdict."
-      : A[4] > B[5] ? `${A[0]}'s whole range is above ${B[0]}'s: a real difference in overall win rate.`
-      : B[4] > A[5] ? `${B[0]}'s whole range is above ${A[0]}'s: a real difference in overall win rate.`
-      : "The two ranges overlap, so we can't say either hero wins more overall.";
-    const lead = el("p", null, "qa-note"), strong = el("strong", verdict);
-    lead.append(strong, " Items are the most bought, not the best: the ΔW next to each says how it did.");
-    /* The picker keeps the plain box; pre-built pairs add portraits and bars (compare_answer in build_site.py). */
-    const box = el("div", null, "qa"), list = el("ol", null, "qa-list"), vs = el("li");
-    const v = !h ? "" : h[2] > 50 ? "helps" : h[3] < 50 ? "hurts" : "unsure";
-    const line = el("span", h ? `${A[0]} wins ` : td.textContent + " ", "qa-vs");
-    if (h) line.append(el("strong", `${h[1].toFixed(1)}%`), ` of games with ${B[0]} on the other team (likely range ${h[2].toFixed(1)}% to ${h[3].toFixed(1)}%, ${h[0].toLocaleString()} games). `);
-    vs.append(line);
-    if (v) vs.firstChild.append(el("span", v === "unsure" ? "Not sure yet" : `${(v === "helps" ? A : B)[0]} clearly ahead`, `v ${v}`));
-    list.append(vs);
-    [A, B].forEach(x => {
-      const li = el("li"); li.append(el("span", x[0], "qa-lab"));
-      if (x[3] == null) li.append(el("span", `Too few games for a win rate (${x[2].toLocaleString()}; we need ${data.min}+)`, "qa-none"));
-      else li.append(el("b", `${x[3].toFixed(1)}%`, "num"), el("span", `range ${x[4].toFixed(1)}% to ${x[5].toFixed(1)}%`, "range"), el("span", `${x[2].toLocaleString()} games`, "qa-n num"));
-      list.append(li);
-    });
-    const go = el("p", null, "qa-go"), link = el("a", `Counter build against ${B[0]}`, "btn primary");
-    link.href = `/draft/?hero=${A[1]}&vs=${B[1]}`; go.append(link);
-    box.append(el("h2", `Who wins more: ${A[0]} or ${B[0]}?`, "qa-h"), list, lead, go);
-    out.append(box, copyRow(), wrap);
+    const [X, Y] = [pick.heroes[a], pick.heroes[b]], R = X[1], S = Y[1];
+    const scale = Math.max(0, ...[R, S].filter(Boolean).flat().map(Math.abs)) * 1.05 || 1;
+    /* Same verdict rule as compare_verdict() in sitekit/compare.py: a real difference only when the ranges don't overlap. */
+    const fill = (x, y) => say.above.replace("{a}", () => x).replace("{b}", () => y);
+    const verdict = !R || !S ? say.thin : R[1] > S[2] ? fill(A[0], B[0]) : S[1] > R[2] ? fill(B[0], A[0]) : say.overlap;
+    const sides = [X, Y].map(([side, r]) => `<li>${side}${r ? bar(r, scale, r[1] > 0 ? "helps" : r[2] < 0 ? "hurts" : "unsure") : ""}</li>`).join("");
+    const h = data.h2h[`${a}|${b}`], v = !h ? "" : h[2] > 50 ? "helps" : h[3] < 50 ? "hurts" : "unsure";
+    const head = el("span");
+    if (h) head.append(`${A[0]} wins `, el("strong", `${h[1].toFixed(1)}%`), ` of games with ${B[0]} on the other team (likely range ${h[2].toFixed(1)}% to ${h[3].toFixed(1)}%, ${h[0].toLocaleString("en-US")} games).`);
+    else head.append(`Fewer than ${data.min} games with these two on opposite teams, so we show no matchup.`);
+    const vs = head.cloneNode(true);
+    if (v) vs.append(" ", el("span", v === "unsure" ? "Not sure yet" : `${(v === "helps" ? A : B)[0]} clearly ahead`, `v ${v}`));
+    const rows = pick.rows.map((label, n) => `<tr><th scope="row">${label}</th>${[[A, X], [B, Y]].map(([H, P]) => `<td data-l="${H[0]}"${label === "Games" ? ' class="num"' : ""}>${P[2][n + 1]}</td>`).join("")}</tr>`).join("");
+    const box = el("div"), table = el("div", null, "table-wrap pair"), go = el("p", null, "qa-go"), note = el("p");
+    box.innerHTML = `<div class="qa qa-pair qa-heroes" role="region" aria-labelledby="qa-pick"><h2 class="qa-h" id="qa-pick">Who wins more: ${A[0]} or ${B[0]}?</h2>` +
+      `<p class="qa-vs">${vs.innerHTML}</p><p class="qa-verdict"><strong>${verdict}</strong></p><ol class="qa-list">${sides}</ol>` +
+      `${R || S ? `<p class="qa-note">${say.key}</p>` : ""}<p class="qa-go"><a class="btn line" href="/draft/?hero=${A[1]}&amp;vs=${B[1]}">Counter build against ${B[0]}</a></p></div>`;
+    table.innerHTML = `<table><thead><tr><th scope="col">Measure</th><th scope="col">${X[2][0]}</th><th scope="col">${Y[2][0]}</th></tr></thead>` +
+      `<tbody>${rows}<tr><th scope="row">Head to head</th><td colspan="2">${head.innerHTML}</td></tr></tbody></table>`;
+    const grade = el("a", "Grade your game", "btn primary");
+    grade.href = pick.grade; go.append(grade);
+    note.innerHTML = pick.note;
+    out.append(box.firstChild, copyRow(), table, go, note);
   }
-  fetch("/assets/compare-data.json", FRESH).then(r => r.json()).then(d => {
-    data = d;
+  Promise.all(["compare-data", "compare-pick-data"].map(f => fetch(`/assets/${f}.json`, FRESH).then(r => r.json()))).then(([d, p]) => {
+    data = d; pick = p;
     form.hidden = false;
     const sels = form.querySelectorAll("select");
     if (sels[1].options.length > 1) sels[1].selectedIndex = 1;
@@ -560,7 +556,7 @@ document.querySelectorAll("[data-compare]").forEach(form => {
     form.addEventListener("submit", ev => { ev.preventDefault(); draw(sels[0].value, sels[1].value); });
     const linked = pairFromSearch(location.search, data.heroes);
     if (linked) { [sels[0].value, sels[1].value] = linked; draw(...linked); }
-  }).catch(() => {});
+  }).catch(() => pickerFailed(form, out));
 });
 
 /* clear first */
@@ -710,7 +706,7 @@ document.querySelectorAll("[data-counter]").forEach(form => {
       ev.preventDefault();
       draw([...new Set([...form.querySelectorAll("select")].map(s => s.value).filter(Boolean))]);
     });
-  }).catch(() => {});
+  }).catch(() => pickerFailed(form, out));
 });
 
 /* Item compare: any two items, drawn from /assets/compare-items-data.json (aggregates only).
@@ -719,12 +715,6 @@ document.querySelectorAll("[data-icompare]").forEach(form => {
   const out = document.querySelector("[data-icompare-result]");
   let data = null;
   const el = (tag, text, cls) => { const x = document.createElement(tag); if (text != null) x.textContent = text; if (cls) x.className = cls; return x; };
-  // Same as bar() in sitekit/markup.py; both bars share the pair's scale.
-  const bar = ([dw, lo, hi], scale, v) => {
-    const x = n => 50 + Math.max(-scale, Math.min(scale, n)) / scale * 50, left = x(Math.min(dw, 0));
-    return `<div class="bar" aria-hidden="true"><span class="z"></span><span class="f ${v}" style="left:${left.toFixed(1)}%;width:${(x(Math.max(dw, 0)) - left).toFixed(1)}%"></span>` +
-      `<span class="ci" style="left:${x(lo).toFixed(1)}%;width:${(x(hi) - x(lo)).toFixed(1)}%"></span></div>`;
-  };
   /* The pair page's answer box and table (sitekit/compare.py), from the HTML and wording it wrote into the data. */
   function draw(a, b) {
     const A = data.items[a], B = data.items[b], say = data.say;
@@ -752,7 +742,7 @@ document.querySelectorAll("[data-icompare]").forEach(form => {
     form.addEventListener("submit", ev => { ev.preventDefault(); draw(sels[0].value, sels[1].value); });
     const linked = pairFromSearch(location.search, data.items);
     if (linked) { [sels[0].value, sels[1].value] = linked; draw(...linked); }
-  }).catch(() => {});
+  }).catch(() => pickerFailed(form, out));
 });
 
 /* Embed card: add a copy button. Without JS the code is still in the <pre>. */
