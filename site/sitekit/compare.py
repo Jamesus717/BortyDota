@@ -147,6 +147,26 @@ def icompare_pairs(facts: dict[str, dict], top: int = ICOMPARE_TOP) -> list[tupl
     return [(facts[x], facts[y]) for x, y in itertools.combinations(sorted(keys), 2)]
 
 
+# Item pairs players type into search ("desolator vs daedalus"), by item key. Seen in Google suggest, 26 Dec 2026.
+NAMED_PAIRS = (
+    ("desolator", "greater_crit"), ("desolator", "monkey_king_bar"),
+    ("black_king_bar", "nullifier"), ("black_king_bar", "blade_mail"), ("black_king_bar", "monkey_king_bar"),
+    ("manta", "sange_and_yasha"),
+    ("butterfly", "monkey_king_bar"), ("bloodthorn", "monkey_king_bar"), ("greater_crit", "monkey_king_bar"),
+    ("aeon_disk", "nullifier"), ("lotus_orb", "nullifier"), ("disperser", "nullifier"), ("nullifier", "sphere"),
+    ("blade_mail", "satanic"), ("bfury", "maelstrom"), ("bfury", "mjollnir"), ("bfury", "radiance"),
+    ("assault", "butterfly"), ("phase_boots", "power_treads"), ("nullifier", "silver_edge"),
+    ("glimmer_cape", "invis_sword"), ("kaya_and_sange", "yasha_and_kaya"),
+)
+
+
+def icompare_named(facts: dict[str, dict]) -> list[tuple[dict, dict]]:
+    """NAMED_PAIRS as page pairs, once each, keys ordered as in icompare_pairs. A pair is skipped when
+    the data lacks one of its items or has too few buys of it (a new patch can do either)."""
+    keys = dict.fromkeys(tuple(sorted(p)) for p in NAMED_PAIRS)
+    return [(facts[x], facts[y]) for x, y in keys if all(k in facts and facts[k]["v"] != "thin" for k in (x, y))]
+
+
 def dw_range(lo: float, hi: float) -> str:
     """A ΔW range; ends that would print the same at one decimal (very large samples) get two, so it never looks zero-width."""
     a, b = edge(lo), edge(hi)
