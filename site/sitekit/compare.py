@@ -90,15 +90,40 @@ def compare_items(f: dict) -> str:
         f'<li>{e(i["name"])} <span class="faint">({i["n"]:,} buys, ΔW {hb.dwp(i["dw"])})</span></li>' for i in f["items"]) + "</ul>"
 
 
+# The pair page's wording, also shipped to the picker (compare-pick-data.json), so both say the same.
+COMPARE_SAY = {
+    "thin": "At least one hero has too few games for a win rate, so there is no verdict.",
+    "above": "{a}&#8217;s whole range is above {b}&#8217;s: a real difference in overall win rate.",
+    "overlap": "The two ranges overlap, so we can&#8217;t say either hero wins more overall.",
+    "key": f"Bars: overall win rate; the middle line is {TIER_AVG:.0f}%, the thin line the likely range.",
+}
+COMPARE_ROWS = ["Win rate (95% range)", "Games", "Most-bought core items (all roles)"]
+
+
+def compare_cells(f: dict) -> list[str]:
+    """One hero's column of the pair table: the head link, then the COMPARE_ROWS cells."""
+    h = f["hero"]
+    return [f'<a class="name" href="/heroes/{h["slug"]}/">{e(h["name"])}</a>', compare_cell(f), f"{f['n']:,}", compare_items(f)]
+
+
+def compare_bar(f: dict) -> list[float] | None:
+    """A hero's win rate and range as points from 50%, for its bar. None with too few games."""
+    return None if f["wr"] is None else [f[k] - TIER_AVG for k in ("wr", "lo", "hi")]
+
+
+def compare_v(dw: float, lo: float, hi: float) -> str:
+    return "helps" if lo > 0 else "hurts" if hi < 0 else "unsure"
+
+
 def compare_verdict(fa: dict, fb: dict) -> str:
     a, b = fa["hero"]["name"], fb["hero"]["name"]
     if fa["wr"] is None or fb["wr"] is None:
-        return "At least one hero has too few games for a win rate, so there is no verdict."
+        return COMPARE_SAY["thin"]
     if fa["lo"] > fb["hi"]:
-        return f"{e(a)}&#8217;s whole range is above {e(b)}&#8217;s: a real difference in overall win rate."
+        return COMPARE_SAY["above"].format(a=e(a), b=e(b))
     if fb["lo"] > fa["hi"]:
-        return f"{e(b)}&#8217;s whole range is above {e(a)}&#8217;s: a real difference in overall win rate."
-    return "The two ranges overlap, so we can&#8217;t say either hero wins more overall."
+        return COMPARE_SAY["above"].format(a=e(b), b=e(a))
+    return COMPARE_SAY["overlap"]
 
 
 COMPARE_TOP = 3  # popular pairs in the answer box on /compare/

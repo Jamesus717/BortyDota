@@ -80,7 +80,7 @@ from sitekit.hero import (  # noqa: F401 - re-exported
 from sitekit.compare import (  # noqa: F401 - re-exported
     ATTR_PAGES, COMPARE_ITEMS, COMPARE_PATH, COMPARE_TOP, COUNTER_TOP, EDGE_NOT_DW, EMBED_CSS, EMBED_H, EMBED_MAX_BYTES,
     EMBED_W, ICOMPARE_BEST, ICOMPARE_PATH, ICOMPARE_TOP, TIERS_PATH, TIER_AVG, TIER_DEFS, TIER_PICKS_ALL, TIER_PICKS_SUB,
-    WR_NOT_DW, compare_cell, compare_items, compare_path, compare_side, compare_title, compare_verdict, dw_line, dw_range,
+    WR_NOT_DW, COMPARE_ROWS, COMPARE_SAY, compare_bar, compare_cell, compare_cells, compare_v, compare_items, compare_path, compare_side, compare_title, compare_verdict, dw_line, dw_range,
     embed_code, embed_html, embed_path, h2h_tag, icompare_answer, icompare_data, icompare_best, icompare_cell, icompare_index_answer,
     icompare_named, icompare_pairs, icompare_path, icompare_side, icompare_table, icompare_top, icompare_verdict, quick_answer,
     tier_card_facts, tier_path, tier_pick_line, tier_picks, wide_fold,
@@ -3167,29 +3167,23 @@ def compare_head(a: dict, b: dict) -> str:
 
 def compare_table(fa: dict, fb: dict) -> str:
     a, b = fa["hero"], fb["hero"]
-    la, lb = f'data-l="{e(a["name"])}"', f'data-l="{e(b["name"])}"'
+    (ha, *ca), (hb_, *cb) = compare_cells(fa), compare_cells(fb)
+    rows = "".join(f'<tr><th scope="row">{label}</th><td data-l="{e(a["name"])}"{num}>{x}</td><td data-l="{e(b["name"])}"{num}>{y}</td></tr>\n'
+                   for label, num, x, y in zip(COMPARE_ROWS, ("", ' class="num"', ""), ca, cb))
     return f"""<div class="table-wrap pair"><table><thead><tr><th scope="col">Measure</th>
-<th scope="col"><a class="name" href="/heroes/{a['slug']}/">{e(a['name'])}</a></th><th scope="col"><a class="name" href="/heroes/{b['slug']}/">{e(b['name'])}</a></th></tr></thead><tbody>
-<tr><th scope="row">Win rate (95% range)</th><td {la}>{compare_cell(fa)}</td><td {lb}>{compare_cell(fb)}</td></tr>
-<tr><th scope="row">Games</th><td {la} class="num">{fa['n']:,}</td><td {lb} class="num">{fb['n']:,}</td></tr>
-<tr><th scope="row">Most-bought core items (all roles)</th><td {la}>{compare_items(fa)}</td><td {lb}>{compare_items(fb)}</td></tr>
-<tr><th scope="row">Head to head</th><td colspan="2">{compare_head(a, b)}</td></tr></tbody></table></div>"""
+<th scope="col">{ha}</th><th scope="col">{hb_}</th></tr></thead><tbody>
+{rows}<tr><th scope="row">Head to head</th><td colspan="2">{compare_head(a, b)}</td></tr></tbody></table></div>"""
 
 
 def compare_answer(fa: dict, fb: dict) -> str:
     """The pair page's answer: head to head, the overall verdict, both heroes on one win rate scale, then counter build."""
     a, b = fa["hero"], fb["hero"]
     h = compare_h2h(a, b)
-    ranged = [f for f in (fa, fb) if f["wr"] is not None]
-    scale = max((abs(f[k] - TIER_AVG) for f in ranged for k in ("wr", "lo", "hi")), default=0) * 1.05 or 1
-    sides = []
-    for f in (fa, fb):
-        row = row_img(f["hero"]) + compare_side(f)
-        if f["wr"] is not None:
-            v = "helps" if f["lo"] > TIER_AVG else "hurts" if f["hi"] < TIER_AVG else "unsure"
-            row += bar({"dw": f["wr"] - TIER_AVG, "lo": f["lo"] - TIER_AVG, "hi": f["hi"] - TIER_AVG}, scale, v)
-        sides.append(row)
-    key = f"Bars: overall win rate; the middle line is {TIER_AVG:.0f}%, the thin line the likely range." if ranged else ""
+    bars = [compare_bar(f) for f in (fa, fb)]
+    scale = max((abs(x) for r in bars if r for x in r), default=0) * 1.05 or 1
+    sides = [row_img(f["hero"]) + compare_side(f) + (bar(dict(zip(("dw", "lo", "hi"), r)), scale, compare_v(*r)) if r else "")
+             for f, r in zip((fa, fb), bars)]
+    key = COMPARE_SAY["key"] if any(bars) else ""
     html = quick_answer(f"Who wins more: {e(a['name'])} or {e(b['name'])}?", sides, key,
                         lead=f'<p class="qa-vs">{compare_head(a, b)} {h2h_tag(a, b, h) if h else ""}</p>'
                              f'<p class="qa-verdict"><strong>{compare_verdict(fa, fb)}</strong></p>')
@@ -3246,6 +3240,12 @@ def build_compare(heroes: list[dict]) -> list[str]:
     (OUT / "assets" / "compare-data.json").write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     pairs = [(a, b, n) for a, b, n in compare_pairs(heroes) if a["id"] in facts and b["id"] in facts]
     scope = f"{e(S['scope']['rank'])}, patch {e(S['scope']['patch'])}"
+    note = f"""Win rates are from {site_matches():,} ranked games ({scope}), each with a 95% {gl("wilson-range", "likely range")}. Player skill and the draft are mixed into win rate.
+The items below are the most bought, not the best: the ΔW next to each says how it did. {dw_line()}"""
+    # What the picker draws from: per hero the pair page's own HTML, and the numbers for its bar. Aggregates only.
+    pick = {"say": COMPARE_SAY, "rows": COMPARE_ROWS, "note": note, "grade": GRADE_PATH,
+            "heroes": {k: [row_img(f["hero"]) + compare_side(f), compare_bar(f), compare_cells(f)] for k, f in facts.items()}}
+    (OUT / "assets" / "compare-pick-data.json").write_text(json.dumps(pick, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     for a, b, n in pairs:
         fa, fb = facts[a["id"]], facts[b["id"]]
         body = f"""<section><div class="wrap"><div class="head"><p class="crumbs"><a href="{COMPARE_PATH}">Compare heroes</a> / {e(a['name'])} vs {e(b['name'])}</p>
@@ -3253,8 +3253,7 @@ def build_compare(heroes: list[dict]) -> list[str]:
 {compare_answer(fa, fb)}<div data-pair-copy></div></div>
 {compare_table(fa, fb)}
 <p class="qa-go"><a class="btn primary" href="{GRADE_PATH}">Grade your game</a></p>
-<p>Win rates are from {site_matches():,} ranked games ({scope}), each with a 95% {gl("wilson-range", "likely range")}. Player skill and the draft are mixed into win rate.
-The items below are the most bought, not the best: the ΔW next to each says how it did. {dw_line()}</p>
+<p>{note}</p>
 <p class="faint"><a href="{COMPARE_PATH}">Compare another pair</a> or see the <a href="{TIERS_PATH}">tier list</a>.</p></div></section>"""
         page(compare_path(a, b), compare_title(a["name"], b["name"], S["scope"]["patch"]),
              f"{a['name']} against {b['name']} in Dota 2: win rates with 95% ranges, sample sizes, top core items and head to head. Patch {S['scope']['patch']}.",
