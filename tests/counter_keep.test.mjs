@@ -21,12 +21,13 @@ const DATA = { min: 100, heroes: { 1: HERO("Axe"), 2: HERO("Bane") }, h2h: { "1|
 // One load of the page over the same history entry.
 async function load(history) {
   const parts = {}, part = s => (parts[s] ||= node());
+  const toDraft = { ...node(), setAttribute(k, v) { this[k] = v; } };   // the button under the result table
   const box = { ...node(), querySelector: part }, out = { ...node(), querySelector: () => null };
   const form = { ...node(), querySelector: part };
   const links = Object.keys(DATA.heroes).map(id => ({ dataset: { id }, querySelector: () => ({ getAttribute: () => "/h.png" }) }));
   const document = {
     createElement: node, querySelector: s => (s === "[data-pool]" ? box : out),
-    querySelectorAll: s => ({ "[data-counter]": [form], "[data-hero-list] a": links })[s] || [],
+    querySelectorAll: s => ({ "[data-counter]": [form], "[data-hero-list] a": links, '.hp-go a[href^="/draft/"]': [toDraft] })[s] || [],
   };
   const pickers = [];
   const combo = Object.assign((input, list, o) => pickers.push(o), { said: {} });
@@ -34,7 +35,8 @@ async function load(history) {
     document, history, { getItem: () => null }, async () => ({ json: async () => DATA }), String, {},
     combo, h => [h.name], list => list);
   await new Promise(r => setImmediate(r));
-  return { form, out, only: part("[data-pool-only]"), count: () => part("[data-enemy-count]").textContent, pick: id => pickers[1].choose({ id }) };
+  const remove = i => part("[data-enemy-chips]").children[i].children.at(-1).fire("click");
+  return { form, out, toDraft, remove, only: part("[data-pool-only]"), count: () => part("[data-enemy-count]").textContent, pick: id => pickers[1].choose({ id }) };
 }
 const entry = state => ({ state, replaceState(s) { this.state = structuredClone(s); } });
 
@@ -69,4 +71,18 @@ test("a browser that refuses replaceState leaves the page working", async () => 
   page.form.fire("submit");
   assert.equal(page.count(), "1 of 5");
   assert.ok(page.out.children.length > 0);
+});
+
+test("the /draft/ link carries the picks in order, through remove and reload", async () => {
+  const history = entry(null);
+  const page = await load(history);
+  assert.equal(page.toDraft.href, "/draft/");
+  page.pick("2");
+  page.pick("1");
+  assert.equal(page.toDraft.href, "/draft/?vs=bane,axe");
+  assert.equal((await load(history)).toDraft.href, "/draft/?vs=bane,axe");
+  page.remove(0);
+  assert.equal(page.toDraft.href, "/draft/?vs=axe");
+  page.remove(0);
+  assert.equal(page.toDraft.href, "/draft/");
 });

@@ -2254,7 +2254,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
 {table_tools('item-table', 'heroes', search=True) if len(rows) > 8 else ''}
 {table_html}</div></section></details>
 {'' if top else f'<section><div class="wrap">{explainer(five)}</div></section>'}
-{item_stats.item_line(stat_rankings(), key)}{premium()}"""
+{item_stats.item_line(stat_rankings(), key)}<div class="wrap">{way_on(founders=True)}</div>{premium()}"""
     new = card_facts_new(key)  # the headline's row, also for items under the core cost
     shown = new["row"] if new else overall
     helped = [(s["n"] >= HOME_MIN_BUYS, s["dw"], h["name"]) for h, s in named if verdict(s) == "helps"]  # 500+ buys first

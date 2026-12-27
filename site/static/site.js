@@ -670,6 +670,8 @@ document.querySelectorAll("[data-counter]").forEach(form => {
   let heroes = new Map();        // portraits and nicknames, from the page's own hero list
   const picks = [];              // the enemy heroes picked in the form
   const icon = id => heroes.has(id) ? [heroRow(heroes.get(id))[0]] : [];
+  const draftHref = () => "/draft/" + (picks.length ? `?vs=${picks.map(id => data.heroes[id][1]).join(",")}` : "");
+  const linkDraft = () => document.querySelectorAll('.hp-go a[href^="/draft/"]').forEach(a => a.setAttribute("href", draftHref()));   // /draft/ gets the picks
   /* The choices live in this history entry: reload, Back and Forward bring them back, a menu link starts fresh. */
   const tab = typeof history === "undefined" ? null : history;
   const keep = () => {
@@ -720,7 +722,10 @@ document.querySelectorAll("[data-counter]").forEach(form => {
       list.append(li);
     }
     box.append(list, el("p", good.length ? "Edge = points more often the hero wins against these enemies than usual. Win rate, not ΔW." : "These are the closest, but every range still includes 0.", "qa-note"));
-    out.append(box);
+    const go = el("p", null, "hp-go"), draft = el("a", "Pick your hero and their 5: get your items", "btn primary");
+    draft.setAttribute("href", draftHref());
+    go.append(draft);
+    out.append(box, go);
     const [clear, unsure] = clearFirst(res);
     if (clear.length) out.append(resultTable(clear, enemies.length));
     if (unsure.length) out.append(el("h3", "Too close to call"), resultTable(unsure, enemies.length));
@@ -757,6 +762,7 @@ document.querySelectorAll("[data-counter]").forEach(form => {
       }));
       form.querySelector("[data-enemy-count]").textContent = `${picks.length} of ${MAX}` + (picks.length >= MAX ? ". Remove one to change." : "");
       input.disabled = picks.length >= MAX;
+      linkDraft();
     }
     combo(input, form.querySelector("ul"), {
       options: text => searchMatches([...heroes.values()].filter(h => !picks.includes(h.id)), text),

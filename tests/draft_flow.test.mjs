@@ -381,3 +381,12 @@ test("a role that filled itself in says it is the hero's most played one", async
   assert.match((await open("?hero=juggernaut", { split })).$("#role-note").textContent, /It is Juggernaut's most played role\./);
   assert.doesNotMatch((await open("?hero=juggernaut&pos=3", { split })).$("#role-note").textContent, /most played/);
 });
+
+test("the grade-your-items line shows under a result only", async () => {
+  const p = await open("?hero=juggernaut&pos=1&vs=axe");
+  const link = () => p.$("#out").querySelectorAll("a").filter(a => a.href === "/me/");
+  assert.equal(link().length, 1);
+  assert.equal(link()[0].textContent, "After the game, grade your items");
+  const none = await open("?vs=axe");
+  assert.equal(none.$("#out").childElementCount, 0);
+});
