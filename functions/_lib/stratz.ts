@@ -25,8 +25,9 @@ export interface Game {
 export interface History { private: boolean; games: Game[]; full?: boolean }   // full: STRATZ had GAMES or more
 
 export class StratzError extends Error {
-  /** offline: the relay couldn't be reached (PC off, tunnel down), so it's not STRATZ saying no. */
-  constructor(readonly status: number | null, message: string, readonly offline = false) {
+  /** offline: the relay couldn't be reached (PC off, tunnel down), so it's not STRATZ saying no.
+   *  unsent: the relay refused the request itself, so STRATZ was never called. */
+  constructor(readonly status: number | null, message: string, readonly offline = false, readonly unsent = false) {
     super(message);
   }
 }
@@ -122,10 +123,11 @@ export async function fetchHistory(source: Source, steamId64: string, since: num
   if (relay && OFFLINE_STATUSES.has(res.status) && !res.headers.get("x-relay")) {
     throw new StratzError(res.status, `relay offline (HTTP ${res.status})`, true);
   }
+  const unsent = !!relay && !!res.headers.get("x-relay-unsent");
   if (relay && res.status === 401 && res.headers.get("x-relay")) {
-    throw new StratzError(401, "relay refused the secret (STRATZ_RELAY_SECRET != relay.env RELAY_SECRET)");
+    throw new StratzError(401, "relay refused the secret (STRATZ_RELAY_SECRET != relay.env RELAY_SECRET)", false, unsent);
   }
-  if (!res.ok) throw new StratzError(res.status, `HTTP ${res.status}`);
+  if (!res.ok) throw new StratzError(res.status, `HTTP ${res.status}`, false, unsent);
   let body: Reply;
   try {
     body = await res.json();

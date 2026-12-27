@@ -228,10 +228,10 @@ export const onRequestGet: Handler = async ({ request, env }) => {
   } catch (err) {
     // Log the status only: never the token, the secret or the response body.
     console.error(`[report] STRATZ: ${err instanceof StratzError ? err.message : "failed"}`);
-    if (!(err instanceof StratzError && err.offline)) return waiting();
+    if (!(err instanceof StratzError && (err.offline || err.unsent))) return waiting();
     // The claim stays, so this user still waits RETRY_SECONDS. A failed give-back only costs one call of today's count.
     await refundCall(env.DB, now).catch(() => console.error("[report] report_calls give-back failed"));
-    return waiting("offline");
+    return waiting(err.offline ? "offline" : "busy");
   }
   const data: Cached = { v: CACHE_VERSION, since, ...history };
   try {

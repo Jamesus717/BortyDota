@@ -91,11 +91,13 @@ export function makeHandler(cfg, { fetchFn = fetch, cap = new DailyCap(cfg.cap, 
   return (req, res) => {
     const t0 = Date.now();
     const done = (status, body, type) => { send(res, status, body, type); log(`${new Date().toISOString()} ${req.method} ${status} ${Date.now() - t0}ms`); };
+    // Refused here, STRATZ never called: the header tells the site to give its counted call back.
+    const refuse = (status, body) => { res.setHeader("x-relay-unsent", "1"); done(status, body); };
     const path = (req.url || "").split("?")[0];
     if (req.method === "GET" && path === "/health") return done(200, "ok", "text/plain");
     if (path !== "/report") return done(404, '{"error":"not found"}');
     if (req.method !== "POST") return done(405, '{"error":"POST only"}');
-    if (!secretOk(req.headers["x-relay-secret"], cfg.secret)) return done(401, '{"error":"bad secret"}');
+    if (!secretOk(req.headers["x-relay-secret"], cfg.secret)) return refuse(401, '{"error":"bad secret"}');
 
     let size = 0; const chunks = [];
     req.on("data", (c) => {
@@ -109,8 +111,8 @@ export function makeHandler(cfg, { fetchFn = fetch, cap = new DailyCap(cfg.cap, 
       let input;
       try { input = checkInput(JSON.parse(Buffer.concat(chunks).toString("utf8"))); } catch { input = null; }
       if (!input) return done(400, '{"error":"bad input"}');
-      if (inFlight >= 2) return done(429, '{"error":"busy"}');
-      if (!cap.take()) return done(429, '{"error":"daily cap"}');
+      if (inFlight >= 2) return refuse(429, '{"error":"busy"}');
+      if (!cap.take()) return refuse(429, '{"error":"daily cap"}');
       inFlight++;
       try {
         const r = await fetchFn(STRATZ_URL, {
