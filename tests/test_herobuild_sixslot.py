@@ -156,3 +156,12 @@ def test_tile_minute_is_the_item_rows_median_or_says_avg(monkeypatch):
     assert [r["key"] for r in sixslot.pick(FakeStats(), b)] == ["bfury", "phase_boots", "manta", "skadi"]
     html = sixslot.render(FakeStats(), b, "Hero", None)[0]
     assert re.findall(r"any order · ([^<]+)<", html) == ["9m", "14m avg", "19m", "24m"]
+
+
+def test_second_copy_does_not_count_as_a_second_buyer(monkeypatch):
+    """A boots row with no item row has no buy_rate: its share (players) is the rate, not n (buys) per game."""
+    monkeypatch.setattr(sixslot, "parts_map", lambda stats=None: {})
+    boots = {"key": "phase_boots", "n": 210, "share": 9.5, "dw5": 1.0, "lo": 0.5, "hi": 1.5, "avg_min": 7.0}
+    assert sixslot._rate({"games": 2000}, boots) == 9.5
+    b = build() | {"boots": [boots]}                  # 210 buys would be 10.5% of games, past MIN_RATE
+    assert "phase_boots" not in [r["key"] for r in sixslot.pick(FakeStats(), b)]
