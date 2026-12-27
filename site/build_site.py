@@ -2875,8 +2875,8 @@ def build_tiers() -> None:
         # A role page lists heroes by tag, but their numbers cover every role: say so once, above the list.
         intro = (f"Heroes tagged {e(role)}. Win rates and games cover all their games in any role, from {total} ranked games ({rank})."
                  if role else f"Heroes ranked by overall win rate (all roles) in {total} ranked games ({rank}).")
-        about = (f"Dota 2 heroes tagged {role}, ranked by win rate across all roles" if role
-                 else f"Dota 2 {label.lower() + ' ' if kind else ''}heroes ranked by win rate")
+        about = (f"Dota 2 heroes tagged {role}, ranked by win rate across all roles, with 95% ranges" if role
+                 else f"Dota 2 {label.lower() + ' ' if kind else ''}heroes ranked by win rate with 95% ranges and games played")
         body = f"""<section><div class="wrap"><div class="head tiers-head"><h1 class="page-title">{pre}Dota 2 hero tier list, patch {e(S['scope']['patch'])}</h1>
 <p>{intro} Each win rate has a 95% likely range.</p>
 <div class="tools" data-tier-search hidden><label class="tool-search"><span class="sr">Filter heroes</span><input type="search" placeholder="Filter heroes" autocomplete="off"></label>
@@ -2892,7 +2892,7 @@ def build_tiers() -> None:
 <p class="faint">Player skill and the draft are mixed into win rate. Order inside a tier is just by win rate, so close neighbours are not really different.</p></div></section>{"" if kind else grid}"""
         title = f"{pre}Dota 2 hero tier list, patch {S['scope']['patch']} | {NAME}"
         page(f"{TIERS_PATH}role/{role_slug(role)}/" if role else tier_path(attr), title,
-             f"{about}, with 95% ranges and games played. Tiers only where the ranges separate. Patch {S['scope']['patch']}, {S['scope']['rank']}.",
+             f"{about}. Tiers only where the ranges separate. Patch {S['scope']['patch']}, {S['scope']['rank']}.",
              body, active="tiers", image=image,
              image_alt=f"Hero tier list: {c['above']} clearly above average, {c['avg']} about average, {c['below']} clearly below, patch {S['scope']['patch']}")
 # (position, address, name, what the page title calls them)
