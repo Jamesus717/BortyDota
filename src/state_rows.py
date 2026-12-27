@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from score_wpa import DEFAULT_ACTIONS, action_state_times, as_int, load_actions
+from score_wpa import DEFAULT_ACTIONS, action_state_times, as_int
 
 # Before pandas 3.1 the exact converter is opt-in; from 3.1 it is the only one
 # and the argument is deprecated.
@@ -35,6 +35,14 @@ def write_requests(actions: pd.DataFrame, output: Path) -> int:
             times = " ".join(map(str, sorted(action_state_times(group))))
             handle.write(f"{int(match_id)} {times}\n")
     return groups.ngroups
+
+
+def read_request_actions(path: Path) -> pd.DataFrame:
+    """Accepted actions, only the columns write_requests uses: all buys fit in memory."""
+    frame = pd.read_csv(path, dtype={"candidate_status": "category"}, usecols=[
+        "match_id", "match_duration", "candidate_status",
+        "start_state_time", "end_state_time", "purchase_time"])
+    return frame[frame["candidate_status"] == "accepted"].drop(columns="candidate_status")
 
 
 ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
@@ -90,8 +98,7 @@ def main() -> int:
     parser.add_argument("--actions", default=str(DEFAULT_ACTIONS))
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
-    actions = load_actions(Path(args.actions))
-    matches = write_requests(actions[actions["candidate_status"] == "accepted"], Path(args.output))
+    matches = write_requests(read_request_actions(Path(args.actions)), Path(args.output))
     print(f"Wrote requests for {matches} matches to {args.output}")
     return 0
 
