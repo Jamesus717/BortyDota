@@ -145,3 +145,15 @@ def test_claim_and_surprise_icons_link_and_the_page_ends_on_heroes(out):
     assert """<a class="btn primary" href="/heroes/">Find your hero's build</a>""" in page
     assert '<a href="/grade/">Grade a game</a>' in page
     assert re.search(r'<div class="method-table proof-table">.*?<span class="picons"><a href="/items/', page, re.S)
+
+
+def test_proof_item_rows_are_the_item_files(tmp_path, monkeypatch):
+    file = {"buys": 7, "dw5": -1.0, "lo": -2.0, "hi": 0.0, "wr": 50.3, "w0": 49.3}
+    build = {"any": [made_up(*RANGES["above"], "rapier")]}
+    monkeypatch.setattr(bs, "S", {"items": {"rapier": {}}, "build": build})
+    monkeypatch.setattr(bs, "BUILD", build)
+    monkeypatch.setattr(bs, "HB", type("Files", (), {"item_file": lambda self, key: file})())
+    monkeypatch.setattr(proof_page, "body", lambda S, P, name: S["build"]["any"])
+    (tmp_path / "proof.json").write_text("{}", encoding="utf-8")
+    assert bs.proof_body.__wrapped__(tmp_path / "proof.json") == [
+        {"key": "rapier", "n": 7, "dw": -1.0, "lo": -2.0, "hi": 0.0, "wr": 50.3, "w0": 49.3}]

@@ -1,7 +1,8 @@
 """The /proof/ page: why the site's numbers can be trusted, and where they can't.
 
 Every number comes from web/public/stats/site.json (the live export) or web/public/stats/proof.json
-(src/proof_pack.py: cross-fit model checks and the STRATZ cross-check). Nothing is typed in by hand,
+(src/proof_pack.py: cross-fit model checks and the STRATZ cross-check); build_site.py swaps site.json's
+all-hero item rows for the item files' numbers. Nothing is typed in by hand,
 so a data refresh updates the page. A line whose data is missing is left out rather than guessed.
 """
 
@@ -431,8 +432,7 @@ STRATZ uses different games, a higher rank band and its own processing.</p>
 The typical gap is {median:.1f} points, and {close} of {n} items are within 2 points.</p>
 {fold("stratz-items", "Item by item: our numbers against STRATZ", table)}
 {fold("stratz-timing", "Timing checks: Battle Fury and BKB", timing) if timing else ""}
-<p><strong>Where they differ.</strong> The biggest gaps: {worst_txt}. Likely reasons: we count an item only when it's a player's 1st, 2nd or 3rd core item (2,000+ gold), while STRATZ counts every first purchase,
-4th and 5th items included; STRATZ is Divine and Immortal only, we start at Ancient 2; and their week isn't exactly our {e(w.get('first_match', ''))} to {e(w.get('last_match', ''))} window.
+<p><strong>Where they differ.</strong> The biggest gaps: {worst_txt}. Likely reasons: we count every buy of a core item (2,000+ gold), except one built into a bigger item within 3 minutes, while STRATZ counts only first purchases; STRATZ is Divine and Immortal only, we start at Ancient 2; and their week isn't exactly our {e(w.get('first_match', ''))} to {e(w.get('last_match', ''))} window.
 We haven't pinned the Meteor Hammer gap down yet, which is why it isn't our worked example. Neither source publishes ΔW: it needs minute-by-minute game state, which is why we built the model.</p></div></section>"""
 
 
