@@ -149,7 +149,7 @@ export async function moveToPayingCustomer(env: Env, ended: string): Promise<str
       console.error("stripe: premium moved to the buyer's other running subscription, check by hand");
       return s.customer;
     }
-    if (!has_more) return null;
+    if (!has_more || !data.length) return null;
     params.starting_after = data[data.length - 1].id;
   }
   console.error("stripe: more checkout sessions than were searched for a second payment, check by hand");

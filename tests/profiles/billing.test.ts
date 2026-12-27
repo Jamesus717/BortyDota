@@ -779,4 +779,10 @@ describe("a second payment older than 100 sales", () => {
     expect(log.mock.calls.join()).toContain(logged);
     if (!logged) expect(log).not.toHaveBeenCalled();
   });
+
+  it("an empty page that says there is more: stops", async () => {
+    const calls = fakeStripe(() => [200, { data: [], has_more: true }]);
+    expect(await moveToPayingCustomer(env({ ...founder!, steam_id: ID } as Row) as never, "cus_a")).toBe(null);
+    expect(calls).toHaveLength(1);
+  });
 });
