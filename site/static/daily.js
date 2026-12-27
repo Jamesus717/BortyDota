@@ -13,16 +13,17 @@ function readDaily(store, today) {
     const s = JSON.parse(store().getItem(DAILY_KEY));
     const whole = v => Number.isInteger(v) && v >= 0;
     if (!s || !whole(s.day) || s.day > today || typeof s.ok !== "boolean" || !whole(s.streak) || !whole(s.best)) return none;
-    return { day: s.day, ok: s.ok, streak: today - s.day > 1 ? 0 : s.streak, best: s.best };
+    const q = typeof s.q === "string" ? { q: s.q } : {};   // the question answered; older records have none
+    return { day: s.day, ok: s.ok, streak: today - s.day > 1 ? 0 : s.streak, best: s.best, ...q };
   } catch { return none; }
 }
 
 /* The record after today's answer. saved is false when the browser would not keep it. */
-function answerDaily(store, today, ok) {
+function answerDaily(store, today, ok, q) {
   const was = readDaily(store, today);
   if (was.day === today) return { ...was, saved: true };
   const streak = ok ? was.streak + 1 : 0;   // was.streak is already 0 after a missed day
-  const next = { day: today, ok, streak, best: Math.max(was.best, streak) };
+  const next = { day: today, ok, streak, best: Math.max(was.best, streak), q };
   try { store().setItem(DAILY_KEY, JSON.stringify(next)); return { ...next, saved: true }; } catch { return { ...next, saved: false }; }
 }
 
@@ -35,11 +36,20 @@ function showDaily(root, data, now) {
   const today = utcDay(now), store = () => localStorage;
   let record = readDaily(store, today);
   const add = (parent, tag, props) => parent.appendChild(Object.assign(document.createElement(tag), props));
-  const q = askQuestion(root, data, data.q[dayIndex(today, data.q.length)], ok => {
-    record = answerDaily(store, today, ok);
-    reveal();
+  const row = data.q[dayIndex(today, data.q.length)], [hero, a, b] = row, id = `${hero}:${a}:${b}`;
+  // Today's answer was to another question: the data was rebuilt during the day.
+  const other = () => record.day === today && record.q !== undefined && record.q !== id;
+  const q = askQuestion(root, data, row, ok => {
+    record = answerDaily(store, today, ok, id);
+    if (other()) already(); else reveal();
   });
-  const [, a, b] = data.q[dayIndex(today, data.q.length)];
+
+  function already() {
+    root.classList.remove("dq-done");   // no answer to hold the height for
+    $("dq-hero").hidden = true;
+    $("dq-picks").textContent = "";
+    $("dq-ask").textContent = `You already answered today’s question. Streak ${record.streak}. Best ${record.best}. New one in ${hoursLeft(now)}h.`;
+  }
 
   function reveal() {
     q.reveal(record.ok);
@@ -58,7 +68,7 @@ function showDaily(root, data, now) {
   $("dq-copy").addEventListener("click", () =>
     copyResult(root, resultText(today, record, document.querySelector('link[rel="canonical"]').href)));
   $("daily-play").hidden = false;
-  if (record.day === today) reveal();
+  if (other()) already(); else if (record.day === today) reveal();
 }
 
 if (typeof document !== "undefined") {

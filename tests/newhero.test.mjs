@@ -37,6 +37,12 @@ test("founder: three unplayed, unlisted heroes, moved by the enemies met", () =>
   assert.deepEqual(founderPicks(R, null, games(4, 7, 5), met, new Set()).picks.map(p => p.id), ["1", "2", "3"]);
 });
 
+test("founder note: says lost to most, not met most, and no losses claims none", () => {
+  const { enemyWords } = createRequire(import.meta.url)("../site/static/newhero.js");
+  assert.equal(enemyWords([{ n: 3, won: 0 }, { n: 9, won: 8 }]), "the enemies you've lost to most");
+  assert.equal(enemyWords([{ n: 4, won: 4 }]), "the enemies you keep meeting");
+});
+
 test("founder: too few games in any role, or none left", () => {
   assert.deepEqual(founderPicks(R, C, games(2, 7, 5), [], new Set()), { role: null, picks: [] });
   assert.deepEqual(founderPicks(R, C, [], [], new Set()), { role: null, picks: [] });

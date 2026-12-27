@@ -60,7 +60,10 @@
     `(likely range ${c.lo.toFixed(1)}% to ${c.hi.toFixed(1)}%)`;
   const scopeLine = R => `Ranked games${R.scope ? `, ${R.scope}` : ""}.`;
 
-  if (typeof module !== "undefined") module.exports = { candidates, freePick, mainRole, founderPicks, FLOOR };
+  // The note's words for those enemies (met is most lost to first), also true when none of them has beaten you.
+  const enemyWords = enemies => (enemies.some(e => e.n > e.won) ? "the enemies you've lost to most" : "the enemies you keep meeting");
+
+  if (typeof module !== "undefined") module.exports = { candidates, freePick, mainRole, founderPicks, enemyWords, FLOOR };
   if (typeof window === "undefined") return;
 
   function el(tag, cls, ...kids) {
@@ -100,7 +103,7 @@
       el("ul", "hpc-rows", ...rows),
       el("p", "faint hpc-note", `${scopeLine(R)} Ranked by the low end of the win rate range` +
         (!C ? "; matchups didn't load, so enemies aren't counted. " : enemies.length
-          ? ", moved up or down by how the hero does against the enemies you meet most. "
+          ? `, moved up or down by how the hero does against ${enemyWords(enemies)}. `
           : ". No enemy met 3+ times yet, so enemies aren't counted. ") + NOT_WIN));
     fold.open = opened;
     fold.addEventListener("toggle", () => { opened = fold.open; });

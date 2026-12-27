@@ -248,6 +248,13 @@ test("a box redrawn from the longer history keeps its id and open state, so its 
   assert.equal(next.open, true);
 });
 
+test("enemies title: the most lost to with its losses, not how often met", () => {
+  const { enemyTitle } = require2("../site/static/report.js");
+  assert.equal(enemyTitle("Axe", { n: 9, won: 6 }, 0), "Enemies you keep meeting: most lost to Axe, 3 times");
+  assert.equal(enemyTitle("Axe", { n: 3, won: 2 }, 5), "Enemies you keep meeting (5): most lost to Axe, 1 time");
+  assert.equal(enemyTitle("Axe", { n: 4, won: 4 }, 0), "Enemies you keep meeting: no losses to them yet");
+});
+
 // enemyPlan: "good" is +30 against hero 14 on 900 buys, well over its noise.
 const P = { ...D, method: { k_enemy: 250 }, roles: {}, vs: { good: { 14: [30, 900] }, yasha: { 14: [50, 900] } } };
 P.hero = { 8: Object.fromEntries(["good", "yasha", "manta", "bkb"].map(k => [k, D.hero[8][k]])) };   // so good is in the page's top 3
