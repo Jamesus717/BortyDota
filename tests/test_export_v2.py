@@ -523,12 +523,26 @@ def test_shrink_last_resort_raises_the_position_item_floor_but_keeps_all(monkeyp
                 "items": [{"key": f"i{n}", "n": n, "pad": "x" * 400} for n in ns]}
 
     hero = {"positions": {"all": block([30, 40, 200, 500]), "1": block([30, 40, 50, 200, 500])}}
+    monkeypatch.setattr(ev, "KEEP_ROWS", 1)
     monkeypatch.setattr(ev, "HERO_KB_BUDGET", 3)  # 3 KB: only the floor stage can get there
     out = ev.shrink(hero)
     assert [it["n"] for it in out["positions"]["all"]["items"]] == [30, 40, 200, 500]  # "all" untouched
     kept = [it["n"] for it in out["positions"]["1"]["items"]]
     assert kept and min(kept) >= 45 and 500 in kept
     assert set(out["positions"]["1"]["situational"]) == {f"i{n}" for n in kept}
+
+
+def test_shrink_never_empties_a_role_with_few_games(monkeypatch):
+    def block(ns):
+        return {"skill_builds": {"by_level": [], "orders": []}, "situational": [f"i{n}" for n in ns],
+                "items": [{"key": f"i{n}", "n": n, "pad": "x" * 400} for n in ns]}
+
+    hero = {"positions": {"all": block([900]), "1": block([300, 200, 100, 80, 70, 60, 50]), "3": block([2000, 1900, 1800, 1700, 1600, 1500, 90])}}
+    monkeypatch.setattr(ev, "HERO_KB_BUDGET", 0.1)  # never fits: every floor is tried
+    out = ev.shrink(hero)["positions"]
+    assert [it["n"] for it in out["1"]["items"]] == [300, 200, 100, 80, 70, 60]
+    assert out["1"]["situational"] == ["i300", "i200", "i100", "i80", "i70", "i60"]
+    assert [it["n"] for it in out["3"]["items"]] == [2000, 1900, 1800, 1700, 1600, 1500]   # a role with solid rows still loses its thin ones
 
 
 def test_shrink_drops_thin_all_rows_before_solid_position_rows(monkeypatch):
@@ -538,6 +552,7 @@ def test_shrink_drops_thin_all_rows_before_solid_position_rows(monkeypatch):
 
     # every position row clears 360 buys, so only the "all" block's thin rows can go
     hero = {"positions": {"all": block([30, 40, 50, 70, 400, 500]), "1": block([400, 500])}}
+    monkeypatch.setattr(ev, "KEEP_ROWS", 1)
     monkeypatch.setattr(ev, "HERO_KB_BUDGET", 2.5)
     out = ev.shrink(hero)
     assert [it["n"] for it in out["positions"]["1"]["items"]] == [400, 500]  # solid position rows kept
