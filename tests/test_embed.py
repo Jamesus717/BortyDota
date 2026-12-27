@@ -82,3 +82,11 @@ def test_stratz_credit_on_embed_and_site_footer(monkeypatch, out):
     bs.page("/credit-test/", "t", "d", "<p>x</p>")
     footer = (out / "credit-test" / "index.html").read_text(encoding="utf-8").split("<footer")[1]
     assert 'Powered by <a href="https://stratz.com/"' in footer and "https://www.opendota.com/" in footer
+
+
+def test_snippet_has_brand_credit_link_and_escapes_names(monkeypatch):
+    (h,) = heroes(1)
+    fake(monkeypatch, [h], [[5000, 55.0]])
+    code = bs.embed_code({**bs.embed_facts(h), "name": 'A"<b'})
+    assert f'<p>Stats from <a href="{bs.BASE}/heroes/{h["slug"]}/">{bs.NAME}</a></p>' in code
+    assert "max-width:100%" in code and 'title="A&quot;&lt;b win rate' in code

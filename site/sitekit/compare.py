@@ -303,7 +303,7 @@ EMBED_CSS = ("*{box-sizing:border-box}html,body{margin:0;height:100%}"
              "body{background:#0C1024;color:#E8ECF8;font:14px/1.35 system-ui,-apple-system,'Segoe UI',Arial,sans-serif;padding:10px 12px;"
              "display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}"
              "h1{font-size:18px;line-height:1.2;margin:0}.wr{font-size:26px;font-weight:700;color:#E8B54A;line-height:1.2;margin:2px 0 0}"
-             ".wr small{font-size:14px;font-weight:400;color:#B4BBD6;margin-left:6px}p{margin:0;color:#B4BBD6}"
+             ".wr small{display:inline-block;font-size:14px;font-weight:400;color:#B4BBD6}p{margin:0;color:#B4BBD6}"
              "a{display:inline-flex;align-items:center;min-height:44px;color:#E8B54A;font-weight:600;text-decoration:underline}"
              "a:focus-visible{outline:2px solid #E8B54A;outline-offset:2px}")
 
@@ -317,7 +317,7 @@ def embed_html(f: dict) -> str:
     if f["wr"] is None:
         rate = '<div class="wr">Too few games</div>'
     else:
-        rate = f'<div class="wr">{f["wr"]:.1f}%<small>win rate, range {f["lo"]:.1f}% to {f["hi"]:.1f}%</small></div>'
+        rate = f'<div class="wr">{f["wr"]:.1f}% <small>win rate, range {f["lo"]:.1f}% to {f["hi"]:.1f}%</small></div>'
     item = f'<p>Top core item: {e(f["item"])}</p>' if f["item"] else ""
     url = f"{BASE}/heroes/{f['slug']}/"
     return (f'<!doctype html><html lang="en"><head><meta charset="utf-8">'
@@ -328,6 +328,8 @@ def embed_html(f: dict) -> str:
 
 
 def embed_code(f: dict) -> str:
-    """The iframe snippet, as plain text (escape it before putting it in a page)."""
-    return (f'<iframe src="{BASE}{embed_path(f["slug"])}" width="{EMBED_W}" height="{EMBED_H}" style="border:0" '
-            f'loading="lazy" title="{f["name"]} win rate, via {NAME}"></iframe>')
+    """The iframe snippet plus a visible credit link, as plain text (escape it before putting it in a page).
+    The link text is the brand name only: keyword links in widgets count as spam."""
+    return (f'<iframe src="{BASE}{embed_path(f["slug"])}" width="{EMBED_W}" height="{EMBED_H}" style="border:0;max-width:100%" '
+            f'loading="lazy" title="{e(f["name"])} win rate, via {e(NAME)}"></iframe>\n'
+            f'<p>Stats from <a href="{BASE}/heroes/{f["slug"]}/">{e(NAME)}</a></p>')

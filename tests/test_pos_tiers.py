@@ -82,3 +82,10 @@ def test_position_lists_are_in_the_site_search(ids, monkeypatch):
 def test_no_position_stats_no_pages(out, monkeypatch):
     monkeypatch.setattr(bs, "HB", None)
     assert bs.build_pos_tiers() == [] and bs.pos_tier_nav() == ""
+
+
+def test_tier_titles_say_best(out, ids):
+    bs.build_pos_tiers()
+    for slug, label in (("offlane", "offlane"), ("hard-support", "hard support")):
+        page = (out / "tiers" / slug / "index.html").read_text(encoding="utf-8")
+        assert f"<title>Best {label} heroes, Dota 2 patch 7.99: tier list" in page

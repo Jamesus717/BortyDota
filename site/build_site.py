@@ -1555,7 +1555,8 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
         facts = card.share_facts(HB, build, pos) if card else None
         image, image_alt = hero_share_image(base, name, facts)
         emit("", blocks, fit_title(f"{name}{role} Dota 2 build", f" {patch}", ": items, skills, timings", f" | {NAME}"),
-             fit(f"{name}{role} build, {sample}", lead, "Items, skills and timings."), more_heroes,
+             fit(f"{name}{role} build, {sample}", lead, "Items, skills and timings."),
+             more_heroes + (embed_block(h) if pos == default else ""),
              image=image, image_alt=image_alt)
         if item_secs:
             emit("items/", item_secs, fit_title(f"{name}{role} Dota 2 items", f" {patch}", ": every item ranked by ΔW", f" | {NAME}"),
@@ -1709,7 +1710,7 @@ Items under {MIN} buys on {e(h['name'])} are early signs only (see {gl("sample-s
 {common_builds(h) if five else ''}
 {f'<section><div class="wrap" id="timing">{timing}</div></section>' if five and timing else ''}
 {matchups_section(h)}
-{embed_block(h)}
+<div class="wrap">{embed_block(h)}</div>
 <section><div class="wrap">{explainer(five)}</div></section>
 {premium()}
 <section><div class="wrap"><div class="head"><h2>More heroes</h2></div>{more_grid(neighbours)}</div></section>
@@ -1905,7 +1906,7 @@ def build_heroes_pos(ix) -> list[str]:
                 f'item that adds the most win chance (ΔW) for them, from {hb.HEADLINE_BUYS}+ buys.</p>'
                 f'<p><a href="{pos_tier_path(pos)}">{e(next(t for p, _, t in POS_TIERS if p == pos))} tier list: win rate by hero</a></p>{ix.positions_nav(pos)}</div>{ix.hero_grid(HB, pos)}</div></section>')
         path = f"/heroes/pos-{pos}/"
-        page(path, fit_title(f"Best Dota 2 {name.lower()} heroes", f", patch {HB.meta['patch']}", ": builds by win chance added", f" | {NAME}"),
+        page(path, fit_title(f"Dota 2 {name.lower()} heroes and best items", f", patch {HB.meta['patch']}", f" | {NAME}"),
              f"Dota 2 {name.lower()} heroes in patch {HB.meta['patch']}, with each hero's item that adds the most win chance.",
              body, active="heroes", extra_head=hb_css(ix.head_assets()), scope=hb_scope())
         paths.append(path)
@@ -2296,7 +2297,9 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
     helped = [(s["n"] >= HOME_MIN_BUYS, s["dw"], h["name"]) for h, s in named if verdict(s) == "helps"]  # 500+ buys first
     card = f"Tier {facts['tier']} ({facts['label'].lower()}). " if facts and facts['tier'] else ""
     asks = " and ".join(["when to buy"] * bool(when) + ["who it did better or worse against"] * bool(against))
-    desc = fit(f"{card}{it['name']}{': ' + asks if asks else ' item stats'}, patch {S['scope']['patch']}.",
+    short = next((f" ({a.upper()})" for a in search_aliases().get(it["name"], [])   # initials only: BKB, MKB
+                  if a == "".join(w[0] for w in it["name"].split()).lower()), "")
+    desc = fit(f"{card}{it['name']}{short}{': ' + asks if asks else ' item stats'}, patch {S['scope']['patch']}.",
                f"{hb.dwp(shown['dw'])} win chance added from {shown['n']:,} buys.",
                f"Best on {max(helped)[2]}." if helped else "", f"{S['scope']['rank']}.")
     if when:  # after the head (title + data sentence), before the report card
@@ -3005,7 +3008,7 @@ Only heroes that play {POS_SHARE}% or more of their games here are listed. <a hr
             image = path + "share-card.png"
             share_card.cached("tiers", facts, f"Patch {patch} · {rank} · games up to {until}", NAME, FONTS,
                               OUT / image.lstrip("/"), CARD_CACHE)
-        page(path, fit_title(f"Dota 2 {label.lower()} tier list", f", patch {patch}", f" | {NAME}"),
+        page(path, fit_title(f"Best {label.lower()} heroes, Dota 2 patch {patch}", ": tier list", f" | {NAME}"),
              f"Dota 2 {label.lower()} heroes (position {pos}) ranked by win rate with 95% ranges and games. Patch {patch}, {rank}.",
              body, active="tiers", extra_head=crumbs_ld(("Hero tiers", TIERS_PATH), (label, path)), image=image,
              image_alt=f"{label} tier list: {count['above']} clearly above average, {count['unsure']} too close to call, "
@@ -3577,14 +3580,14 @@ def embed_facts(h: dict) -> dict | None:
 
 
 def embed_block(h: dict) -> str:
-    """"Embed this card" section for a hero page: the code in a <pre> (copy button is added by site.js)."""
+    """"Embed this card" closed fold for a hero page: the code in a <pre> (copy button is added by site.js)."""
     f = embed_facts(h)
     if not f:
         return ""
-    return (f'<section><div class="wrap" id="embed"><div class="head"><h2>Embed this card</h2>'
-            f'<p>Paste this on your own page to show the win rate of {e(h["name"])}. It links back here.</p></div>'
-            f'<pre class="embed-code" tabindex="0" aria-label="Embed code"><code id="embed-code">{e(embed_code(f))}</code></pre>'
-            f'<p class="more"><a href="{embed_path(h["slug"])}" target="_blank" rel="noopener">Preview the card</a></p></div></section>')
+    return hb_fold("embed", "Embed this card",
+                   f"Paste this on your own page to show the win rate of {h['name']}. It links back here.",
+                   f'<pre class="embed-code" tabindex="0" aria-label="Embed code"><code id="embed-code">{e(embed_code(f))}</code></pre>'
+                   f'<p class="more"><a href="{embed_path(h["slug"])}" target="_blank" rel="noopener">Preview the card</a></p>')
 
 
 def build_embeds(heroes: list[dict]) -> int:
