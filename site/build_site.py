@@ -234,7 +234,7 @@ def proof_body(path: Path) -> str:
     """The /proof/ page body, or "" when it can't be built; every link to /proof/ asks this first."""
     if not path.exists():
         return ""
-    stats = {**S, "build": {**(BUILD or {}), "any": core_item_rows()}}
+    stats = {**S, "build": proof_build()}
     return proof_page.body(stats, json.loads(path.read_text(encoding="utf-8")), NAME)
 
 
@@ -1906,7 +1906,7 @@ def build_heroes_index(heroes: list[dict]) -> None:
             # Search and positions come first; the OpenDota role tags are tucked away.
             tags, nav = (f'<details class="role-tags"><summary>Filter by role tag</summary>{nav}</details>' if nav else ""), ""
         body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">{e(title)}</h1>
-<p>{intro}Pick a hero to see which items add win chance. Each tile shows the item that adds the most win chance (ΔW) for that hero, from {hb.HEADLINE_BUYS}+ buys, then games and win rate.{" Roles are OpenDota's tags: a hero can have several." if role else ""}</p>{nav}</div>
+<p>{intro}Pick a hero to see which items add win chance. Each tile shows the item that adds the most win chance (ΔW) for that hero, from {hb.HEADLINE_BUYS}+ buys, then games and win rate{". Roles are OpenDota's tags: a hero can have several." if role else " (all roles)."}</p>{nav}</div>
 {search_box(heroes) if not role else ''}<div class="spacer"></div>{((ix.positions_nav("all") if hb_has_positions() else "") + ix.hero_grid(HB, "all")) if ix and not role else hero_grid(sorted(part, key=lambda h: h['name']))}{tags}</div></section>{role_items_section(role) if role else ''}{ad('heroes-index')}"""
         page(f"/heroes/role/{role_slug(role)}/" if role else "/heroes/",
              fit_title(f"{role} Dota 2 heroes" if role else "All Dota 2 heroes", ": best items",
@@ -2408,6 +2408,21 @@ def core_item_rows() -> list[dict]:
             r = {"key": r["key"], "n": f.get("buys") or 0, "dw": f["dw5"], **{k: f.get(k) for k in ("lo", "hi", "wr", "w0")}}
         rows.append(r)
     return rows
+
+
+def proof_build() -> dict:
+    """BUILD for /proof/ on the buys the linked hero and item pages count (the 7.42a export)."""
+    build = {**(BUILD or {}), "any": core_item_rows()}
+    if HB:
+        by_hero = {}
+        for h in S.get("heroes", []):
+            items = (((HB.hero(h["id"]) or {}).get("positions") or {}).get("all") or {}).get("items") or []
+            by_hero[h["id"]] = [{"key": r["key"], "n": b["n"], "dw": b["dw5"], "lo": b["lo"], "hi": b["hi"]}
+                                for r in items for b in r.get("by_order") or [] if b.get("order") == 1]
+        build["order"] = {"1": {"by_hero": by_hero}}
+        build["timing"] = {k: (HB.item_file(k) or {}).get("timing") or []
+                           for k in ("bfury", "radiance", "black_king_bar", "aeon_disk")}
+    return build
 
 
 def method_examples() -> tuple[dict | None, dict | None]:

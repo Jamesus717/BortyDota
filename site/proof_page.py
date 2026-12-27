@@ -2,7 +2,7 @@
 
 Every number comes from web/public/stats/site.json (the live export) or web/public/stats/proof.json
 (src/proof_pack.py: cross-fit model checks and the STRATZ cross-check); build_site.py swaps site.json's
-all-hero item rows for the item files' numbers. Nothing is typed in by hand,
+item, first-item-by-hero and timing rows for the export's numbers. Nothing is typed in by hand,
 so a data refresh updates the page. A line whose data is missing is left out rather than guessed.
 """
 
@@ -90,7 +90,7 @@ class Data:
         b = S.get("build") or {}
         self.any = {r["key"]: r for r in b.get("any", [])}
         self.first = (b.get("order") or {}).get("1", {}).get("by_hero", {})
-        self.curves = (b.get("curves") or {}).get("item", {})
+        self.timing = b.get("timing", {})
         self.heroes = {str(h["id"]): h for h in S.get("heroes", [])}
 
     def name(self, key: str) -> str:
@@ -102,13 +102,10 @@ class Data:
     def first_row(self, hero_id: str, key: str) -> dict | None:
         return next((r for r in self.first.get(str(hero_id), []) if r["key"] == key), None)
 
-    def curve(self, key: str, lo: float, hi: float) -> dict | None:
-        """The bucket of an item's timing curve whose average buy minute sits in [lo, hi): most buys first."""
-        pts = [p for p in self.curves.get(key, []) if lo <= p[0] < hi]
-        if not pts:
-            return None
-        p = max(pts, key=lambda p: p[4])
-        return {"m": p[0], "dw": p[1], "lo": p[2], "hi": p[3], "n": p[4]}
+    def curve(self, key: str, start: int) -> dict | None:
+        """The item page's timing row that starts at this minute."""
+        b = next((b for b in self.timing.get(key, []) if b["from"] == start), None)
+        return b and {**b, "dw": b["dw5"]}
 
 
 def rng(r: dict) -> str:
@@ -213,16 +210,16 @@ def sanity_rows(d: Data) -> list[tuple[str, str, str, str, bool]]:
     """(claim a Dota player already believes, what the data says, why it fits, icons, does the data still agree).
     Each skips itself if its data is missing. The agree flag is worked out, so a data refresh can't leave a false mark."""
     out: list[tuple[str, str, str, str, bool]] = []
-    early, late = d.curve("bfury", 10.5, 12.5), d.curve("bfury", 18, 20)
+    early, late = d.curve("bfury", 9), d.curve("bfury", 18)
     if early and late:
         out.append(("A late Battle Fury is a trap",
-                    f"Bought around minute {early['m']:.0f}: {stat(early)}. Around minute {late['m']:.0f}: {stat(late)}.",
+                    f"Bought at {early['from']} to {early['to']} min: {stat(early)}. At {late['from']} to {late['to']} min: {stat(late)}.",
                     "Battle Fury is a farming item. Late, the farm it would speed up is already gone.",
                     icons(d, "bfury"), late["dw"] < early["dw"]))
-    early, late = d.curve("radiance", 12.5, 14.5), d.curve("radiance", 20, 22.5)
+    early, late = d.curve("radiance", 12), d.curve("radiance", 21)
     if early and late:
         out.append(("Radiance is a timing item",
-                    f"Around minute {early['m']:.0f}: {stat(early)}. Around minute {late['m']:.0f}: {stat(late)}.",
+                    f"At {early['from']} to {early['to']} min: {stat(early)}. At {late['from']} to {late['to']} min: {stat(late)}.",
                     "Its burn matters most while enemy heroes are small. The value falls as they get tanky.",
                     icons(d, "radiance"), late["dw"] < early["dw"]))
     rad = [(d.hero(h), d.first_row(h, "radiance")) for h in ("36", "42", "54")]  # Necrophos, Wraith King, Lifestealer
@@ -269,10 +266,10 @@ def sanity_rows(d: Data) -> list[tuple[str, str, str, str, bool]]:
                     f"{stat(rap)}. Buyers' team was at {rap['w0']:.1f}% when bought.",
                     f"It drops when its owner dies, so buying one is a gamble. On average {average}.",
                     icons(d, "rapier"), rap["w0"] < 50))
-    a1, a2 = d.curve("aeon_disk", 31, 35), d.curve("aeon_disk", 41, 50)
+    a1, a2 = d.curve("aeon_disk", 30), d.curve("aeon_disk", 42)
     if a1 and a2:
         out.append(("Aeon Disk is a late-game item",
-                    f"Around minute {a1['m']:.0f}: {stat(a1)}. Around minute {a2['m']:.0f}: {stat(a2)}.",
+                    f"At {a1['from']} to {a1['to']} min: {stat(a1)}. At {a2['from']} to {a2['to']} min: {stat(a2)}.",
                     "Late fights are about who gets caught and dies first. That's exactly what it stops.",
                     icons(d, "aeon_disk"), a2["dw"] > a1["dw"]))
     return out
@@ -292,9 +289,9 @@ def surprises(d: Data) -> str:
         items.append(f"""<li><div class="picons">{icons(d, "helm_of_the_dominator", "77", "38", "55")}</div><strong>Helm of the Dominator has {rank}</strong> ({stat(helm)}), {"yet" if round(helm["wr"], 1) <= 50 else "and"} its buyers win {"only " if round(helm["wr"], 1) < 50 else ""}{helm['wr']:.1f}% of games.
 <br><span class="dim">Why it's plausible:</span> it is bought by push heroes ({", ".join(heroes)}) who turn a dominated creep into towers straight away.
 Its buyers' team was at {helm['w0']:.1f}% when they bought it{spot}.</li>""")
-    b1, b2 = d.curve("black_king_bar", 21, 23), d.curve("black_king_bar", 31, 33)
+    b1, b2 = d.curve("black_king_bar", 21), d.curve("black_king_bar", 30)
     if b1 and b2:
-        items.append(f"""<li><div class="picons">{icons(d, "black_king_bar")}</div><strong>BKB adds more at 30+ minutes than at 22</strong>: around minute {b1['m']:.0f} {stat(b1)}, around minute {b2['m']:.0f} {stat(b2)}.
+        items.append(f"""<li><div class="picons">{icons(d, "black_king_bar")}</div><strong>BKB adds more at 30+ minutes than at 22</strong>: at {b1['from']} to {b1['to']} min {stat(b1)}, at {b2['from']} to {b2['to']} min {stat(b2)}.
 <br><span class="dim">Why it's plausible:</span> by 30 minutes every enemy has their disables and items, and one fight can end the game, so not being stunned is worth more.
 This is not "buy BKB later": it compares different buyers, and the ranges are close.</li>""")
     axe, cent = d.first_row("2", "blink"), d.first_row("96", "blink")
@@ -321,7 +318,7 @@ def sanity_section(d: Data) -> str:
     cols = "".join(f'<th scope="col">{h}</th>' for h in heads)
     return f"""<section><div class="wrap"><div class="head" id="sanity"><h2>2. Does it agree with what good players know?</h2>
 <p>If a stat said Midas wins games or late Battle Fury is great, you'd be right to ignore it. Here are {len(rows)} things experienced players already believe, and what ΔW says.
-All are the 5 minutes after the buy, Ancient 2+.</p></div>
+All are the 5 minutes after the buy, Ancient 2+. Hero numbers count first core item buys only, in all roles, so hero pages can differ.</p></div>
 <div class="method-table proof-table"><table><thead><tr>{cols}</tr></thead>
 <tbody>{body}</tbody></table></div>
 <div class="prose">{surprises(d)}</div></div></section>"""
@@ -411,9 +408,9 @@ def cross_section(d: Data) -> str:
                    for k in picks if k in d.any and k in st["items"])
     timing = ""
     s_bf1, s_bf2 = stratz_curve(st, "bfury", 11), stratz_curve(st, "bfury", 19)
-    o_bf1, o_bf2 = d.curve("bfury", 10.5, 12.5), d.curve("bfury", 18, 20)
+    o_bf1, o_bf2 = d.curve("bfury", 9), d.curve("bfury", 18)
     s_bkb1, s_bkb2 = stratz_curve(st, "black_king_bar", 22), stratz_curve(st, "black_king_bar", 32)
-    o_bkb1, o_bkb2 = d.curve("black_king_bar", 21, 23), d.curve("black_king_bar", 31, 33)
+    o_bkb1, o_bkb2 = d.curve("black_king_bar", 21), d.curve("black_king_bar", 30)
     if s_bf1 and s_bf2 and o_bf1 and o_bf2:
         timing += f"""<p><strong>Timing agrees too.</strong> On STRATZ, Battle Fury bought at minute {s_bf1[0]} wins {s_bf1[2]:.1f}%; bought at minute {s_bf2[0]}, {s_bf2[2]:.1f}%.
 Our ΔW falls the same way ({signed(o_bf1['dw'])} to {signed(o_bf2['dw'])}), but far less steeply: much of that win rate collapse is "a late BF means you were already losing", which ΔW takes out.</p>"""
