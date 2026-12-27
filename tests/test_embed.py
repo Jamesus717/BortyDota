@@ -90,3 +90,10 @@ def test_snippet_has_brand_credit_link_and_escapes_names(monkeypatch):
     code = bs.embed_code({**bs.embed_facts(h), "name": 'A"<b'})
     assert f'<p>Stats from <a href="{bs.BASE}/heroes/{h["slug"]}/">{bs.NAME}</a></p>' in code
     assert "max-width:100%" in code and 'title="A&quot;&lt;b win rate' in code
+
+
+def test_card_names_the_item_as_most_bought(monkeypatch):
+    (h,) = heroes(1)
+    fake(monkeypatch, [h], [[5000, 55.0]])
+    doc = bs.embed_html({**bs.embed_facts(h), "item": "Blink Dagger"})
+    assert "Most-bought core item: Blink Dagger" in doc and "Top core item" not in doc

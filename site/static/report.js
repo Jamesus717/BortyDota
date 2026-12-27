@@ -421,9 +421,9 @@
     return { box: el("div", "rg-list rg-week", body, button), body };
   }
 
-  if (typeof module !== "undefined") module.exports = { weekFrame, queueHeroes, queueNote, changeRows, enemyPlan, swap, enemyLines, enemyTitle, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, eligibleScores, swapFor, compareGame, summarize, buildsByHero, swappedOut, timing, boughtAt, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText, jumpTo };
+  if (typeof module !== "undefined") module.exports = { weekFrame, queueHeroes, queueNote, changeRows, enemyPlan, swap, enemyLines, enemyTitle, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, eligibleScores, swapFor, compareGame, summarize, buildsByHero, swappedOut, timing, boughtAt, paceText, timelineMarks, gamesWord, date, meta, LATE_MINUTES, visit, seenAfter, sinceText, jumpTo };
   if (typeof window === "undefined") return;
-  window.dotawpaReportMaths = { coreBuys, eligibleScores, swapFor, swappedOut, timelineMarks, boughtAt };   // reportcard.js and behind.js, loaded after this file
+  window.dotawpaReportMaths = { coreBuys, eligibleScores, swapFor, swappedOut, timelineMarks, boughtAt, gamesWord };   // reportcard.js and behind.js, loaded after this file
   window.dotawpaDate = date;   // reportcard.js, loaded after this file
   window.addEventListener("hashchange", () => { openGame(document, location.hash); showPanel(document, location.hash); });
 
@@ -950,7 +950,7 @@
     if (key) key.hidden = !results.length;
     games.classList.add("rg-in");   // the report reveal (motion in jarvis.css, none with reduced motion)
     if (!premium && data.total > 1) {
-      root.querySelector("[data-report-locked-title]").textContent = `${data.total - results.length} more games are in your full report`;
+      root.querySelector("[data-report-locked-title]").textContent = `${gamesWord(data.total - results.length).replace(" ", " more ")} ${data.total - results.length === 1 ? "is" : "are"} in your full report`;
     }
     // Match report card (reportcard.js). An add-on: if it ever throws, the report above still counts as loaded.
     try { window.dotawpaCard?.(results, D, R, data); } catch (e) { console.error("[report card]", e); }

@@ -53,6 +53,7 @@ async function page(api) {
   slot("data-report-games");
   slot("data-report-note");
   slot("data-report-locked");
+  slot("data-report-locked-title");
   doc.createElement = make;
   doc.querySelector = s => (s === "[data-report]" ? root : null);
   const window = { addEventListener() {} };
@@ -126,4 +127,10 @@ test("a game with no item buys says only that", async () => {
   const text = p.root.textContent;
   assert.match(text, /No core item buys recorded in this game\./);
   assert.doesNotMatch(text, /have enough data/);
+});
+
+test("one locked game is said in the singular", async () => {
+  const game = { id: 1, hero: 8, enemies: [], won: false, buys: [], kda: [0, 5, 0], start: 1, duration: 900 };
+  const p = await page(() => [true, { plan: "free", games: [game], total: 2, fetched_at: 1 }]);
+  assert.match(p.root.textContent, /1 more game is in your full report/);
 });

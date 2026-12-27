@@ -115,3 +115,7 @@ def test_named_pairs_get_a_page_links_and_search(out, monkeypatch):
         assert path in paths and f'href="{path}"' in index and path in search
         assert (out / path.strip("/") / "index.html").exists()
         assert f'href="{path}"' in bs.icompare_links(a["key"]) and f'href="{path}"' in bs.icompare_links(b["key"])
+
+
+def test_index_heading_says_how_the_list_is_ordered():
+    assert "Items that clearly help, highest ΔW first" in bs.icompare_index_answer({})

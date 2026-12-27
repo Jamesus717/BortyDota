@@ -12,7 +12,7 @@
     const from = [...starts].sort((a, b) => b - a).slice(0, games).at(-1);   // the week's oldest game
     const recent = results.filter(r => r.game.start >= from).sort((a, b) => b.game.start - a.game.start);
     let work = null;
-    if (habit && week?.late) work = { item: habit.name, text: `Late in ${week.late} of ${week.of} games`, sub: label };
+    if (habit && week?.late) work = { item: habit.name, text: `Late in ${week.late} of ${week.of} ${week.of === 1 ? "game" : "games"}`, sub: label };
     else if (habit?.late) work = { item: habit.name, text: `Late in ${habit.late} of ${habit.of} games`, sub: `In your latest ${habit.looked} games` };
     let best = null;
     for (const r of recent) {

@@ -150,7 +150,11 @@
     say(selected === null ? "" : `${name(id)} picked. Now tap a row letter (S to D), or the items area to put it back.`);
   });
   root.addEventListener("keydown", e => {
-    if (e.key === "Escape" && selected !== null) { selected = null; render(); say(""); }
+    if (e.key === "Escape" && selected !== null) {
+      const id = selected;
+      selected = null; render(); say("");
+      root.querySelector(`.tm-item[data-id="${id}"]`)?.focus({ preventScroll: true });   // render() replaced the tile
+    }
     const b = e.target.closest && e.target.closest(".tm-item");
     if (b && selected !== null && /^[sabcdSABCD]$/.test(e.key)) { e.preventDefault(); place(e.key.toUpperCase()); }
   });

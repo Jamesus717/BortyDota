@@ -83,7 +83,7 @@ if (typeof window !== "undefined") window.dotawpaGuide = async ({ hero, enemies,
   select.id = "dg-pos";
   label.htmlFor = "dg-pos";
   for (const r of roles) {
-    const o = el("option", null, `${GUIDE_POS_LABEL[r.pos]} · ${r.games.toLocaleString("en-GB")} games`);
+    const o = el("option", null, `${GUIDE_POS_LABEL[r.pos]} · ${r.games.toLocaleString("en-GB")} ${r.games === 1 ? "game" : "games"}`);
     o.value = r.pos;
     select.append(o);
   }
@@ -93,8 +93,14 @@ if (typeof window !== "undefined") window.dotawpaGuide = async ({ hero, enemies,
   const buttons = el("div", "dg-row dg-btns");
   const note = el("p", "faint dg-note");
   note.setAttribute("role", "status");
-  const posGap = pos && !roles.some(r => r.pos === pos)
-    ? `No guide file for ${POS_LABEL_LONG(pos)} yet, so the download is the all-roles build. ` : "";
+  // The all-roles warning holds only while "all" is the chosen role; `rest` is what the note says after it.
+  const missing = pos && !roles.some(r => r.pos === pos);
+  let rest = "";
+  const say = () => {
+    note.textContent = (missing && select.value === "all"
+      ? `No guide file for ${POS_LABEL_LONG(pos)} yet, so the download is the all-roles build. ` : "") + rest;
+  };
+  select.addEventListener("change", say);
   const standard = el("a", "btn line", enemies.length ? "Standard build" : "Download this build");
   standard.rel = "nofollow";
   standard.setAttribute("download", "");
@@ -166,8 +172,9 @@ if (typeof window !== "undefined") window.dotawpaGuide = async ({ hero, enemies,
       lock.title = "For founders";
       vsButton = lock;
       buttons.append(lock, standard);
-      note.textContent = posGap + pitch;
+      rest = pitch;
     }
+    say();
     // Preview for everyone: one line above the buttons. The CSS holds its room; on any failure it stays empty.
     const line = el("p", "dg-preview");
     line.setAttribute("role", "status");
@@ -183,7 +190,7 @@ if (typeof window !== "undefined") window.dotawpaGuide = async ({ hero, enemies,
       note.style.minHeight = `${note.offsetHeight}px`;   // a shorter note mustn't shrink the box
       vsButton.style.visibility = fits ? "hidden" : "";
       vsButton.style.order = fits ? "1" : "";
-      if (!premium) note.textContent = posGap + (fits ? "The standard build is free." : pitch);
+      if (!premium) { rest = fits ? "The standard build is free." : pitch; say(); }
     };
     const preview = () => {
       clearTimeout(timer);
@@ -206,7 +213,8 @@ if (typeof window !== "undefined") window.dotawpaGuide = async ({ hero, enemies,
     preview();
   } else {
     buttons.append(standard);
-    note.textContent = posGap + "Add enemies to see which items gain most against them (founders).";
+    rest = "Add enemies to see which items gain most against them (founders).";
+    say();
   }
   box.append(buttons, note);
   const how = el("p", "faint");

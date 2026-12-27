@@ -1,6 +1,7 @@
 """Trust fixes: home lists need HOME_MIN_BUYS, one ΔW wording, the privacy page and the analytics beacon."""
 
 import re
+from pathlib import Path
 
 import pytest
 
@@ -61,3 +62,46 @@ def test_beacon_only_with_a_token(out, monkeypatch):
     monkeypatch.setattr(bs, "ANALYTICS", '<script defer src="https://static.cloudflareinsights.com/beacon.min.js"></script>\n')
     bs.build_privacy()
     assert "static.cloudflareinsights.com/beacon.min.js" in (out / "privacy" / "index.html").read_text(encoding="utf-8")
+
+
+def _stored_keys():
+    """Every localStorage key site/static writes. Keys built with a Steam ID are cut at the colon."""
+    keys = set()
+    for path in sorted((Path(bs.__file__).parent / "static").glob("*.js")):
+        js = path.read_text(encoding="utf-8")
+        for call in re.finditer(r"(?<!sessionStorage)\.setItem\(\s*([^,]+),", js):
+            arg = call[1].strip()
+            if arg[0] not in "\"'`":   # a constant: read the nearest value above the call (draft.js has two KEYs)
+                arg = re.findall(rf"\b{arg}\s*=\s*([\"'`][^\"'`]+)", js[:call.start()])[-1]
+            keys.add(arg.strip("\"'`").split(":")[0])
+    return keys
+
+
+# The words on /privacy/ that cover each stored key. A new key fails the test until the page names it.
+STORED = {
+    "dotawpa-theme": "light or dark theme",
+    "dotawpa.view": "which table view you picked",
+    "dotawpa-my-heroes": "the heroes in \"My heroes\"",
+    "dotawpa-daily": "your daily question answer and streak",
+    "dotawpa-quiz": "your best quiz score",
+    "dotawpa-goals": "your timing goals",
+    "dwpa-draft-uses": "how many free counter builds you've used today",
+    "dwpa-draft-last": "the hero and role you last picked for a counter build",
+    "dwpa-keep-screen-on": "\"Keep screen on\"",
+    "dotawpa-seen": "when you saw your games report",
+    "dotawpa-paid": "your Steam ID and the time",
+}
+
+
+def test_privacy_page_names_every_stored_value(out):
+    bs.build_privacy()
+    page = " ".join((out / "privacy" / "index.html").read_text(encoding="utf-8").split())
+    assert _stored_keys() == set(STORED)
+    assert [k for k, words in STORED.items() if words not in page] == []
+
+
+def test_privacy_date_does_not_move_with_the_build(out, monkeypatch):
+    monkeypatch.setattr(bs, "TODAY", "2099-01-01")
+    bs.build_privacy()
+    page = (out / "privacy" / "index.html").read_text(encoding="utf-8")
+    assert f"Last updated {bs.PRIVACY_UPDATED}." in page and "2099" not in page
