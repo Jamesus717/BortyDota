@@ -92,6 +92,18 @@ test("a STRATZ timeout is a 504 from the relay, and logs carry no token, secret 
   s.close();
 });
 
+test("x-relay-unsent marks only the relay's own refusals, not a forwarded STRATZ answer", async () => {
+  const s = await serve(async () => new Response("slow down", { status: 429 }), { cap: new DailyCap(1, join(dir, "unsent.json")) });
+  assert.equal((await s.post(good, "nope")).headers.get("x-relay-unsent"), "1");
+  const forwarded = await s.post(good);
+  assert.equal(forwarded.status, 429);
+  assert.equal(forwarded.headers.get("x-relay-unsent"), null);
+  const capped = await s.post(good);
+  assert.equal(capped.status, 429);
+  assert.equal(capped.headers.get("x-relay-unsent"), "1");
+  s.close();
+});
+
 test("config: relay.env values, quotes dropped, and a short secret refused", () => {
   assert.deepEqual(parseEnv('# c\nSTRATZ_TOKEN="abc"\nRELAY_SECRET=x\n'), { STRATZ_TOKEN: "abc", RELAY_SECRET: "x" });
   const file = join(dir, "relay.env");

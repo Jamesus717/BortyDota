@@ -15,7 +15,8 @@ STRATZ users). The same call from a home PC works. So the site sends the call th
 - `POST /report` with header `x-relay-secret` and body `{"id": <32-bit account id>, "since": <unix s>, "take": 1..20}`.
   The relay sends **only** the query in `report_query.json` (shared with `functions/_lib/stratz.ts`) and
   returns STRATZ's status and body. A bad request gets 400/401/404/405/413; the cap or too many at once gets 429;
-  STRATZ unreachable or slow gets 502/504. The relay marks its own answers with `x-relay: 1`.
+  STRATZ unreachable or slow gets 502/504. The relay marks its own answers with `x-relay: 1`,
+  and its own 401/429 (STRATZ not called) with `x-relay-unsent: 1`.
 - `GET /health` → `ok`.
 - At most `DAILY_CAP` STRATZ calls per UTC day (default 300, kept in `relay-state.json`, so restarts don't reset it), and 2 at a time.
 - STRATZ timeout 12 s (the site gives up at 15 s). Logs: one line per request (method, status, ms). Never the token, the secret, account ids or bodies.

@@ -319,6 +319,22 @@ describe("/api/games", () => {
       expect(await call(env(fakeDb("premium").db, relay))).toMatchObject({ status: 503, body: { error: "busy" } });
     }
   });
+
+  const counted = async (headers: Record<string, string>) => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 429, headers })));
+    const { db, state } = fakeDb("free");
+    const r = await call(env(db, { STRATZ_RELAY_URL: "https://relay.x.test/report", STRATZ_RELAY_SECRET: "s" }));
+    expect(r).toMatchObject({ status: 503, body: { error: "busy" } });
+    return state.calls;
+  };
+
+  it("gives the counted call back when the relay itself refuses", async () => {
+    expect(await counted({ "x-relay": "1", "x-relay-unsent": "1" })).toBe(0);
+  });
+
+  it("keeps the count when the relay forwards STRATZ's own 429", async () => {
+    expect(await counted({ "x-relay": "1" })).toBe(1);
+  });
 });
 
 describe("D1 write error after a good fetch", () => {
