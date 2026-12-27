@@ -202,3 +202,17 @@ def test_home_picker_and_more_heroes_say_games_count_all_roles(out):
 @pytest.mark.parametrize("bucket, says", [((9, 15), "9 to 15 min"), ((21, 24), "21 to 24 min"), ((75, 108), "75 to 108 min")])
 def test_minutes_says_the_whole_bucket(bucket, says):
     assert proof_page.minutes({"from": bucket[0], "to": bucket[1]}) == says
+
+
+@pytest.mark.parametrize("key, claim, starts, up", [("bfury", "A late Battle Fury", (9, 18), False),
+                                                    ("radiance", "Radiance is a timing", (12, 21), False),
+                                                    ("aeon_disk", "Aeon Disk", (30, 42), True)])
+@pytest.mark.parametrize("second, says", [(3.0, "ΔW agrees"), (1.5, "leans that way"), (-1.0, "")])
+def test_two_minute_claims_agree_only_when_the_ranges_are_apart(key, claim, starts, up, second, says):
+    points = (1.0, 1.0 + second if up else 1.0 - second)  # second: how far it moves the claimed way
+    rows = [{"from": m, "to": m + 3, "dw5": v, "lo": v - 1, "hi": v + 1, "n": 1000} for m, v in zip(starts, points)]
+    d = proof_page.Data({"items": {}, "heroes": [], "build": {"timing": {key: rows}}}, {})
+    html = proof_page.sanity_section(d)
+    assert claim in html
+    assert ("ΔW agrees" in html) is (says == "ΔW agrees")
+    assert ("leans that way" in html) is (says == "leans that way")

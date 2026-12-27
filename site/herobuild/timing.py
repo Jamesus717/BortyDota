@@ -207,7 +207,7 @@ def _when(b: dict) -> str:
 
 def strongest(stats: Stats, hero_id: str, pos: str, curves: dict | None = None,
               edges: dict | None = None) -> dict | None:
-    """The biggest clear gain among the numbers the panel shows for this hero, for the share card and description.
+    """The surest clear gain (highest low end of the range, so a small noisy bin can't win) among the numbers the panel shows for this hero, for the share card and description.
     Only full cards (those with a table) and never an all-heroes chart. None when no minute clearly helps."""
     build = ((stats.hero(hero_id) or {}).get("positions") or {}).get(pos) or {}
     hname = stats.hero_meta(hero_id).get("name", "this hero")
@@ -216,7 +216,7 @@ def strongest(stats: Stats, hero_id: str, pos: str, curves: dict | None = None,
     clear = [(b, k, s) for k, item, s in srcs if "all heroes" not in s for b in _counted(item) if verdict(b) == "helps"]
     if not clear:
         return None
-    b, key, source = max(clear, key=lambda c: c[0]["dw5"])
+    b, key, source = max(clear, key=lambda c: c[0]["lo"])
     return {"item": stats.item_name(key), "when": _when(b), "dw": b["dw5"], "n": b["n"], "all_roles": bool(source)}
 
 

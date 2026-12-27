@@ -73,9 +73,14 @@ def test_unsure_everywhere():
 
 def test_strongest_is_the_biggest_clear_gain_on_the_page():
     st = stats_for([row("a", timing=[bucket(10, 13, 2, 1, 3), bucket(13, 16, 9, -1, 19)]),
-                    row("b", timing=[bucket(10, 13, 3, 1, 5), bucket(13, 16, 8, 7, 9, n=50, tier="thin")])])
+                    row("b", timing=[bucket(10, 13, 3, 2, 4), bucket(13, 16, 8, 7, 9, n=50, tier="thin")])])
     top = timing.strongest(st, "1", "all")
     assert top == {"item": "B", "when": "10 to 13 min", "dw": 3, "n": 300, "all_roles": False}
+
+
+def test_strongest_goes_by_the_low_end_so_a_noisy_bin_cannot_win():
+    st = stats_for([row("a", timing=[bucket(10, 13, 2, 1.5, 2.5, n=4000), bucket(40, 43, 6, 0.5, 11.5, n=120)])])
+    assert timing.strongest(st, "1", "all")["when"] == "10 to 13 min"
 
 
 def test_no_strongest_line_without_a_clear_gain_or_from_all_heroes():
