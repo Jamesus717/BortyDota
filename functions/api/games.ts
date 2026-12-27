@@ -18,7 +18,8 @@ import { fetchHistory, GAMES, StratzError, type Game, type History, type Source 
 // when there are too few games. Founders' are picked from their games on the page.
 // target (free only) is one timing target, picked here (_lib/habit.ts freeTarget): no buys or match ids.
 // ?since=<unix seconds> (the start of the newest game the browser last showed) adds since: { games, won, habit?: { late, of } },
-// counts of the games started after it. The same for both plans; it has no part in the cache.
+// counts of the games started after it; it has no part in the cache. games and won are the same for both plans (locked
+// rows show both). habit counts only the newer games the plan sees in full: free's one, so ?since= tells nothing about the rest.
 // habit (_lib/habit.ts) is worked out from all cached games. Free gets its summary numbers only, never game ids.
 // Premium gets every game. Free gets one in full (the newest with item buys) and, in `locked`, only hero, won,
 // start and K/D/A of each other one: their buys, enemies, position, length and match id never leave the server.
@@ -140,7 +141,8 @@ async function extras(env: Env, request: Request, history: History, premium: boo
   const { games } = history, at = Math.floor(Date.now() / 1000), full = history.full || games.length >= GAMES;
   const since = sinceParam(request.url, at);
   const newer = since === null ? [] : games.filter((g) => g.start > since);
-  const { habit, again, target, challenge, count } = await habitFor(env, request, games, premium, newer);
+  const open = gate(history, premium).games;
+  const { habit, again, target, challenge, count } = await habitFor(env, request, games, premium, newer.filter((g) => open.includes(g)));
   const week = stale ? undefined : premium ? { at, full, patch: patch.min_start_time }
     : weekSummary(games, at, full, patch.min_start_time, count);
   return { habit, target, challenge, week, enemies: premium ? undefined : freeEnemy(games), since: since === null ? undefined : { games: newer.length, won: newer.filter((g) => g.won).length, habit: again } };

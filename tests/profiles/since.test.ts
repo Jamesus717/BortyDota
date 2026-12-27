@@ -15,10 +15,10 @@ const history = { v: CACHE_VERSION, since: t0, private: false,
 const file = JSON.stringify({ ids: { "1": "treads" }, parts: {}, pos_minutes: { "8:1:treads": [10, 500] } });
 
 /** One answer from a cached report; no STRATZ is stubbed, so a call to it would fail the test. */
-async function ask(plan: string, query: string) {
+async function ask(plan: string, query: string, cached = history) {
   const db = { prepare: (sql: string) => ({ bind: () => ({
     first: async () => sql.includes("FROM users") ? { plan }
-      : { data: JSON.stringify(history), fetched_at: Math.floor(Date.now() / 1000), tried_at: 0 },
+      : { data: JSON.stringify(cached), fetched_at: Math.floor(Date.now() / 1000), tried_at: 0 },
   }) }) };
   const env = { SESSION_SECRET: secret, DB: db, STEAM_WEB_API_KEY: "k", STRATZ_TOKEN: "t",
                 ASSETS: { fetch: async () => new Response(file) } };
@@ -30,9 +30,8 @@ async function ask(plan: string, query: string) {
 
 describe("/api/games?since=", () => {
   it("counts the newer games and the habit item in them", async () => {
-    for (const plan of ["free", "premium"]) {
-      expect((await ask(plan, `?since=${t0 + 200}`)).since).toEqual({ games: 2, won: 1, habit: { late: 1, of: 2 } });
-    }
+    expect((await ask("premium", `?since=${t0 + 200}`)).since).toEqual({ games: 2, won: 1, habit: { late: 1, of: 2 } });
+    expect((await ask("free", `?since=${t0 + 200}`)).since).toEqual({ games: 2, won: 1, habit: { late: 1, of: 1 } });
     expect((await ask("free", `?since=${t0 + 400}`)).since).toEqual({ games: 0, won: 0 });
   });
   it("ignores a missing, junk or future value", async () => {
@@ -44,7 +43,16 @@ describe("/api/games?since=", () => {
     const { since, ...rest } = await ask("free", `?since=${t0}`);
     const { fetched_at: a, ...withIt } = rest, { fetched_at: b, ...without } = await ask("free", "");
     expect(withIt).toEqual(without);
-    expect(since).toEqual({ games: 4, won: 3, habit: { late: 3, of: 4 } });
+    expect(since).toEqual({ games: 4, won: 3, habit: { late: 1, of: 1 } });
+  });
+  it("tells free nothing about which locked game had the late item", async () => {
+    // Same habit totals (late in 3 of 4), but a different locked game is the one on time.
+    const other = { ...history, games: [game(400, true, 16), game(300, false, 16), game(200, true, 12), game(100, true, 16)] };
+    for (const at of [0, 100, 200, 300, 400]) {
+      const q = `?since=${t0 + at}`, one = (await ask("free", q)).since;
+      expect((await ask("free", q, other)).since).toEqual(one);
+      expect((one as { habit?: object }).habit).toEqual(at < 400 ? { late: 1, of: 1 } : undefined);
+    }
   });
 });
 
@@ -86,6 +94,10 @@ describe("since line", () => {
   it("words one game and many", () => {
     expect(line({ games: 6, won: 4, habit: { late: 1, of: 3 } }))
       .toBe("Since Tuesday: 6 new games, 4 won. BKB later than usual in 1 of 3.");
+    // Free counts the habit only in the one game it can open, and the line says so.
+    const free = (late: number) => report.sinceText({ games: 6, won: 4, habit: { late, of: 1 } }, 20, "BKB", tuesday, now, true);
+    expect(free(1)).toBe("Since Tuesday: 6 new games, 4 won. BKB was later than usual in the full game in your free report.");
+    expect(free(0)).toBe("Since Tuesday: 6 new games, 4 won. BKB was not later than usual in the full game in your free report.");
     expect(line({ games: 1, won: 0 })).toBe("Since Tuesday: 1 new game, 0 won.");
   });
   it("says nothing with no new games, and doesn't overclaim when all 20 are new", () => {
