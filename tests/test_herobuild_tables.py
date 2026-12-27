@@ -229,17 +229,12 @@ def test_grid_has_talent_and_stats_rows_summing_100():
     assert ">38</span>" in talent_row
 
 
-def test_orders_16_levels_with_markers_and_talent_levels_table():
+def test_orders_16_points_and_no_skill_instead_claim():
     s = section(_v12(), "skills")
-    assert "Levels 1–16" in s
-    assert ">+Stats</span>" in s and ">SPECIAL_BONUS_1</span>" in s and ">skill instead</span>" in s and "Gold boxes are talent levels" in s
-    tl = s.split('class="hbt tlevels"')[1].split("</table>")[0]
-    assert "Level 10" in tl and '<b class="num">58%</b>' in tl and "38%" in tl and "500" in tl
-    assert ">Players</th>" in tl
-
-
-def test_no_talent_levels_no_table():
-    assert "tlevels" not in section(html(), "skills")
+    assert "First 16 points" in s and "not hero level" in s
+    assert 'class="lvtag">SPECIAL_BONUS_1</span>' in s and s.count("lvtier") == 1
+    for claim in ("skill instead", "into a skill", "talent levels", "tlevels"):
+        assert claim not in s
 
 
 def test_grid_shows_only_levels_with_data():
