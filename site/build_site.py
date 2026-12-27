@@ -2306,8 +2306,11 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
     card = f"Tier {facts['tier']} ({facts['label'].lower()}). " if facts and facts['tier'] else ""
     asks = " and ".join(["when to buy"] * bool(when) + ["who it did better or worse against"] * bool(against))
     desc = fit(f"{card}{it['name']}{short}{': ' + asks if asks else ' item stats'}, patch {S['scope']['patch']}.",
-               f"{hb.dwp(shown['dw'])} win chance added from {shown['n']:,} buys.",
-               f"{best_on} {best_name}." if best_name else "", f"{S['scope']['rank']}.")
+               f"{hb.dwp(shown['dw'])} win chance added from {shown['n']:,} buys.")
+    said = f"{best_on} {best_name}." if best_name else ""
+    if best_on.startswith("Among") and len(desc) + len(said) >= 160:  # fit() would drop it and name no hero
+        said = f"Helps {best_name}."
+    desc = fit(desc, said, f"{S['scope']['rank']}.")
     if when:  # after the head (title + data sentence), before the report card
         cut = body.find("</section>")
         cut = cut + len("</section>") if cut >= 0 else 0

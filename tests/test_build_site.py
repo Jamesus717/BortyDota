@@ -172,6 +172,16 @@ def test_best_on_says_when_it_means_usual_buyers_only(out, monkeypatch, other, w
     assert ("usual buyers" in page) is (words != "Best on")
 
 
+@pytest.mark.parametrize("length, words", [(4, "Among its usual buyers, best on"), (40, "Helps")])
+def test_item_meta_still_names_the_hero_when_the_long_sentence_does_not_fit(out, monkeypatch, length, words):
+    pairs = _made_up_item(monkeypatch, [(1.6, 0.7, 2.4, 1270, 40.0), (4.5, 2.0, 7.0, 242, 1.0)])
+    monkeypatch.setitem(pairs[0][0], "name", "A" * length)
+    bs.build_item("black_king_bar", pairs, next(s for s in bs.S["overall"] if s["key"] == "black_king_bar"))
+    page = (out / "items" / "black-king-bar" / "index.html").read_text(encoding="utf-8")
+    meta = page.split('<meta name="description" content="')[1].split('"')[0]
+    assert f"{words} {'A' * length}." in meta and len(meta) <= 160
+
+
 def test_no_best_on_without_a_clear_gain(out, monkeypatch):
     pairs = _made_up_item(monkeypatch, [(1.6, -0.5, 3.7, 1270, 40.0)])
     bs.build_item("black_king_bar", pairs, next(s for s in bs.S["overall"] if s["key"] == "black_king_bar"))
