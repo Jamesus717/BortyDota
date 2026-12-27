@@ -55,12 +55,13 @@ if [ "$MODE" = full ]; then
   games=$(wc -l < "$DATA/full/list.txt")
   [ "$games" -ge 228000 ] || die "list.txt has $games games, expected at least 228000"
   for c in "$DATA"/full/chunk-*.tar.zst; do [ -s "$c" ] || die "empty chunk $c"; done
-  # Disk in tenths of a GiB: peak of what the mode writes plus 3 GiB margin. Sizes are the "Disk written"
-  # column of the RUNBOOK.md full-run table (3k slice x 76, not measured at full size).
-  #   --full:       matrix 3.4 + actions 0.4 + requests 0.1 + state rows 1.8 = 5.7
-  #   --hq-retrain: 3.4 + 0.4 + 0.1 + cross-fit 1 + aggregate 0.6 + tables 0.7 + tar 1.9 + export 1 = 9.1
-  #                 (state rows are deleted after the cross-fit, before the rest is written)
-  disk=87 mode=--full; [ -z "$HQ" ] || disk=121 mode="--full --hq-retrain"
+  # Disk in tenths of a GiB: most the run folder holds at one moment (not the sum of all files) plus 3 GiB margin.
+  # All core buys (8.4M). Matrix measured at full size, the rest estimated from the first-buy run and 3k slices.
+  #   --full:       matrix 3.4 + actions 1.5 + requests 0.1 + state rows 3.3 + other 0.1 = 8.4
+  #   --hq-retrain: end of the cross-fit: the 8.4 + sorted part files 3.5 + scored 3.5 + minute 0.2 + margin of
+  #                 rounding 0.1 = 15.7. Higher than the end of the run (15.3: state rows gone; tables, tar, export).
+  # Part files come only with the low-RAM cross-fit (PR #278). Without it this asks too much, which is safe.
+  disk=114 mode=--full; [ -z "$HQ" ] || disk=187 mode="--full --hq-retrain"
   need_kb=$((disk * 1024 * 1024 / 10))
   free_kb=$(df --output=avail -k "$RUN" | tail -1)
   used_kb=$(du -sk "$RUN" | cut -f1)
