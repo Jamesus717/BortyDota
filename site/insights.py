@@ -198,7 +198,7 @@ CSS = item_stats.CSS + """<style>
 .ins-rows a { font-weight: 600; }
 .ins-rows li { position: relative; }
 .ins-rows a:not(.ins-item)::after { content: ""; position: absolute; inset: 0; }  /* the whole row is the hero link */
-.ins-rows a.ins-item { position: relative; z-index: 1; display: inline-block; margin: -12px -6px; padding: 12px 6px; }  /* above it, 44px tall */
+.ins-rows a.ins-item { position: relative; z-index: 1; display: inline-block; min-width: 44px; margin: -12px -4px 0; padding: 12px 4px; outline-offset: 0; }  /* above it, 44px tall */
 .ins-back { display: inline-block; padding: 11px 0; }
 .stat-hub.ins-hub { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1100px) { .stat-hub.ins-hub { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
