@@ -158,6 +158,7 @@ def _made_up_item(monkeypatch, heroes, item_file=None):
     real = bs.hb_mod
     monkeypatch.setattr(bs, "hb_mod", lambda name: page if name == "itempage" else real(name))
     monkeypatch.setattr(bs, "hero_pairs_now", lambda k: pairs)
+    monkeypatch.setattr(bs, "item_against_section", lambda *a: "")  # local enemy-hero data would lengthen the meta
     return pairs
 
 
