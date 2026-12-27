@@ -630,6 +630,9 @@ document.querySelectorAll("[data-compare]").forEach(form => {
     note.innerHTML = pick.note;
     out.append(box.firstChild, copyRow(), table, go, note);
   }
+  /* A linked pair is drawn when the data arrives, above the rest of the page: hold the section unseen till then. */
+  const unseen = on => { if (form.parentNode) form.parentNode.style.visibility = on ? "hidden" : ""; };
+  if (/[?&]a=/.test(location.search)) unseen(true);
   Promise.all(["compare-data", "compare-pick-data"].map(f => fetch(`/assets/${f}.json`, FRESH).then(r => r.json()))).then(([d, p]) => {
     data = d; pick = p;
     form.hidden = false;
@@ -643,7 +646,8 @@ document.querySelectorAll("[data-compare]").forEach(form => {
     const linked = pairFromSearch(location.search, data.heroes);
     if (linked) { [sels[0].value, sels[1].value] = linked; draw(...linked); }
     faces();
-  }).catch(() => pickerFailed(form, out));
+    unseen(false);
+  }).catch(() => { unseen(false); pickerFailed(form, out); });
 });
 
 /* clear first */
