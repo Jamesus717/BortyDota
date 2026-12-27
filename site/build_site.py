@@ -18,7 +18,7 @@ tables and timing curves from site.json's "build" key (src/export_build.py).
 Without that key they fall back to the "until sold or game end" numbers.
 
 Browser code lives in site/static/: site.js (search, table tools, the core items /
-first item bought toggle) on every page, draft.js on the draft page. Tables work without it.
+first item bought toggle) on every page, compare.js, counter.js and draft.js on their own pages. Tables work without it.
 
 Item report cards show the item's tier, S to D or ? (item_tier() in
 sitekit/members.py, docs/report-card-grades.md). Each item page with a report card
@@ -3351,7 +3351,7 @@ The items below are the most bought, not the best: the ΔW next to each says how
     start = pairs[0][:2] if pairs else [f["hero"] for f in by_name[:2]]   # the most played pair
 
     def side(n: int, hero: dict) -> str:
-        """One half of the versus picker: portrait and name of the hero its <select> holds (site.js keeps them in step)."""
+        """One half of the versus picker: portrait and name of the hero its <select> holds (compare.js keeps them in step)."""
         opts = "".join(f'<option value="{h["id"]}" data-img="{e(h["img"])}"{" selected" if h["id"] == hero["id"] else ""}>{e(h["name"])}</option>'
                        for h in (f["hero"] for f in by_name))
         return (f'<div class="vs-side"><img src="{e(hero["img"])}" alt="" width="256" height="144" loading="lazy">'
@@ -3374,7 +3374,7 @@ The items below are the most bought, not the best: the ΔW next to each says how
 </div></section>"""
     page(COMPARE_PATH, f"Compare Dota 2 heroes: win rate, items, matchup, patch {S['scope']['patch']} | {NAME}",
          f"Pick two Dota 2 heroes and compare win rate with 95% ranges, games, top core items and head to head. Patch {S['scope']['patch']}, {S['scope']['rank']}.",
-         body, active="compare", extra_head=COPY_LINK_JS)
+         body, active="compare", extra_head=COPY_LINK_JS + '<script src="/assets/compare.js" defer></script>')
     return [COMPARE_PATH] + [compare_path(a, b) for a, b, _ in pairs]
 
 
@@ -3383,7 +3383,7 @@ def counter_scores(enemy_ids: list[str], matchups: dict | None = None, minimum: 
     Per enemy with MIN+ games: edge = win rate against that enemy minus the hero's overall win rate, with its 95% range.
     Combined = plain average of the edges (and of the range ends) over the enemies that have data.
     A hero needs data on at least half of the picked enemies, or it is skipped. Clearly good only if the whole averaged range is above 0.
-    n = games counted (summed over the enemies with data). site.js has the same rule: keep them in step."""
+    n = games counted (summed over the enemies with data). counter.js has the same rule: keep them in step."""
     mu = (matchups if matchups is not None else MATCHUPS).get("hero", {})
     floor = MIN if minimum is None else minimum
     enemies = list(dict.fromkeys(enemy_ids))[:COUNTER_MAX]
@@ -3476,7 +3476,7 @@ Otherwise it says {gl("not-sure-yet", "Not sure yet")}.</p>
     image, image_alt = draft_share_image()
     page(COUNTER_PATH, fit_title("Dota 2 counter picks: best heroes against your enemy team", f", patch {S['scope']['patch']}", f" | {NAME}"),
          f"Pick up to {COUNTER_MAX} enemy heroes and see which Dota 2 heroes have the best combined matchups against them. 95% ranges, {MIN}+ games, patch {S['scope']['patch']}.", body, active="counter", image=image, image_alt=image_alt,
-         extra_head='<script src="/assets/newhero.js" defer></script>')
+         extra_head='<script src="/assets/counter.js" defer></script><script src="/assets/newhero.js" defer></script>')
     return [COUNTER_PATH]
 
 

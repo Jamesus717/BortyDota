@@ -140,7 +140,7 @@ def test_head_to_head_and_overall_lines_say_which_is_which(monkeypatch):
     html = bs.compare_answer(bs.compare_facts(a), bs.compare_facts(b))
     assert '<p class="qa-vs">Head to head: ' in html and "Not sure yet" in html
     assert "<strong>Overall, against all opponents: " in html
-    assert 'vs.prepend("Head to head: ")' in (bs.SITE / "static" / "site.js").read_text()   # the picker says the same
+    assert 'vs.prepend("Head to head: ")' in (bs.SITE / "static" / "compare.js").read_text()   # the picker says the same
 
 
 def test_picker_is_a_versus_screen_starting_on_the_most_played_pair(out, monkeypatch):

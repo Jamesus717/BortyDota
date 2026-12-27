@@ -1,6 +1,7 @@
 """Counter picks (B50): the combining rule, thin data, no-JS list, sitemap, search, no raw data."""
 
 import json
+import re
 
 import pytest
 
@@ -73,5 +74,19 @@ def test_full_build_has_sitemap_search_a11y_and_no_new_data_file(full_site):
     assert not (full_site / "assets" / "counter-data.json").exists()   # reuses compare-data.json
     assert "match_id" not in (full_site / "assets" / "compare-data.json").read_text(encoding="utf-8")
     assert '"/counter/"' in (bs.ROOT / "web" / "scripts" / "check-a11y-mobile.mjs").read_text(encoding="utf-8")
-    assert "data-counter" in (bs.ROOT / "site" / "static" / "site.js").read_text(encoding="utf-8")
+    assert "data-counter" in (bs.ROOT / "site" / "static" / "counter.js").read_text(encoding="utf-8")
     json.loads((full_site / "assets" / "compare-data.json").read_text(encoding="utf-8"))
+
+
+def test_compare_and_counter_scripts_load_only_on_their_pages(full_site):
+    seen = set()
+    for f in full_site.rglob("*.html"):
+        html = f.read_text(encoding="utf-8")
+        for name in ("compare", "counter"):
+            has = bool(re.search(rf"<form\b[^>]*\sdata-{name}[\s>]", html))
+            assert (f"/assets/{name}.js" in html) == has, (f, name)
+            if has:
+                assert html.index("/assets/site.js") < html.index(f"/assets/{name}.js")
+                assert (full_site / "assets" / f"{name}.js").exists()
+                seen.add(name)
+    assert seen == {"compare", "counter"}
