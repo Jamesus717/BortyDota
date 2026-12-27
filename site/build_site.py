@@ -2263,6 +2263,8 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
         h, s = max([p for p in helped if p[1]["n"] >= HOME_MIN_BUYS] or helped, key=lambda p: p[1]["dw"])  # 500+ buys first
         higher = any(verdict(x) == "helps" and x["dw"] > s["dw"] for _, x in rows)
         best_on, best_name = "Among its usual buyers, best on" if higher else "Best on", h["name"]
+        if any(x["dw"] > s["dw"] for _, x in helped):  # 500+ buys came first: another named hero is higher
+            best_on = "Helps"
         lead += f" {best_on} <strong>{e(best_name)}</strong> at <strong>{hb.dwp(s['dw'])}</strong>."
     if five:
         lead += f" Counted until it's sold or the game ends, it's {hb.dwp(end['dw'])}."
