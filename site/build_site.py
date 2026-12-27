@@ -2357,6 +2357,11 @@ def core_note() -> str:
             f'Details: <a href="{METHOD_PATH}#core">what counts as a core item</a>.</p>')
 
 
+# the same way on as at the end of /proof/
+HEROES_END = ('<section><div class="wrap"><p class="go-row"><a class="btn primary" href="/heroes/">'
+              "Find your hero's build</a></p></div></section>")
+
+
 def build_how() -> None:
     # the same two charts, from the same numbers, as /proof/; site.json's model when there is no proof.json
     proof = json.loads(PROOF_JSON.read_text(encoding="utf-8")) if PROOF_JSON.exists() else {}
@@ -2382,7 +2387,8 @@ def build_how() -> None:
 {core_note()}
 <p>Want it on your own game? <a href="{GRADE_PATH}">Grade a game</a> by typing in your items.</p></div></section>
 {guide_data.how_section()}
-{grades_section()}"""
+{grades_section()}
+{HEROES_END}"""
     page("/how-it-works/", f"How {NAME} ranks Dota 2 items | {NAME}",
          "How we measure the win chance a Dota 2 item adds: a calibrated win probability model, item-blind scoring and honest uncertainty.",
          body, active="how", extra_head=PROOF_CSS)
@@ -2485,7 +2491,8 @@ and <span class="v thin">{LABEL['thin']}</span> under {MIN:,} buys, where we don
 <section><div class="wrap prose"><h2 class="bone">What ΔW can't tell you</h2>
 <p><strong>It's not cause and effect.</strong> We take out "bought it while already winning", but not player skill or the enemy draft.</p>
 <p><strong>It's an average.</strong> An item can be great on one hero and poor on another. Hero pages split it out.</p>
-<p>How the win chance model is built and checked: <a href="/how-it-works/">How it works</a>.</p></div></section>"""
+<p>How the win chance model is built and checked: <a href="/how-it-works/">How it works</a>.</p></div></section>
+{HEROES_END}"""
     page(METHOD_PATH, f"How ΔW works: sample sizes, core items and tiers | {NAME}",
          f"What ΔW means on {NAME}, how sample sizes and likely ranges work, what counts as a core item, and how item tiers are set.",
          body, active="method")
