@@ -862,7 +862,7 @@ def timing_curve(key: str, hero: dict | None = None) -> str:
         return ""
     name = S["items"][key]["name"]
     top = max(points, key=lambda p: p[1])
-    points_text = "".join(f"<li>{p[0]:.0f} min: {hb.dwp(p[1])} ({span(p[2], p[3])}), {p[4]:,} buys</li>" for p in points)
+    points_text = "".join(f"<li>around {p[0]:.0f} min: {hb.dwp(p[1])} ({span(p[2], p[3])}), {p[4]:,} buys</li>" for p in points)
     return f"""<figure class="chart"><figcaption><h3 class="sub">{e(name)}: win chance added by the minute it's bought</h3>
 <p class="faint num">{scope}, as any core item, {sum(p[4] for p in points):,} buys. Highest when bought around
 <b>{top[0]:.0f} min</b> ({hb.dwp(top[1])}). The line is the average ΔW in the 5 minutes after the buy, the band the likely range.</p></figcaption>
@@ -1069,7 +1069,7 @@ def card_facts_new(key: str) -> dict | None:
     bins = solid(f.get("timing"))
     if bins:
         r = max(bins, key=lambda x: x["lo"])  # best low end of the range, so a noisy bin can't win
-        cells.append(("Strongest bin", f"{r['from']:.0f}–{r['to']:.0f} min", spread(r)))  # evidence, not a set minute
+        cells.append(("Strongest time", f"{r['from']:.0f}–{r['to']:.0f} min", spread(r)))  # evidence, not a set minute
 
     def picks(rows: list[dict]) -> list[tuple[dict, float]]:
         return [(heroes[str(r["hero"])], r["dw5"]) for r in rows if str(r.get("hero")) in heroes][:3]
@@ -1099,7 +1099,7 @@ def card_facts(key: str) -> dict | None:
     points = BUILD["curves"]["item"].get(key)
     if points:
         top = max(points, key=lambda p: p[2])  # best low end of the range, so a thin bin can't win on noise
-        cells.append(("Strongest bin", f"~{top[0]:.0f} min", f"{hb.dwp(top[1])} from {top[4]:,} buys"))
+        cells.append(("Strongest time", f"around {top[0]:.0f} min", f"{hb.dwp(top[1])} from {top[4]:,} buys"))
     card = BUILD.get("cards", {}).get(key, {})
 
     def picks(entries: list) -> list[tuple[dict, float]]:
@@ -2614,7 +2614,7 @@ def draft_example(d: dict, roles: dict, d_all: dict) -> str:
             chips += f'<span class="ac rest {"helps" if r["rest"]["up"] else "hurts"}">other enemies {r["rest"]["v"]}</span>'
         when = f'<span class="when">bought ~{r["minute"]} min</span>' if r["minute"] else ""
         if r["share"]:
-            when += f'<span class="when">in {r["share"]}% of games</span>'
+            when += f'<span class="when">in about {r["share"]}% of games</span>'
         lis += (f'<li class="rec"><span class="rk">{i}</span><img src="{e(img)}" alt="" width="44" height="32" loading="lazy">'
                 f'<div class="rn"><span class="rnm"><b>{e(name)}</b>{when}</span>'
                 f'<span class="conf {level}">{DRAFT_CONF[level]} · {r["buys"]} buys{" · all roles" if r["fallback"] else ""}</span></div>'

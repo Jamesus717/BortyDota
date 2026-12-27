@@ -105,7 +105,7 @@ def test_item_page_has_a_report_card(out):
     bs.build_item(key, first[key], next(s for s in bs.S["overall"] if s["key"] == key), later)
     page = (out / "items" / "black-king-bar" / "index.html").read_text(encoding="utf-8")
     card = page.split('id="report-card"')[1].split("</section>")[0]
-    assert "Report card" in card and "Any core slot" in card and "Best as" in card and "Strongest bin" in card
+    assert "Report card" in card and "Any core slot" in card and "Best as" in card and "Strongest time" in card
     t = bs.page_tier(key)["tier"]
     assert (f'class="grade g-{t.lower()}" href="/tier-list/"><b>{t}</b>' in card) if t else 'class="grade' not in card
     assert "Helps most" in card and "Hurts most" in card
