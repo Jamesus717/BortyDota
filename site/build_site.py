@@ -234,7 +234,8 @@ def proof_body(path: Path) -> str:
     """The /proof/ page body, or "" when it can't be built; every link to /proof/ asks this first."""
     if not path.exists():
         return ""
-    return proof_page.body(S, json.loads(path.read_text(encoding="utf-8")), NAME)
+    stats = {**S, "build": {**(BUILD or {}), "any": core_item_rows()}}
+    return proof_page.body(stats, json.loads(path.read_text(encoding="utf-8")), NAME)
 
 
 def proof_link(before: str, text: str, after: str = "") -> str:
@@ -2387,9 +2388,8 @@ def build_how() -> None:
          body, active="how", extra_head=PROOF_CSS)
 
 
-def method_examples() -> tuple[dict | None, dict | None]:
-    """Two real rows for the methodology page: the most bought core item and the least bought one that still
-    has a range (MIN buys or more), so the page can show a range shrinking as buys pile up."""
+def core_item_rows() -> list[dict]:
+    """The core items' all-buys rows with the item file's numbers where it has them, so every page agrees."""
     rows = []
     for r in (BUILD or {}).get("any", []):
         if r["key"] not in S["items"]:
@@ -2398,6 +2398,13 @@ def method_examples() -> tuple[dict | None, dict | None]:
         if f and f.get("dw5") is not None:  # the same numbers as the item's own page
             r = {"key": r["key"], "n": f.get("buys") or 0, "dw": f["dw5"], **{k: f.get(k) for k in ("lo", "hi", "wr", "w0")}}
         rows.append(r)
+    return rows
+
+
+def method_examples() -> tuple[dict | None, dict | None]:
+    """Two real rows for the methodology page: the most bought core item and the least bought one that still
+    has a range (MIN buys or more), so the page can show a range shrinking as buys pile up."""
+    rows = core_item_rows()
     if not rows:
         return None, None
     big = max(rows, key=lambda r: r["n"])
