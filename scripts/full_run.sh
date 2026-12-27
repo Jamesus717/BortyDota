@@ -116,7 +116,7 @@ step matrix bash -c 'set -o pipefail
   rm -rf "$matrix"
   "$@" --output /dev/fd/3 3>&1 >&2 | "$snap2mat" --snapshots /dev/stdin --out "$matrix"' _ "$RUN/matrix" "$BIN/snap2mat" \
   "$BIN/snapshots" --chunks-dir "$CHUNKS" "${C[@]}" --manifest "$RUN/snapshot_manifest.jsonl" --threads 2
-step actions "$BIN/actions" --chunks-dir "$CHUNKS" "${C[@]}" --output "$RUN/wpa/actions.csv" \
+step actions "$BIN/actions" --all --chunks-dir "$CHUNKS" "${C[@]}" --output "$RUN/wpa/actions.csv" \
   --diagnostics "$RUN/wpa/diagnostics.json"
 step state_requests "$PY" src/state_rows.py --output "$RUN/state_requests.txt"
 if [ ! -f "$RUN/done/crossfit" ]; then
