@@ -3811,7 +3811,7 @@ def me_example() -> str:
     return f"""<div class="me-eg" role="region" aria-labelledby="me-eg-h"><h2 id="me-eg-h">Example report: what you get when you sign in</h2>
 <div class="me-eg-row">{go_premium.card_preview()}{go_premium.season_strip()}</div>
 <p class="me-eg-how">Your latest ranked games, each graded A to F on item choices, with up to 3 plain lines: an item bought past its best time, a swap the data prefers against
-those enemies, and your strongest buy. Free: your latest game. {"Founders" if founders_cfg()["enabled"] else "Premium"}: every game, plus a season card.</p>
+those enemies, and your strongest buy. Free: your latest game. {"Founders" if founders_cfg()["enabled"] else "Premium"}: your latest 20 games, plus a season card.</p>
 <p class="me-eg-how">Not ready to sign in? <a href="{GRADE_PATH}">Type in one game and grade it</a>.</p></div>"""
 
 

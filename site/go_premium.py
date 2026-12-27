@@ -209,7 +209,7 @@ def features(live: set[str], me_path: str, draft_path: str) -> str:
     """The feature sections, in FEATURES order. tabindex -1: a nav jump moves keyboard focus to the section."""
     card = f"""<section class="gp-feat" id="report-card" tabindex="-1" aria-labelledby="gp-h-card"><div class="gp-row">
 <div class="gp-text"><h2 id="gp-h-card">Match report card {state("card" in live)}</h2>
-<p>Every game on your profile gets a grade from A to F and up to 3 plain lines: the item you bought past its best time, the swap the data prefers against
+<p>Each of your latest 20 games gets a grade from A to F and up to 3 plain lines: the item you bought past its best time, the swap the data prefers against
 those enemies, and your strongest buy. Each line shows how many buys it rests on.</p>
 <p>Tap <strong>Share card</strong> for an image of the grade to post in Discord or with friends.</p>
 {plans("Your latest game, graded, and its share card.", "Your latest 20 games graded, plus a season card with your average grade.")}
