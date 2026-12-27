@@ -212,7 +212,7 @@ def features(live: set[str], me_path: str, draft_path: str) -> str:
 <p>Every game on your profile gets a grade from A to F and up to 3 plain lines: the item you bought past its best time, the swap the data prefers against
 those enemies, and your strongest buy. Each line shows how many buys it rests on.</p>
 <p>Tap <strong>Share card</strong> for an image of the grade to post in Discord or with friends.</p>
-{plans("Your latest game, graded, and its share card.", "Every game graded, plus a season card with your average grade.")}
+{plans("Your latest game, graded, and its share card.", "Your latest 20 games graded, plus a season card with your average grade.")}
 {status("card" in live, me_path, "See your games")}</div>
 {card_preview()}</div></section>"""
     pool = f"""<section class="gp-feat" id="hero-pool" tabindex="-1" aria-labelledby="gp-h-pool"><div class="gp-row">
@@ -255,8 +255,8 @@ def body(*, live: set[str], cta: str, price_line: str, me_path: str, draft_path:
     soon = "" if live >= set(FEATURE_FILES) else " Features marked “Coming soon” aren't live yet."
     return f"""<section class="gp-hero"><div class="wrap gp-row">
 <div class="gp-text"><h1 class="page-title">Go premium: your own games, graded</h1>
-<p class="lede">Founders are our first premium members. They get a grade for every game, a coach for their hero pool, {e(brand.NAME)}
-builds inside Dota 2, timing goals and their progress week by week.{soon}</p>
+<p class="lede">Founders are our first premium members. They get a grade for each of their latest 20 games,
+a coach for their hero pool, {e(brand.NAME)} builds inside Dota 2, timing goals and their progress week by week.{soon}</p>
 <div class="gp-cta">{cta}<p class="faint">{e(price_line)}. Monthly, cancel any time.</p></div></div>
 {season_strip()}</div></section>
 <div class="wrap gp-body">
