@@ -1,0 +1,27 @@
+"""Hero, role and matchups pages say how old the data is and lead on to a next click."""
+
+import re
+
+import pytest
+
+import build_site as bs
+
+pytestmark = pytest.mark.skipif(not (bs.HB and bs.MATCHUPS), reason="no 7.42a stats or matchups")
+
+
+@pytest.fixture
+def built(tmp_path, monkeypatch):
+    """(hero, {path: html}) for one hero with a matchups page and an in-game guide."""
+    monkeypatch.setattr(bs, "OUT", tmp_path)
+    monkeypatch.setattr(bs, "SHARE_IMAGES", False)
+    monkeypatch.setattr(bs, "age_notice", lambda w: '<div class="stale-note">old</div>')
+    h = next(x for x in bs.S["heroes"] if bs.HB.hero(x["id"]) and bs.matchups_body(x))
+    monkeypatch.setitem(bs.GUIDES, str(h["id"]), {pos for pos, _ in bs.hb.positions(bs.HB.hero(h["id"]))})
+    paths = bs.build_hero_v2(h, [h], bs.hb_modules())
+    return h, {p: (tmp_path / p.strip("/") / "index.html").read_text(encoding="utf-8") for p in paths}
+
+
+def test_hero_role_and_matchups_pages_carry_the_data_age_banner(built):
+    h, pages = built
+    assert f"/heroes/{h['slug']}/matchups/" in pages and any("/pos-" in p for p in pages)
+    assert [p for p, page in pages.items() if page.count('class="stale-note"') != 1] == []

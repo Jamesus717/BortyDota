@@ -1487,7 +1487,8 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             if sub:
                 trail.append((next(lb for sb, lb, _ in HERO_SUBS if sb == sub), path))
             page(path, title, desc, body, active="heroes",
-                 extra_head=hb_head() + GUIDE_CSS + crumbs_ld(*trail), image=image, image_alt=image_alt, scope=hb_scope())
+                 extra_head=hb_head() + GUIDE_CSS + crumbs_ld(*trail), image=image, image_alt=image_alt,
+                 scope=hb_scope() + age_notice(data_window(S)))
             written.append(path)
 
         # Build (overview): the quick guide (in emit), then the rest behind clear section names
@@ -1612,7 +1613,7 @@ def build_thin_roles(h: dict, hero: dict, neighbours: list[dict], mods: dict, al
              body, active="heroes",
              extra_head='<meta name="robots" content="noindex,follow">' + hb_head()
              + crumbs_ld(("Heroes", "/heroes/"), (name, f"/heroes/{slug}/")),
-             scope=hb_scope())
+             scope=hb_scope() + age_notice(data_window(S)))
 
 
 def build_hero(h: dict, meta: dict, neighbours: list[dict]) -> None:
