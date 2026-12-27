@@ -5,6 +5,7 @@ import json
 
 import numpy as np
 import pandas as pd
+import pytest
 
 import aggregate_wpa
 import patch_day
@@ -39,6 +40,22 @@ def test_aggregate_reads_few_columns_and_gives_the_same_result(tmp_path, monkeyp
     slim = run("slim")
     monkeypatch.setattr(pd, "read_csv", lambda path, **_: read(path))
     assert slim == run("whole")
+
+
+def test_action_scope_follows_the_rows(tmp_path):
+    def scope(table):
+        table.to_csv(tmp_path / "scored.csv", index=False)
+        aggregate_wpa.aggregate(argparse.Namespace(
+            input=str(tmp_path / "scored.csv"), output=str(tmp_path / "r.json"),
+            diagnostics=str(tmp_path / "d.json"), min_actions=2, bootstrap_repetitions=20, seed=1))
+        return json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))["action_scope"]
+
+    one_each = scored_table()  # three buys per match, each by another hero
+    assert scope(one_each) == "first_core_item"
+    second = one_each.iloc[[0]].assign(action_id="again", item_id=2, item_key="b")
+    assert scope(pd.concat([one_each, second])) == "all_core_item_purchases"
+    with pytest.raises(ValueError, match="empty"):
+        scope(one_each.iloc[:0])
 
 
 def test_first_core_subset_in_chunks_writes_the_same_bytes(tmp_path, monkeypatch):
