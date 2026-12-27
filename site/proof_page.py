@@ -47,12 +47,12 @@ def calibration_svg(cal: list[dict]) -> str:
 
     ticks = [0, 25, 50, 75, 100]
     pts = " ".join(f"{sx(c['p']):.1f},{sy(c['won']):.1f}" for c in cal)
-    dots = "".join(f'<circle cx="{sx(c["p"]):.1f}" cy="{sy(c["won"]):.1f}" r="4" fill="var(--gold)">'
+    dots = "".join(f'<circle cx="{sx(c["p"]):.1f}" cy="{sy(c["won"]):.1f}" r="4" fill="var(--gold-text)">'
                    f'<title>Predicted {c["p"]:.0f}%: won {c["won"]:.1f}% ({c["n"]:,} minutes)</title></circle>' for c in cal)
     return (f'<svg class="proof-chart" viewBox="0 0 {W} {H}" role="img" aria-label="Calibration: predicted win chance against how often those teams actually won">'
             f'{_axes(W, H, L, B, sx, sy, ticks, ticks, lambda v: f"{v:.0f}%", lambda v: f"{v:.0f}%")}'
             f'<line x1="{sx(0)}" y1="{sy(0)}" x2="{sx(100)}" y2="{sy(100)}" stroke="var(--fog)" stroke-dasharray="4 4"/>'
-            f'<polyline points="{pts}" fill="none" stroke="var(--gold)" stroke-width="2.5"/>{dots}'
+            f'<polyline points="{pts}" fill="none" stroke="var(--gold-text)" stroke-width="2.5"/>{dots}'
             f'<text x="{(L + W) / 2:.0f}" y="{H - 4}" fill="var(--haze)" font-size="15" text-anchor="middle">Model said (win chance)</text>'
             f'<text x="14" y="{(H - B) / 2:.0f}" fill="var(--haze)" font-size="15" text-anchor="middle" transform="rotate(-90 14 {(H - B) / 2:.0f})">Actually won</text>'
             '</svg>')
@@ -74,7 +74,7 @@ def minute_svg(rows: list[dict]) -> str:
     return (f'<svg class="proof-chart" viewBox="0 0 {W} {H}" role="img" aria-label="How often the model calls the winner at each game minute, against the team ahead in net worth">'
             f'{_axes(W, H, L, B, sx, sy, xs, [50, 60, 70, 80, 90], lambda v: f"{v:.0f}m", lambda v: f"{v:.0f}%")}'
             f'<polyline points="{nw}" fill="none" stroke="var(--arcane)" stroke-width="2" stroke-dasharray="6 4"/>'
-            f'<polyline points="{model}" fill="none" stroke="var(--gold)" stroke-width="2.5"/>'
+            f'<polyline points="{model}" fill="none" stroke="var(--gold-text)" stroke-width="2.5"/>'
             f'<text x="{(L + W) / 2:.0f}" y="{H - 4}" fill="var(--haze)" font-size="15" text-anchor="middle">Game minute</text>'
             '</svg>'
             '<p class="proof-key"><span class="k-gold"></span>Our model'

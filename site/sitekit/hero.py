@@ -312,7 +312,7 @@ PROOF_CSS = """<style>
 .proof-grid figure{margin:0}.proof-grid h3{margin:0 0 4px}.proof-grid figcaption p{margin:0 0 8px;color:var(--haze)}
 .proof-chart{width:100%;height:auto;max-width:520px;display:block}
 .proof-key{font-size:.85rem;color:var(--haze);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
-.proof-key span{display:inline-block;width:18px;height:3px;margin-right:-8px}.k-gold{background:var(--gold)}
+.proof-key span{display:inline-block;width:18px;height:3px;margin-right:-8px}.k-gold{background:var(--gold-text)}
 .k-arcane{background:repeating-linear-gradient(90deg,var(--arcane) 0 6px,transparent 6px 10px)}
 .dim{color:var(--dusk)}.proof-table td{vertical-align:top;min-width:150px}.proof-list{padding-left:20px}.proof-list li{margin:0 0 14px}
 .proof-short{margin-top:0}.proof-short p{margin:0;font-size:1.125rem;line-height:1.5;color:var(--bone)}

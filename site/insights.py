@@ -206,7 +206,7 @@ CSS = item_stats.CSS + """<style>
 .ins-eg img { border-radius: 4px; object-fit: cover; }
 .ins-eg b { font: 700 1.6rem var(--display); font-variant-numeric: tabular-nums; margin-left: 4px; }
 .ins-eg + .faint { margin-top: 4px; }
-@media (max-width: 640px) { .ins-chart li { grid-template-columns: minmax(0, 1fr); } .ins-axis-row { grid-template-columns: minmax(0, 1fr); } .ins-axis-row > div:first-child { display: none; } }
+@media (max-width: 640px) { .ins-chart li { grid-template-columns: minmax(0, 1fr); } .ins-axis-row { grid-template-columns: minmax(0, 1fr); } .ins-axis-row > div:first-child { display: none; } .ins-track, .ins-axis { margin-left: 18px; margin-right: 18px; } }  /* room for the end labels */
 </style>"""
 
 
