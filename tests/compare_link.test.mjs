@@ -42,7 +42,27 @@ test("data that never answers: picker shown at once, the rest of the page after 
   assert.equal(form.hidden, false);
   assert.ok(!page.style.visibility);
   assert.equal(out.textContent, "Loading the comparison…");
-  assert.ok(timers.length === 1 && timers[0][1] <= 1500);
+  assert.equal(timers[0][1], 1500);
   timers[0][0]();
   assert.ok(!below.style.visibility);
+});
+
+test("data late after 8 s: a message with Try again; data that still arrives replaces it", async () => {
+  const block = src.slice(src.indexOf("/* Hero compare"), src.indexOf("/* clear first */"));
+  const node = tag => ({ tag, style: {}, children: [], on: {}, append(...x) { this.children.push(...x); }, addEventListener(t, f) { this.on[t] = f; } });
+  const out = Object.assign(node("div"), { nextElementSibling: null, replaceChildren(...x) { this.children = x; } });
+  Object.defineProperty(out, "textContent", { set() { this.children = []; }, get: () => "" });
+  const form = { addEventListener() {}, querySelector: () => node("button"), querySelectorAll: () => [] };
+  const timers = [], answers = [];
+  new Function("document", "location", "fetch", "FRESH", "setTimeout", "addEventListener", "showFaces", "pairFromSearch", block)(
+    { querySelectorAll: () => [form], querySelector: () => out, createElement: node }, { search: "" },
+    () => new Promise(ok => answers.push(ok)), {}, (fn, ms) => timers.push([fn, ms]), () => {}, () => {}, () => null);
+  assert.equal(out.children.length, 0);
+  timers.find(t => t[1] === 8000)[0]();
+  assert.equal(out.children[0].children[0].textContent, "Try again");
+  out.children[0].children[0].on.click();
+  assert.equal(answers.length, 4);   // asked for both files again
+  answers.slice(0, 2).forEach(ok => ok({ json: () => ({ heroes: {} }) }));
+  await new Promise(r => setImmediate(r));
+  assert.equal(out.children.length, 0);
 });

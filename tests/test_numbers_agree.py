@@ -61,7 +61,9 @@ def test_dagon_levels_have_their_own_names(tmp_path):
         const["items"][k] = {**const["items"].get(k, {}), "name": "Dagon"}
     (tmp_path / "constants.json").write_text(json.dumps(const), encoding="utf-8")
     stats = hb.Stats(tmp_path)
-    assert [stats.item_name(k) for k in keys] == [f"Dagon {n}" for n in range(1, 6)]
+    assert [stats.item_name(k) for k in keys] == ["Dagon"] + [f"Dagon {n}" for n in range(2, 6)]
+    # typing the old name still finds it
+    assert "dagon1" in bs.search_aliases()["Dagon"]
 
 
 def test_tier_verdict_comes_from_real_wins(monkeypatch):
