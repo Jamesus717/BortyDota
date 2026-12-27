@@ -80,5 +80,6 @@ def test_every_tiles_item_and_number_are_on_the_page_it_opens(tmp_path, monkeypa
             page = (tmp_path / href.strip("/") / "index.html").read_text(encoding="utf-8")
             line = re.search(r'<p class="hbtopitem">(.*?)</p>', page, re.S)
             assert line and f"{item[2]}</a>" in line[1] and re.search(CHIP, line[1], re.S)[1] == item[3], href
+            assert "counting every buy" in line[1] and "can be higher" in line[1], href
             checked += 1
     assert checked

@@ -207,3 +207,4 @@ a.tl-a:hover .tl-n, a.tl-a:focus-visible .tl-n { color: var(--gold-text); text-d
 @media (max-width: 380px) { .six { gap: 8px; } .six-i { padding: 12px 4px 10px; } .six-name { font-size: 0.82rem; } }
 .hbtopitem { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 12px 0; }
 .hbtopitem a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.hbtopnote { flex-basis: 100%; }

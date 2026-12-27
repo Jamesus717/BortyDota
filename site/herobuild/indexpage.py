@@ -81,7 +81,9 @@ def best_line(stats: Stats, build: dict, href: str) -> str:
     if not r:
         return ""
     return (f'<div class="wrap"><p class="hbtopitem"><span class="sub">Best item</span> <a href="{e(href)}">{item_icon(stats, r["key"], 32, "")}'
-            f'{e(stats.item_name(r["key"]))}</a> {dw_chip(r)} <span class="sub">from {r["n"]:,} buys</span></p></div>')
+            f'{e(stats.item_name(r["key"]))}</a> {dw_chip(r)} <span class="sub">from {r["n"]:,} buys</span>'
+            f'<span class="sub hbtopnote">Picked from items with {HEADLINE_BUYS}+ buys that clearly help, counting every buy. '
+            f'Numbers for one build order, buy slot or game state count only some buys, so they can be higher.</span></p></div>')
 
 
 def _tile(stats: Stats, h: dict, pos: str) -> str:
