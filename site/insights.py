@@ -14,7 +14,9 @@ from collections.abc import Callable
 
 import item_stats
 import report_data
+from herobuild import card, data
 from sitekit.chrome import fit
+from sitekit.markup import item_url
 
 e = html.escape
 PATH = "/insights/"
@@ -100,7 +102,7 @@ def split_rows(heroes: dict) -> list[dict]:
     return sorted(out, key=lambda r: -r["gap"])
 
 
-def stories(heroes: dict, items: dict, item_name: Callable[[str], str]) -> list[dict]:
+def stories(heroes: dict, items: dict, item_name: Callable[[str], str], pages: set[str] = frozenset()) -> list[dict]:
     """heroes: {id: {name, slug, img, positions}}; items: {key: {img, cost, components}}.
     Only stories with MIN_ROWS rows or more."""
     out = []
@@ -109,7 +111,11 @@ def stories(heroes: dict, items: dict, item_name: Callable[[str], str]) -> list[
         if len(rows) >= MIN_ROWS:
             for r in rows:
                 h = heroes[r["id"]]
-                r.update(hero=h["name"], slug=h["slug"], img=h.get("img", ""),
+                # The position the row praises: the winning one of the pair in story 1, else the first.
+                pos = r["marks"][slug == "best-position"][0].split()[-1]
+                r.update(href=card.pos_href(h["slug"], pos, data.default_position(h)),
+                         item_href=item_url(r["item"]) if r["item"] in pages else "",
+                         hero=h["name"], slug=h["slug"], img=h.get("img", ""),
                          item_name=item_name(r["item"]) if r["item"] else "",
                          item_img=items.get(r["item"], {}).get("img", ""))
             out.append({"slug": slug, "path": f"{PATH}{slug}/", "rows": rows, **story})
@@ -191,7 +197,8 @@ CSS = item_stats.CSS + """<style>
 .ins-rows p { margin: 2px 0 0; color: var(--haze); font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
 .ins-rows a { font-weight: 600; }
 .ins-rows li { position: relative; }
-.ins-rows a::after { content: ""; position: absolute; inset: 0; }  /* the whole row is the link */
+.ins-rows a:not(.ins-item)::after { content: ""; position: absolute; inset: 0; }  /* the whole row is the hero link */
+.ins-rows a.ins-item { position: relative; z-index: 1; display: inline-block; min-width: 44px; margin: -12px -4px 0; padding: 12px 4px; outline-offset: 0; }  /* above it, 44px tall */
 .ins-back { display: inline-block; padding: 11px 0; }
 .stat-hub.ins-hub { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1100px) { .stat-hub.ins-hub { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -242,9 +249,12 @@ def row_list(story: dict) -> str:
     for r in story["rows"]:
         lines = "".join(f"<p>{e(tag)}: <b>{value(story, v)}</b> {story['unit']} (range {value(story, low)} to {value(story, high)}), "
                         f"{n:,} {story['sample']}</p>" for tag, v, low, high, n in r["marks"])
-        item = f", {e(r['item_name'])}" if r["item_name"] else ""
+        item = e(r["item_name"])
+        if r["item_href"]:
+            item = f'<a class="ins-item" href="{e(r["item_href"])}">{item}</a>'
+        item = item and f", {item}"
         out.append(f'<li><img src="{e(r["img"])}" alt="" width="64" height="36" loading="lazy">'
-                   f'<div><a href="/heroes/{e(r["slug"])}/">{e(r["hero"])}</a>{item}{lines}</div></li>')
+                   f'<div><a href="{e(r["href"])}">{e(r["hero"])}</a>{item}{lines}</div></li>')
     return f'<ul class="ins-rows">{"".join(out)}</ul>'
 
 
@@ -271,6 +281,7 @@ def body(story: dict, when: str, grade: str) -> str:
 <p>{e(story["how"])}</p><p>{e(when)}</p>
 <h2>What this does not show</h2>
 <p>{e(story["limit"])}</p>
+<p class="qa-go"><a class="btn primary" href="/heroes/">Find your hero's build</a></p>
 <p class="more"><a class="ins-back" href="{PATH}">More questions answered</a></p></div></section>"""
 
 

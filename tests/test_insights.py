@@ -39,7 +39,50 @@ def test_rows_carry_the_numbers_from_the_stats():
     assert first["slug"] == "hero-0"
     assert got["item-by-position"]["rows"][0]["marks"] == [("Position 1", 2.0, 1.7, 2.3, 900), ("Position 2", -1.5, -1.8, -1.2, 700)]
     body = insights.body(got["best-position"], "Updated today.", "/grade/")
-    assert "4,000 games" in body and 'href="/heroes/hero-0/"' in body
+    assert "4,000 games" in body and 'href="/heroes/hero-0/pos-2/"' in body
+
+
+@pytest.mark.parametrize("share, pos2", [(30, "/heroes/hero-0/pos-2/"), (70, "/heroes/hero-0/")])
+def test_rows_link_to_the_praised_position_and_the_item(share, pos2):
+    # pos2 is the base page when position 2 holds 60%+ of games (it is then the hero's default page).
+    first = {**block(4000, 44.0, [row("kaya", -1.5)]), "share": 100 - share}
+    second = {**block(1500, 51.0, [row("kaya", 2.0)]), "share": share}
+    hs = heroes(5, first, second)
+    got = {s["slug"]: s["rows"][0] for s in insights.stories(hs, ITEMS, str.title, {"kaya"})}
+    assert got["best-position"]["href"] == pos2
+    assert got["item-by-position"]["href"] == pos2
+    assert got["most-bought-item"]["item_href"] == "/items/kaya/"
+    for story in insights.stories(hs, ITEMS, str.title, {"kaya"}):
+        body = insights.body(story, "Updated today.", "/grade/")
+        assert f'href="{story["rows"][0]["href"]}"' in body and 'href="/heroes/">Find your hero' in body
+        assert ('<a class="ins-item" href="/items/kaya/">Kaya</a>' in body) == bool(story["rows"][0]["item"])
+    assert "ins-item\" href" not in insights.row_list(insights.stories(hs, ITEMS, str.title)[-1])   # no page, no link
+
+
+def test_every_row_link_is_a_built_page(monkeypatch, tmp_path):
+    """On the tracked stats: each hero link is a page the hero build writes, for the row's position."""
+    import build_site as bs
+    found = bs.stories()
+    if not found:
+        pytest.skip("no 7.42a stats, or too few rows for a story")
+    monkeypatch.setattr(bs, "page", lambda *a, **k: None)
+    monkeypatch.setattr(bs, "OUT", tmp_path)
+    monkeypatch.setattr(bs, "SHARE_IMAGES", False)
+    listed = [h for h in bs.S["heroes"] if bs.HB.hero(h["id"])]
+    mods = bs.hb_modules()
+    built = {}
+    items = {bs.item_url(k) for k in bs.home_pages()}
+    for story in found:
+        for r in story["rows"]:
+            if r["id"] not in built:
+                h = next(h for h in listed if h["id"] == r["id"])
+                built[r["id"]] = set(bs.build_hero_v2(h, listed[:8], mods))
+            pos = r["marks"][story["slug"] == "best-position"][0].split()[-1]
+            default = bs.hb.default_position(bs.HB.hero(r["id"]))
+            want = f"/heroes/{r['slug']}/" + ("" if pos == default else f"pos-{pos}/")
+            assert r["href"] == want and want in built[r["id"]]
+            if r["item_href"]:
+                assert r["item_href"] in items
 
 
 def test_overlapping_ranges_are_left_out():
