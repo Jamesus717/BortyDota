@@ -74,9 +74,12 @@ def report_data(draft: dict, constants: dict, curves: dict, since: int, roles: d
     role = {k: group for group, keys in roles.items() for k in keys if k in known}
     role.update({k: "boots" for k in boots})
 
-    def points(curve: list) -> list:
-        # site.json: [minute, dW points, low, high, buys] -> [minute, dW tenths, buys]
-        return [[p[0], int(round(p[1] * 10)), p[4]] for p in curve]
+    def points(kind: str, name: str) -> list:
+        # site.json: [minute, dW points, low, high, buys] -> [minute, dW tenths, buys], plus [low, high] minute if stored
+        curve = curves[kind][name]
+        edges = curves.get("edges", {}).get(kind, {}).get(name) or []
+        edges = [[e] for e in edges] if len(edges) == len(curve) else [[]] * len(curve)
+        return [[p[0], int(round(p[1] * 10)), p[4], *e] for p, e in zip(curve, edges)]
 
     eligible = {(hero, key) for hero, rows in draft["hero"].items() for key, row in rows.items()
                 if key in big and row[1] >= MIN_HERO_BUYS}
@@ -89,8 +92,8 @@ def report_data(draft: dict, constants: dict, curves: dict, since: int, roles: d
         "parts": {k: v for k, v in parts.items() if v},
         "roles": role,
         "curves": {
-            "item": {k: points(v) for k, v in (curves.get("item") or {}).items() if k in big},
-            "hero_item": {k: points(v) for k, v in (curves.get("hero_item") or {}).items()
+            "item": {k: points("item", k) for k in curves.get("item") or {} if k in big},
+            "hero_item": {k: points("hero_item", k) for k in curves.get("hero_item") or {}
                           if tuple(k.split(":", 1)) in eligible},
         },
         "pos_minutes": pos_minutes(positions or {}, eligible),

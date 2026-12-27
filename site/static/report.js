@@ -40,7 +40,13 @@
       .map(r => [r.key, r]));
   }
 
-  /* The timing curve point nearest the minute bought, and the curve's highest point. Points: [minute, dW, buys]. */
+  /* A curve point's minute: its bin when the data has one ([low, high|null]), else its median. */
+  function boughtAt(minute, edge) {
+    if (!edge) return `around ${Math.round(minute)} min`;
+    return edge[1] == null ? `at ${edge[0]}+ min` : `at ${edge[0]}-${edge[1]} min`;
+  }
+
+  /* The timing curve point nearest the minute bought, and the curve's highest point. Points: [minute, dW, buys, edge?]. */
   function timing(R, hero, key, minute) {
     const own = R.curves.hero_item[`${hero}:${key}`];
     const points = own || R.curves.item[key];
@@ -48,7 +54,8 @@
     const near = points.reduce((a, b) => (Math.abs(b[0] - minute) < Math.abs(a[0] - minute) ? b : a));
     const solid = points.filter(p => p[2] >= CITE_BUYS);
     const top = solid.length ? solid.reduce((a, b) => (b[1] > a[1] ? b : a)) : null;
-    return { onHero: !!own, here: { minute: near[0], dw: near[1] }, top: top && { minute: top[0], dw: top[1] } };
+    const at = p => ({ minute: p[0], dw: p[1], ...(p[3] && { edge: p[3] }) });
+    return { onHero: !!own, here: at(near), top: top && at(top) };
   }
 
   /* An item for the same job that the player didn't get, linked to a bigger ΔW against the same enemies, or null.
@@ -407,9 +414,9 @@
     return { box: el("div", "rg-list rg-week", body, button), body };
   }
 
-  if (typeof module !== "undefined") module.exports = { weekFrame, queueHeroes, queueNote, changeRows, enemyPlan, swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, eligibleScores, swapFor, compareGame, summarize, buildsByHero, swappedOut, timing, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText, jumpTo };
+  if (typeof module !== "undefined") module.exports = { weekFrame, queueHeroes, queueNote, changeRows, enemyPlan, swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, eligibleScores, swapFor, compareGame, summarize, buildsByHero, swappedOut, timing, boughtAt, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText, jumpTo };
   if (typeof window === "undefined") return;
-  window.dotawpaReportMaths = { coreBuys, eligibleScores, swapFor, swappedOut, timelineMarks };   // reportcard.js and behind.js, loaded after this file
+  window.dotawpaReportMaths = { coreBuys, eligibleScores, swapFor, swappedOut, timelineMarks, boughtAt };   // reportcard.js and behind.js, loaded after this file
   window.dotawpaDate = date;   // reportcard.js, loaded after this file
   window.addEventListener("hashchange", () => { openGame(document, location.hash); showPanel(document, location.hash); });
 
@@ -495,10 +502,10 @@
       if (b.small) text.append(tag(true));
       if (b.timing) {
         const who = b.timing.onHero ? `on ${hero(r.game.hero).name}` : "across all heroes";
-        const line = el("span", "faint", `Timing ${who}: bought around ${Math.round(b.timing.here.minute)} min it was linked to `,
+        const line = el("span", "faint", `Timing ${who}: bought ${boughtAt(b.timing.here.minute, b.timing.here.edge)} it was linked to `,
           dwText(b.timing.here.dw));
         if (b.timing.top && b.timing.top.minute !== b.timing.here.minute) {
-          line.append(`, highest around ${Math.round(b.timing.top.minute)} min (`, dwText(b.timing.top.dw), ")");
+          line.append(`, highest ${boughtAt(b.timing.top.minute, b.timing.top.edge)} (`, dwText(b.timing.top.dw), ")");
         }
         line.append(".");
         text.append(line);

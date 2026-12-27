@@ -851,21 +851,34 @@ def order_rows(order: str, hero_id: str | None = None) -> list[dict]:
     return sort_rows(part["by_hero"].get(hero_id, []) if hero_id else part["overall"])
 
 
+def point_minutes(points: list, kind: str, at: str) -> list[str]:
+    """What to call each point's minute: its bin when the export stored one, else its median."""
+    edges = BUILD["curves"].get("edges", {}).get(kind, {}).get(at) or []
+    if len(edges) != len(points):
+        return [f"around {p[0]:.0f} min" for p in points]
+    return [hb.minute_range(*edge) for edge in edges]
+
+
 def timing_curve(key: str, hero: dict | None = None) -> str:
     """Timing curve for one hero's item (falls back to all heroes), with the numbers as a list for screen readers."""
     if not BUILD:
         return ""
-    points = BUILD["curves"]["hero_item"].get(f"{hero['id']}:{key}") if hero else None
+    kind, at = "hero_item", f"{hero['id']}:{key}" if hero else None
+    points = BUILD["curves"][kind].get(at) if hero else None
     scope = f"On {e(hero['name'])}" if points else "All heroes"
-    points = points or BUILD["curves"]["item"].get(key)
+    if not points:
+        kind, at = "item", key
+        points = BUILD["curves"][kind].get(at)
     if not points:
         return ""
+    when = point_minutes(points, kind, at)
     name = S["items"][key]["name"]
     top = max(points, key=lambda p: p[1])
-    points_text = "".join(f"<li>around {p[0]:.0f} min: {hb.dwp(p[1])} ({span(p[2], p[3])}), {p[4]:,} buys</li>" for p in points)
+    points_text = "".join(f"<li>{w}: {hb.dwp(p[1])} ({span(p[2], p[3])}), {p[4]:,} buys</li>" for w, p in zip(when, points))
+    best = when[points.index(top)]
+    best = f"around\n<b>{top[0]:.0f} min</b>" if best.startswith("around") else f"at\n<b>{best}</b>"
     return f"""<figure class="chart"><figcaption><h3 class="sub">{e(name)}: win chance added by the minute it's bought</h3>
-<p class="faint num">{scope}, as any core item, {sum(p[4] for p in points):,} buys. Highest when bought around
-<b>{top[0]:.0f} min</b> ({hb.dwp(top[1])}). The line is the average ΔW in the 5 minutes after the buy, the band the likely range.</p></figcaption>
+<p class="faint num">{scope}, as any core item, {sum(p[4] for p in points):,} buys. Highest when bought {best} ({hb.dwp(top[1])}). The line is the average ΔW in the 5 minutes after the buy, the band the likely range.</p></figcaption>
 {svg_curve(points, f"{name}: win chance added by the minute it's bought")}
 <ul class="sr">{points_text}</ul></figure>"""
 
@@ -1099,7 +1112,7 @@ def card_facts(key: str) -> dict | None:
     points = BUILD["curves"]["item"].get(key)
     if points:
         top = max(points, key=lambda p: p[2])  # best low end of the range, so a thin bin can't win on noise
-        cells.append(("Strongest time", f"around {top[0]:.0f} min", f"{hb.dwp(top[1])} from {top[4]:,} buys"))
+        cells.append(("Strongest time", point_minutes(points, "item", key)[points.index(top)], f"{hb.dwp(top[1])} from {top[4]:,} buys"))
     card = BUILD.get("cards", {}).get(key, {})
 
     def picks(entries: list) -> list[tuple[dict, float]]:
@@ -1552,7 +1565,8 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                  f"{name}{role} skill order, max order and talents, {sample}")
         if "timing" in mods:
             curves = (BUILD or {}).get("curves", {}).get("hero_item")
-            top = mods["timing"].strongest(HB, h["id"], pos, curves)
+            edges = (BUILD or {}).get("curves", {}).get("edges", {}).get("hero_item")
+            top = mods["timing"].strongest(HB, h["id"], pos, curves, edges)
             said, image, image_alt = "", "", ""
             if top:
                 top["dw"] = hb.dwp(top["dw"])
@@ -1563,7 +1577,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                     image = timing_share_image(slug, {"name": name, **top})
                     image_alt = f"{name} item timings: {said}" if image else ""
             first = f"When to buy {name}{role} items, patch {patch}."
-            emit("timing/", [("timing", "When to buy", mods["timing"].render(HB, h["id"], pos, curves=curves)
+            emit("timing/", [("timing", "When to buy", mods["timing"].render(HB, h["id"], pos, curves=curves, edges=edges)
                               + f'<p class="more"><a href="{TIMINGS_PATH}">Item timings for every hero</a></p>')],
                  fit_title(f"{name}{role} Dota 2 item timings", ": when to buy", f" {patch}", f" | {NAME}"),
                  fit(first, said) if said else

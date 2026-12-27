@@ -93,3 +93,13 @@ def test_main_adds_build_and_keeps_the_rest(tmp_path, monkeypatch):
     assert build["rule"]["min_cost"] == 2000 and build["rule"]["moved"] == 0
     assert [r["key"] for r in build["first_item"]["overall"]] == ["blink"]
     assert "match_id" not in stats.read_text()
+
+
+def test_curve_edges_follow_the_points_and_leave_them_alone():
+    n = eb.MIN_POINT_BUYS
+    f = eb.prepare(pd.concat([buys(n, 1, minute=m, start=i * n) for i, m in enumerate((5, 21, 70))]))
+    build = eb.build(f)
+    assert build["curves"]["item"]["blink"] == eb.curve(f) and all(len(p) == 5 for p in eb.curve(f))
+    edges = [[0, 10], [20, 23], [60, None]]
+    assert [e[0] for e in edges] == [v for v in eb.BIN_EDGES if v in (0, 20, 60)]
+    assert build["curves"]["edges"] == {"item": {"blink": edges}, "hero_item": {"1:blink": edges}}

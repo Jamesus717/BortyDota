@@ -648,3 +648,22 @@ def test_phone_item_chip_has_a_44px_tap_area_inside_its_row():
     css = (bs.SITE / "static" / "fix.css").read_text(encoding="utf-8")
     assert "left: 38px; top: calc(50% + 4px); min-width: 18px; height: 18px;" in css
     assert ".items-list .table-wrap .gchip::after { inset: -25px -1px -4px -28px; }" in css
+
+
+@pytest.mark.parametrize("edges, want", [
+    ([[20, 23], [50, None]], ["20-23 min", "50+ min"]),
+    (None, ["around 22 min", "around 55 min"]),
+    ([[20, 23]], ["around 22 min", "around 55 min"]),
+])
+def test_curve_minutes_name_the_bin_only_when_it_matches_the_points(monkeypatch, edges, want):
+    curves = {"item": {"blink": [[22.0, 1, 0, 2, 60], [55.0, 2, 1, 3, 60]]}, "hero_item": {},
+              **({"edges": {"item": {"blink": edges}, "hero_item": {}}} if edges else {})}
+    monkeypatch.setattr(bs, "BUILD", {"curves": curves})
+    assert bs.point_minutes(curves["item"]["blink"], "item", "blink") == want
+    key = next(iter(bs.S["items"]))
+    curves["item"][key] = curves["item"]["blink"]
+    if edges:
+        curves["edges"]["item"][key] = edges
+    html = bs.timing_curve(key)
+    assert all(f"<li>{w}: " in html for w in want)
+    assert f"Highest when bought {'around' if want[1].startswith('around') else 'at'}\n<b>" in html

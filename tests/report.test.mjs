@@ -537,3 +537,10 @@ test("a direct link to a panel opens it, on page load and on hash change", async
   on.hashchange();
   assert.deepEqual([p.inner.open, p.head.focused], [true, 1], "hash change");
 });
+
+test("a curve point's minute is its bin when stored", () => {
+  const { boughtAt } = require2("../site/static/report.js");
+  assert.equal(boughtAt(21.4), "around 21 min");
+  assert.equal(boughtAt(21.4, [20, 23]), "at 20-23 min");
+  assert.equal(boughtAt(55, [50, null]), "at 50+ min");
+});

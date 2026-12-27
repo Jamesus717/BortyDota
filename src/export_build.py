@@ -118,13 +118,17 @@ def order_tables(frame: pd.DataFrame) -> dict[str, dict]:
     return out
 
 
+def bins(g: pd.DataFrame) -> list[tuple]:
+    """(minute interval, its buys) per purchase-minute bin with enough buys."""
+    g = g.assign(minute=g["purchase_time"].astype(float) / 60)
+    cut = pd.cut(g["minute"], BIN_EDGES, right=False)
+    return [(iv, b) for iv, b in g.groupby(cut, observed=True) if len(b) >= MIN_POINT_BUYS]
+
+
 def curve(g: pd.DataFrame) -> list[list]:
     """[minute, dW, low, high, buys] per purchase-minute bin with enough buys."""
-    g = g.assign(minute=g["purchase_time"].astype(float) / 60)
     points = []
-    for _, b in g.groupby(pd.cut(g["minute"], BIN_EDGES, right=False), observed=True):
-        if len(b) < MIN_POINT_BUYS:
-            continue
+    for _, b in bins(g):
         dw, lo, hi = clustered_ci(b["dw"], b["match_id"])
         points.append([round(float(b["minute"].median()), 1), pct(dw), pct(lo), pct(hi), int(len(b))])
     return points if len(points) >= MIN_CURVE_POINTS else []
@@ -135,6 +139,16 @@ def curves(frame: pd.DataFrame) -> dict[str, dict]:
     hero_item = {f"{hid}:{key}": c for (hid, key), g in frame.groupby(["hero_id", "item_key"])
                  if len(g) >= MIN_POINT_BUYS * MIN_CURVE_POINTS and (c := curve(g))}
     return {"item": item, "hero_item": hero_item}
+
+
+def curve_edges(frame: pd.DataFrame, found: dict) -> dict[str, dict]:
+    """[low, high] minute of each curve point's bin, same keys and order; high None = open-ended."""
+    def edges(g: pd.DataFrame) -> list[list]:
+        return [[int(iv.left), None if iv.right == BIN_EDGES[-1] else int(iv.right)] for iv, _ in bins(g)]
+
+    return {"item": {key: edges(g) for key, g in frame.groupby("item_key") if key in found["item"]},
+            "hero_item": {name: edges(g) for (hid, key), g in frame.groupby(["hero_id", "item_key"])
+                          if (name := f"{hid}:{key}") in found["hero_item"]}}
 
 
 def first_item(frame: pd.DataFrame) -> dict:
@@ -168,6 +182,7 @@ def build(frame: pd.DataFrame, rule: dict | None = None) -> dict:
     core = frame.dropna(subset=["core_order"])
     out = {"window": "5m", "buys": int(len(core)), "orders": list(ORDERS),
            "order": order_tables(core), "curves": curves(core)}
+    out["curves"]["edges"] = curve_edges(core, out["curves"])
     if "first_order" in frame:
         out["rule"] = {**(rule or {}), "moved": round(moved(frame["first_order"], frame["core_order"]), 4)}
         out["first_item"] = first_item(frame)
@@ -191,8 +206,9 @@ def main() -> int:
     data = build(load(Path(args.scored), Path(args.actions), item_costs(Path(args.constants)), rule), rule)
     # Curves only for items the site knows (it has names and pictures for those).
     known = set(site["items"])
-    data["curves"]["item"] = {k: v for k, v in data["curves"]["item"].items() if k in known}
-    data["curves"]["hero_item"] = {k: v for k, v in data["curves"]["hero_item"].items() if k.split(":", 1)[1] in known}
+    for part in (data["curves"], data["curves"]["edges"]):
+        part["item"] = {k: v for k, v in part["item"].items() if k in known}
+        part["hero_item"] = {k: v for k, v in part["hero_item"].items() if k.split(":", 1)[1] in known}
     for part in [*data["order"].values(), data["first_item"]]:
         part["overall"] = [r for r in part["overall"] if r["key"] in known]
         part["by_hero"] = {h: kept for h, rows in part["by_hero"].items() if (kept := [r for r in rows if r["key"] in known])}

@@ -256,6 +256,11 @@ PATH_NOTE = ("“avg” is the average buy minute in games with that exact core 
              "of all buys, so the two can differ.")
 
 
+def minute_range(lo: int, hi: int | None) -> str:
+    """A curve point's bin, from site.json build.curves.edges."""
+    return f"{lo}+ min" if hi is None else f"{lo}-{hi} min"
+
+
 def good_window(item: dict) -> dict:
     """The longest run of buy minutes whose whole ΔW range is above 0, counting only bins with SOLID buys.
     The export's own good_window also counts thinner bins, so it is only used when there are no bins."""
