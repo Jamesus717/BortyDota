@@ -267,11 +267,12 @@ COLLAPSE_BATCH = 200_000  # buys handled at once (bounds the merge below); a bat
 
 def collapsed_components(buys: pd.DataFrame, items: dict, window: float = COLLAPSE_SECONDS,
                          batch: int = COLLAPSE_BATCH) -> pd.Series:
-    """Borty's rule: a part built straight into a bigger item is shown as the bigger item only.
+    """Borty's rule: a part built straight into a bigger item is shown as the bigger item only, in build
+    order and early-item lists. Item stats still count it (dropping it needed to know the future).
     "Straight away" = the big item comes within `window` seconds AND no other tracked item is bought
     in between (only more parts of the big item). Sange -> Sange and Yasha (median 26 s) and
     Kaya -> Meteor Hammer (median 84 s, farming the Crown) collapse; Yasha held while other items
-    are bought, then Manta, stays its own step. `buys` must hold only tracked items. True = drop."""
+    are bought, then Manta, stays its own step. `buys` must hold only tracked items. True = such a part."""
     keys = set(buys["key"].unique())
     parents: dict[str, list[str]] = {}
     for big in keys:
@@ -486,16 +487,13 @@ class Data:
     def _derive(self) -> None:
         self.collapsed = 0
         del self.buys["mi"]  # not read after pricing; not worth copying below
-        if len(self.buys):
-            gone = collapsed_components(self.buys, self.items)
-            self.collapsed = int(gone.sum())
-            self.buys = self.buys.drop(index=gone.index[gone])  # one copy: [~gone].copy() made two
-            self.buys.index = pd.RangeIndex(len(self.buys))  # the row labels took 8 bytes a buy
         b = self.buys
+        b["part"] = collapsed_components(b, self.items) if len(b) else False
+        self.collapsed = int(b["part"].sum())
         b["hero"] = b["pid"].map(self.pg["hero"])
         costs = {k: self.items[k].get("cost") for k in b["key"].unique()}
         b["is_core"] = b["key"].map(lambda k: k not in BOOTS and is_core(k, costs.get(k), self.core_cfg)).astype(bool)
-        order = b.loc[b["is_core"], ["pid", "t", "idx"]].sort_values(["pid", "t", "idx"], kind="mergesort")
+        order = b.loc[b["is_core"] & ~b["part"], ["pid", "t", "idx"]].sort_values(["pid", "t", "idx"], kind="mergesort")
         b["core_order"] = np.nan
         b.loc[order.index, "core_order"] = order.groupby("pid").cumcount().to_numpy() + 1
         first = order.groupby("pid")["t"].min()
@@ -521,6 +519,8 @@ def end_vs_typical(b: pd.DataFrame) -> pd.Series:
     out = b["won"].astype(float) - b["W"]
     cell = (b["minute"] // 3).clip(upper=20) * 10 + (b["W"] * 10).clip(0, 9.999).astype(int)
     core = b["is_core"].to_numpy()
+    if "part" in b:
+        core = core & ~b["part"].to_numpy()  # the baseline stays one row per build step
     base = out[core].groupby(cell[core]).mean() if core.any() else pd.Series(dtype=float)
     return out - cell.map(base).fillna(out[core].mean() if core.any() else 0.0)
 
@@ -838,10 +838,11 @@ def hero_block(d: Data, hero_id: int, pg: pd.DataFrame, buys: pd.DataFrame, tota
         out.sort(key=lambda r: -r["n"])
         return out[:limit] if limit else out
 
-    block["boots"] = rows(buys[buys["key"].isin(BOOTS)], 1, 4)
-    early = buys[(~buys["is_core"]) & (~buys["key"].isin(BOOTS)) & (~buys["pre_horn"])
-                 & (buys["t"] < buys["first_core_t"].fillna(np.inf))
-                 & (buys["key"].map(lambda k: (d.items[k].get("cost") or 0) < 2000).astype(bool))]
+    steps = buys[~buys["part"]]  # boots and early items read as a build: the bigger item only
+    block["boots"] = rows(steps[steps["key"].isin(BOOTS)], 1, 4)
+    early = steps[(~steps["is_core"]) & (~steps["key"].isin(BOOTS)) & (~steps["pre_horn"])
+                 & (steps["t"] < steps["first_core_t"].fillna(np.inf))
+                 & (steps["key"].map(lambda k: (d.items[k].get("cost") or 0) < 2000).astype(bool))]
     # a component of a core item that player bought later (Perseverance -> Battle Fury) is not an early item
     parts = buys[buys["is_core"]].groupby("pid")["key"].agg(
         lambda ks: set().union(*(components(d.items, k) for k in ks)))
@@ -1153,7 +1154,7 @@ def build_index(d: Data, heroes_out: list[dict], item_stats: dict[str, dict]) ->
                           "best_item": {"key": best_item["key"], "dw5": best_item["dw5"]} if best_item else None,
                           "positions": position_games})
     hero_rows.sort(key=lambda r: (-r["games"], int(r["id"])))
-    base = float(d.buys["won"].mean() * 100) if len(d.buys) else 50.0
+    base = float(d.buys.loc[~d.buys["part"], "won"].mean() * 100) if len(d.buys) else 50.0
     rows = []
     fresh = set(new_items(d))
     for key, s in item_stats.items():
