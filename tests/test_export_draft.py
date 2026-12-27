@@ -42,8 +42,29 @@ def test_shrinkage_by_hand(draft):
     assert row[:3] == [ed.tenths(base), 20, ed.tenths(0.10)]
     assert row[3:] == [50.0, 50.0, 10.0]                    # win rate, W at buy, minute
 
-    lift = 20 * (0.10 - base) / (20 + ed.K_ENEMY)
-    assert draft["vs"]["blink"]["6"] == [ed.tenths(lift), 20]
+    assert draft["vs"]["blink"]["6"] == [0, 20]             # every buy left 0.10 - base over: no enemy's doing
+
+
+def test_shrink_leftover_is_not_a_counter_effect(tmp_path, draft):
+    # Hero 2's 40 buys at +0.30 sit far above its shrunk base; hero 1's 400 at 0 hardly move theirs.
+    def run(swing):
+        hero = np.repeat([1, 2], [400, 40])
+        first = np.arange(440) % 2 == 0                     # even matches face 6..10, odd ones 11..15
+        pd.DataFrame({
+            "match_id": range(440), "team": "radiant", "hero_id": hero, "item_key": "blink",
+            "delta_w_5m": np.where(hero == 2, 0.30, 0.0) + np.where(first, swing, -swing),
+            "radiant_win": 1, "p_team_start": 0.5, "purchase_time": 600}).to_csv(tmp_path / "scored.csv", index=False)
+        pd.DataFrame([{"match_id": m, **{f"hero_r{i}": i + 1 for i in range(5)},
+                       **{f"hero_d{i}": i + (6 if m % 2 == 0 else 11) for i in range(5)}}
+                      for m in range(440)]).to_csv(tmp_path / "snaps.csv", index=False)
+        assert ed.main() == 0
+        return {e: v for e, (v, _) in json.loads((tmp_path / "draft.json").read_text())["vs"]["blink"].items()}
+
+    assert all(abs(v) <= 1 for v in run(0.0).values())      # enemies all alike
+    got = run(0.05)
+    want = ed.tenths(220 * 0.05 / (220 + ed.K_ENEMY))
+    assert all(abs(got[str(e)] - want) <= 1 for e in range(6, 11))
+    assert all(abs(got[str(e)] + want) <= 1 for e in range(11, 16))
 
 
 def test_only_real_enemies_get_an_adjustment(draft):
@@ -87,6 +108,7 @@ def test_enemy_adjustments_match_the_melted_table(tmp_path, monkeypatch, draft):
     long = pd.concat([rows[rows["team"] == side].melt(
         id_vars=["item_key", "resid"], value_vars=[f"hero_{e}{i}" for i in range(5)], value_name="enemy")
         for side, e in (("radiant", "d"), ("dire", "r"))]).dropna(subset=["enemy"])
+    long["resid"] -= long.groupby("item_key")["resid"].transform("mean")
     want: dict = {}
     for (item, enemy), r in long.groupby(["item_key", "enemy"])["resid"]:
         if len(r) >= ed.MIN_ENEMY_BUYS:

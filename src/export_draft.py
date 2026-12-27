@@ -16,8 +16,8 @@ The score for item I on hero H against enemies E1..E5 is additive:
   lend a big number to every hero). With n buys it moves n / (n + K_HERO) of the way, so a hero
   with 20 buys mostly shows the all-hero number and one with 2,000 its own.
 - vs(I, E): how much better or worse the item does when E is on the enemy
-  team, measured on what's left after base(H, I), shrunk toward 0 with
-  K_ENEMY. Small samples give ~0, so the tool never invents a counter.
+  team, measured on what's left after base(H, I) less the item's own average
+  leftover, shrunk toward 0 with K_ENEMY. Small samples give ~0, so the tool never invents a counter.
 
 Sample sizes ride along so the page can say how sure each number is.
 Not cause and effect: player skill and the rest of the draft still mix in.
@@ -111,6 +111,9 @@ def main() -> int:
                          "resid": resid[ok]}, copy=False)
     del code, enemy, resid, ok
     vs = long.groupby(["item_key", "enemy"]).agg(n=("resid", "size"), total=("resid", "sum")).reset_index()
+    # The shrunk base leaves a mean per item behind: not a counter effect, and 5 enemies would count it 5 times.
+    item = vs.groupby("item_key")[["total", "n"]].transform("sum")
+    vs["total"] -= vs["n"] * item["total"] / item["n"]
     vs["item_key"] = keys.take(vs["item_key"])
     vs["lift"] = vs["total"] / (vs["n"] + K_ENEMY)
     vs = vs[vs["n"] >= MIN_ENEMY_BUYS]
