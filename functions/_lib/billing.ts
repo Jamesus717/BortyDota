@@ -134,19 +134,25 @@ export async function grantCheckout(env: Env, steamId: string, customer: string 
 
 /** The stored customer has stopped paying: does another customer of the same buyer (a second payment) still pay?
     If so it is stored instead. Throws if Stripe can't be asked.
-    ponytail: looks at the newest 100 checkout sessions of the account; store the buyer's customers if sales outrun that. */
+    ponytail: looks at the newest 1000 checkout sessions of the account; store the buyer's customers if sales outrun that. */
 export async function moveToPayingCustomer(env: Env, ended: string): Promise<string | null> {
   const row = await env.DB.prepare("SELECT steam_id FROM users WHERE stripe_customer_id = ?1").bind(ended).first<{ steam_id: string }>();
   if (!row) return null;
-  const { data } = await stripeApi<{ data: { status: string; client_reference_id: string | null; customer: string | null }[] }>(
-    env, "GET", "/checkout/sessions", { limit: "100" });
-  for (const s of data) {
-    if (s.client_reference_id !== row.steam_id || s.status !== "complete" || !s.customer || s.customer === ended) continue;
-    if (!(await founderSubs(env, s.customer)).length) continue;
-    await env.DB.prepare("UPDATE users SET stripe_customer_id = ?2 WHERE steam_id = ?1").bind(row.steam_id, s.customer).run();
-    console.error("stripe: premium moved to the buyer's other running subscription, check by hand");
-    return s.customer;
+  const params: Record<string, string> = { limit: "100" };
+  for (let page = 0; page < 10; page++) {   // Workers limit the calls one request may make
+    const { data, has_more } = await stripeApi<{ data: { id: string; status: string; client_reference_id: string | null; customer: string | null }[]; has_more?: boolean }>(
+      env, "GET", "/checkout/sessions", params);
+    for (const s of data) {
+      if (s.client_reference_id !== row.steam_id || s.status !== "complete" || !s.customer || s.customer === ended) continue;
+      if (!(await founderSubs(env, s.customer)).length) continue;
+      await env.DB.prepare("UPDATE users SET stripe_customer_id = ?2 WHERE steam_id = ?1").bind(row.steam_id, s.customer).run();
+      console.error("stripe: premium moved to the buyer's other running subscription, check by hand");
+      return s.customer;
+    }
+    if (!has_more || !data.length) return null;
+    params.starting_after = data[data.length - 1].id;
   }
+  console.error("stripe: more checkout sessions than were searched for a second payment, check by hand");
   return null;
 }
 

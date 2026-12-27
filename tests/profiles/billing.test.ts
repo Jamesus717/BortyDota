@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { onRequestPost as checkout, onRequestGet as sessionStatus } from "../../functions/api/checkout";
 import { onRequestGet as membership, onRequestPost as change } from "../../functions/api/subscription";
 import { onRequestPost as webhook } from "../../functions/api/stripe-webhook";
-import { FOUNDER_PRICE, OLD_FOUNDER_PRICES, STRIPE_TIMEOUT_MS } from "../../functions/_lib/billing";
+import { FOUNDER_PRICE, OLD_FOUNDER_PRICES, STRIPE_TIMEOUT_MS, moveToPayingCustomer } from "../../functions/_lib/billing";
 import { makeSession } from "../../functions/_lib/session";
 import { signStripePayload } from "../../functions/_lib/stripe";
 
@@ -759,5 +759,30 @@ describe("one Steam ID, two Stripe customers", () => {
     await w.end("cus_b");
     await w.checkoutFor("cus_b");
     expect(w.row).toEqual(on("cus_a"));
+  });
+});
+
+describe("a second payment older than 100 sales", () => {
+  it.each([
+    ["is found on page 2, and the search stops there", 2, 3, "cus_b", 2, "premium moved"],
+    ["isn't there and there is no further page: one call", 0, 1, null, 1, ""],
+    ["isn't in 10 pages: stops and asks for a check by hand", 0, 99, null, 10, "check by hand"],
+  ])("%s", async (_, hit, pages, found, asked, logged) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const calls = fakeStripe(c => {   // one session a page: cs_1, cs_2, ...
+      if (c.url.pathname !== "/v1/checkout/sessions") return [200, { data: [sub()] }];
+      const page = Number(c.url.searchParams.get("starting_after")?.slice(3) ?? 0) + 1;
+      return [200, { data: [{ id: `cs_${page}`, status: "complete", client_reference_id: ID, customer: page === hit ? "cus_b" : "cus_a" }], has_more: page < pages }];
+    });
+    expect(await moveToPayingCustomer(env({ ...founder!, steam_id: ID } as Row) as never, "cus_a")).toBe(found);
+    expect(calls.filter(c => c.url.pathname === "/v1/checkout/sessions")).toHaveLength(asked);
+    expect(log.mock.calls.join()).toContain(logged);
+    if (!logged) expect(log).not.toHaveBeenCalled();
+  });
+
+  it("an empty page that says there is more: stops", async () => {
+    const calls = fakeStripe(() => [200, { data: [], has_more: true }]);
+    expect(await moveToPayingCustomer(env({ ...founder!, steam_id: ID } as Row) as never, "cus_a")).toBe(null);
+    expect(calls).toHaveLength(1);
   });
 });
