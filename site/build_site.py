@@ -1248,7 +1248,7 @@ def compare_links(h: dict) -> str:
 
 def hero_versus(h: dict) -> str:
     """A hero page's links about single enemies, hardest first: its built /compare/ pages, topped up with the
-    matchups pages of the enemies it does worst against. Empty when there are none."""
+    matchups pages of the enemies it does worst against, after its own matchups page. Empty when there are none."""
     hard = sorted(matchup_rows(h["id"]), key=lambda r: r["edge"])
     rank = {r["enemy"]["name"]: i for i, r in enumerate(hard)}
     pairs = sorted(COMPARE_LINKS.get(h["id"], ()), key=lambda c: rank.get(c[0], len(rank)))
@@ -1257,10 +1257,13 @@ def hero_versus(h: dict) -> str:
         href = hero_matchups_href(r["enemy"])
         if len(links) < VERSUS_LINKS and r["edge"] < 0 and href.endswith("/matchups/"):
             links.append((href, f"{r['enemy']['name']} matchups"))
+    own = hero_matchups_href(h)
+    if MATCHUPS and own.endswith("/matchups/") and matchups_body(h):  # only when this hero's page gets built
+        links.insert(0, (own, f"All {h['name']} matchups"))
     if not links:
         return ""
     body = "".join(f'<a href="{path}">{e(text)}</a>' for path, text in links)
-    return f'<section class="hbblock quiet" id="versus"><h2>{e(h["name"])} matchup pages</h2><p class="jump">{body}</p></section>'
+    return f'<section class="hbblock quiet" id="versus"><h2>Matchups and compare</h2><p class="jump">{body}</p></section>'
 
 
 @functools.cache
@@ -1468,7 +1471,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             # the ΔW key only where the page shows ΔW chips (skills and matchups are shares and win rates)
             key = f'<div class="wrap">{HB_KEY}</div>' if 'class="dwchip' in main else ""
             play = f'<div class="wrap">{insights.hero_line(stories(), h["id"])}</div>'
-            top = (cp.get("quick", "") + play + get + cp.get("situational", "")) if sub == "" else key
+            top = (get + cp.get("quick", "") + play + cp.get("situational", "")) if sub == "" else key
             # the quick guide explains ΔW itself, with an example: no long method copy under it as well
             why = "" if sub == "" else explainer()
             answer = (with_draft(cp.get("answer", ""), h, "" if pos == default else pos)
@@ -1478,8 +1481,10 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                 at = '<p class="hbanswer' if '<p class="hbanswer' in head else "</div></section>"
                 head = head.replace(at, matchups_answer(h) + way_on() + at, 1)
                 head = head.replace("</h1>", "</h1>" + counters_line(h, bool(buy_against(h["id"])[0])), 1)
-            end = "" if sub == "" else (f'<section><div class="wrap">{why}<p class="more"><a href="/draft/?hero={slug}">'
-                                       f'Counter build with {e(name)}</a></p></div></section>')
+            back = f'<a href="/draft/?hero={slug}">Counter build with {e(name)}</a>'
+            if sub == "matchups/":  # win rates, not ΔW; it already links the counter build, so end back at the build
+                why, back = "", f'<a href="{base}">{e(name)} build and items</a>'
+            end = "" if sub == "" else f'<section><div class="wrap">{why}<p class="more">{back}</p></div></section>'
             body = f"""{head}
 {nav}
 {answer}
@@ -1493,7 +1498,8 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             if sub:
                 trail.append((next(lb for sb, lb, _ in HERO_SUBS if sb == sub), path))
             page(path, title, desc, body, active="heroes",
-                 extra_head=hb_head() + GUIDE_CSS + crumbs_ld(*trail), image=image, image_alt=image_alt, scope=hb_scope())
+                 extra_head=hb_head() + GUIDE_CSS + crumbs_ld(*trail), image=image, image_alt=image_alt,
+                 scope=hb_scope() + age_notice(data_window(S)))
             written.append(path)
 
         # Build (overview): the quick guide (in emit), then the rest behind clear section names
@@ -1618,7 +1624,7 @@ def build_thin_roles(h: dict, hero: dict, neighbours: list[dict], mods: dict, al
              body, active="heroes",
              extra_head='<meta name="robots" content="noindex,follow">' + hb_head()
              + crumbs_ld(("Heroes", "/heroes/"), (name, f"/heroes/{slug}/")),
-             scope=hb_scope())
+             scope=hb_scope() + age_notice(data_window(S)))
 
 
 def build_hero(h: dict, meta: dict, neighbours: list[dict]) -> None:
