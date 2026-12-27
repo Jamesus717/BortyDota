@@ -11,3 +11,5 @@ def test_by_hero_heading_asks_about_your_hero(tmp_path, monkeypatch):
     page = (tmp_path / "items" / "black-king-bar" / "index.html").read_text(encoding="utf-8")
     name = bs.S["items"][key]["name"]
     assert f'id="by-hero"><h2>Is {name} good for your hero?</h2>' in page
+    line = bs.way_on(founders=True)  # the hero page's free sign-in line, above the paid box
+    assert line and page.index(line) < page.index('<div class="premium">')

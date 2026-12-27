@@ -634,6 +634,10 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     out.append(h2);
     const guide = el("div", "dg-slot");   // one node for this build: redraws move it, never make a second
     playingNow(scored, guide);
+    const after = el("p", "faint wayon"), me = el("a", null, "After the game, grade your items");
+    me.href = "/me/";
+    after.append(me);
+    out.append(after);
     if (typeof window !== "undefined") window.dotawpaGuide?.({ hero: mine, enemies: [...enemies], pos, premium, out: guide, items: D.items });   // guide.js: the Dota 2 build download
     return true;
   }
