@@ -91,7 +91,7 @@ test("tier search: nickname match, count, empty sections and empty state", () =>
     const heading = { textContent: "(1)" };
     return { heading, contains: x => x === r, querySelector: s => s === ".head" ? { id: String(i) } : heading };
   });
-  const input = { value: "", addEventListener(type, fn) { this[type] = fn; } }, count = {};
+  const input = { value: "", addEventListener(type, fn) { const was = this[type]; this[type] = was ? () => { was(); fn(); } : fn; } }, count = {};
   let none;
   const document = {
     querySelectorAll: s => s.startsWith("main") ? rows : groups.map(g => ({ closest: () => g })),
@@ -121,6 +121,7 @@ test("tier search: nickname match, count, empty sections and empty state", () =>
   input.value = "AM";
   input.input();
   input.value = "";
+  delete input.input;
   build(box);
   assert.deepEqual([input.value, rows.map(r => r.hidden), count.textContent], ["AM", [false, true], "1 of 2"]);
 });

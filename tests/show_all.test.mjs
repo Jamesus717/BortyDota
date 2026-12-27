@@ -14,7 +14,7 @@ function node(more = {}) {
     classList: { add: c => classes.add(c), remove: c => classes.delete(c) },
     setAttribute(k) { attrs.add(k); },
     toggleAttribute(k, v) { if (v) attrs.add(k); else attrs.delete(k); },
-    addEventListener(k, f) { on[k] = f; },
+    addEventListener(k, f) { const was = on[k]; on[k] = was ? () => { was(); f(); } : f; },
     querySelector: () => null, querySelectorAll: () => [],
     append() {}, after() {}, focus() {}, remove() {},
     fire(k) { on[k]?.(); },
@@ -49,8 +49,10 @@ test("/timings/: 30 shown, all after the click, search and filter reach past 30"
   const wiring = JS.match(/^document\.querySelectorAll\("\[data-tools\]"\).*$/m)?.[0] ?? "";
   const code = from("/* search ranking", "/* end search ranking") + from("/* A row's data-v", "/* Filter chips")
     + from("function tableTools(", "\n}\n") + "\n}";
-  new Function("document", "location", "URLSearchParams", "nothingFound", `${code};\n${wiring}`)(
-    document, { search: "" }, URLSearchParams, () => {});
+  const history = { state: null, replaceState(state) { this.state = state; } };
+  const run = new Function("document", "location", "URLSearchParams", "nothingFound", "history", `${code};\n${wiring}`);
+  const open = () => run(document, { search: "" }, URLSearchParams, () => {}, history);
+  open();
   const cut = () => !tools.hidden && !tools.attrs.has("data-all") && !tools.attrs.has("data-filtered");
   const shown = () => rows.filter((r, i) => !r.hidden && !(cut() && i >= 30)).map(r => r.dataset.name);
   const type = v => { text.value = v; text.fire("input"); };
@@ -71,6 +73,13 @@ test("/timings/: 30 shown, all after the click, search and filter reach past 30"
   type("hero 037");
   type("");
   assert.equal(shown().length, 40);
+  // Back: the page is built again with an empty box and the same history entry.
+  type("hero 037");
+  text.value = "";
+  open();
+  assert.deepEqual([text.value, shown()], ["hero 037", ["Hero 037"]]);
+  type("");
+  assert.equal(history.state.q, "");
 });
 
 for (const [page, cls, cap, rule] of [["/items/", "items-list", 30, ".capped tbody tr:nth-child(n + 31)"], ["/tiers/", "tiers-list", 15, ".tiers-list.capped tbody tr:nth-child(n + 16)"]]) {
