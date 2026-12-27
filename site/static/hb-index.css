@@ -6,13 +6,20 @@
 .hbchip:focus-visible, .hbtile:focus-visible, .hbrows a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 .hbgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 10px; }
-.hbtile { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--slate); color: var(--bone); text-decoration: none; min-width: 0; }
+.hbtile { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "img name" "best best" "meta meta"; gap: 4px 10px; align-content: start; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--slate); color: var(--bone); text-decoration: none; min-width: 0; }
 .hbtile:hover { border-color: var(--haze); }
-.hbportrait { border-radius: 5px; background: var(--slate-2); flex: none; }
+.hbportrait { grid-area: img; border-radius: 5px; background: var(--slate-2); }
 .hbportrait.none { display: inline-block; width: 64px; height: 36px; }
 .hbtext { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.hbname { overflow-wrap: anywhere; }
-.hbbest { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.hbtile .hbtext { display: contents; }
+.hbname { grid-area: name; overflow-wrap: anywhere; }
+.hbtile > .hbtext > .sub { grid-area: meta; }
+/* The item row takes the tile's full width. "Best item" is read out but not drawn (the line above the list says it);
+   "No clear best item yet" stays. */
+.hbbest { grid-area: best; position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.hbbest > .sub:not(:only-child) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.hbitem { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.hbiname { font-size: 0.875rem; }
 
 .hbglance .hbcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 24px; }
 .hbglance h3 { font-size: 1rem; margin: 0 0 8px; }

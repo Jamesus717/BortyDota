@@ -1823,15 +1823,16 @@ def build_timings(heroes: list[dict]) -> list[str]:
     # site.css shows the first 30 rows until this is pressed, a filter is on or a name is typed; all 127 without JavaScript
     more = f'<button type="button" class="btn line thub-more">Show all {len(rows)} heroes</button>' if len(rows) > 30 else ""
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Dota 2 item timings by hero, patch {e(patch)}</h1>
-<p>The minute after each item is when that hero usually buys it (the middle buy) in our ranked games. It shows what players did,
-not proof that buying then wins. Open a hero to see how the minute changes its win chance added (ΔW).</p>
-<p>The minutes are not for the positions marked “also”. A list such as “Carry, mid” means the minutes are over all roles.</p></div>
+<p>Minutes show when players usually buy, not proof that buying then wins.</p></div>
 <div class="tools" data-tools="timing-hub" hidden><label class="tool-search"><span class="sr">Find a hero</span><input type="search" placeholder="Find your hero" autocomplete="off"></label>
 <div class="tool-chips" role="group" aria-label="Filter by position">{buttons}</div>
 <label><span class="sr">Sort</span><select><option value="az:-1">A to Z</option><option value="n:1">Most games</option></select></label>
 <span class="faint num" data-count aria-live="polite"></span></div><script>document.currentScript.previousElementSibling.hidden = false</script>
 <table class="thub" id="timing-hub"><thead><tr><th scope="col">Hero</th><th scope="col">Position</th><th scope="col">Core items and median minute bought</th></tr></thead>
 <tbody>{"".join(rows)}</tbody></table>{more}
+<p>The minute after each item is when that hero usually buys it (the middle buy) in our ranked games. It shows what players did,
+not proof that buying then wins. Open a hero to see how the minute changes its win chance added (ΔW).</p>
+<p>The minutes are not for the positions marked “also”. A list such as “Carry, mid” means the minutes are over all roles.</p>
 <p class="qa-go"><a class="btn primary" href="{GRADE_PATH}">Grade your game</a></p></div></section>"""
     page(TIMINGS_PATH, fit_title("Dota 2 item timings by hero", f", patch {patch}", f" | {NAME}"),
          f"When each Dota 2 hero usually buys its core items, patch {patch}, {HB.meta['rank_floor']} ranked games.",
@@ -2242,8 +2243,8 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
 <div><p class="ifrom" data-from hidden></p><p class="crumbs"><a href="/items/">Items</a> / {name}</p>
 <h1>{name}: which heroes it helps{cost_tag(key)}</h1>
 {'' if top else f'<p class="answer num">{lead}</p>'}
-{new_items_link(key)}{icompare_links(key)}</div></div>
-{ip.first_line(HB, key) if top else ""}{top}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so it is not counted as a core item. The by hero table below uses the old first-item rule (1,900+ gold, or Drum, Vanguard, Veil, Distiller, Mekansm), counted until it is sold or the game ends.</p>' if not_core and not now_rows and key not in EXPORT_ONLY else ''}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so builds don&#8217;t count it as a core item.</p>' if not_core and now_rows else ''}{f'<p class="faint small iblurb">What it does: {e(blurb)}</p>' if blurb else ''}{jump_links([("when", "Timing")] * bool(when) + [("against", "Against heroes")] * bool(against) + [("by-hero", "All heroes")] + [("report-card", "Report card")] * bool(facts))}</div></section>
+{new_items_link(key)}</div></div>
+{ip.first_line(HB, key) if top else ""}{top}{icompare_links(key)}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so it is not counted as a core item. The by hero table below uses the old first-item rule (1,900+ gold, or Drum, Vanguard, Veil, Distiller, Mekansm), counted until it is sold or the game ends.</p>' if not_core and not now_rows and key not in EXPORT_ONLY else ''}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so builds don&#8217;t count it as a core item.</p>' if not_core and now_rows else ''}{f'<p class="faint small iblurb">What it does: {e(blurb)}</p>' if blurb else ''}{jump_links([("when", "Timing")] * bool(when) + [("against", "Against heroes")] * bool(against) + [("by-hero", "All heroes")] + [("report-card", "Report card")] * bool(facts))}</div></section>
 {ad('item-top')}
 {against}
 {fold(f"Report card: tier {facts['tier']}" if facts['tier'] else "Report card", report_card(key, image)) if facts else ''}

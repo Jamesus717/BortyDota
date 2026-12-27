@@ -642,7 +642,7 @@ def test_pages_without_their_own_card_share_the_site_card(out, monkeypatch, tmp_
 
 
 def test_phone_item_chip_has_a_44px_tap_area_inside_its_row():
-    """22px padding box plus 11px above and below; 8px above the row's middle keeps it in a 52px row, left of the name."""
+    """A 15px padding box plus 25px above, 4px below, 28px left and 1px right: 44px, inside a 50px row, left of the name."""
     css = (bs.SITE / "static" / "fix.css").read_text(encoding="utf-8")
-    assert "left: 24px; top: calc(50% - 8px); margin: 0;" in css
-    assert ".items-list .table-wrap .gchip::after { inset: -11px -11px -11px -15px; }" in css
+    assert "left: 38px; top: calc(50% + 4px); min-width: 18px; height: 18px;" in css
+    assert ".items-list .table-wrap .gchip::after { inset: -25px -1px -4px -28px; }" in css
