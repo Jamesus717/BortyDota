@@ -5,7 +5,7 @@ from test_herobuild_indexpage import FakeStats, ix
 
 
 def test_best_item_name_is_written_in_the_hero_tile(monkeypatch):
-    monkeypatch.setattr(ix, "_clear_best", lambda stats, block: {"key": "bf", "dw5": 2.0, "lo": 1.0, "hi": 3.0, "n": 900})
+    monkeypatch.setattr(ix, "clear_best", lambda stats, block: {"key": "bf", "dw5": 2.0, "lo": 1.0, "hi": 3.0, "n": 900})
     html = ix.hero_grid(FakeStats(), "all")
     assert '<span class="hbiname">Bf</span>' in html and 'alt="" title="Bf"' in html
 

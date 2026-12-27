@@ -57,3 +57,29 @@ def test_tile_takes_the_default_position_and_names_it():
     assert '<span class="sub hbas">as Carry</span>' in tile
     assert "1,000 games · 52.0% win rate" in tile  # games and win rate stay all roles
     assert "hbas" not in ix.hero_grid(TwoRoles(), "1")  # the position lists already say which position
+
+
+def test_every_tiles_item_and_number_are_on_the_page_it_opens(tmp_path, monkeypatch):
+    if not bs.HB or not bs.hb_has_positions():
+        pytest.skip("no 7.42a data")
+    monkeypatch.setattr(bs, "OUT", tmp_path)
+    monkeypatch.setattr(bs, "SHARE_IMAGES", False)
+    mods = bs.hb_modules()
+    for h in bs.HB.index["heroes"]:
+        hid = str(h["id"])
+        if bs.HB.hero(hid):
+            meta = {"img": "", **bs.HB.hero_meta(hid), "id": hid}
+            bs.build_hero_v2(meta, [meta], mods)
+    ix_ = bs.hb_mod("indexpage")
+    checked = 0
+    for pos in ix_.POS_ORDER:
+        for href, tile in re.findall(r'class="hbtile" href="([^"]+)">(.*?)</a>', ix_.hero_grid(bs.HB, pos), re.S):
+            item = re.search(r'class="hbitem">(.*?)<span class="hbiname">([^<]+)</span></span>.*?' + CHIP, tile, re.S)
+            if not item:
+                continue
+            page = (tmp_path / href.strip("/") / "index.html").read_text(encoding="utf-8")
+            line = re.search(r'<p class="hbtopitem">(.*?)</p>', page, re.S)
+            assert line and f"{item[2]}</a>" in line[1] and re.search(CHIP, line[1], re.S)[1] == item[3], href
+            assert "counting every buy" in line[1] and "can be higher" in line[1], href
+            checked += 1
+    assert checked
