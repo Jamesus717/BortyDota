@@ -1460,6 +1460,9 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
         lead = f"Best build by win chance added: {path_words([HB.item_name(k) for k in best['path']])}." if best else ""
         sample = f"patch {patch}, from {build.get('games') or 0:,} ranked games."
 
+        ix = hb_mod("indexpage")
+        best_line = ix.best_line(HB, build, hrefs.get("items/", base)) if ix else ""
+
         def emit(sub: str, blocks: list[tuple[str, str, str]], title: str, desc: str, extra: str = "",
                  tabs: bool = True, image: str = "", image_alt: str = "") -> None:
             """blocks: (anchor id, nav title, html). The overview (sub == "") opens with the quick guide."""
@@ -1472,7 +1475,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             # the ΔW key only where the page shows ΔW chips (skills and matchups are shares and win rates)
             key = f'<div class="wrap">{HB_KEY}</div>' if 'class="dwchip' in main else ""
             play = f'<div class="wrap">{insights.hero_line(stories(), h["id"])}</div>'
-            top = (get + cp.get("quick", "") + play + cp.get("situational", "")) if sub == "" else key
+            top = (get + best_line + cp.get("quick", "") + play + cp.get("situational", "")) if sub == "" else key
             # the quick guide explains ΔW itself, with an example: no long method copy under it as well
             why = "" if sub == "" else explainer()
             answer = (with_draft(cp.get("answer", ""), h, "" if pos == default else pos)

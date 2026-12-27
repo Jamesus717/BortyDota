@@ -205,3 +205,5 @@ a.tl-a:hover .tl-n, a.tl-a:focus-visible .tl-n { color: var(--gold-text); text-d
 .six-why { margin: 12px 0 0; color: var(--haze); font-size: 0.9rem; max-width: 70ch; }
 @media (max-width: 900px) { .six { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 380px) { .six { gap: 8px; } .six-i { padding: 12px 4px 10px; } .six-name { font-size: 0.82rem; } }
+.hbtopitem { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 12px 0; }
+.hbtopitem a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }

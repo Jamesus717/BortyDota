@@ -69,10 +69,19 @@ def _block(stats: Stats, h: dict, pos: str) -> dict:
     return (hero.get("positions") or {}).get(pos) or {}
 
 
-def _clear_best(stats: Stats, block: dict) -> dict | None:
+def clear_best(stats: Stats, block: dict) -> dict | None:
     """Highest-ΔW item row in that build that clearly helps (HEADLINE_BUYS+ buys, range above 0)."""
     rows = [r for r in block.get("items") or [] if r.get("dw5") is not None and (r.get("n") or 0) >= HEADLINE_BUYS and verdict(r) == "helps"]
     return max(rows, key=lambda r: r["dw5"]) if rows else None
+
+
+def best_line(stats: Stats, build: dict, href: str) -> str:
+    """The tile's "Best item" again on the hero page it opens, which otherwise may not list a rarely bought item."""
+    r = clear_best(stats, build)
+    if not r:
+        return ""
+    return (f'<div class="wrap"><p class="hbtopitem"><span class="sub">Best item</span> <a href="{e(href)}">{item_icon(stats, r["key"], 32, "")}'
+            f'{e(stats.item_name(r["key"]))}</a> {dw_chip(r)} <span class="sub">from {r["n"]:,} buys</span></p></div>')
 
 
 def _tile(stats: Stats, h: dict, pos: str) -> str:
@@ -85,7 +94,7 @@ def _tile(stats: Stats, h: dict, pos: str) -> str:
     # The best item is the one on the page the tile opens: on the all-roles list that is the hero's default position.
     hero = _hero_file(stats, h["id"])
     at = default_position(hero) if pos == "all" and hero else pos
-    clear = _clear_best(stats, _block(stats, h, at))
+    clear = clear_best(stats, _block(stats, h, at))
     role = ""
     if pos == "all" and at != "all" and len(set(hero.get("positions") or {}) - {"all"}) > 1:
         role = f' <span class="sub hbas">as {e(POS_NAME[at])}</span>'

@@ -108,8 +108,8 @@ def _row(key, n, dw):
 
 def test_best_picks_need_500_buys():
     rows = [_row("1", 166, 4.2), _row("2", 870, 3.0), _row("3", 9000, 1.5)]
-    assert ix._clear_best(FakeStats(), {"items": rows})["key"] == "2"
-    assert ix._clear_best(FakeStats(), {"items": rows[:1]}) is None  # the tile then says "No clear best item yet"
+    assert ix.clear_best(FakeStats(), {"items": rows})["key"] == "2"
+    assert ix.clear_best(FakeStats(), {"items": rows[:1]}) is None  # the tile then says "No clear best item yet"
 
 
 def test_item_page_heroes_prefer_500_buys():
