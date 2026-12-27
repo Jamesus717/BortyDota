@@ -35,6 +35,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
@@ -43,6 +44,7 @@ from core_items import item_costs, rerank, rule as core_rule  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get("DATA_DIR") or ROOT.parent / "BortyDota-private" / "data")  # derived data lives in the private companion repo
 PY = sys.executable
+CHUNK_ROWS = 200_000  # rows of the scored table in memory at once
 CONSTANTS = DATA_DIR / "constants"
 
 
@@ -110,15 +112,31 @@ def first_core_subset(paths: dict[str, Path], costs: dict | None = None) -> int:
     """Each player's first core item under config/core_items.json (2,000+ gold). Old-rule first
     items too cheap to be core are kept too: their item pages still use those numbers."""
     costs = item_costs(CONSTANTS / "items.json") if costs is None else costs
-    scored = pd.read_csv(paths["wpa"] / "scored_actions.csv", dtype={"action_id": str})
     order = pd.read_csv(paths["wpa"] / "actions.csv", dtype={"action_id": str},
                         usecols=["action_id", "match_id", "player_slot", "item_key",
                                  "purchase_time", "core_order"]).dropna(subset=["core_order"])
     new = rerank(order, costs, core_rule())
-    keep = order.loc[(new == 1) | (new.isna() & (order["core_order"] == 1)), "action_id"]
-    first = scored[scored["action_id"].isin(keep)]
-    first.to_csv(paths["wpa"] / "scored_first_core.csv", index=False)
-    return len(first)
+    keep = pd.Index(order.loc[(new == 1) | (new.isna() & (order["core_order"] == 1)), "action_id"])
+    del order, new
+
+    # The scored table goes through in chunks: whole, it does not fit in RAM with every buy.
+    def chunks(dtype):
+        return pd.read_csv(paths["wpa"] / "scored_actions.csv", dtype=dtype, chunksize=CHUNK_ROWS)
+
+    # First pass: each column's type over the whole file, so every chunk is written the same way.
+    seen: dict[str, set] = {}
+    for chunk in chunks({"action_id": str}):
+        for column, kind in chunk.dtypes.items():
+            seen.setdefault(column, set()).add(kind)
+    types = {column: np.result_type(*kinds) if all(isinstance(k, np.dtype) for k in kinds) else str
+             for column, kinds in seen.items()}
+    count = 0
+    with (paths["wpa"] / "scored_first_core.csv").open("w", encoding="utf-8", newline="") as out:
+        for i, chunk in enumerate(chunks(types)):
+            first = chunk[keep.get_indexer(chunk["action_id"]) >= 0]  # one hash table for all chunks
+            first.to_csv(out, index=False, header=i == 0)
+            count += len(first)
+    return count
 
 
 def built_matches(data: Path) -> int:

@@ -201,7 +201,6 @@ def aggregate(args: argparse.Namespace) -> int:
     input_path = Path(args.input)
     output_path = Path(args.output)
     diagnostics_path = Path(args.diagnostics)
-    frame = pd.read_csv(input_path)
     required = {
         "action_id",
         "match_id",
@@ -217,6 +216,8 @@ def aggregate(args: argparse.Namespace) -> int:
         "radiant_win",
         "team",
     }
+    # Only these columns: the whole scored table does not fit in RAM with every buy (8.4M rows).
+    frame = pd.read_csv(input_path, usecols=lambda column: column in required)
     missing = sorted(required - set(frame.columns))
     if missing:
         raise ValueError(f"scored action table is missing columns: {missing}")

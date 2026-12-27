@@ -3,6 +3,7 @@
 import json
 import sys
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -57,3 +58,37 @@ def test_query_strings_are_stripped_and_totals_counted(draft):
 
 def test_tenths():
     assert ed.tenths(0.0123) == 12 and ed.tenths(-0.0126) == -13
+
+
+def test_enemy_adjustments_match_the_melted_table(tmp_path, monkeypatch, draft):
+    # several items, both sides, missing heroes: same numbers as melting one row per (buy, enemy)
+    rng = np.random.default_rng(1)
+    n = 3000
+    scored = pd.DataFrame({
+        "match_id": rng.integers(0, 40, n), "team": rng.choice(["radiant", "dire"], n), "hero_id": rng.integers(1, 4, n),
+        "item_key": rng.choice(["c", "a", "b"], n), "delta_w_5m": rng.random(n) - 0.5,
+        "radiant_win": rng.integers(0, 2, n), "p_team_start": rng.random(n), "purchase_time": 600})
+    snaps = pd.DataFrame([{"match_id": m, **{f"hero_{s}{i}": None if (m + i) % 9 == 0 else (m + i) % 7 + 1
+                                             for s in "rd" for i in range(5)}} for m in range(40)])
+    scored.to_csv(tmp_path / "scored.csv", index=False)
+    snaps.to_csv(tmp_path / "snaps.csv", index=False)
+    assert ed.main() == 0
+    got = json.loads((tmp_path / "draft.json").read_text())["vs"]
+
+    scored = pd.read_csv(tmp_path / "scored.csv")
+    stats = scored.groupby("item_key")["delta_w_5m"].agg(["sum", "size"])
+    group = scored.groupby(["hero_id", "item_key"])["delta_w_5m"]
+    prior = stats["sum"] / (stats["size"] + ed.K_ITEM)
+    base = ((group.sum() + ed.K_HERO * prior.reindex(group.sum().index, level="item_key"))
+            / (group.size() + ed.K_HERO))
+    scored["resid"] = scored["delta_w_5m"] - base.reindex(
+        pd.MultiIndex.from_frame(scored[["hero_id", "item_key"]])).to_numpy()
+    rows = scored.join(pd.read_csv(tmp_path / "snaps.csv").set_index("match_id"), on="match_id")
+    long = pd.concat([rows[rows["team"] == side].melt(
+        id_vars=["item_key", "resid"], value_vars=[f"hero_{e}{i}" for i in range(5)], value_name="enemy")
+        for side, e in (("radiant", "d"), ("dire", "r"))]).dropna(subset=["enemy"])
+    want: dict = {}
+    for (item, enemy), r in long.groupby(["item_key", "enemy"])["resid"]:
+        if len(r) >= ed.MIN_ENEMY_BUYS:
+            want.setdefault(item, {})[str(int(enemy))] = [ed.tenths(r.sum() / (len(r) + ed.K_ENEMY)), len(r)]
+    assert want and got == want
