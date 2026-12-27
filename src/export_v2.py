@@ -66,7 +66,7 @@ VS_MIN_BUYS = THIN         # buys of the item on this hero against one enemy her
 VS_K = 100                 # buys at which an enemy adjustment counts half (shrinks small samples towards 0)
 VS_TOP = 3                 # entries per list (the site shows up to 3)
 HERO_KB_BUDGET = 150
-KEEP_ROWS = 6              # shrink() never trims a role under this many item rows (a full inventory)
+KEEP_ROWS = 6              # shrink() leaves a role this many item rows (a full inventory) if the file can fit
 BOOTS = {"power_treads", "phase_boots", "arcane_boots", "tranquil_boots", "travel_boots", "travel_boots_2",
          "boots_of_bearing"}
 EXTRA_ITEMS = {"aghanims_shard", "bottle"}   # ordinary items for the page though they have no recipe
@@ -976,10 +976,10 @@ def shrink(hero: dict) -> dict:
         return hero
     # Still over (a very popular hero with lots of data): raise the item-row floor in the single-position
     # blocks, a step at a time. Those rows have the fewest buys and the widest ranges; "all" stays whole.
-    def raise_floor(floor: int, blocks) -> None:
+    def raise_floor(floor: int, blocks, keep: int = KEEP_ROWS) -> None:
         for b in blocks:
             # A role with few games can sit under the floor: keep its most bought rows, or its page has no item table.
-            top = sorted((it["n"] for it in b["items"]), reverse=True)[:KEEP_ROWS]
+            top = sorted((it["n"] for it in b["items"]), reverse=True)[:keep]
             b["items"] = [it for it in b["items"] if it["n"] >= min(floor, top[-1] if top else 0)]
             kept = {it["key"] for it in b["items"]}
             b["situational"] = [k for k in b.get("situational", []) if k in kept]
@@ -1002,6 +1002,7 @@ def shrink(hero: dict) -> dict:
         raise_floor(min(floor // 2, 480), every)
         if raw() <= limit:
             return hero
+    raise_floor(1440, singles, keep=1)   # over budget fails the contract check: only now go under KEEP_ROWS
     return hero
 
 
