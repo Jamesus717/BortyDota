@@ -1,5 +1,7 @@
 """/items/new/: most bought first, and an item with few buys gets no number, no heroes and no rank."""
 
+import pytest
+
 import build_site as bs
 
 
@@ -31,6 +33,12 @@ class Stats:
 
     def hero_meta(self, hero_id):
         return {"name": "Fakehero", "slug": "fakehero"}
+
+
+@pytest.fixture(autouse=True)
+def no_proof(monkeypatch):
+    """Every page asks for /proof/, which would read the fake stats here (cached, so only when run alone)."""
+    monkeypatch.setattr(bs, "proof_body", lambda path: "")
 
 
 def test_few_buys_are_not_sure_and_never_ranked(tmp_path, monkeypatch):
