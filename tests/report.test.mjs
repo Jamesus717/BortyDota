@@ -544,3 +544,35 @@ test("a curve point's minute is its bin when stored", () => {
   assert.equal(boughtAt(21.4, [20, 23]), "at 20-23 min");
   assert.equal(boughtAt(55, [50, null]), "at 50+ min");
 });
+
+/* /api/games answering with a body that is not JSON (a Cloudflare error page): the status line and the button under it. */
+async function htmlAnswer(code, body = "<!doctype html>") {
+  const node = () => ({ textContent: "", children: [], lastChild: null, classList: { add() {}, remove() {} },
+    querySelector(s) { return s.endsWith("> *") ? null : (this.kid ||= node()); }, hasAttribute: () => false,
+    setAttribute() {}, addEventListener() {}, append(...k) { this.textContent += k.join(""); }, before() {}, after(x) { this.next = x; }, remove() {}, replaceChildren() {} });
+  const root = node(), window = { addEventListener() {} };
+  vm.runInNewContext(readFileSync(new URL("../site/static/report.js", import.meta.url), "utf8"), {
+    window, scoreDraft() {}, signedTenths: String, myHeroes() {}, enemyParts() {}, groupRows() {}, topItems() {},
+    document: { querySelector: s => (s === "[data-report]" ? root : null), createElement: node, getElementById: () => null },
+    location: { hash: "" }, localStorage: { getItem: () => null }, AbortSignal,
+    fetch: async url => (url === "/api/games"
+      ? { ok: code < 400, status: code, json: async () => JSON.parse(body) }
+      : { ok: true, status: 200, json: async () => ({ heroes: [], items: {} }) }),
+  });
+  await window.dotawpaReport({ plan: "free" });
+  const status = root.querySelector("[data-report-status]");
+  return [status.textContent, status.next.textContent];
+}
+
+test("an error page that is not JSON: the status code picks the text", async () => {
+  const [signedOut, signIn] = await htmlAnswer(401);
+  assert.match(signedOut, /^You've been signed out/);
+  assert.equal(signIn, "Sign in with Steam");
+  assert.match((await htmlAnswer(502))[0], /isn't available right now/);
+  assert.match((await htmlAnswer(429))[0], /isn't available right now/);
+  assert.equal((await htmlAnswer(200))[0], "Your games report didn't load. Try again.");
+});
+
+test("an error answer whose body is null does not throw", async () => {
+  assert.match((await htmlAnswer(502, "null"))[0], /isn't available right now/);
+});
