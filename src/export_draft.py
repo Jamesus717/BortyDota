@@ -95,15 +95,23 @@ def main() -> int:
     scored["resid"] = scored["dw"] - base.reindex(
         pd.MultiIndex.from_arrays([scored["hero_id"], scored["item_key"]])).to_numpy()
     rows = scored[["match_id", "team", "item_key", "resid"]].join(drafts, on="match_id")
+    # One row per (buy, enemy) as plain numbers: item names as codes, or 8.4M buys do not fit in RAM.
+    codes, keys = pd.factorize(rows["item_key"], sort=True)
+    team, resid = rows["team"].str.lower(), rows["resid"].to_numpy()
     parts = []
     for side, enemy in (("radiant", "d"), ("dire", "r")):
-        cols = [f"hero_{enemy}{i}" for i in range(5)]
-        part = rows[rows["team"].str.lower() == side]
-        parts.append(part.melt(id_vars=["item_key", "resid"], value_vars=cols, value_name="enemy")
-                     [["item_key", "enemy", "resid"]])
-    long = pd.concat(parts, ignore_index=True).dropna(subset=["enemy"])
-    long["enemy"] = long["enemy"].astype(int)
+        mine = (team == side).to_numpy()
+        heroes = rows.loc[mine, [f"hero_{enemy}{i}" for i in range(5)]].to_numpy(dtype=float)
+        parts.append((np.tile(codes[mine], 5), heroes.ravel(order="F"), np.tile(resid[mine], 5)))
+    del rows, team
+    code, enemy, resid = (np.concatenate(column) for column in zip(*parts))
+    del parts
+    ok = (code >= 0) & ~np.isnan(enemy) & ~np.isnan(resid)
+    long = pd.DataFrame({"item_key": code[ok].astype(np.int16), "enemy": enemy[ok].astype(np.int16),
+                         "resid": resid[ok]}, copy=False)
+    del code, enemy, resid, ok
     vs = long.groupby(["item_key", "enemy"]).agg(n=("resid", "size"), total=("resid", "sum")).reset_index()
+    vs["item_key"] = keys.take(vs["item_key"])
     vs["lift"] = vs["total"] / (vs["n"] + K_ENEMY)
     vs = vs[vs["n"] >= MIN_ENEMY_BUYS]
 
