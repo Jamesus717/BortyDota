@@ -35,7 +35,7 @@ def build_axe_like(tmp_path, monkeypatch, has_block: bool, games: int):
 ])
 def test_only_roles_with_their_own_build_are_indexed(tmp_path, monkeypatch, has_block, games, indexed):
     page, path, sitemap = build_axe_like(tmp_path, monkeypatch, has_block, games)
-    assert ("few games so far" in page) is not indexed
+    assert ("too few for " in page) is not indexed
     assert ('<meta name="robots" content="noindex,follow">' in page) is not indexed
     assert (path in sitemap) is indexed
     assert re.search(rf'<link rel="canonical" href="[^"]*{path}">', page)

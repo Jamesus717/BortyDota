@@ -1072,17 +1072,17 @@ def render_parts(stats: Stats, hero_id: str, pos: str, sub: str = "", updated: s
     slug = stats.hero_meta(hero_id).get("slug", hero_id)
     back = pos_href(slug, shown_pos, data.default_position(hero))[len("/heroes/"):].rstrip("/")
     tabs = _tabs(stats, hero_id, hero, pos, sub) if sub is not None else ""
+    title = title or h1_words(shown_pos, data.default_position(hero), sub or "")
     if sub != "":
         guide = pos_href(slug, shown_pos, data.default_position(hero))
         answer = _answer(stats, block, path, guide)
-        title = title or SUB_TITLE.get(sub or "", "build")
         head = _top(stats, hero_id, block, shown_pos, updated, title, answer) + _early(block, shown_pos) + tabs
         return {"head": head, "path": path}
     skills = _skills(stats, block) + _talents(stats, block) + _facets(stats, block)
     early = (_simple_list(stats, block, block.get("early") or [], "early", "Early", 3, True)
              + _simple_list(stats, block, block.get("boots") or [], "boots", "Boots", 1, not block.get("early")))
     thin = data.is_thin_role(shown_pos, block.get("games"))
-    return {"head": _top(stats, hero_id, block, shown_pos, updated) + _early(block, shown_pos) + tabs,
+    return {"head": _top(stats, hero_id, block, shown_pos, updated, title) + _early(block, shown_pos) + tabs,
             "quick": quick(stats, block, uid, back, pages, thin_role=thin),
             "answer": answer_bar(stats, block, shown_pos, back, pages, thin_role=thin, role_games=block.get("games")),
             "situational": situational(stats, block, back, pages),
@@ -1102,7 +1102,8 @@ def render_thin(stats: Stats, hero_id: str, pos: str, games: int, updated: str =
     slug = stats.hero_meta(hero_id).get("slug", hero_id)
     all_href = pos_href(slug, "all", data.default_position(hero))
     back = all_href[len("/heroes/"):].rstrip("/")
-    head = (_top(stats, hero_id, {"games": games}, pos, updated) + _thin_banner(pos, games)
+    head = (_top(stats, hero_id, {"games": games}, pos, updated, h1_words(pos, data.default_position(hero)))
+            + _thin_banner(pos, games)
             + _tabs(stats, hero_id, hero, pos))
     scope = f"All roles combined: not specific to pos {pos} ({POS_NAME.get(pos, 'this role').lower()})"
     return {"head": head, "quick": quick(stats, block, f"hbp-{hero_id}-{pos}", back, pages, scope),
@@ -1110,7 +1111,16 @@ def render_thin(stats: Stats, hero_id: str, pos: str, games: int, updated: str =
             "all_href": all_href}
 
 
-SUB_TITLE = {"skills/": "skills and talents", "matchups/": "counters and matchups", "items/": "items", "timing/": "item timings"}
+SUB_TITLE = {"skills/": "skill build", "matchups/": "matchups", "items/": "items", "timing/": "item timings"}
+
+
+def h1_words(pos: str, default: str, sub: str = "") -> str:
+    """The <h1> after the hero name. Says which page this is, so no two pages of one hero share a heading."""
+    what = SUB_TITLE.get(sub, "build")
+    role = "" if pos == "all" else POS_NAME[pos].lower()
+    if pos == default:  # the hero's main pages: the overview names its role, the sub-pages stay short
+        return f"{role} {what}".strip() if not sub else what
+    return f"{what}, all roles" if pos == "all" else f"{role} {what}"
 
 
 def _top(stats: Stats, hid: str, block: dict, pos: str, updated: str, title: str = "build", answer: str = "") -> str:

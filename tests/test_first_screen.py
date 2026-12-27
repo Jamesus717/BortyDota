@@ -69,7 +69,7 @@ def test_matchups_first_line_names_the_worst_table_rows(dist):
     for f in (dist / "heroes").glob("*/matchups/index.html"):
         page = f.read_text(encoding="utf-8")
         h1 = re.search(r"<h1>(.*?)</h1>(.*?)</p>", page, re.S)
-        assert h1[1].endswith(" counters and matchups"), f
+        assert h1[1].endswith(" matchups"), f
         line = text(h1[2].split("<a ")[0]).strip()
         worst = re.search(r"<h3>Worst against</h3>\s*<div.*?</table>", page, re.S)
         rows = [text(n) for n in re.findall(r'<a class="name"[^>]*>([^<]*)</a>', worst[0])] if worst else []

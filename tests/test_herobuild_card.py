@@ -362,7 +362,7 @@ def test_quick_guide_thin_hero_says_so():
 
 def test_sub_page_header_names_the_page_and_links_the_quick_guide():
     head = card.render_parts(FakeStats(hero()), "1", "all", "skills/", "2026-12-08")["head"]
-    assert "<h1>Juggernaut skills and talents</h1>" in head
+    assert "<h1>Juggernaut skill build, all roles</h1>" in head
     assert "Patch 7.42a · Ancient 2+ · 1,000 games · Updated 2026-12-08" in head
     assert "Quick build: <b>" in head and "(~13 min avg)" in head and "games with this core order" in head
     assert 'See the quick guide' in head and "core order from" not in head
