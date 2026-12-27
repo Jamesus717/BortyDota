@@ -274,7 +274,7 @@ def aggregate(args: argparse.Namespace) -> int:
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "input": str(input_path),
         "prediction_mode": "out_of_sample",
-        "action_scope": "all_core_items" if later_buys else "first_core_item",
+        "action_scope": "all_core_item_purchases" if later_buys else "first_core_item",
         "minimum_actions": args.min_actions,
         "bootstrap_repetitions": args.bootstrap_repetitions,
         "action_count": int(len(frame)),

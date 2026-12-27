@@ -53,7 +53,7 @@ def test_action_scope_follows_the_rows(tmp_path):
     one_each = scored_table()  # three buys per match, each by another hero
     assert scope(one_each) == "first_core_item"
     second = one_each.iloc[[0]].assign(action_id="again", item_id=2, item_key="b")
-    assert scope(pd.concat([one_each, second])) == "all_core_items"
+    assert scope(pd.concat([one_each, second])) == "all_core_item_purchases"
     with pytest.raises(ValueError, match="empty"):
         scope(one_each.iloc[:0])
 
