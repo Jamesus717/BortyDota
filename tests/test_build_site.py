@@ -71,6 +71,7 @@ def test_item_page_falls_back_to_game_end_numbers_without_build_data(out, monkey
 
 
 @pytest.mark.parametrize("key, shown", [("black_king_bar", "Black King Bar (BKB)"), ("sange_and_yasha", "Sange and Yasha (SnY)"),
+                                        ("assault", "Assault Cuirass (AC)"), ("yasha_and_kaya", "Yasha and Kaya (YnK)"),
                                         ("blink", "Blink Dagger")])  # "blink" is a cut-off word, not a short name
 def test_item_page_names_the_short_name_in_title_description_and_h1(out, key, shown):
     bs.build_item(key, [], next(s for s in bs.S["overall"] if s["key"] == key))
