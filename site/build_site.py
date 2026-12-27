@@ -495,6 +495,12 @@ def hero_grid(heroes: list[dict]) -> str:
         for h in heroes) + "</div>"
 
 
+def more_heroes_for(heroes: list[dict], i: int) -> list[dict]:
+    """8 "More heroes" around heroes[i]: at either end of the list the window slides in, so the rows stay even."""
+    start = max(0, min(i - 4, len(heroes) - 9))
+    return (heroes[start:i] + heroes[i + 1:start + 9])[:8]
+
+
 def home_pages() -> set[str]:
     """Item keys that have a page: the old-shape items, the export-only ones and the new 7.42 items."""
     return {s["key"] for s in S["overall"]} | set(EXPORT_ONLY) | {r["key"] for r in new_items()}
@@ -4187,7 +4193,7 @@ def main() -> None:
     mods = hb_modules() if HB else {}
     hero_paths = []
     for i, h in enumerate(by_data):
-        neighbours = [x for x in by_data[max(0, i - 4): i + 5] if x["id"] != h["id"]][:8]
+        neighbours = more_heroes_for(by_data, i)
         if HB and "card" in mods and HB.hero(h["id"]):
             hero_paths += build_hero_v2(h, neighbours, mods)
         else:
