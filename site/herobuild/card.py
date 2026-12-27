@@ -366,10 +366,8 @@ def preview(stats: Stats, build: dict, pos: str, back: str, pages: set | None = 
     """The home page's build preview for one hero: the same rail and evidence as the hero page's answer bar (start,
     core 1-3 with minute and ΔW, late picks; games, role, patch, confidence). "" when the answer bar would say
     there's no order to show yet (thin role, no path, or under SHOWN games)."""
-    path = data.best_path(build)
-    most = data.most_played_path(build)
-    if (not path or not path.get("path") or (most or path)["n"] < data.SHOWN
-            or data.is_thin_role(pos, build.get("games"))):
+    path = data.page_path(build, pos)
+    if not path:
         return ""
     conf, cls = _confidence(_core_rows(build, path), path)
     ev = _evidence([("Games, this order", f"{path.get('n', 0):,} of {build.get('games') or 0:,}", ""),

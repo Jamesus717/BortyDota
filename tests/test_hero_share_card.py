@@ -142,3 +142,25 @@ def test_card_renders_a_small_1200x630_png(tmp_path):
     png = share_card.render_hero(facts, "patch 7.42a", "DotaWPA", bs.FONTS, tmp_path / "c.png").read_bytes()
     assert png[:8] == b"\x89PNG\r\n\x1a\n" and len(png) < 100_000
     assert int.from_bytes(png[16:20], "big") == 1200 and int.from_bytes(png[20:24], "big") == 630
+
+
+def test_card_says_the_games_are_this_orders_and_the_line_clears_the_role(tmp_path, monkeypatch):
+    if not share_card.available(bs.FONTS):
+        pytest.skip("needs Pillow and web/node_modules fonts")
+    from PIL import ImageDraw
+    drawn, real = [], ImageDraw.ImageDraw.text
+
+    def text(self, xy, s, *args, **kw):
+        drawn.append((s, self.textlength(s, font=kw["font"]), xy))
+        return real(self, xy, s, *args, **kw)
+
+    monkeypatch.setattr(ImageDraw.ImageDraw, "text", text)
+    name = max((h["name"] for h in bs.S["heroes"]), key=len)
+    for role in ("All roles", "Hard support", "Soft support"):
+        drawn.clear()
+        share_card.render_hero({"name": name, "role": role, "games": 999_999, "items": [("Blink Dagger", 14)]},
+                               "patch 7.42a", "BortyDota", bs.FONTS, tmp_path / "c.png")
+        _, role_width, (left, y) = next(d for d in drawn if d[0] == role)
+        line, width, (right, line_y) = next(d for d in drawn if d[0].startswith("999,999 games"))
+        assert line == "999,999 games with this order, patch 7.42a" and line_y == y
+        assert right - width >= left + role_width + 24

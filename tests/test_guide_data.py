@@ -24,7 +24,8 @@ def block(games=1000, paths=None):
         "early": [{"key": "null_talisman", "dw5": -0.9, "tier": "solid"},       # linked to losing: left out
                   {"key": "magic_wand", "dw5": 0.6, "tier": "solid", "n": 900, "avg_min": 3.7},
                   {"key": "wraith_band", "dw5": 2.0, "tier": "thin"}],
-        "boots": [{"key": "power_treads", "dw5": 0.4, "tier": "solid"}, {"key": "phase_boots", "dw5": 0.9, "tier": "solid"}],
+        "boots": [{"key": "power_treads", "dw5": 0.4, "tier": "solid", "n": 500},
+                  {"key": "phase_boots", "dw5": 0.9, "tier": "solid", "n": 400}],
         "core_builds": paths if paths is not None else [
             {"path": ["bfury", "yasha", "manta"], "n": 3913, "dw5": [0.25, -0.98, 0.42], "avg_min": [14, 18, 22], "tier": "solid"},
             {"path": ["bfury", "manta"], "n": 1305, "dw5": [2.7, 0.9], "avg_min": [14, 21], "tier": "solid"},
@@ -36,14 +37,20 @@ def block(games=1000, paths=None):
     }
 
 
-def test_position_guide_picks_by_the_spec():
+def test_position_guide_holds_the_pages_build():
     g = gd.position_guide(block(), ITEMS)
-    assert g["start"] == ["branches", "quelling_blade", "tango"]      # best lane ΔW with 100+ games
+    assert g["start"] == ["branches", "tango"]                        # the page's: the first (most common) set
     assert g["early"] == ["magic_wand"]                               # solid, ΔW >= 0
-    assert (g["core"], g["core_from"], g["core_n"]) == (["bfury", "manta"], "path", 1305)  # best mean, 300+ games
+    path = hb.page_path(block(), "all")
+    assert (g["core"], g["core_from"], g["core_n"]) == (path["path"], "path", path["n"])
     assert g["boots"] == "phase_boots"
     assert g["situational"] == ["abyssal_blade"]                      # core items and unknown keys dropped
-    assert g["tips"]["bfury"] == [2.7, 14, 1305, 1]                   # the path's own numbers, an average
+    assert g["tips"]["bfury"] == [0.2, 14, 3913, 1]                   # the path's own numbers, an average
+
+
+def test_a_thin_role_has_no_page_path_and_keeps_the_guide_rule():
+    g = gd.position_guide(block(games=200), ITEMS, "5")
+    assert (g["core"], g["core_n"]) == (["bfury", "manta"], 1305)     # best mean ΔW, 300+ games
 
 
 def test_without_a_300_game_path_core_falls_back_to_the_best_items():
@@ -112,4 +119,4 @@ def test_tooltip_minute_is_the_one_the_hero_page_shows():
     tips = gd.position_guide(b, CONST["items"])["tips"]
     assert tips["abyssal_blade"] == [3.0, 20, 500]
     assert tips["magic_wand"] == [0.6, 4, 800, 1]
-    assert tips["bfury"] == [2.7, 14, 1305, 1]                                   # core path: average
+    assert tips["bfury"] == [0.2, 14, 3913, 1]                                   # core path: average

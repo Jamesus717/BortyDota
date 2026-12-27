@@ -2,11 +2,11 @@
 
 One small file per hero, so the Pages Function never parses the 17 MB of hero files or the full draft.json.
 Per position ('all', '1'..'5') it keeps one pick per guide category:
-  start: the starting set with the best lane ΔW and 100+ games;
+  start: the page's starting items (the most common set);
   early: solid early items with ΔW 0 or more, best first (a guide shouldn't suggest a buy linked to losing);
-  core:  the solid core path with the best mean ΔW and 300+ games. Without one, the best solid core items
-         (core_from = "items"), so thin roles still get a usable guide;
-  boots: the solid boots with the best ΔW;
+  core:  the core order the page shows (hb data.page_path). Where it shows none (thin role), the solid core path with
+         the best mean ΔW and 300+ games, else the best solid core items (core_from = "items");
+  boots: the boots in the page's Best 6-slot build (sixslot.boots_pick);
   situational: the export's situational list.
 It also keeps the hero's draft.json rows, role numbers and the enemy rows (`vs`) for those items, so the premium
 "vs this lineup" variant can use the counter build tool's rule (site/static/draft.js scoreDraft, groupRows).
@@ -21,9 +21,8 @@ from html import escape
 
 import brand
 import draft_roles
-from herobuild import data
+from herobuild import data, sixslot
 
-START_MIN_GAMES = 100
 CORE_MIN_GAMES = 300
 SOLID = 100            # hb data.SOLID: buys before an item gets a verdict
 VS_MIN_BUYS = 30       # draft.js MIN_ROW_BUYS: the lineup guide lists what the counter build page lists
@@ -50,18 +49,17 @@ def _tip(block: dict, r: dict | None) -> list | None:
     return [round(r["dw5"], 1), round(m or 0), r.get("n") or 0] + ([1] if avg else [])
 
 
-def position_guide(block: dict, items: dict) -> dict:
+def position_guide(block: dict, items: dict, pos: str = "all") -> dict:
     """One position block of a 7.42a hero file -> the guide's categories (item keys) and tooltips."""
     by_key = {r["key"]: r for r in block.get("items") or [] if r.get("key")}
     known = lambda k: k in items  # noqa: E731  only keys the game knows go in the file
 
-    sets = [s for s in (block.get("starting_items") or {}).get("sets") or []
-            if (s.get("n") or 0) >= START_MIN_GAMES and s.get("lane_dw") is not None]
-    start = max(sets, key=lambda s: s["lane_dw"]) if sets else None
+    sets = (block.get("starting_items") or {}).get("sets") or []
+    start = sets[0] if sets else None
 
     paths = [p for p in block.get("core_builds") or []
              if p.get("tier") == "solid" and (p.get("n") or 0) >= CORE_MIN_GAMES and _mean(p.get("dw5") or [])]
-    path = max(paths, key=lambda p: _mean(p["dw5"])) if paths else None
+    path = data.page_path(block, pos) or (max(paths, key=lambda p: _mean(p["dw5"])) if paths else None)
     if path:
         core, core_from = [k for k in path["path"] if known(k)], "path"
     else:
@@ -69,8 +67,7 @@ def position_guide(block: dict, items: dict) -> dict:
                 and (r.get("buy_rate") or 0) >= ITEM_MIN_RATE]
         core, core_from = [r["key"] for r in sorted(rows, key=lambda r: -r["dw5"])[:CORE_ITEMS_MAX]], "items"
 
-    boots_rows = _solid(block.get("boots"))
-    boots = max(boots_rows, key=lambda r: r["dw5"])["key"] if boots_rows else None
+    boots = (sixslot.boots_pick(block) or {}).get("key")
     early = [r["key"] for r in sorted(_solid(block.get("early")), key=lambda r: -r["dw5"])
              if known(r["key"]) and r["dw5"] >= 0 and r["key"] not in core and r["key"] != boots][:EARLY_MAX]
     taken = set(core) | set(early) | {boots}
@@ -82,7 +79,7 @@ def position_guide(block: dict, items: dict) -> dict:
                                         if r.get("key") == k), None))
         if t:
             tips[k] = t
-    if path:  # the path's own numbers: games with this exact order
+    if path and path["n"] >= SOLID:  # the path's own numbers: games with this exact order (under SOLID: the item's)
         for i, k in enumerate(path["path"]):
             dw, mins = (path.get("dw5") or [None] * 3)[i], (path.get("avg_min") or [None] * 3)[i]
             if dw is not None and known(k):
@@ -106,7 +103,7 @@ def guide_data(hero_id: str, hero_file: dict, constants: dict, draft: dict, meta
     meta: the 7.42a meta.json (patch, rank floor). None when the hero has no position blocks."""
     hero = (constants.get("heroes") or {}).get(str(hero_id)) or {}
     items = constants.get("items") or {}
-    positions = {p: position_guide(b, items) for p, b in (hero_file.get("positions") or {}).items()}
+    positions = {p: position_guide(b, items, p) for p, b in (hero_file.get("positions") or {}).items()}
     positions = {p: g for p, g in positions.items() if g["start"] or g["core"] or g["early"]}
     if not positions or not hero.get("slug"):
         return None
@@ -163,8 +160,10 @@ def how_section() -> str:
             f'(<code>.build</code>), the same kind the game\'s own guide editor saves, so our build shows in the shop\'s '
             f'guide panel. Nothing runs during your match: it\'s a list of items.</p>'
             f'{install_steps(f"{brand.NAME} Juggernaut all roles")}'
-            f'<p>Items are picked by ΔW: the starting set with the best lane ΔW (100+ games), early items with ΔW of 0 or more, '
-            f'the core order with the best average ΔW (300+ games), the best boots and the hero\'s situational items. '
+            f'<p>The file follows the hero page: its most common starting items, the core order it shows and the boots from '
+            f'its Best 6-slot build. Where the page shows no core order (too few games), the file takes the order with the '
+            f'best average ΔW (300+ games) or, without one, the best single items. It adds early items with ΔW of 0 or '
+            f'more and the hero\'s situational items. '
             f'Hover an item in game to see its ΔW, usual minute and number of buys.</p>'
             f'<p>Founders can also pick up to five enemies in the <a href="/draft/">Counter build</a> and download '
             f'the standard build plus the items that gain most against them, and the standard items that do worse. '

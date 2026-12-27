@@ -67,7 +67,7 @@ def _rate(build: dict, r: dict) -> float:
     return float(share) if share is not None and share < round(rate, 1) else rate
 
 
-def _boots(build: dict) -> dict | None:
+def boots_pick(build: dict) -> dict | None:
     every = [_row(build, r) for r in build.get("boots") or []]
     rows = [r for r in every if r.get("n", 0) >= data.SHOWN and _rate(build, r) >= MIN_RATE]
     if not rows:
@@ -89,7 +89,7 @@ def pick(stats: Stats, build: dict) -> list[dict]:
         return (stats.item(k).get("is_core") and k not in boot_keys and not k.startswith("travel_boots")
                 and k not in SKIP and r.get("dw5") is not None and r.get("n", 0) >= floor and _rate(build, r) >= MIN_RATE)
 
-    boots = _boots(build)
+    boots = boots_pick(build)
     in_boots = parts.get(boots["key"], set()) if boots else set()      # Guardian Greaves already holds a Mekansm
     chosen: list[dict] = []
     # passes: the common buys first, then solid picks by gain, then thin ones
@@ -138,7 +138,7 @@ def render(stats: Stats, build: dict, name: str, items_href: str | None) -> tupl
     upgraded = any(b["key"] in parts.get(r["key"], ()) for b in build.get("boots") or [] for r in six)
     if has_boots:
         boot_note = f"Boots are picked by ΔW from pairs bought in {MIN_RATE:g}% or more of games."
-    elif upgraded and _boots(build):
+    elif upgraded and boots_pick(build):
         boot_note = "No separate boots are listed: an item here is built from them."
     else:
         boot_note = f"No boots are listed: none reach {MIN_RATE:g}% of games with {data.SHOWN}+ buys."
