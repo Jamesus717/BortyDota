@@ -1118,7 +1118,7 @@
     return starts.length ? { ...seen, newest: Math.max(seen.newest ?? 0, ...starts) } : null;
   }
 
-  function sinceText(block, total, itemName, since, now) {
+  function sinceText(block, total, itemName, since, now, free) {
     if (!block?.games) return "";
     const then = new Date(since * 1000), days = (now - since) / 86400;
     const when = then.toDateString() === new Date(now * 1000).toDateString() ? "earlier today"
@@ -1127,13 +1127,16 @@
     // The report holds 20 games at most: when all of them are new, there may be more.
     const count = block.games === total && total >= 20 ? `your latest ${total} games are all new`
       : `${block.games} new ${block.games === 1 ? "game" : "games"}`;
-    const late = block.habit?.of >= 1 && itemName ? ` ${itemName} later than usual in ${block.habit.late} of ${block.habit.of}.` : "";
+    // Free's habit count covers only the one game it sees in full (functions/api/games.ts), so say that, not "0 of 1".
+    const late = !(block.habit?.of >= 1 && itemName) ? ""
+      : free ? ` ${itemName} was ${block.habit.late ? "" : "not "}later than usual in the full game in your free report.`
+      : ` ${itemName} later than usual in ${block.habit.late} of ${block.habit.of}.`;
     return `Since ${when}: ${count}, ${block.won} won.${late}`;
   }
 
   // Founders' cards of the newer games are marked "new"; free has only the line.
   function showSince(root, D, data, prev, now) {
-    const text = !data.stale && prev && sinceText(data.since, data.total, D.items[data.habit?.key]?.[0], prev.at, now);
+    const text = !data.stale && prev && sinceText(data.since, data.total, D.items[data.habit?.key]?.[0], prev.at, now, !!data.locked);
     if (!text) return;
     if (!root.querySelector(".rg-week[data-all-new]")) {
       const line = el("p", null, text);
