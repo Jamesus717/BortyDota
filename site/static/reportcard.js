@@ -76,7 +76,7 @@
     const average = r.compared.length ? mean(r.compared.map(b => b.score)) : null;
     let grade = null, drop = null;
     if (r.compared.length >= MIN_GRADED) {
-      grade = letter(average);
+      grade = letter(Math.round(average));   // judged as printed
     }
     const item = key => (D.items[key] || [key])[0];
     if (grade && grade !== "F" && late >= DROP_LATE) {

@@ -247,9 +247,10 @@ def icompare_verdict(fa: dict, fb: dict) -> str:
     if fa["v"] == "thin" or fb["v"] == "thin":
         return ICOMPARE_SAY["thin"]
     ra, rb = fa["row"], fb["row"]
-    if ra["lo"] > rb["hi"]:
+    # Judged as printed: ranges whose printed ends touch are not "whole range above".
+    if round(ra["lo"], 1) > round(rb["hi"], 1):
         return ICOMPARE_SAY["above"].format(a=a, b=b)
-    if rb["lo"] > ra["hi"]:
+    if round(rb["lo"], 1) > round(ra["hi"], 1):
         return ICOMPARE_SAY["above"].format(a=b, b=a)
     return ICOMPARE_SAY["overlap"]
 
@@ -258,7 +259,7 @@ def icompare_data(facts: dict[str, dict], img) -> dict:
     """What the picker draws from: per item the pair page's own HTML, and the numbers for its bar and verdict.
     img: item key -> its icon. Aggregates only."""
     return {"say": ICOMPARE_SAY, "rows": ICOMPARE_ROWS, "note": dw_line(),
-            "items": {k: [e(f["name"]), k.replace("_", "-"), None if f["v"] == "thin" else [f["row"][x] for x in ("dw", "lo", "hi")],
+            "items": {k: [e(f["name"]), k.replace("_", "-"), None if f["v"] == "thin" else [f["row"]["dw"], *(round(f["row"][x], 1) for x in ("lo", "hi"))],
                           f["v"], img(k) + icompare_side(f, True), icompare_cells(f)] for k, f in facts.items()}}
 
 
