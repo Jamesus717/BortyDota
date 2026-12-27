@@ -1472,8 +1472,10 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                 at = '<p class="hbanswer' if '<p class="hbanswer' in head else "</div></section>"
                 head = head.replace(at, matchups_answer(h) + way_on() + at, 1)
                 head = head.replace("</h1>", "</h1>" + counters_line(h, bool(buy_against(h["id"])[0])), 1)
-            end = "" if sub == "" else (f'<section><div class="wrap">{why}<p class="more"><a href="/draft/?hero={slug}">'
-                                       f'Counter build with {e(name)}</a></p></div></section>')
+            back = f'<a href="/draft/?hero={slug}">Counter build with {e(name)}</a>'
+            if sub == "matchups/":  # win rates, not ΔW; it already links the counter build, so end back at the build
+                why, back = "", f'<a href="{base}">{e(name)} build and items</a>'
+            end = "" if sub == "" else f'<section><div class="wrap">{why}<p class="more">{back}</p></div></section>'
             body = f"""{head}
 {nav}
 {answer}

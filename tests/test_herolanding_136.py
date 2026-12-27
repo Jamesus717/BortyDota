@@ -25,3 +25,10 @@ def test_hero_role_and_matchups_pages_carry_the_data_age_banner(built):
     h, pages = built
     assert f"/heroes/{h['slug']}/matchups/" in pages and any("/pos-" in p for p in pages)
     assert [p for p, page in pages.items() if page.count('class="stale-note"') != 1] == []
+
+
+def test_matchups_page_has_no_win_rate_explainer_and_ends_back_at_the_build(built):
+    h, pages = built
+    page = pages[f"/heroes/{h['slug']}/matchups/"]
+    assert "Why not win rate?" not in page and "Counter build with" not in page
+    assert f'<p class="more"><a href="/heroes/{h["slug"]}/">{bs.e(h["name"])} build and items</a></p>' in page
