@@ -217,29 +217,17 @@ def test_skill_markers_in_words():
     out = _skill_html(_skill_hero())
     strip = _skill_block(out)
     assert strip.count('<li class="hblvl') == 16
-    assert ">skill instead</span>" in strip and "Gold boxes are talent levels" in out  # level 10
+    assert strip.count("lvtier") == 1 and "not hero level" in out  # only the talent is boxed
     assert "+25 Damage &lt;x&gt;" in strip and "+25 Damage <x>" not in out  # talent name, escaped
-    assert ">+Stats</span>" in strip  # level 16 chip
+    assert ">+Stats</span>" in strip  # stats chip
 
 
-def test_talent_level_lines_bold_biggest():
-    out = _skill_html(_skill_hero())
-    assert "Level 10: <b>ability 58%</b> · talent 38% · stats 4%" in out
-    assert "Level 15: ability 20% · <b>talent 70%</b> · stats 10%" in out
-    assert "Level 20" not in out  # n < 100 hides 20/25
-
-
-def test_talent_level_20_shown_with_enough_players():
-    tl = [{"level": 20, "ability": 50.0, "talent": 40.0, "attributes": 10.0, "n": 150}]
-    assert "Level 20: <b>ability 50%</b>" in _skill_html(_skill_hero(tl=tl))
-
-
-def test_skill_row_before_then_and_empty_talent_levels():
+def test_skill_row_before_then_and_no_skill_instead_claim():
     out = _skill_html(_skill_hero())
     assert out.index("Skill build") < out.index("After the core")
     assert out.index("Core") < out.index("Skill build")
-    empty = _skill_html(_skill_hero(tl=[]))
-    assert "hbtlvs" not in empty and "Max first:" in empty and "Blade Fury" in empty
+    for claim in ("skill instead", "into a skill", "talent levels", "Level 10:", "hbtlvs"):
+        assert claim not in out
 
 
 def test_short_order_falls_back():

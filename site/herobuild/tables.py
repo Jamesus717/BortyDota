@@ -20,7 +20,6 @@ except ImportError:  # pragma: no cover
 MIN_N = d.SHOWN          # rows under this are not shown
 THIN_N = d.SOLID         # situational rows under this are greyed
 LEVELS = 25
-TALENT_LEVELS = (10, 15, 20, 25)
 
 
 # --- small helpers -----------------------------------------------------------------
@@ -277,9 +276,9 @@ def _orders(stats: d.Stats, sb: dict) -> str:
             continue
         top = max(top, len(lv))
         figs = "".join(
-            f'<li class="lv{" lvtier" if i in TALENT_LEVELS else ""}">{c.skill_icon(stats, k, 30)}'
+            f'<li class="lv{" lvtier" if c.skill_kind(stats, k) == "talent" else ""}">{c.skill_icon(stats, k, 30)}'
             f'<span class="lvn num">{i}</span>'
-            + (f'<span class="lvtag{" alt" if c.skill_kind(stats, k) == "ability" else ""}">{e(c.skill_tag(stats, k))}</span>' if i in TALENT_LEVELS else "")
+            + (f'<span class="lvtag">{_ab_name(stats, k)}</span>' if c.skill_kind(stats, k) == "talent" else "")
             + "</li>" for i, k in enumerate(lv, 1))
         rows.append(("<tr>" + _td("Skill order", f'<ol class="lvs">{figs}</ol>', "col-item", True)
                     + _td("Games", f'<span class="num">{o.get("n", 0):,}</span>', "col-n")
@@ -287,9 +286,9 @@ def _orders(stats: d.Stats, sb: dict) -> str:
                     + _td("Win %", _wr(o), "col-wr") + "</tr>"))
     if not rows:
         return ""
-    label = f"Levels 1–{top}"
+    label = f"First {top} points"
     heads = [(label, "col-item"), ("Games", "col-n r"), ("Share", "col-share r"), ("Win %", "col-wr r")]
-    return '<h3 class="hbt-h3">Top skill orders</h3>' + _table("orders", f"Top skill orders for levels 1 to {top}", heads, rows) + c.SKILL_KEY
+    return '<h3 class="hbt-h3">Top skill orders</h3>' + _table("orders", f"Top skill orders for the first {top} points", heads, rows) + c.SKILL_KEY
 
 
 def _step(share: float) -> int:
@@ -320,9 +319,11 @@ def _grid(stats: d.Stats, sb: dict) -> str:
             tot[k] = tot.get(k, 0) + (p.get("share") or 0)
     abil = sorted((k for k in tot if not k.startswith("@")), key=lambda k: -tot[k])
     keys = abil + [k for k in ("@talent", "@stats") if k in tot]
-    # real hero levels only: Dota gives no skill point at 17, 19 or 21-24, so those columns never have data
+    # columns are numbered by skill point, not hero level: past 16 the data's levels skip (18, 20, 25)
     cols = sorted({r["level"] for r in bl}) or list(range(1, LEVELS + 1))
-    head = "".join(f'<th scope="col" class="num{" tl" if lv in TALENT_LEVELS else ""}">{lv}</th>' for lv in cols)
+    late = [lv for lv in cols if lv > 16]
+    point = {lv: 17 + late.index(lv) if lv > 16 else lv for lv in cols}
+    head = "".join(f'<th scope="col" class="num">{point[lv]}</th>' for lv in cols)
     rows = []
     for k in keys:
         if k == "@talent":
@@ -337,33 +338,12 @@ def _grid(stats: d.Stats, sb: dict) -> str:
             if s_ is None:
                 cells.append('<td class="g s0"><span class="faint">·</span></td>')
             else:
-                cells.append(f'<td class="g s{_step(s_)}" title="{nm}, level {lv}: {s_:.0f}%"><span class="num">{s_:.0f}</span></td>')
+                cells.append(f'<td class="g s{_step(s_)}" title="{nm}, point {point[lv]}: {s_:.0f}%"><span class="num">{s_:.0f}</span></td>')
         rows.append(f'<tr><th scope="row" class="gl">{icon}<span class="gname">{nm}</span></th>{"".join(cells)}</tr>')
-    tbl = ('<div class="hbt-grid" role="region" tabindex="0" aria-label="Skill pick share by level, scrolls sideways"><table class="hbt-lvgrid">'
-           '<caption class="sr">Share of players picking each ability, talent or stats at each level, in percent</caption>'
-           f'<thead><tr><th scope="col" class="gl">Level</th>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
-    return '<h3 class="hbt-h3">Pick share by level (%)</h3>' + tbl
-
-
-def _talent_levels(sb: dict) -> str:
-    rows = []
-    for r in sorted((x for x in sb.get("talent_levels") or [] if isinstance(x, dict)), key=lambda x: x.get("level", 0)):
-        vals = [r.get("ability"), r.get("talent"), r.get("attributes")]
-        nums = [v if isinstance(v, (int, float)) else 0 for v in vals]
-        top = nums.index(max(nums))
-
-        def cellv(i, label, v):
-            t = c.pct_text(v)
-            return _td(label, f'<b class="num">{t}</b>' if i == top else f'<span class="num">{t}</span>', "col-share r")
-        rows.append("<tr>" + _td("Level", f'<span class="num">Level {e(str(r.get("level")))}</span>', "col-item", True)
-                    + cellv(0, "Ability", vals[0]) + cellv(1, "Talent", vals[1]) + cellv(2, "Stats", vals[2])
-                    + _td("Players", f'<span class="num">{(r.get("n") or 0):,}</span>', "col-n r") + "</tr>")
-    if not rows:
-        return ""
-    heads = [("Level", "col-item"), ("Ability", "col-share r"), ("Talent", "col-share r"),
-             ("Stats", "col-share r"), ("Players", "col-n r")]
-    return ('<h3 class="hbt-h3">What players take at talent levels</h3>'
-            + _table("tlevels", "Share of players taking an ability, a talent or stats at each talent level", heads, rows))
+    tbl = ('<div class="hbt-grid" role="region" tabindex="0" aria-label="Skill pick share by order of points, scrolls sideways"><table class="hbt-lvgrid">'
+           '<caption class="sr">Share of players picking each ability, talent or stats at each point, in percent</caption>'
+           f'<thead><tr><th scope="col" class="gl">Point</th>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
+    return '<h3 class="hbt-h3">Pick share by order of points (%)</h3>' + tbl
 
 
 def _talent_opt(stats: d.Stats, o: dict, side: str) -> str:
@@ -406,7 +386,7 @@ def _max_order(stats: d.Stats, sb: dict) -> str:
 
 def _skills(stats: d.Stats, build: dict) -> str:
     sb = build.get("skill_builds") or {}
-    body = _orders(stats, sb) + _talent_levels(sb) + _grid(stats, sb) + _talents(stats, sb) + _max_order(stats, sb)
+    body = _orders(stats, sb) + _grid(stats, sb) + _talents(stats, sb) + _max_order(stats, sb)
     return _sec("skills", "Skills and talents", body) if body else ""
 
 

@@ -492,43 +492,6 @@ def skill_icon(stats: Stats, key: str, size: int = 30) -> str:
     return data.ability_icon(stats, key, size)
 
 
-def skill_tag(stats: Stats, key: str) -> str:
-    """The choice in words: 'ability', the talent name, or '+Stats' (used at talent levels)."""
-    kind = skill_kind(stats, key)
-    if kind == "attributes":
-        return "+Stats"
-    if kind == "talent":
-        return stats.ability(key).get("name") or str(key)
-    return "skill instead"
-
-
-def pct_text(v) -> str:
-    try:
-        v = float(v)
-    except (TypeError, ValueError):
-        return "–"
-    return "<1%" if 0 < v < 0.5 else f"{v:.0f}%"
-
-
-def _talent_lines(sb: dict) -> str:
-    rows = {r.get("level"): r for r in sb.get("talent_levels") or [] if isinstance(r, dict)}
-    lis = []
-    for lvl in TIERS:
-        r = rows.get(lvl)
-        if not r:
-            continue
-        if lvl >= 20 and (r.get("n") or 0) < 100:
-            continue
-        parts = [("ability", r.get("ability")), ("talent", r.get("talent")), ("stats", r.get("attributes"))]
-        vals = [v if isinstance(v, (int, float)) else 0 for _, v in parts]
-        top = vals.index(max(vals))
-        txt = " · ".join(
-            (f"<b>{name} {pct_text(v)}</b>" if i == top else f"{name} {pct_text(v)}")
-            for i, ((name, _), v) in enumerate(zip(parts, vals)))
-        lis.append(f'<li class="hbtlv num">Level {lvl}: {txt}</li>')
-    return f'<ul class="hbtlvs">{"".join(lis)}</ul>' if lis else ""
-
-
 def _maxfirst(stats: Stats, build: dict) -> str:
     mx = ((build.get("skill_builds") or {}).get("max_order") or [{}])[0].get("order") or []
     if not mx:
@@ -538,9 +501,9 @@ def _maxfirst(stats: Stats, build: dict) -> str:
     return f'<p class="hbmax"><b>Max first:</b>{steps}</p>'
 
 
-# the skill grid's key: what the gold boxes, "T" and a skill icon at a talent level mean
-SKILL_KEY = ('<p class="hblabel hbskey">Gold boxes are talent levels. <span class="aicon hbchip talent" aria-hidden="true">T</span> '
-             '= took the talent (named under it). A skill icon there = put the point into a skill instead.</p>')
+# the skill order's key: what the numbers and the "T" chip mean
+SKILL_KEY = ('<p class="hblabel hbskey">Numbers are the order of points, not hero level. '
+             '<span class="aicon hbchip talent" aria-hidden="true">T</span> = talent (named under it).</p>')
 
 
 def _skills(stats: Stats, build: dict) -> str:
@@ -549,16 +512,16 @@ def _skills(stats: Stats, build: dict) -> str:
     levels = (orders[0].get("levels") or []) if orders else data.modal_levels(build, MAX_LEVELS)
     if not levels:
         return ""
-    note = "" if orders else '<p class="hblabel">Most common pick at each level (not enough games for one exact order yet).</p>'
+    note = "" if orders else '<p class="hblabel">Most common pick at each point (not enough games for one exact order yet).</p>'
     cells = []
     for i, k in enumerate(levels[:MAX_LEVELS], 1):
-        tier = i in TIERS
-        tag = f'<span class="hbctag">{e(skill_tag(stats, k))}</span>' if tier else ""
-        cells.append(f'<li class="hblvl{" lvtier" if tier else ""}">{skill_icon(stats, k, 30)}'
+        talent = skill_kind(stats, k) == "talent"
+        tag = f'<span class="hbctag">{e(stats.ability(k).get("name") or str(k))}</span>' if talent else ""
+        cells.append(f'<li class="hblvl{" lvtier" if talent else ""}">{skill_icon(stats, k, 30)}'
                      f'<span class="sub num">{i}</span>{tag}</li>')
     mxs = _maxfirst(stats, build)
     strip = f'<ol class="hblvls">{"".join(cells)}</ol>' if cells else ""
-    return _block("skills", "Skill build", mxs + note + strip + (SKILL_KEY if strip else "") + _talent_lines(sb))
+    return _block("skills", "Skill build", mxs + note + strip + (SKILL_KEY if strip else ""))
 
 
 def _talents(stats: Stats, build: dict) -> str:

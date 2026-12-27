@@ -648,8 +648,8 @@ ATTRIBUTE_KEYS = {"special_bonus_attributes", "attribute_bonus", "invoker_attrib
 TALENT_LEVELS = (10, 15, 20, 25)
 MIN_SKILL_N = 30
 # ability_upgrades_arr holds one entry per skill POINT, not per hero level. Heroes get no
-# point at levels 17, 19 and 21-24, so point 17 = level 18, 18 = 20, 19 = 25, ... 24 = 30.
-SKILL_POINT_LEVELS = (*range(1, 17), 18, 20, *range(25, 31))
+# point at levels 17, 19, 21-24 and 26, so point 17 = level 18, 18 = 20, 19 = 25, 20 = 27, ... 23 = 30.
+SKILL_POINT_LEVELS = (*range(1, 17), 18, 20, 25, *range(27, 31))
 INVOKER = 74  # skills at every level: up to 25 points seen in 7.42a games, none skipped
 
 

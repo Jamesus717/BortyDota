@@ -420,7 +420,7 @@ def test_by_level_uses_hero_level_not_skill_point_number():
     import pandas as pd
     from export_v2 import point_levels, skill_block
 
-    assert point_levels(8)[16:19] == (18, 20, 25) and len(point_levels(8)) == 24
+    assert point_levels(8)[16:19] == (18, 20, 25) and len(point_levels(8)) == 23
     assert point_levels(74)[16:19] == (17, 18, 19)                     # Invoker skips no level
     tiers = {"npc_dota_hero_x": {"talents": [{"name": "special_bonus_t3", "level": 3},
                                              {"name": "special_bonus_t4", "level": 4}]}}
