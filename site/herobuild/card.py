@@ -247,28 +247,32 @@ STATES = (("behind", "Behind", "over 3k net worth behind"), ("even", "Even", "wi
 
 
 def _states(item: dict | None) -> str:
-    """Behind / even / ahead for one item (its own buys, all orders). The state it clearly adds most in is marked,
-    but only when its range sits above another state's range; otherwise the sentence says they look alike."""
+    """Behind / even / ahead for one item (its own buys, all orders). "Most" (mark and sentence) only when the top
+    range sits above every other judged state's; above just one, the sentence names that pair; else they look alike."""
     ctx = {c.get("state"): c for c in (item or {}).get("context") or [] if c.get("dw5") is not None}
     if not ctx:
         return ""
     lis, said = [], ""
     ok = [(s, c) for s, c in ctx.items() if data.verdict(c) != "thin"]
     top = max(ok, key=lambda sc: sc[1]["dw5"]) if ok else None
-    clear = bool(top and data.verdict(top[1]) == "helps"
-                 and any(c is not top[1] and c.get("hi") is not None and top[1]["lo"] > c["hi"] for _s, c in ok))
+    others = [(s, c) for s, c in ok if c is not top[1]] if top and data.verdict(top[1]) == "helps" else []
+    below = [s for s, c in others if top[1]["lo"] > c["hi"]]
+    clear = bool(below) and len(below) == len(others)
     for state, label, rule in STATES:
         c = ctx.get(state)
         if not c:
             lis.append(f'<li class="v-thin"><span class="gs-l"><b>{label}</b></span><span class="gs-n">no data</span></li>')
             continue
         v = data.verdict(c)
-        mark = " top" if clear and top and top[0] == state else ""
+        mark = " top" if clear and top[0] == state else ""
         lis.append(f'<li class="v-{v}{mark}" title="{e(rule)}"><span class="gs-l"><b>{label}</b></span>{data.dw_chip(c)}'
                    f'<span class="gs-n">{data.plural(c.get("n", 0) or 0, "buys")}</span></li>')
-    if clear and top:
+    if clear:
         said = {"behind": "Adds the most when bought while behind.", "even": "Adds the most when the game is even.",
                 "ahead": "Adds the most when bought while ahead."}.get(top[0], "")
+    elif below:  # beats some states, not all: name only those
+        name = {"behind": "behind", "even": "when even", "ahead": "ahead"}
+        said = f"Adds more {name[top[0]]} than {' and '.join(name[s] for s in below)}."
     elif len(ok) >= 2:
         said = "The ranges overlap, so no game state clearly stands out."
     else:

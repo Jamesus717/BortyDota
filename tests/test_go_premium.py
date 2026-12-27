@@ -126,3 +126,10 @@ def test_plans_table_has_scope_headers_and_the_samples_match_the_report(out):
     assert "<th scope='row'>" in table and "<td>" not in table
     for sample in (gp.profile_sample(), gp.card_preview()):
         assert "Based on 5 item buys compared." in sample and gp.CARD_LINES in sample
+
+
+def test_grade_claims_state_the_latest_20_limit(out):
+    page = " ".join(build(out).split())
+    assert "Every game graded" not in page and "a grade for every game" not in page
+    assert "Your latest 20 games graded" in page
+    assert "a grade for each of their latest 20 games" in page

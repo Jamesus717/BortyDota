@@ -513,3 +513,18 @@ def test_home_preview_is_empty_without_an_order_to_show():
     assert card.preview(FakeStats(h), block(core_builds=[]), "all", "juggernaut") == ""
     thin = [dict(c, n=data.SHOWN - 1) for c in block()["core_builds"]]
     assert card.preview(FakeStats(h), block(core_builds=thin), "all", "juggernaut") == ""
+
+
+def _said(behind, even, ahead):
+    rows = [{"state": s, "n": 200, "dw5": v, "lo": v - 0.4, "hi": v + 0.4}
+            for s, v in (("behind", behind), ("even", even), ("ahead", ahead))]
+    return card._states({"context": rows})
+
+
+def test_adds_the_most_only_above_every_other_judged_state():
+    assert "Adds the most when bought while behind." in _said(3.0, 1.0, 0.5)
+    some = _said(2.2, 2.1, 0.5)  # behind clears ahead only
+    assert "Adds the most" not in some and " top" not in some
+    assert "Adds more behind than ahead." in some
+    assert "Adds more when even than ahead." in _said(2.1, 2.2, 0.5)
+    assert "The ranges overlap" in _said(2.2, 2.1, 2.0)
