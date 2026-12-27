@@ -1905,7 +1905,7 @@ def build_heroes_index(heroes: list[dict]) -> None:
 <p>{intro}Pick a hero to see which items add win chance. Each tile shows the item that adds the most win chance (ΔW) for that hero, from {hb.HEADLINE_BUYS}+ buys, then games and win rate.{" Roles are OpenDota's tags: a hero can have several." if role else ""}</p>{nav}</div>
 {search_box(heroes) if not role else ''}<div class="spacer"></div>{((ix.positions_nav("all") if hb_has_positions() else "") + ix.hero_grid(HB, "all")) if ix and not role else hero_grid(sorted(part, key=lambda h: h['name']))}{tags}</div></section>{role_items_section(role) if role else ''}{ad('heroes-index')}"""
         page(f"/heroes/role/{role_slug(role)}/" if role else "/heroes/",
-             fit_title(f"{role} Dota 2 heroes" if role else "All Dota 2 heroes", ": best items" if role else ": best items",
+             fit_title(f"{role} Dota 2 heroes" if role else "All Dota 2 heroes", ": best items",
                        f", patch {S['scope']['patch']}", f" | {NAME}"),
              (f"Dota 2 heroes tagged {role}, with their best items ranked by win chance added." if role else
               f"Every Dota 2 hero's best items ranked by win chance added, from {site_matches():,} ranked {S['scope']['rank']} games."),
