@@ -302,23 +302,6 @@ NEW_BADGE = '<span class="newbadge">New in 7.42</span>'
 SITE_CARD_PATH = "/share-card.png"
 
 
-def svg_line(points: list[tuple[float, float]], x_max: float, y_min: float, y_max: float, color: str, diag: bool, label: str) -> str:
-    W, H, L, B = 420, 260, 40, 30
-    def sx(v: float) -> float:
-        return L + v / x_max * (W - L - 10)
-
-    def sy(v: float) -> float:
-        return H - B - (v - y_min) / (y_max - y_min) * (H - B - 10)
-
-    grid = "".join(f'<line x1="{L}" x2="{W - 10}" y1="{sy(v):.1f}" y2="{sy(v):.1f}" stroke="#252c4a"/>'
-                   f'<text x="{L - 6}" y="{sy(v) + 4:.1f}" fill="#6b7398" font-size="11" text-anchor="end">{v:.0f}%</text>'
-                   for v in (y_min, (y_min + y_max) / 2, y_max))
-    d = f'<line x1="{sx(0)}" y1="{sy(y_min)}" x2="{sx(x_max)}" y2="{sy(y_max)}" stroke="#6b7398" stroke-dasharray="4 4"/>' if diag else ""
-    pts = " ".join(f"{sx(x):.1f},{sy(y):.1f}" for x, y in points)
-    return (f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="{e(label)}" style="width:100%;max-width:520px;height:auto">'
-            f'{grid}{d}<polyline points="{pts}" fill="none" stroke="{color}" stroke-width="2.5"/></svg>')
-
-
 METHOD_PATH = "/how-dw-works/"
 PROOF_CSS = """<style>
 .proof-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0 22px}
@@ -333,7 +316,9 @@ PROOF_CSS = """<style>
 .k-arcane{background:repeating-linear-gradient(90deg,var(--arcane) 0 6px,transparent 6px 10px)}
 .dim{color:var(--dusk)}.proof-table td{vertical-align:top;min-width:150px}.proof-list{padding-left:20px}.proof-list li{margin:0 0 14px}
 .proof-short{margin-top:0}.proof-short p{margin:0;font-size:1.125rem;line-height:1.5;color:var(--bone)}
-.picons{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}.picons img{width:44px;height:32px;border-radius:4px;object-fit:cover}.picons img+img{height:25px;align-self:center}
+.picons{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}.picons a{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border-radius:4px}
+.picons a:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.picons img{width:44px;height:32px;border-radius:4px;object-fit:cover}.picons a+a img{height:25px}
 .proof-table strong{display:block}.agree{display:inline-block;margin-top:8px;padding:2px 10px;border:1px solid var(--arcane);border-radius:999px;color:var(--bone);font-size:.875rem;white-space:nowrap}
 .pfold{margin:18px 0}.pfold-body{padding:0 16px}.pfold .method-table{margin:0 -16px;border:0;background:none}
 @media(max-width:640px){.pfold-body{padding:0 10px}.pfold .method-table{margin:0 -10px}.pfold .method-table th,.pfold .method-table td{padding:8px 3px;font-size:.8125rem}.pfold .method-table th.r{white-space:normal}}

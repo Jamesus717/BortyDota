@@ -11,7 +11,7 @@ import html
 from collections.abc import Callable
 
 import web_images
-from sitekit.markup import bar
+from sitekit.markup import bar, item_url
 
 e = html.escape
 PATH = "/proof/"
@@ -31,9 +31,9 @@ def _axes(W: int, H: int, L: int, B: int, sx: Callable, sy: Callable, xs: list[f
     out = []
     for v in ys:
         out.append(f'<line x1="{L}" x2="{W - R}" y1="{sy(v):.1f}" y2="{sy(v):.1f}" stroke="var(--line)"/>'
-                   f'<text x="{L - 6}" y="{sy(v) + 4:.1f}" fill="var(--dusk)" font-size="14" text-anchor="end">{yfmt(v)}</text>')
+                   f'<text x="{L - 6}" y="{sy(v) + 4:.1f}" fill="var(--dusk)" font-size="15" text-anchor="end">{yfmt(v)}</text>')
     for v in xs:
-        out.append(f'<text x="{sx(v):.1f}" y="{H - B + 16}" fill="var(--dusk)" font-size="14" text-anchor="middle">{xfmt(v)}</text>')
+        out.append(f'<text x="{sx(v):.1f}" y="{H - B + 16}" fill="var(--dusk)" font-size="15" text-anchor="middle">{xfmt(v)}</text>')
     return "".join(out)
 
 
@@ -53,8 +53,8 @@ def calibration_svg(cal: list[dict]) -> str:
             f'{_axes(W, H, L, B, sx, sy, ticks, ticks, lambda v: f"{v:.0f}%", lambda v: f"{v:.0f}%")}'
             f'<line x1="{sx(0)}" y1="{sy(0)}" x2="{sx(100)}" y2="{sy(100)}" stroke="var(--fog)" stroke-dasharray="4 4"/>'
             f'<polyline points="{pts}" fill="none" stroke="var(--gold)" stroke-width="2.5"/>{dots}'
-            f'<text x="{(L + W) / 2:.0f}" y="{H - 4}" fill="var(--haze)" font-size="14" text-anchor="middle">Model said (win chance)</text>'
-            f'<text x="14" y="{(H - B) / 2:.0f}" fill="var(--haze)" font-size="14" text-anchor="middle" transform="rotate(-90 14 {(H - B) / 2:.0f})">Actually won</text>'
+            f'<text x="{(L + W) / 2:.0f}" y="{H - 4}" fill="var(--haze)" font-size="15" text-anchor="middle">Model said (win chance)</text>'
+            f'<text x="14" y="{(H - B) / 2:.0f}" fill="var(--haze)" font-size="15" text-anchor="middle" transform="rotate(-90 14 {(H - B) / 2:.0f})">Actually won</text>'
             '</svg>')
 
 
@@ -75,9 +75,10 @@ def minute_svg(rows: list[dict]) -> str:
             f'{_axes(W, H, L, B, sx, sy, xs, [50, 60, 70, 80, 90], lambda v: f"{v:.0f}m", lambda v: f"{v:.0f}%")}'
             f'<polyline points="{nw}" fill="none" stroke="var(--arcane)" stroke-width="2" stroke-dasharray="6 4"/>'
             f'<polyline points="{model}" fill="none" stroke="var(--gold)" stroke-width="2.5"/>'
-            f'<text x="{(L + W) / 2:.0f}" y="{H - 4}" fill="var(--haze)" font-size="14" text-anchor="middle">Game minute</text>'
+            f'<text x="{(L + W) / 2:.0f}" y="{H - 4}" fill="var(--haze)" font-size="15" text-anchor="middle">Game minute</text>'
             '</svg>'
-            '<p class="proof-key"><span class="k-gold"></span>Our model <span class="k-arcane"></span>"Team ahead in net worth wins"</p>')
+            '<p class="proof-key"><span class="k-gold"></span>Our model'
+            + (' <span class="k-arcane"></span>"Team ahead in net worth wins"' if nw else "") + '</p>')
 
 
 # ---------- data helpers ----------
@@ -119,6 +120,17 @@ def stat(r: dict, label: str = "") -> str:
 
 
 # ---------- sections ----------
+
+def icons(d: Data, key: str, *heroes: str) -> str:
+    """The item, then the heroes that have a row for it, each a link to its own page."""
+    def link(href: str, name: str, img: str) -> str:
+        return f'<a href="{e(href)}" aria-label="{e(name)}" title="{e(name)}">{img}</a>' if img else ""
+    out = link(item_url(key), d.name(key), item_img(d, key))
+    for h in heroes:
+        slug = d.heroes.get(h, {}).get("slug")
+        if slug and d.first_row(h, key):
+            out += link(f"/heroes/{slug}/", d.hero(h), hero_img(d, h))
+    return out
 
 def fold(anchor: str, title: str, inner: str) -> str:
     """A closed fold; site.js opens it when a link points at it or into it."""
@@ -200,39 +212,36 @@ def sanity_rows(d: Data) -> list[tuple[str, str, str, str, bool]]:
     """(claim a Dota player already believes, what the data says, why it fits, icons, does the data still agree).
     Each skips itself if its data is missing. The agree flag is worked out, so a data refresh can't leave a false mark."""
     out: list[tuple[str, str, str, str, bool]] = []
-
-    def icons(key: str, *heroes: str) -> str:
-        return item_img(d, key) + "".join(hero_img(d, h) for h in heroes if d.first_row(h, key))
     early, late = d.curve("bfury", 10.5, 12.5), d.curve("bfury", 18, 20)
     if early and late:
         out.append(("A late Battle Fury is a trap",
                     f"Bought around minute {early['m']:.0f}: {stat(early)}. Around minute {late['m']:.0f}: {stat(late)}.",
                     "Battle Fury is a farming item. Late, the farm it would speed up is already gone.",
-                    icons("bfury"), late["dw"] < early["dw"]))
+                    icons(d, "bfury"), late["dw"] < early["dw"]))
     early, late = d.curve("radiance", 12.5, 14.5), d.curve("radiance", 20, 22.5)
     if early and late:
         out.append(("Radiance is a timing item",
                     f"Around minute {early['m']:.0f}: {stat(early)}. Around minute {late['m']:.0f}: {stat(late)}.",
                     "Its burn matters most while enemy heroes are small. The value falls as they get tanky.",
-                    icons("radiance"), late["dw"] < early["dw"]))
+                    icons(d, "radiance"), late["dw"] < early["dw"]))
     rad = [(d.hero(h), d.first_row(h, "radiance")) for h in ("36", "42", "54")]  # Necrophos, Wraith King, Lifestealer
     rad = [(n, r) for n, r in rad if r]
     if rad:
         out.append(("Radiance first on Necrophos, Wraith King, Lifestealer",
                     " ".join(f"{e(n)} {stat(r)}." for n, r in rad), "The textbook Radiance heroes all show clear gains as a first core item.",
-                    icons("radiance", "36", "42", "54"), all(r["lo"] > 0 for _, r in rad)))
+                    icons(d, "radiance", "36", "42", "54"), all(r["lo"] > 0 for _, r in rad)))
     dif = [(d.hero(h), d.first_row(h, "diffusal_blade")) for h in ("32", "93")]  # Riki, Slark
     dif = [(n, r) for n, r in dif if r]
     if dif:
         out.append(("Diffusal on Riki and Slark",
                     " ".join(f"{e(n)} {stat(r)}." for n, r in dif), "Mana burn plus the slow is how these heroes catch and kill.",
-                    icons("diffusal_blade", "32", "93"), all(r["lo"] > 0 for _, r in dif)))
+                    icons(d, "diffusal_blade", "32", "93"), all(r["lo"] > 0 for _, r in dif)))
     blk = [(d.hero(h), d.first_row(h, "blink")) for h in ("7", "16")]  # Earthshaker, Sand King
     blk = [(n, r) for n, r in blk if r]
     if blk:
         out.append(("Blink makes Earthshaker and Sand King",
                     " ".join(f"{e(n)} {stat(r)}." for n, r in blk), "Blink into Echo Slam or Epicenter is the hero. Without it they can't start fights.",
-                    icons("blink", "7", "16"), all(r["lo"] > 0 for _, r in blk)))
+                    icons(d, "blink", "7", "16"), all(r["lo"] > 0 for _, r in blk)))
     bf = [(d.hero(h), d.first_row(h, "bfury")) for h in ("70", "8", "44", "1")]  # Ursa, Jugg, PA, AM
     bf = [(n, r) for n, r in bf if r]
     if len(bf) >= 3:
@@ -243,14 +252,14 @@ def sanity_rows(d: Data) -> list[tuple[str, str, str, str, bool]]:
         out.append(("Battle Fury on its usual carries",
                     " ".join(f"{e(n)} {signed(r['dw'])}." for n, r in bf)
                     + (" <span class=\"dim\">(every range above 0)</span>" if every else ""),
-                    why, icons("bfury", "70", "8", "44", "1"), every))
+                    why, icons(d, "bfury", "70", "8", "44", "1"), every))
     mid = d.any.get("hand_of_midas")
     if mid:
         says = "a small gain, close to 0" if mid["lo"] > 0 else "a small loss" if mid["hi"] < 0 else "the range crosses 0"
         out.append(("Hand of Midas doesn't win the next fight",
                     f"{stat(mid)}: {says}. Win rate only {mid['wr']:.1f}%.",
                     f"Midas is a slow investment, not a fight item. Its low win rate is mostly who buys it: their team was at {mid['w0']:.1f}% when they did.",
-                    icons("hand_of_midas"), mid["lo"] <= 0))
+                    icons(d, "hand_of_midas"), mid["lo"] <= 0))
     rap = d.any.get("rapier")
     if rap:
         average = ("it helps a little" if rap["lo"] > 0 else "it doesn't save the game" if rap["hi"] < 0
@@ -258,13 +267,13 @@ def sanity_rows(d: Data) -> list[tuple[str, str, str, str, bool]]:
         out.append(("Divine Rapier is a desperation buy",
                     f"{stat(rap)}. Buyers' team was at {rap['w0']:.1f}% when bought.",
                     f"Usually bought from behind to force a comeback. On average {average}.",
-                    icons("rapier"), rap["w0"] < 50))
+                    icons(d, "rapier"), rap["w0"] < 50))
     a1, a2 = d.curve("aeon_disk", 31, 35), d.curve("aeon_disk", 41, 50)
     if a1 and a2:
         out.append(("Aeon Disk is a late-game item",
                     f"Around minute {a1['m']:.0f}: {stat(a1)}. Around minute {a2['m']:.0f}: {stat(a2)}.",
                     "Late fights are about who gets caught and dies first. That's exactly what it stops.",
-                    icons("aeon_disk"), a2["dw"] > a1["dw"]))
+                    icons(d, "aeon_disk"), a2["dw"] > a1["dw"]))
     return out
 
 
@@ -279,19 +288,19 @@ def surprises(d: Data) -> str:
         bought = round(helm["w0"], 1)  # the number as shown
         spot = (", so it is often bought from a losing spot, which hides its value in the win rate" if bought < 50
                 else ", so it is often bought from a winning spot" if bought > 50 else ", an even spot")
-        items.append(f"""<li><strong>Helm of the Dominator has {rank}</strong> ({stat(helm)}), {"yet" if round(helm["wr"], 1) <= 50 else "and"} its buyers win {"only " if round(helm["wr"], 1) < 50 else ""}{helm['wr']:.1f}% of games.
+        items.append(f"""<li><div class="picons">{icons(d, "helm_of_the_dominator", "77", "38", "55")}</div><strong>Helm of the Dominator has {rank}</strong> ({stat(helm)}), {"yet" if round(helm["wr"], 1) <= 50 else "and"} its buyers win {"only " if round(helm["wr"], 1) < 50 else ""}{helm['wr']:.1f}% of games.
 <br><span class="dim">Why it's plausible:</span> it is bought by push heroes ({", ".join(heroes)}) who turn a dominated creep into towers straight away.
 Its buyers' team was at {helm['w0']:.1f}% when they bought it{spot}.</li>""")
     b1, b2 = d.curve("black_king_bar", 21, 23), d.curve("black_king_bar", 31, 33)
     if b1 and b2:
-        items.append(f"""<li><strong>BKB adds more at 30+ minutes than at 22</strong>: around minute {b1['m']:.0f} {stat(b1)}, around minute {b2['m']:.0f} {stat(b2)}.
+        items.append(f"""<li><div class="picons">{icons(d, "black_king_bar")}</div><strong>BKB adds more at 30+ minutes than at 22</strong>: around minute {b1['m']:.0f} {stat(b1)}, around minute {b2['m']:.0f} {stat(b2)}.
 <br><span class="dim">Why it's plausible:</span> by 30 minutes every enemy has their disables and items, and one fight can end the game, so not being stunned is worth more.
 This is not "buy BKB later": it compares different buyers, and the ranges are close.</li>""")
     axe, cent = d.first_row("2", "blink"), d.first_row("96", "blink")
     es = d.first_row("7", "blink")
     if axe and es:
         extra = f", Centaur {signed(cent['dw'])} ({cent['n']:,} buys)" if cent else ""
-        items.append(f"""<li><strong>Blink first on Axe shows no gain</strong> in the 5 minutes after the buy: {stat(axe)}{extra}, against Earthshaker's {signed(es['dw'])}.
+        items.append(f"""<li><div class="picons">{icons(d, "blink", "2", "96", "7")}</div><strong>Blink first on Axe shows no gain</strong> in the 5 minutes after the buy: {stat(axe)}{extra}, against Earthshaker's {signed(es['dw'])}.
 <br><span class="dim">Our best guess:</span> Axe can already start fights with Call and buys Blink on a fixed schedule, so its value comes in fights later than our 5-minute window.
 We don't have a firm answer. We show it because a tool that only ever agrees with you isn't measuring anything.</li>""")
     if not items:
@@ -438,5 +447,5 @@ def body(S: dict, P: dict | None, name: str) -> str:
 This page shows the checks behind it, with real numbers from the {S['totals']['matches']:,} games in the item tables ({P['model']['matches']:,} for the model check), including where it gets things wrong.</p></div>
 <nav class="jump" aria-label="On this page">{links}</nav></div></section>
 {model_section(d)}{sanity_section(d)}{winrate_section(d)}{limits_section(d)}{cross_section(d)}
-<section><div class="wrap prose"><p>More detail: <a href="/how-it-works/">How it works</a> · <a href="/how-dw-works/">How ΔW works</a> · <a href="/glossary/">Glossary</a> · <a href="/heroes/">Find your hero's build</a>.</p></div>
-<div class="wrap"><p class="go-row"><a class="btn primary" href="/grade/">Grade a game</a></p></div></section>""" if P and P.get("model") else ""
+<section><div class="wrap prose"><p>More detail: <a href="/how-it-works/">How it works</a> · <a href="/how-dw-works/">How ΔW works</a> · <a href="/glossary/">Glossary</a> · <a href="/grade/">Grade a game</a>.</p></div>
+<div class="wrap"><p class="go-row"><a class="btn primary" href="/heroes/">Find your hero's build</a></p></div></section>""" if P and P.get("model") else ""

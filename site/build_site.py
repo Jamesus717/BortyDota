@@ -74,7 +74,7 @@ from sitekit.hero import (  # noqa: F401 - re-exported
     HERO_SUBS, ITEM_STATES, METHOD_PATH, NEW_BADGE, PEEK_ROWS, PROOF_CSS, ROLE_ITEM_ROWS, SITE_CARD_PATH, VERSUS_LINKS,
     article, curve_verdict, draft_try, fit_title, five_min_scale, fold, hb_block, hb_fold, hb_modules,
     hb_path, hb_relink, hero_nav, hero_role_links, ingame_slim, item_title, jump_links, matchup_card_rows, matchup_peek,
-    matchup_table, playing_link, pool_rows, role_nav, role_slug, split_top_bottom, STATE_NOTE, state_switch, svg_curve, svg_line, with_draft,
+    matchup_table, playing_link, pool_rows, role_nav, role_slug, split_top_bottom, STATE_NOTE, state_switch, svg_curve, with_draft,
     unsure_tag, wilson_pct,
 )
 from sitekit.compare import (  # noqa: F401 - re-exported
@@ -2357,11 +2357,10 @@ def core_note() -> str:
 
 
 def build_how() -> None:
-    m = S["model"]
-    cal = svg_line([(c["p"], c["won"]) for c in m["calibration"]], 100, 0, 100, "#e8b54a", True,
-                   "Predicted win chance against how often those teams won")
-    acc = svg_line([(r["m"], r["acc"]) for r in m["by_minute"]], max(r["m"] for r in m["by_minute"]), 50, 100, "#179dac", False,
-                   "How often the model calls the winner, by game minute")
+    # the same two charts, from the same numbers, as /proof/; site.json's model when there is no proof.json
+    proof = json.loads(PROOF_JSON.read_text(encoding="utf-8")) if PROOF_JSON.exists() else {}
+    m = proof.get("model") or S["model"]
+    cal, acc = proof_page.calibration_svg(m["calibration"]), proof_page.minute_svg(m["by_minute"])
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">How it works</h1>
 <p>Win rate tells you who bought an item and won. We want to know whether the item helped them win.</p>
 <p>This page covers the win chance model and how it is checked. For what a ΔW number means, sample sizes, core items and item tiers, see <a href="/how-dw-works/">How ΔW works</a>.</p></div>
@@ -2385,7 +2384,7 @@ def build_how() -> None:
 {grades_section()}"""
     page("/how-it-works/", f"How {NAME} ranks Dota 2 items | {NAME}",
          "How we measure the win chance a Dota 2 item adds: a calibrated win probability model, item-blind scoring and honest uncertainty.",
-         body, active="how")
+         body, active="how", extra_head=PROOF_CSS)
 
 
 def method_examples() -> tuple[dict | None, dict | None]:

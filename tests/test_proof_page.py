@@ -118,3 +118,30 @@ def test_helm_only_follows_the_number(wr, words):
     helm = made_up(*RANGES["above"], "helm_of_the_dominator") | {"wr": wr}
     d = proof_page.Data({"items": {}, "heroes": [], "build": {"any": [helm], "order": {}}}, {})
     assert words in proof_page.surprises(d)
+
+
+def test_how_it_works_draws_the_proof_charts(out):
+    bs.build_how()
+    page = (out / "how-it-works" / "index.html").read_text(encoding="utf-8")
+    assert page.count('<svg class="proof-chart"') == 2
+    assert "Model said (win chance)" in page and "Actually won" in page and "Game minute" in page
+    assert ".proof-chart{" in page
+
+
+def test_no_net_worth_key_without_its_line():
+    assert "net worth" not in proof_page.minute_svg([{"m": 10, "acc": 60.0}]).split("proof-key")[1]
+
+
+def test_claim_and_surprise_icons_link_and_the_page_ends_on_heroes(out):
+    helm = made_up(*RANGES["above"], "helm_of_the_dominator")
+    d = proof_page.Data({"items": {"helm_of_the_dominator": {"name": "Helm", "img": "h.png"}},
+                         "heroes": [{"id": "77", "name": "Lycan", "slug": "lycan", "img": "l.png"}],
+                         "build": {"any": [helm], "order": {"1": {"by_hero": {"77": [helm]}}}}}, {})
+    said = proof_page.surprises(d)
+    assert 'href="/items/helm-of-the-dominator/" aria-label="Helm"' in said
+    assert 'href="/heroes/lycan/" aria-label="Lycan"' in said
+    bs.build_proof()
+    page = (out / "proof" / "index.html").read_text(encoding="utf-8")
+    assert """<a class="btn primary" href="/heroes/">Find your hero's build</a>""" in page
+    assert '<a href="/grade/">Grade a game</a>' in page
+    assert re.search(r'<div class="method-table proof-table">.*?<span class="picons"><a href="/items/', page, re.S)
