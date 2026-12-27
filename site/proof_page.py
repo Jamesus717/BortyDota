@@ -31,9 +31,9 @@ def _axes(W: int, H: int, L: int, B: int, sx: Callable, sy: Callable, xs: list[f
     out = []
     for v in ys:
         out.append(f'<line x1="{L}" x2="{W - R}" y1="{sy(v):.1f}" y2="{sy(v):.1f}" stroke="var(--line)"/>'
-                   f'<text x="{L - 6}" y="{sy(v) + 4:.1f}" fill="var(--dusk)" font-size="14" text-anchor="end">{yfmt(v)}</text>')
+                   f'<text x="{L - 6}" y="{sy(v) + 4:.1f}" fill="var(--dusk)" font-size="15" text-anchor="end">{yfmt(v)}</text>')
     for v in xs:
-        out.append(f'<text x="{sx(v):.1f}" y="{H - B + 16}" fill="var(--dusk)" font-size="14" text-anchor="middle">{xfmt(v)}</text>')
+        out.append(f'<text x="{sx(v):.1f}" y="{H - B + 16}" fill="var(--dusk)" font-size="15" text-anchor="middle">{xfmt(v)}</text>')
     return "".join(out)
 
 
@@ -53,8 +53,8 @@ def calibration_svg(cal: list[dict]) -> str:
             f'{_axes(W, H, L, B, sx, sy, ticks, ticks, lambda v: f"{v:.0f}%", lambda v: f"{v:.0f}%")}'
             f'<line x1="{sx(0)}" y1="{sy(0)}" x2="{sx(100)}" y2="{sy(100)}" stroke="var(--fog)" stroke-dasharray="4 4"/>'
             f'<polyline points="{pts}" fill="none" stroke="var(--gold)" stroke-width="2.5"/>{dots}'
-            f'<text x="{(L + W) / 2:.0f}" y="{H - 4}" fill="var(--haze)" font-size="14" text-anchor="middle">Model said (win chance)</text>'
-            f'<text x="14" y="{(H - B) / 2:.0f}" fill="var(--haze)" font-size="14" text-anchor="middle" transform="rotate(-90 14 {(H - B) / 2:.0f})">Actually won</text>'
+            f'<text x="{(L + W) / 2:.0f}" y="{H - 4}" fill="var(--haze)" font-size="15" text-anchor="middle">Model said (win chance)</text>'
+            f'<text x="14" y="{(H - B) / 2:.0f}" fill="var(--haze)" font-size="15" text-anchor="middle" transform="rotate(-90 14 {(H - B) / 2:.0f})">Actually won</text>'
             '</svg>')
 
 
@@ -75,7 +75,7 @@ def minute_svg(rows: list[dict]) -> str:
             f'{_axes(W, H, L, B, sx, sy, xs, [50, 60, 70, 80, 90], lambda v: f"{v:.0f}m", lambda v: f"{v:.0f}%")}'
             f'<polyline points="{nw}" fill="none" stroke="var(--arcane)" stroke-width="2" stroke-dasharray="6 4"/>'
             f'<polyline points="{model}" fill="none" stroke="var(--gold)" stroke-width="2.5"/>'
-            f'<text x="{(L + W) / 2:.0f}" y="{H - 4}" fill="var(--haze)" font-size="14" text-anchor="middle">Game minute</text>'
+            f'<text x="{(L + W) / 2:.0f}" y="{H - 4}" fill="var(--haze)" font-size="15" text-anchor="middle">Game minute</text>'
             '</svg>'
             '<p class="proof-key"><span class="k-gold"></span>Our model'
             + (' <span class="k-arcane"></span>"Team ahead in net worth wins"' if nw else "") + '</p>')
