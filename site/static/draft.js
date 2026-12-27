@@ -538,7 +538,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       if (recent?.habit?.key === r.key) top.append(el("span", "habit-tag", "Your habit"));
       // when players buy it, so a ranked list still answers "buy it when?"
       if (Number.isFinite(r.minute) && r.minute > 0) top.append(el("span", "when", `bought ~${Math.round(r.minute)} min`));
-      if (r.tier === "core") top.append(el("span", "when", `in ${Math.round(Math.min(r.share, 1) * 100)}% of games`));
+      if (r.tier === "core") top.append(el("span", "when", `in about ${Math.round(Math.min(r.share, 1) * 100)}% of games`));
       name.append(top, el("span", `conf ${level}`,
         `${label} · ${r.n.toLocaleString("en-GB")} buys${r.fallback ? " · all roles" : ""}`));
       const why = stateWhy(r, game.state);
