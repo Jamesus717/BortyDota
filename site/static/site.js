@@ -630,24 +630,31 @@ document.querySelectorAll("[data-compare]").forEach(form => {
     note.innerHTML = pick.note;
     out.append(box.firstChild, copyRow(), table, go, note);
   }
-  /* A linked pair is drawn when the data arrives, above the rest of the page: hold the section unseen till then. */
-  const unseen = on => { if (form.parentNode) form.parentNode.style.visibility = on ? "hidden" : ""; };
-  if (/[?&]a=/.test(location.search)) unseen(true);
+  /* The picker shows at once. A linked pair is drawn when the data arrives, above the rest of the page: what sits
+     below the result is held unseen till then, 1.5 s at most. */
+  const below = [];
+  for (let x = out.nextElementSibling; x; x = x.nextElementSibling) below.push(x);
+  const unseen = on => below.forEach(x => { x.style.visibility = on ? "hidden" : ""; });
+  const wait = () => { out.textContent = "Loading the comparison…"; };
+  if (/[?&]a=/.test(location.search)) { wait(); unseen(true); setTimeout(() => unseen(false), 1500); }
+  form.hidden = false;
+  const sels = form.querySelectorAll("select");
+  let touched = false, asked = false;   // what the visitor did before the data came still counts
+  const faces = () => showFaces(form.querySelectorAll(".vs-side"));
+  const redraw = () => { touched = true; faces(); if (data && out.firstChild) draw(sels[0].value, sels[1].value); };   // once shown, follow the picks
+  form.addEventListener("change", redraw);
+  addEventListener("pageshow", faces);   // the browser may put old picks back after Back or reload
+  form.querySelector("[data-swap]").addEventListener("click", () => { [sels[0].value, sels[1].value] = [sels[1].value, sels[0].value]; redraw(); });
+  form.addEventListener("submit", ev => { ev.preventDefault(); if (data) draw(sels[0].value, sels[1].value); else if (pick !== false) { asked = true; wait(); } });
   Promise.all(["compare-data", "compare-pick-data"].map(f => fetch(`/assets/${f}.json`, FRESH).then(r => r.json()))).then(([d, p]) => {
     data = d; pick = p;
-    form.hidden = false;
-    const sels = form.querySelectorAll("select");
-    const faces = () => showFaces(form.querySelectorAll(".vs-side"));
-    const redraw = () => { faces(); if (out.firstChild) draw(sels[0].value, sels[1].value); };   // once shown, follow the picks
-    form.addEventListener("change", redraw);
-    addEventListener("pageshow", faces);   // the browser may put old picks back after Back or reload
-    form.querySelector("[data-swap]").addEventListener("click", () => { [sels[0].value, sels[1].value] = [sels[1].value, sels[0].value]; redraw(); });
-    form.addEventListener("submit", ev => { ev.preventDefault(); draw(sels[0].value, sels[1].value); });
     const linked = pairFromSearch(location.search, data.heroes);
-    if (linked) { [sels[0].value, sels[1].value] = linked; draw(...linked); }
+    if (linked && !touched) [sels[0].value, sels[1].value] = linked;
+    out.textContent = "";
+    if (linked || asked) draw(sels[0].value, sels[1].value);
     faces();
     unseen(false);
-  }).catch(() => { unseen(false); pickerFailed(form, out); });
+  }).catch(() => { pick = false; unseen(false); pickerFailed({ hidden: true }, out); });   // the picker stays on screen: say why it cannot compare
 });
 
 /* clear first */
