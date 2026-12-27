@@ -179,3 +179,21 @@ def test_proof_hero_and_timing_rows_are_the_export_files(tmp_path, monkeypatch):
 def test_heroes_list_says_games_count_all_roles(out):
     bs.build_heroes_index([h for h in bs.S["heroes"] if bs.S["by_hero"].get(h["id"])])
     assert "then games and win rate (all roles)." in (out / "heroes" / "index.html").read_text(encoding="utf-8")
+
+
+def test_role_tag_page_says_games_count_all_roles(out):
+    heroes = [h for h in bs.S["heroes"] if bs.S["by_hero"].get(h["id"])]
+    roles = bs.site_roles(heroes)
+    if not roles:
+        pytest.skip("no role tags")
+    bs.build_heroes_index(heroes)
+    page = (out / "heroes" / "role" / bs.role_slug(roles[0]) / "index.html").read_text(encoding="utf-8")
+    assert "the hero's games (all roles)." in page
+    assert "games and win rate" not in page.split("<main", 1)[-1].split('class="grid"')[0]
+
+
+def test_home_picker_and_more_heroes_say_games_count_all_roles(out):
+    hero = {"name": "Sniper", "slug": "sniper", "img": "/x.png", "buys": 10}
+    bs.build_home([hero])
+    assert "games in our data (all roles)." in (out / "index.html").read_text(encoding="utf-8")
+    assert "games (all roles)." in bs.more_grid([hero])

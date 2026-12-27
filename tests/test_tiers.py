@@ -48,6 +48,7 @@ def test_tier_page_groups_ranges_and_shows_no_verdict_for_thin(out, monkeypatch)
     fake(monkeypatch, {a: [5000, 55.0], b: [5000, 45.0], c: [150, 53.0], d: [60, 80.0]})
     bs.build_tiers()
     page = (out / "tiers" / "index.html").read_text(encoding="utf-8")
+    assert "overall win rate (all roles)" in page
     for anchor in ('id="above"', 'id="avg"', 'id="below"', 'id="thin"'):
         assert anchor in page
     assert "Clearly above average" in page and "About average" in page and "Not enough games" in page
