@@ -1078,7 +1078,8 @@ def card_facts_new(key: str) -> dict | None:
     slots = [r for r in solid(f.get("by_order")) if r.get("order") in (1, 2, 3)]
     if slots:
         r = max(slots, key=lambda x: x["dw5"])
-        cells.append(("Best as", f"{ORDINAL[str(r['order'])]} item", spread(r)))
+        if r["dw5"] > 0:  # a slot that loses is no "best"
+            cells.append(("Best as", f"{ORDINAL[str(r['order'])]} item", spread(r)))
     bins = solid(f.get("timing"))
     if bins:
         r = max(bins, key=lambda x: x["lo"])  # best low end of the range, so a noisy bin can't win
@@ -1109,7 +1110,8 @@ def card_facts(key: str) -> dict | None:
     slots = [(o, r) for o in ORDINAL if (r := next((x for x in order_rows(o) if x["key"] == key), None)) and verdict(r) != "thin"]
     if slots:
         o, r = max(slots, key=lambda p: p[1]["dw"])
-        cells.append(("Best as", f"{ORDINAL[o]} item", f"{hb.dwp(r['dw'])} from {r['n']:,} buys"))
+        if r["dw"] > 0:
+            cells.append(("Best as", f"{ORDINAL[o]} item", f"{hb.dwp(r['dw'])} from {r['n']:,} buys"))
     points = BUILD["curves"]["item"].get(key)
     if points:
         top = max(points, key=lambda p: p[2])  # best low end of the range, so a thin bin can't win on noise
@@ -1476,8 +1478,8 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
         if matchups:
             hrefs["matchups/"] = match_href
         role = "" if pos == "all" else f" {hb.POS_NAME[pos].lower()}"
-        best = hb.best_path(build)
-        lead = f"Best build by win chance added: {path_words([HB.item_name(k) for k in best['path']])}." if best else ""
+        best = card.helping_path(build, pos) if card else None
+        lead = f"Best-supported core order: {path_words([HB.item_name(k) for k in best['path']])}." if best else ""
         sample = f"patch {patch}, from {build.get('games') or 0:,} ranked games."
 
         ix = hb_mod("indexpage")
@@ -1645,7 +1647,7 @@ def build_thin_roles(h: dict, hero: dict, neighbours: list[dict], mods: dict, al
 {ad('hero-bottom')}"""
         body = hb_relink(body, all_base, "", all_items_anchor)
         page(path, fit_title(f"{name} {role} Dota 2 build", f" {patch}", ": few games so far", f" | {NAME}"),
-             fit(f"{name} as {role} in patch {patch}: only {games:,} ranked games so far, too few for {article(role)} {role} build.",
+             fit(f"{name} as {role} in patch {patch}: only {hb.plural(games, "ranked games")} so far, too few for {article(role)} {role} build.",
                  "Shows the all-roles build."),
              body, active="heroes",
              extra_head='<meta name="robots" content="noindex,follow">' + hb_head()
@@ -2178,7 +2180,7 @@ def build_new_item(r: dict) -> str:
 {'' if top else f'<section><div class="wrap">{explainer()}</div></section>'}"""
     path = item_url(key)
     page(path, fit_title(f"{name} Dota 2 item", " (new in 7.42)", ": win chance added", f", {S['scope']['patch']}", f" | {NAME}"),
-         f"{name}, new in Dota 2 7.42: win chance added in the 5 minutes after the buy, from {pool:,} parsed ranked games.",
+         f"{name}, new in Dota 2 7.42: win chance added in the 5 minutes after the buy, from {hb.plural(f.get('buys') or 0, 'buys')}.",
          body, active="items",
          extra_head=(hb_css(ip.head_assets()) if when else "") + crumbs_ld(("Items", "/items/"), (name, path)))
     return path
@@ -2822,7 +2824,7 @@ def tier_role_lines(rows: list[dict], roles: list[str]) -> tuple[list[str], list
             ranks.setdefault(r["hero"]["id"], {}).setdefault(place, []).append(role)
     lines = []
     for hid in sorted(ranks, key=lambda i: (-by_id[i]["wr"], by_id[i]["hero"]["name"])):
-        parts = [f"{'Best' if place == 1 else '2nd best'} for {', '.join(e(x) for x in ranks[hid][place])}" for place in sorted(ranks[hid])]
+        parts = [f"{'Highest win rate' if place == 1 else '2nd highest'} for {', '.join(e(x) for x in ranks[hid][place])}" for place in sorted(ranks[hid])]
         lines.append(tier_pick_line(by_id[hid], " · ".join(parts)))
     return lines, empty
 
@@ -3012,8 +3014,9 @@ Only heroes that play {POS_SHARE}% or more of their games here are listed. <a hr
 {''.join(sections)}"""
         image = ""
         if SHARE_IMAGES and share_card.available(FONTS):
-            picks = [(r["hero"]["name"], r["wr"]) for r in rows if r["tier"] == "above"][:3]
-            low = [(r["hero"]["name"], r["wr"]) for r in rows if r["tier"] == "below"][-3:][::-1]
+            # "Highest" and "Lowest" are by win rate, not by the table's low-end order
+            picks = sorted([(r["hero"]["name"], r["wr"]) for r in rows if r["tier"] == "above"], key=lambda p: -p[1])[:3]
+            low = sorted([(r["hero"]["name"], r["wr"]) for r in rows if r["tier"] == "below"], key=lambda p: p[1])[:3]
             facts = {"title": f"{label} tier list", "middle": "Too close to call", "min": MIN, "top": picks, "bottom": low,
                      "counts": {"above": count["above"], "avg": count["unsure"], "below": count["below"], "thin": count["thin"]}}
             image = path + "share-card.png"

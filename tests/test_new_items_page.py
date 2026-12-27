@@ -93,3 +93,15 @@ def test_grade_a_game_is_linked_from_menu_footer_and_home(tmp_path, monkeypatch)
     assert '<a href="/grade/">Grade a game</a>' in menu[:menu.index("</nav>")]
     assert '<a href="/grade/">Grade a game</a>' in page[page.index("<footer>"):]
     assert 'href="/grade/"' in bs.home_paths()
+
+
+def test_new_item_meta_counts_the_buys_behind_the_number(monkeypatch):
+    stats = Stats()
+    monkeypatch.setattr(bs, "HB", stats)
+    monkeypatch.setitem(stats.meta, "new_items_sample", {"matches": 3499})
+    monkeypatch.setattr(bs, "hb_mod", lambda name: None)
+    seen = []
+    monkeypatch.setattr(bs, "page", lambda url, title, desc, body, **kw: seen.append(desc))
+    monkeypatch.setattr(bs, "explainer", lambda: "")
+    bs.build_new_item({"key": "good"})
+    assert "from 900 buys." in seen[0] and "3,499" not in seen[0]

@@ -182,8 +182,8 @@ def test_all_page_groups_roles_by_hero_so_one_hero_is_listed_once(monkeypatch):
             dict(tier_row(c["name"], "avg", 58.0), hero=c)]
     lines, empty = bs.tier_role_lines(rows, ["Carry", "Nuker", "Support", "Pusher"])
     assert len(lines) == 2 and empty == ["Pusher"]
-    assert "Best for Carry, Nuker" in lines[0] and bs.e(a["name"]) in lines[0]
-    assert "Best for Support" in lines[1] and "2nd best for Carry, Nuker" in lines[1]
+    assert "Highest win rate for Carry, Nuker" in lines[0] and bs.e(a["name"]) in lines[0]
+    assert "Highest win rate for Support" in lines[1] and "2nd highest for Carry, Nuker" in lines[1]
     assert not any(bs.e(c["name"]) in x for x in lines)
 
 

@@ -91,3 +91,21 @@ def test_tier_titles_say_best(out, ids):
     for slug, label in (("offlane", "offlane"), ("hard-support", "hard support")):
         page = (out / "tiers" / slug / "index.html").read_text(encoding="utf-8")
         assert f"<title>Best {label} heroes, Dota 2 patch 7.99: tier list" in page
+
+
+def test_share_card_highest_and_lowest_are_by_win_rate(out, ids, monkeypatch):
+    a, b, c, d, e, f = ids
+    monkeypatch.setattr(bs, "HB", Stats({
+        a: {"1": (200, 62.0, 55.0, 68.0, 80.0)},
+        b: {"1": (9000, 57.0, 56.0, 58.0, 90.0)},   # lower win rate than a, higher low end
+        c: {"1": (200, 40.0, 33.0, 47.0, 70.0)},
+        d: {"1": (5000, 45.0, 44.0, 46.0, 70.0)},   # higher win rate than c, higher low end
+    }))
+    seen = {}
+    monkeypatch.setattr(bs, "SHARE_IMAGES", True)
+    monkeypatch.setattr(bs.share_card, "available", lambda fonts: True)
+    monkeypatch.setattr(bs.share_card, "cached", lambda kind, facts, *x: seen.update({facts["title"]: facts}))
+    bs.build_pos_tiers()
+    facts = next(v for v in seen.values() if v["top"])
+    assert [wr for _, wr in facts["top"]] == [62.0, 57.0]
+    assert [wr for _, wr in facts["bottom"]] == [40.0, 45.0]
