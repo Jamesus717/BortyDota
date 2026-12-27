@@ -1002,7 +1002,13 @@ def shrink(hero: dict) -> dict:
         raise_floor(min(floor // 2, 480), every)
         if raw() <= limit:
             return hero
-    raise_floor(1440, singles, keep=1)   # over budget fails the contract check: only now go under KEEP_ROWS
+    # Still over, and an over-budget file fails the contract check: cap the length of every list, longest first,
+    # and go under KEEP_ROWS only when that alone can't fit.
+    for keep in (40, 30, 20, 12, KEEP_ROWS, 3, 1):
+        raise_floor(math.inf, singles, keep)
+        raise_floor(math.inf, every, 2 * keep)
+        if raw() <= limit:
+            return hero
     return hero
 
 

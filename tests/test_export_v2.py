@@ -549,8 +549,13 @@ def test_shrink_leaves_six_rows_to_a_role_with_few_games(monkeypatch):
 
     monkeypatch.setattr(ev, "HERO_KB_BUDGET", 4)   # six rows can't fit: the file limit wins, but no role is emptied
     out = ev.shrink(hero())["positions"]
-    assert [it["n"] for it in out["1"]["items"]] == [300]
-    assert len(out["3"]["items"]) == 6
+    assert [it["n"] for it in out["1"]["items"]] == [300, 200, 100]
+    assert [it["n"] for it in out["3"]["items"]] == [2000, 1900, 1800]
+
+    monkeypatch.setattr(ev, "HERO_KB_BUDGET", 10)  # a long solid role gives way before a short one is cut
+    long = {"positions": {"1": block([300, 200, 100, 80, 70, 60, 50]), "3": block(range(3000, 2970, -1))}}
+    out = ev.shrink(long)["positions"]
+    assert len(out["1"]["items"]) == 6 and len(out["3"]["items"]) == 12
 
 
 def test_shrink_drops_thin_all_rows_before_solid_position_rows(monkeypatch):
