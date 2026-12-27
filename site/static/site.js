@@ -143,6 +143,11 @@ function searchList(ul, rows, text, all = rows) {  // all: every list's rows, so
   ul.prepend(...hits.map(r => r.li));
   return hits.length;
 }
+// The search text stays with this history entry: Back and reload bring it back, a new visit starts empty.
+function keepText(input) {
+  input.addEventListener("input", () => history.replaceState({ ...history.state, q: input.value }, ""));
+  input.value = history.state?.q || "";
+}
 /* end search ranking */
 
 /* nothing found: the line and clear button for a search with no match (tests/search.test.mjs runs this block) */
@@ -278,6 +283,7 @@ function tableTools(tools) {
   }));
   if (text) text.addEventListener("input", () => { apply(); save(); });
   sort.addEventListener("change", () => { order(); tally(); save(); });
+  if (text && tools.dataset.tools === "timing-hub") keepText(text);   // /items/ keeps its own in the address
   tools.hidden = false;
   apply();
   const states = document.querySelector(`[data-states][data-for="${tools.dataset.tools}"]`);
@@ -482,10 +488,8 @@ function tierSearch(box) {
     if (term && !seen) nothingFound(none, input.value.trim(), input);
     else none.textContent = "";
   }
-  // The text stays with this history entry: Back and reload bring it back, a new visit starts empty.
-  const save = () => history.replaceState({ ...history.state, q: input.value }, "");
-  input.addEventListener("input", () => { apply(); save(); });
-  input.value = history.state?.q || "";
+  input.addEventListener("input", apply);
+  keepText(input);
   box.hidden = false;
   apply();
 }
