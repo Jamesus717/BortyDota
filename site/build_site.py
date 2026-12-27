@@ -2231,6 +2231,9 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
     not_core: the item is under the core rule's cost, so the page says its numbers use the old first-item rule."""
     it = S["items"][key]
     name = e(it["name"])
+    words = it["name"].split()   # short name: an alias made of the initials (BKB, SnY), not a cut-off word
+    initials = "".join({"and": "n", "of": "o"}.get(w, w[0]) for w in words)
+    short = f" ({initials})" if initials.lower() in search_aliases().get(it["name"], []) else ""
     first5 = next((r for r in order_rows("1") if r["key"] == key), None)
     five = later is not None and first5 is not None
     end = overall
@@ -2277,7 +2280,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
     body = f"""<section><div class="wrap">
 <div class="hp item-head"><img src="{e(it['img'])}" alt="{name}" width="88" height="64">
 <div><p class="ifrom" data-from hidden></p><p class="crumbs"><a href="/items/">Items</a> / {name}</p>
-<h1>{name}: which heroes it helps{cost_tag(key)}</h1>
+<h1>{name}{short}: which heroes it helps{cost_tag(key)}</h1>
 {'' if top else f'<p class="answer num">{lead}</p>'}
 {new_items_link(key)}</div></div>
 {ip.first_line(HB, key) if top else ""}{top}{icompare_links(key)}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so it is not counted as a core item. The by hero table below uses the old first-item rule (1,900+ gold, or Drum, Vanguard, Veil, Distiller, Mekansm), counted until it is sold or the game ends.</p>' if not_core and not now_rows and key not in EXPORT_ONLY else ''}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so builds don&#8217;t count it as a core item.</p>' if not_core and now_rows else ''}{f'<p class="faint small iblurb">What it does: {e(blurb)}</p>' if blurb else ''}{jump_links([("when", "Timing")] * bool(when) + [("against", "Against heroes")] * bool(against) + [("by-hero", "All heroes")] + [("report-card", "Report card")] * bool(facts))}</div></section>
@@ -2297,8 +2300,6 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
     helped = [(s["n"] >= HOME_MIN_BUYS, s["dw"], h["name"]) for h, s in named if verdict(s) == "helps"]  # 500+ buys first
     card = f"Tier {facts['tier']} ({facts['label'].lower()}). " if facts and facts['tier'] else ""
     asks = " and ".join(["when to buy"] * bool(when) + ["who it did better or worse against"] * bool(against))
-    short = next((f" ({a.upper()})" for a in search_aliases().get(it["name"], [])   # initials only: BKB, MKB
-                  if a == "".join(w[0] for w in it["name"].split()).lower()), "")
     desc = fit(f"{card}{it['name']}{short}{': ' + asks if asks else ' item stats'}, patch {S['scope']['patch']}.",
                f"{hb.dwp(shown['dw'])} win chance added from {shown['n']:,} buys.",
                f"Best on {max(helped)[2]}." if helped else "", f"{S['scope']['rank']}.")
@@ -2306,7 +2307,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
         cut = body.find("</section>")
         cut = cut + len("</section>") if cut >= 0 else 0
         body = body[:cut] + fold("When to buy: chart and numbers", f'<div class="wrap">{when}</div>') + body[cut:]
-    page(item_url(key), item_title(it["name"], S["scope"]["patch"], bool(when), bool(against)), desc, body, active="items",
+    page(item_url(key), item_title(it["name"] + short, S["scope"]["patch"], bool(when), bool(against)), desc, body, active="items",
          extra_head=hb_css((ip.head_assets() if when else []) + ["hb-card.css"] * bool(against)) + crumbs_ld(("Items", "/items/"), (it["name"], item_url(key))), image=image, image_alt=f"{it['name']} report card: {'tier ' + facts['tier'] + ', ' if facts['tier'] else ''}{facts['label'].lower()}" if facts else "")
 
 

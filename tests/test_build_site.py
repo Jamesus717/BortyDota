@@ -70,6 +70,15 @@ def test_item_page_falls_back_to_game_end_numbers_without_build_data(out, monkey
     assert "5 minutes" not in main and "<svg" not in main and ">ΔW</th>" in main
 
 
+@pytest.mark.parametrize("key, shown", [("black_king_bar", "Black King Bar (BKB)"), ("sange_and_yasha", "Sange and Yasha (SnY)"),
+                                        ("blink", "Blink Dagger")])  # "blink" is a cut-off word, not a short name
+def test_item_page_names_the_short_name_in_title_description_and_h1(out, key, shown):
+    bs.build_item(key, [], next(s for s in bs.S["overall"] if s["key"] == key))
+    page = (out / "items" / bs.item_url(key).split("/")[2] / "index.html").read_text(encoding="utf-8")
+    assert f"<title>{shown} Dota 2" in page and f"<h1>{shown}: which heroes" in page
+    assert shown in re.search(r'<meta name="description" content="([^"]*)"', page)[1]
+
+
 def test_svg_curve_scales_points_inside_the_box():
     points = [[11.6, 3.1, 1.3, 4.9, 225], [13.2, 2.0, 1.1, 3.0, 1066], [18.6, -0.6, -3.7, 2.4, 84]]
     svg = bs.svg_curve(points, "test")
