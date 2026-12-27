@@ -46,3 +46,11 @@ def test_no_own_matchups_link_when_that_page_is_not_built(monkeypatch):
     h = next(x for x in bs.S["heroes"] if bs.HB.hero(x["id"]) and bs.matchups_body(x))
     monkeypatch.setattr(bs, "MATCHUPS", {})
     assert f"All {bs.e(h['name'])} matchups" not in bs.hero_versus(h)
+
+
+def test_get_this_build_sits_right_under_the_answer_once(built):
+    h, pages = built
+    page = pages[f"/heroes/{h['slug']}/"]
+    assert page.count('class="btn hbg-get"') == 1
+    button = page.index('class="btn hbg-get"')
+    assert page.index('<ol class="rail') < button < re.search(r'<h2 id="[^"]*-q">', page).start()  # before the build details

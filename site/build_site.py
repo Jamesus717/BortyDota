@@ -1465,7 +1465,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             # the ΔW key only where the page shows ΔW chips (skills and matchups are shares and win rates)
             key = f'<div class="wrap">{HB_KEY}</div>' if 'class="dwchip' in main else ""
             play = f'<div class="wrap">{insights.hero_line(stories(), h["id"])}</div>'
-            top = (cp.get("quick", "") + play + get + cp.get("situational", "")) if sub == "" else key
+            top = (get + cp.get("quick", "") + play + cp.get("situational", "")) if sub == "" else key
             # the quick guide explains ΔW itself, with an example: no long method copy under it as well
             why = "" if sub == "" else explainer()
             answer = (with_draft(cp.get("answer", ""), h, "" if pos == default else pos)
