@@ -245,6 +245,13 @@
     return hero ? { href: `/draft/?hero=${hero[2]}`, text: `Playing ${hero[1]} now? See what to buy next` } : null;
   }
 
+  /* The fold's title. row is the most lost to enemy (usual.js sorts by losses), so the number is losses. */
+  function enemyTitle(name, row, count) {
+    const lost = row.n - row.won;
+    return `Enemies you keep meeting${count ? ` (${count})` : ""}: ` +
+      (lost ? `most lost to ${name}, ${lost} ${lost === 1 ? "time" : "times"}` : "no losses to them yet");
+  }
+
   /* "Enemies you keep meeting": for each row {id, n}, the recent hero with the best public matchup into it (draft.js
      myHeroes over C = compare-data.json; null: no pair with enough games), the enemy's matchups page (null: unknown
      hero) and a /draft/ link. The link has no role, so /draft/ only fills the picks: no build is drawn, no free one spent. */
@@ -414,7 +421,7 @@
     return { box: el("div", "rg-list rg-week", body, button), body };
   }
 
-  if (typeof module !== "undefined") module.exports = { weekFrame, queueHeroes, queueNote, changeRows, enemyPlan, swap, enemyLines, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, eligibleScores, swapFor, compareGame, summarize, buildsByHero, swappedOut, timing, boughtAt, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText, jumpTo };
+  if (typeof module !== "undefined") module.exports = { weekFrame, queueHeroes, queueNote, changeRows, enemyPlan, swap, enemyLines, enemyTitle, weekLines, weekRows, oneItem, openGame, counterLink, playingLink, coreBuys, eligibleScores, swapFor, compareGame, summarize, buildsByHero, swappedOut, timing, boughtAt, paceText, timelineMarks, date, meta, LATE_MINUTES, visit, seenAfter, sinceText, jumpTo };
   if (typeof window === "undefined") return;
   window.dotawpaReportMaths = { coreBuys, eligibleScores, swapFor, swappedOut, timelineMarks, boughtAt };   // reportcard.js and behind.js, loaded after this file
   window.dotawpaDate = date;   // reportcard.js, loaded after this file
@@ -775,7 +782,7 @@
         .then(C => C && fill(C));
       const note = el("div", null, el("p", "faint", `In your last ${founder ? games.length : data.enemies.of} games.`),
         rows.some(r => r.n <= 6) && el("p", "faint", "3 to 6 games is a small sample."));
-      return folded("rg-list rg-enemies", `Enemies you keep meeting${founder ? ` (${rows.length})` : ""}: most often ${hero(rows[0].id).name}, ${rows[0].n} times`, note, list);
+      return folded("rg-list rg-enemies", enemyTitle(hero(rows[0].id).name, rows[0], founder && rows.length), note, list);
     }
 
     /* "What changed for your heroes". No file is the normal case. Fetched after the report is drawn, and any
