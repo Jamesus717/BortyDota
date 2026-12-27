@@ -21,15 +21,26 @@ the dashboard work unchanged:
     python src/crossfit_wpa.py --hero-encoding slot   # per-slot heroes (original prototype)
 
 The draft goes in as a hero bag by default (see hero_encoding.py).
+
+Purchases are never all in memory: actions.csv is read in chunks and split into
+small files of whole matches per fold, each scored file is written sorted, and
+the sorted parts are merged into scored_actions.csv. The working files sit next
+to --output and are removed afterwards.
 """
 
 from __future__ import annotations
 
 import os
 import argparse
+import array
+import csv
+import heapq
 import json
+import pickle
+import tempfile
 from collections import defaultdict
 from datetime import datetime, timezone
+from operator import itemgetter
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +55,7 @@ from score_wpa import (
     DEFAULT_ACTIONS,
     DEFAULT_DIAGNOSTICS,
     DEFAULT_OUTPUT,
+    SCORED_FIELDS,
     calibrated_probabilities,
     load_actions,
     score_match_actions,
@@ -240,7 +252,95 @@ def train_fold_matrix(store: MatrixStore, rows: np.ndarray, trees: int, jobs: in
     }
 
 
+# Purchases read from actions.csv at a time, and scored into one part file.
+CHUNK_ACTIONS = 100_000
+SHARD_ACTIONS = 25_000
+
+
+def split_actions(path: Path, fold_of: dict[int, int], folds: int,
+                  folder: Path) -> tuple[list[list[Path]], int, int]:
+    """Write the accepted purchases into files of whole matches (about
+    SHARD_ACTIONS rows each) per fold, matches in order of first appearance and
+    rows in file order. Returns (files per fold, purchases, matches).
+
+    The first pass finds each column's type over the whole file, so a chunk
+    without blanks is not read (and later written) differently from the rest."""
+    load_actions(path, nrows=0)  # required columns
+    options = {"usecols": lambda c: c in SCORED_FIELDS, "chunksize": CHUNK_ACTIONS}
+    kinds: dict[str, set[str]] = defaultdict(set)
+    counts: dict[int, int] = defaultdict(int)  # accepted purchases per match
+    for chunk in pd.read_csv(path, dtype={"action_id": str, "source_path": str}, **options):
+        for column, dtype in chunk.dtypes.items():
+            kinds[column].add(dtype.kind)
+        accepted = chunk.loc[chunk["candidate_status"] == "accepted", "match_id"]
+        for match_id in accepted.astype(int):
+            counts[match_id] += 1
+    dtypes = {column: "float64" if found == {"i", "f"} else str
+              for column, found in kinds.items() if found not in ({"i"}, {"f"}, {"b"})}
+
+    shards: list[list[Path]] = [[] for _ in range(folds)]
+    filled = [0] * folds
+    shard_of: dict[int, Path] = {}
+    missing = 0
+    for match_id, count in counts.items():
+        k = fold_of.get(match_id)
+        if k is None:
+            missing += count
+            continue
+        if not shards[k] or filled[k] >= SHARD_ACTIONS:
+            shards[k].append(folder / f"actions-{k}-{len(shards[k])}.pkl")
+            filled[k] = 0
+        filled[k] += count
+        shard_of[match_id] = shards[k][-1]
+    if missing:
+        print(f"{missing} purchases have no snapshot rows (match filtered out); skipped")
+
+    for chunk in pd.read_csv(path, dtype=dtypes, **options):
+        chunk = chunk[chunk["candidate_status"] == "accepted"]
+        for shard, rows in chunk.groupby(chunk["match_id"].astype(int).map(shard_of), sort=False):
+            with shard.open("ab") as handle:
+                pickle.dump(rows, handle)
+    return shards, sum(counts.values()) - missing, len(shard_of)
+
+
+def read_shard(path: Path) -> pd.DataFrame:
+    parts = []
+    with path.open("rb") as handle:
+        while handle.peek(1):
+            parts.append(pickle.load(handle))  # our own file, written above
+    return pd.concat(parts)
+
+
+def merge_parts(output: Path, parts: list[Path]) -> np.ndarray:
+    """Merge the part files (each sorted by action_id as text; equal ids keep the
+    order of the parts) into `output`. Returns delta_w in that order."""
+    deltas = array.array("d")
+    delta = SCORED_FIELDS.index("delta_w")
+    handles = [part.open(encoding="utf-8", newline="") for part in parts]
+    try:
+        readers = [csv.reader(handle) for handle in handles]
+        for reader in readers:
+            next(reader)  # header
+        with output.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(SCORED_FIELDS)
+            for row in heapq.merge(*readers, key=itemgetter(SCORED_FIELDS.index("action_id"))):
+                writer.writerow(row)
+                deltas.append(float(row[delta]))
+    finally:
+        for handle in handles:
+            handle.close()
+    return np.frombuffer(deltas, dtype=np.float64)
+
+
 def crossfit(args: argparse.Namespace) -> int:
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".crossfit-parts-", dir=output.parent) as folder:
+        return _crossfit(args, Path(folder))
+
+
+def _crossfit(args: argparse.Namespace, folder: Path) -> int:
     progress(2, "Loading snapshots")
     store = MatrixStore(args.matrix) if args.matrix else None
     frame = store.meta if store else load_snapshots(Path(args.snapshots))
@@ -253,19 +353,15 @@ def crossfit(args: argparse.Namespace) -> int:
     # go to train_fold with a row mask instead of a per-fold copy.
     row_fold = frame["match_id"].map(fold_of).to_numpy()
 
-    actions = load_actions(Path(args.actions))
-    actions = actions[actions["candidate_status"] == "accepted"].copy()
-    actions["_fold"] = actions["match_id"].astype(int).map(fold_of)
-    missing = actions["_fold"].isna().sum()
-    if missing:
-        print(f"{missing} purchases have no snapshot rows (match filtered out); skipped")
-        actions = actions[actions["_fold"].notna()]
+    shards, input_actions, matches_scored = split_actions(
+        Path(args.actions), fold_of, args.folds, folder)
     patch, lobby, mode = load_target_constants(Path(args.constants_dir))
     state_rows = StateRows(args.state_rows) if args.state_rows else None
     if state_rows:
-        state_rows.check(actions)  # fail before hours of training, not after
+        for shard in (s for fold in shards for s in fold):
+            state_rows.check(read_shard(shard))  # fail before hours of training, not after
 
-    scored: list[dict[str, Any]] = []
+    parts: list[Path] = []
     labels, predictions, eval_frames = [], [], []
     for k in range(args.folds):
         base = 5 + 90 * k / args.folds
@@ -291,26 +387,32 @@ def crossfit(args: argparse.Namespace) -> int:
             predictions.append(calibrated_probabilities(held_out, artifact))
         eval_frames.append(held_out[["match_id", "snapshot_time"]])
 
-        fold_actions = actions[actions["_fold"] == k].drop(columns="_fold")
-        groups: dict[int, list[int]] = defaultdict(list)
-        for index, match_id in fold_actions["match_id"].items():
-            groups[int(match_id)].append(index)
         score_kwargs = dict(current_patch=patch, ranked_lobby=lobby, ranked_game_mode=mode,
                             artifact=artifact,
                             model_artifact=f"crossfit fold {k + 1}/{args.folds}")
-        if args.fast_scoring:
-            scored.extend(score_matches_batched(
-                ((match_id if state_rows else read_json(Path(args.matches_dir) / f"{match_id}.json"),
-                  fold_actions.loc[indices]) for match_id, indices in groups.items()),
-                state_rows=state_rows, **score_kwargs))
-            continue
-        for match_id, indices in groups.items():
-            match = read_json(Path(args.matches_dir) / f"{match_id}.json")
-            scored.extend(score_match_actions(match, fold_actions.loc[indices], **score_kwargs))
+        for shard in shards[k]:
+            fold_actions = read_shard(shard)
+            shard.unlink()
+            groups: dict[int, list[int]] = defaultdict(list)
+            for index, match_id in fold_actions["match_id"].items():
+                groups[int(match_id)].append(index)
+            if args.fast_scoring:
+                scored = score_matches_batched(
+                    ((match_id if state_rows else read_json(Path(args.matches_dir) / f"{match_id}.json"),
+                      fold_actions.loc[indices]) for match_id, indices in groups.items()),
+                    state_rows=state_rows, **score_kwargs)
+            else:
+                scored = []
+                for match_id, indices in groups.items():
+                    match = read_json(Path(args.matches_dir) / f"{match_id}.json")
+                    scored.extend(score_match_actions(match, fold_actions.loc[indices], **score_kwargs))
+            scored.sort(key=lambda record: str(record["action_id"]))
+            parts.append(folder / f"scored-{len(parts)}.csv")
+            write_scored_actions(parts[-1], scored)
+            del fold_actions, scored
 
     progress(96, "Writing results")
-    scored.sort(key=lambda record: str(record["action_id"]))
-    write_scored_actions(Path(args.output), scored)
+    deltas = merge_parts(Path(args.output), parts)
 
     y = np.concatenate(labels)
     p = np.concatenate(predictions)
@@ -338,7 +440,6 @@ def crossfit(args: argparse.Namespace) -> int:
     Path(args.metrics).parent.mkdir(parents=True, exist_ok=True)
     Path(args.metrics).write_text(json.dumps(metrics, indent=2), encoding="utf-8")
 
-    deltas = np.asarray([float(r["delta_w"]) for r in scored])
     diagnostics = {
         "schema_version": 1,
         "generated_at": metrics["generated_at"],
@@ -347,15 +448,15 @@ def crossfit(args: argparse.Namespace) -> int:
         "split": "all (cross-fit)",
         "prediction_mode": "out_of_sample",
         "action_blind": True,
-        "input_actions": int(len(actions)),
-        "scored_actions": len(scored),
-        "matches_scored": int(actions["match_id"].nunique()),
+        "input_actions": input_actions,
+        "scored_actions": len(deltas),
+        "matches_scored": matches_scored,
         "delta_w": {"mean": float(deltas.mean()), "median": float(np.median(deltas)),
                     "min": float(deltas.min()), "max": float(deltas.max())} if len(deltas) else None,
         "win_probability_metrics": pooled,
     }
     Path(args.diagnostics).write_text(json.dumps(diagnostics, indent=2), encoding="utf-8")
-    progress(100, f"Scored {len(scored)} purchases from {diagnostics['matches_scored']} matches")
+    progress(100, f"Scored {len(deltas)} purchases from {diagnostics['matches_scored']} matches")
     print(json.dumps(diagnostics, indent=2))
     return 0
 

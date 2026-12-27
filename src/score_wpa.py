@@ -111,8 +111,8 @@ def team_probability(team: str, radiant_probability: float) -> float:
     raise ValueError(f"unknown action team: {team!r}")
 
 
-def load_actions(path: Path) -> pd.DataFrame:
-    frame = pd.read_csv(path, dtype={"action_id": str, "source_path": str})
+def load_actions(path: Path, nrows: int | None = None) -> pd.DataFrame:
+    frame = pd.read_csv(path, dtype={"action_id": str, "source_path": str}, nrows=nrows)
     required = {
         "action_id",
         "candidate_status",
