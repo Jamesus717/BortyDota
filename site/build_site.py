@@ -1923,7 +1923,7 @@ def build_heroes_index(heroes: list[dict]) -> None:
 
 def items_now() -> list[dict]:
     """Every item with a page, on the numbers its page leads with: the 7.42a export, every buy at any time.
-    Parts built straight into a bigger item count as the bigger item. Empty without that export."""
+    Parts built straight into a bigger item are counted too. Empty without that export."""
     if not HB:
         return []
     rows = [dict(r, dw=r["dw5"], n=r.get("buys") or 0) for r in HB.index.get("items") or []
@@ -1970,7 +1970,7 @@ def item_list_views(rows_old: list[dict]) -> str:
     now = items_now()
     if now:
         return f"""<p class="faint view-note">Every buy of each item, at any time in the game, ranked by the win chance it added in
-the 5 minutes after. A part built straight into a bigger item counts as the bigger item. The letter is the item's
+the 5 minutes after. A part built straight into a bigger item is counted too. The letter is the item's
 tier on the <a href="{ITEM_TIER_LIST_PATH}">item tier list</a>.</p>
 {table_tools('items-table', 'items', search=True, more=state_switch() if item_states(now) else "")}
 {STATE_NOTE if item_states(now) else ""}
