@@ -281,6 +281,8 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
     )
     more = "".join(f'<a href="{href}"{CURRENT if key == active else ""}>{label}</a>' for key, href, label in NAV_MORE
                    if key != "proof" or proof_body(PROOF_JSON))
+    prem = (f'<a class="prem" data-nav-prem{CURRENT if active in ("premium", "founders") else ""} href="{FOUNDERS_PATH if founders_cfg()["enabled"] else "/premium/"}">'
+            f'{e(founder_label()) if founders_cfg()["enabled"] else "Premium"}</a>')
     doc = f"""<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -319,11 +321,12 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
 <button type="submit" tabindex="-1">Search</button>
 <ul id="hqres" aria-label="Search results"></ul>
 </form>
+{prem}
 <nav aria-label="Main">{nav}</nav>
 <nav class="nav-more" aria-label="More">{more}</nav>
 <div class="side-foot">
 <a class="signin"{CURRENT if active == "me" else ""} href="/me/" data-signin><span>Sign in</span></a>
-<a class="prem" data-nav-prem{CURRENT if active in ("premium", "founders") else ""} href="{FOUNDERS_PATH if founders_cfg()["enabled"] else "/premium/"}">{e(founder_label()) if founders_cfg()["enabled"] else "Premium"}</a>
+{prem}
 <div class="side-duo"><button class="theme" type="button" data-theme-toggle aria-pressed="false">Light theme</button>
 <a class="tourbtn" href="{TOUR_PATH}" data-tour-open>Site tour</a></div>
 {sponsor_badge()}
@@ -1619,10 +1622,14 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             lead = f"Who counters {name}? Best and worst matchups, patch {patch}: win rate against {n_enemies} enemy heroes"
             tail = "With the likely range."
             if better:
-                long = len(f"{lead}, and items to buy against {name}. {tail}") > 160  # a long name is said once, not twice
+                long = len(f"{lead}, and items to buy against {name}. {tail}") > 155  # a long name is said once, not twice
                 lead += f", and items to buy against {'them' if long else name}"
+                if len(f"{lead}. {tail}") > 155:
+                    tail = ""
             image, image_alt = matchups_share_image(h)
-            emit("matchups/", blocks, fit_title(f"{name} Dota 2 counters", f" {patch}", ": best and worst matchups", f" | {NAME}"),
+            what = " and items to buy" if better else ""  # only when the page's item block has a "did better" row
+            tails = (f" {patch}",) if better else (f" {patch}", ": best and worst matchups")
+            emit("matchups/", blocks, fit_title(f"{name} Dota 2 counters{what}", *tails, f" | {NAME}"),
                  fit(f"{lead}.", tail), tabs=False, image=image, image_alt=image_alt)
         if pos == "all":
             all_base, all_hrefs, all_items_anchor = base, dict(hrefs), has_items_anchor

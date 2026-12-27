@@ -795,8 +795,7 @@ function tagFounderLinks(user) {
   });
   if (user.plan === "premium") {
     // Founders don't need the "Founder: £2/mo" button: the profile button below shows their Founder tag.
-    const prem = document.querySelector("[data-nav-prem]");
-    if (prem) prem.hidden = true;
+    document.querySelectorAll("[data-nav-prem]").forEach(a => { a.hidden = true; });
     // Nothing left to sell them: the other founder buttons become a way to their profile.
     document.querySelectorAll("a[data-founder-link], main a.btn[href='/founders/']").forEach(a => {
       a.removeAttribute("data-founder-link");
