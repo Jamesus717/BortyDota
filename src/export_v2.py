@@ -528,8 +528,13 @@ def end_vs_typical(b: pd.DataFrame) -> pd.Series:
 
 # --- stat rows ---------------------------------------------------------------------------------
 
+def first_buys(buys: pd.DataFrame) -> pd.DataFrame:
+    """One row per player-game and item, the first buy: item numbers count players in games, not buys."""
+    return buys[~buys.sort_values("t", kind="mergesort").duplicated(["pid", "key"]).sort_index()]
+
+
 def buy_stats(sub: pd.DataFrame) -> dict:
-    """The common numbers for a set of buys (one row = one buy)."""
+    """The common numbers for a set of buys (item callers pass first_buys)."""
     n = len(sub)
     wins = int(sub["won"].sum())
     dw, lo, hi = dw_ci(sub["dw5"] * 100, sub["mid"])
@@ -714,9 +719,11 @@ def skill_block(pg: pd.DataFrame, hero_name: str, hero_abilities: dict, hero_id:
     picked: dict[int, Counter] = {}
     picked_w: dict[int, Counter] = {}
     for a, w in zip(abil, won):
+        seen_tiers: set[int] = set()  # levels 27-30 buy a tier's other talent: not the tier's choice
         for k in a:
-            if k in tier_of_talent:
+            if k in tier_of_talent and tier_of_talent[k] not in seen_tiers:
                 tr = tier_of_talent[k]
+                seen_tiers.add(tr)
                 picked.setdefault(tr, Counter())[k] += 1
                 picked_w.setdefault(tr, Counter())[k] += w
     talents = []
@@ -829,7 +836,7 @@ def hero_block(d: Data, hero_id: int, pg: pd.DataFrame, buys: pd.DataFrame, tota
 
     def rows(sub: pd.DataFrame, min_n: int, limit: int | None = None) -> list[dict]:
         out = []
-        for key, g in sub.groupby("key"):
+        for key, g in first_buys(sub).groupby("key"):
             if len(g) < min_n:
                 continue
             s = buy_stats(g)
@@ -852,12 +859,13 @@ def hero_block(d: Data, hero_id: int, pg: pd.DataFrame, buys: pd.DataFrame, tota
     block["early"] = rows(early, ITEM_ROW_MIN, 10)
     block["core_builds"] = core_builds(buys[buys["core_order"].notna()], games)
     items = []
-    counts = buys["key"].value_counts()
+    once = first_buys(buys)
+    counts = once["key"].value_counts()
     # vs lists only in the all-roles block: per role the samples against one enemy are too small (and the
     # hero files are at their size budget). Role blocks keep empty lists.
-    vs = vs_lists(buys, d.enemies, counts[counts >= VS_ROW_MIN].index) if with_vs else {}
+    vs = vs_lists(once, d.enemies, counts[counts >= VS_ROW_MIN].index) if with_vs else {}
     for key in counts[counts >= ITEM_ROW_MIN].index:
-        g = buys[buys["key"] == key]
+        g = once[once["key"] == key]
         s = buy_stats(g)
         row = {"key": key, "n": s["n"], "matches": s["matches"],
                "buy_rate": r1(g["pid"].nunique() / games * 100), "order_share": order_share(g),
@@ -1015,9 +1023,9 @@ def shrink(hero: dict) -> dict:
 
 def item_rows(d: Data) -> dict[str, dict]:
     out = {}
-    counts = d.buys["key"].value_counts()
+    counts = d.buys[["pid", "key"]].drop_duplicates()["key"].value_counts()
     for key in counts[counts >= FILE_MIN_BUYS].index:
-        out[key] = buy_stats(d.buys[d.buys["key"] == key])  # not the rows: all items together are all the buys
+        out[key] = buy_stats(first_buys(d.buys[d.buys["key"] == key]))  # not the rows: all items together are all the buys
     return out
 
 
@@ -1228,14 +1236,14 @@ def write_export(data: Path, out: Path, config: Path | None, position_min_games:
             continue
         hero = shrink(hero_file(d, hid, matchups, position_min_games))
         core = d.buys[(d.buys["hero"] == hid) & d.buys["core_order"].notna()]
-        d.top_core[hid] = [str(k) for k in core["key"].value_counts().head(3).index]
+        d.top_core[hid] = [str(k) for k in first_buys(core)["key"].value_counts().head(3).index]
         heroes_out.append(hero)
     istats = item_rows(d)
     fresh, sample = set(new_items(d)), new_items_sample(d)
     for h in heroes_out:
         sizes[f"heroes/{h['hero']}.json"] = write_json(out / "heroes" / f"{h['hero']}.json", h)
     for key, s in istats.items():
-        sub = d.buys[d.buys["key"] == key]
+        sub = first_buys(d.buys[d.buys["key"] == key])
         f = item_file(key, sub, s)
         f["heroes"] = hero_lists(sub)
         if key in fresh:
