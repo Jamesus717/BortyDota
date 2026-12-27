@@ -40,7 +40,8 @@ test("/timings/: 30 shown, all after the click, search and filter reach past 30"
     querySelector: s => ({ "[data-count]": count, input: text, select: sort })[s] ?? null,
     querySelectorAll: () => chips,
   });
-  const body = { rows, dataset: {}, parentElement: {}, append() {} };
+  let order = [];
+  const body = { rows, dataset: {}, parentElement: {}, append(...r) { order = r; } };
   const document = {
     createElement: () => node(), querySelector: () => null, getElementById: () => ({ querySelector: () => body }),
     querySelectorAll: s => (s === "[data-tools]" ? [tools] : []),
@@ -80,6 +81,22 @@ test("/timings/: 30 shown, all after the click, search and filter reach past 30"
   assert.deepEqual([text.value, shown()], ["hero 037", ["Hero 037"]]);
   type("");
   assert.equal(history.state.q, "");
+  // Filter, sort and "Show all" come back too, into a fresh page.
+  const fresh = () => {
+    for (const n of [more, text, sort, ...chips]) for (const k in n.on) delete n.on[k];
+    tools.attrs.clear(); order = [];
+    Object.assign(sort, { value: "az:-1", selectedIndex: 0 });
+  };
+  sort.dispatchEvent = e => sort.fire(e.type);
+  history.state = null;
+  fresh(); open();
+  chips[2].click();
+  Object.assign(sort, { value: "n:1", selectedIndex: 1 });
+  sort.fire("change");
+  more.fire("click");
+  fresh(); open();
+  assert.equal(shown().length, 20);
+  assert.deepEqual([sort.value, order.length, tools.attrs.has("data-all")], ["n:1", 40, true]);
 });
 
 for (const [page, cls, cap, rule] of [["/items/", "items-list", 30, ".capped tbody tr:nth-child(n + 31)"], ["/tiers/", "tiers-list", 15, ".tiers-list.capped tbody tr:nth-child(n + 16)"]]) {
