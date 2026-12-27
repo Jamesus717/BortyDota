@@ -145,7 +145,7 @@
   .scope-bar .wrap { gap: 0 12px; padding-top: 5px; padding-bottom: 5px; font-size: 0.75rem; }
   .scope-bar .wrap > span { white-space: nowrap; }
   .scope-bar .wrap > span:nth-child(3) { display: none; }
-  .stale-note { font-size: 0.75rem; line-height: 1.3; }
+  .stale-note { line-height: 1.3; }
   .stale-note .wrap { padding-top: 4px; padding-bottom: 4px; }
 }
 

@@ -1389,7 +1389,7 @@ def hb_scope() -> str:
     mock = ('<div class="mockbar"><div class="wrap">Mock data while 7.42a games come in: these hero numbers are '
             'not real results yet.</div></div>') if HB.mock else ""
     return (f'<div class="scope-bar" role="region" aria-label="About the data"><div class="wrap num" tabindex="0"><span>Patch <b>{e(m["patch"])}</b></span>'
-            f'<span>Rank <b>{e(m["rank_floor"])}</b></span><span>Games from <b>{e(date_range({"first": str(w.get("from", ""))[:10], "last": str(w.get("to", ""))[:10]}))}</b></span><span><b>{m["matches"]:,}</b> ranked games</span><span class="upd">Updated <b>{S["generated"][:10]}</b></span></div></div>{mock}')
+            f'<span>Rank <b>{e(m["rank_floor"])}</b></span><span>Games from <b>{e(date_range({"first": str(w.get("from", ""))[:10], "last": str(w.get("to", ""))[:10]}))}</b></span><span><b>{m["matches"]:,}</b> ranked games</span><span class="upd">Updated <b>{S["generated"][:10]}</b></span></div></div>{mock}{age_notice(data_window(S))}')
 
 
 def hb_css(files: list[str]) -> str:
@@ -1499,7 +1499,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                 trail.append((next(lb for sb, lb, _ in HERO_SUBS if sb == sub), path))
             page(path, title, desc, body, active="heroes",
                  extra_head=hb_head() + GUIDE_CSS + crumbs_ld(*trail), image=image, image_alt=image_alt,
-                 scope=hb_scope() + age_notice(data_window(S)))
+                 scope=hb_scope())
             written.append(path)
 
         # Build (overview): the quick guide (in emit), then the rest behind clear section names
@@ -1624,7 +1624,7 @@ def build_thin_roles(h: dict, hero: dict, neighbours: list[dict], mods: dict, al
              body, active="heroes",
              extra_head='<meta name="robots" content="noindex,follow">' + hb_head()
              + crumbs_ld(("Heroes", "/heroes/"), (name, f"/heroes/{slug}/")),
-             scope=hb_scope() + age_notice(data_window(S)))
+             scope=hb_scope())
 
 
 def build_hero(h: dict, meta: dict, neighbours: list[dict]) -> None:
