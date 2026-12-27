@@ -29,7 +29,8 @@ const HERO = (name, wr) => [name, name.toLowerCase(), wr == null ? 40 : 5000, wr
 const DATA = {
   min: 100,
   heroes: { 1: HERO("Axe", 50), 2: HERO("Bane", 50), 3: HERO("Lich", 50), 4: HERO("Lion", null), 5: HERO("Luna", 50), 9: HERO("Pudge", 50) },
-  h2h: { "1|9": [300, 58, 54, 62], "2|9": [300, 52, 47, 57], "3|9": [300, 45, 41, 49] },
+  h2h: { "1|9": [300, 58, 54, 62], "2|9": [300, 52, 47, 57], "3|9": [300, 45, 41, 49],
+    "1|5": [300, 44, 40, 48], "2|5": [300, 45, 41, 49], "3|5": [300, 50, 45, 55] },
 };
 
 async function open({ saved, blocked = false } = {}) {
@@ -105,6 +106,26 @@ test("only my heroes: same order and numbers, just filtered; thin heroes listed,
   assert.ok(!rows(p.out).some(r => /Lion|Luna/.test(r)));
   p.only(false);
   assert.deepEqual(rows(p.out), all);
+});
+
+const card = out => {
+  const find = n => (n.className === "qa" ? n : n.children?.map(find).find(Boolean));
+  return find(out).textContent;
+};
+
+test("the top card calls a clearly bad hero Clearly bad, and says every range includes 0 only when true", async () => {
+  const NOTE = /every range still includes 0/;
+  // Against Luna: Axe and Bane are clearly bad, Lich is not sure.
+  for (const [pool, bad, unsure] of [[["1"], 1, 0], [["1", "2"], 2, 0], [["1", "3"], 1, 1], [["3"], 0, 1]]) {
+    const p = await open({ saved: JSON.stringify(pool) });
+    p.only(true);
+    p.find("5");
+    const text = card(p.out);
+    assert.match(text, /No clear counter yet/, `${pool}`);
+    assert.equal(text.match(/Clearly bad/g)?.length ?? 0, bad, `${pool}: ${text}`);
+    assert.equal(text.match(/Not sure yet/g)?.length ?? 0, unsure, `${pool}: ${text}`);
+    assert.equal(NOTE.test(text), !bad, `${pool}: ${text}`);
+  }
 });
 
 test("off by default: a saved list changes nothing until switched on", async () => {

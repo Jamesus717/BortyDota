@@ -10,6 +10,7 @@ document.querySelectorAll("[data-counter]").forEach(form => {
   let data = null;
   const el = (tag, text, cls) => { const x = document.createElement(tag); if (text != null) x.textContent = text; if (cls) x.className = cls; return x; };
   const sg = signedNum;
+  const VERDICT = { helps: "Clearly good", hurts: "Clearly bad", unsure: "Not sure yet" };
   function scores(enemies) {
     const need = Math.floor((enemies.length + 1) / 2), res = [];
     for (const hid in data.heroes) {
@@ -72,14 +73,17 @@ document.querySelectorAll("[data-counter]").forEach(form => {
     /* Answer first: the top 3 clear counters with edge, range and games. Only "Clearly good" heroes are called counters. */
     const good = res.filter(r => r.v === "helps").slice(0, 3), box = el("div", null, "qa"), list = el("ol", null, "qa-list");
     box.append(el("h3", good.length ? "Best picks" : "No clear counter yet", "qa-h"));
-    for (const r of good.length ? good : res.slice(0, 3)) {
+    const top = good.length ? good : res.slice(0, 3);
+    for (const r of top) {
       const li = el("li"), a = el("a", r.name, "name");
       a.href = `/heroes/${r.slug}/matchups/`;
       li.append(...icon(r.id), a, el("b", sg(r.edge), "num"), el("span", `range ${sg(r.lo)} to ${sg(r.hi)}`, "range"), el("span", `${r.n.toLocaleString()} games`, "qa-n num"),
-        el("span", r.v === "helps" ? "Clearly good" : "Not sure yet", `v ${r.v === "helps" ? "helps" : "unsure"}`));
+        el("span", VERDICT[r.v], `v ${r.v}`));
       list.append(li);
     }
-    box.append(list, el("p", good.length ? "Edge = points more often the hero wins against these enemies than usual. Win rate, not ΔW." : "These are the closest, but every range still includes 0.", "qa-note"));
+    box.append(list);
+    if (good.length) box.append(el("p", "Edge = points more often the hero wins against these enemies than usual. Win rate, not ΔW.", "qa-note"));
+    else if (top.every(r => r.v === "unsure")) box.append(el("p", "These are the closest, but every range still includes 0.", "qa-note"));
     const go = el("p", null, "hp-go"), draft = el("a", "Pick your hero and their 5: get your items", "btn primary");
     draft.setAttribute("href", draftHref());
     go.append(draft);
@@ -93,7 +97,7 @@ document.querySelectorAll("[data-counter]").forEach(form => {
     ["Hero", "Combined edge (likely range)", "Enemies counted", "Verdict"].forEach(t => { const th = el("th", t); th.scope = "col"; head.append(th); });
     const thead = el("thead"); thead.append(head);
     for (const r of rows) {
-      const tr = el("tr", null, r.v), a = el("a", r.name, "name"), td = el("td"), verdict = el("td"), tag = el("span", { helps: "Clearly good", hurts: "Clearly bad", unsure: "Not sure yet" }[r.v], `v ${r.v}`);
+      const tr = el("tr", null, r.v), a = el("a", r.name, "name"), td = el("td"), verdict = el("td"), tag = el("span", VERDICT[r.v], `v ${r.v}`);
       a.href = `/heroes/${r.slug}/matchups/`;
       a.prepend?.(...icon(r.id));
       td.append(a);
