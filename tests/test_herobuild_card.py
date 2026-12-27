@@ -251,7 +251,7 @@ def test_thin_core_lists_most_bought_items_and_modal_skills():
     b["skill_builds"]["by_level"] = [{"level": 1, "picks": [{"ability": "q", "kind": "ability", "n": 50, "share": 80.0}]}]
     out = html({"hero": "1", "positions": {"all": b}})
     assert "Not enough games for a full core build yet" in out
-    assert "Most common pick at each level" in out
+    assert "Most common pick at each point" in out
 
 
 def test_core_steps_solid_path_shows_this_order_and_never_sums_them():
