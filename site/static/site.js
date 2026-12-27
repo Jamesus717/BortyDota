@@ -272,6 +272,7 @@ function tableTools(tools) {
   const more = tools.parentElement.querySelector(".thub-more");
   if (more) more.addEventListener("click", () => {
     tools.setAttribute("data-all", "");
+    history.replaceState({ ...history.state, all: true }, "");
     body.rows[30].querySelector("a").focus({ preventScroll: true });  // the button is gone: go on at the first new row
   });
   offer();
@@ -283,7 +284,16 @@ function tableTools(tools) {
   }));
   if (text) text.addEventListener("input", () => { apply(); save(); });
   sort.addEventListener("change", () => { order(); tally(); save(); });
-  if (text && tools.dataset.tools === "timing-hub") keepText(text);   // /items/ keeps its own in the address
+  // /timings/: search, filter, sort and "Show all" stay with this history entry (/items/ keeps its own in the address).
+  if (tools.dataset.tools === "timing-hub") {
+    keepText(text);
+    const { show, sort: by, all } = history.state || {};
+    chips.find(c => c.dataset.v === show && !c.hidden)?.click();
+    if (by) { sort.value = by; sort.dispatchEvent(new Event("change")); }
+    if (all) tools.setAttribute("data-all", "");
+    chips.forEach(c => c.addEventListener("click", () => history.replaceState({ ...history.state, show: c.dataset.v === "all" ? "" : c.dataset.v }, "")));
+    sort.addEventListener("change", () => history.replaceState({ ...history.state, sort: sort.selectedIndex > 0 ? sort.value : "" }, ""));
+  }
   tools.hidden = false;
   apply();
   const states = document.querySelector(`[data-states][data-for="${tools.dataset.tools}"]`);

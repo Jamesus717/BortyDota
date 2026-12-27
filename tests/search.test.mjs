@@ -207,7 +207,7 @@ test("a jump link's new history entry keeps the filter, sort and Show all of the
 
 test("a kept filter, sort or Show all holds the list unseen until the scripts have run; a first visit does not", () => {
   const boot = read("../site/sitekit/chrome.py").match(/^HOLD_BOOT = "(.*)"$/m)[1];
-  for (const [state, held, path = "/tiers/", search = ""] of [[null, false], [{ q: "" }, false], [{ q: "an" }, true], [{ all: [0] }, true], [{ sort: {} }, true],
+  for (const [state, held, path = "/tiers/", search = ""] of [[null, false], [{ q: "" }, false], [{ q: "an" }, true], [{ all: [0] }, true], [{ sort: {} }, true], [{ show: "1" }, true], [{ show: "" }, false],
     [null, true, "/items/", "?q=an"], [null, true, "/items/", "?show=1"], [null, true, "/items/", "?sort=wr:1"], [null, false, "/items/", "?from=x"],
     [null, false, "/compare/", "?q=an"], [null, false, "/draft/", "?sort=1"]]) {
     for (const release of ["DOMContentLoaded", "time limit"]) {
