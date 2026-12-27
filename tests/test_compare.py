@@ -119,8 +119,8 @@ def test_hero_page_links_hardest_enemies_pages_that_exist(monkeypatch):
     monkeypatch.setattr(bs, "COMPARE_LINKS", {a["id"]: [(b["name"], "/compare/a-vs-b/")]})
     monkeypatch.setattr(bs, "hero_matchups_href", lambda h: f"/heroes/{h['slug']}/matchups/")
     html = bs.hero_versus(a)
-    # the pair page first, then the worst enemies' matchups pages, hardest first
-    assert re.findall(r'href="([^"]+)"', html) == ["/compare/a-vs-b/", f"/heroes/{c['slug']}/matchups/", f"/heroes/{d['slug']}/matchups/"]
+    # its own matchups page, the pair page, then the worst enemies' matchups pages, hardest first
+    assert re.findall(r'href="([^"]+)"', html) == [f"/heroes/{a['slug']}/matchups/", "/compare/a-vs-b/", f"/heroes/{c['slug']}/matchups/", f"/heroes/{d['slug']}/matchups/"]
     monkeypatch.setattr(bs, "hero_matchups_href", lambda h: f"/heroes/{h['slug']}/#matchups")   # no matchups pages
     assert re.findall(r'href="([^"]+)"', bs.hero_versus(a)) == ["/compare/a-vs-b/"]
     assert bs.hero_versus(b) == ""

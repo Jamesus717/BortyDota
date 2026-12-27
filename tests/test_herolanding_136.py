@@ -32,3 +32,17 @@ def test_matchups_page_has_no_win_rate_explainer_and_ends_back_at_the_build(buil
     page = pages[f"/heroes/{h['slug']}/matchups/"]
     assert "Why not win rate?" not in page and "Counter build with" not in page
     assert f'<p class="more"><a href="/heroes/{h["slug"]}/">{bs.e(h["name"])} build and items</a></p>' in page
+
+
+def test_hero_page_ends_with_its_own_matchups_first(built):
+    h, pages = built
+    versus = re.search(r'<section[^>]*id="versus">(.*?)</section>', pages[f"/heroes/{h['slug']}/"], re.S)[1]
+    assert versus.startswith("<h2>Matchups and compare</h2>")
+    links = re.findall(r'<a href="([^"]+)">([^<]*)</a>', versus)
+    assert links[0] == (f"/heroes/{h['slug']}/matchups/", f"All {bs.e(h['name'])} matchups")
+
+
+def test_no_own_matchups_link_when_that_page_is_not_built(monkeypatch):
+    h = next(x for x in bs.S["heroes"] if bs.HB.hero(x["id"]) and bs.matchups_body(x))
+    monkeypatch.setattr(bs, "MATCHUPS", {})
+    assert f"All {bs.e(h['name'])} matchups" not in bs.hero_versus(h)

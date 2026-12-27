@@ -1242,7 +1242,7 @@ def compare_links(h: dict) -> str:
 
 def hero_versus(h: dict) -> str:
     """A hero page's links about single enemies, hardest first: its built /compare/ pages, topped up with the
-    matchups pages of the enemies it does worst against. Empty when there are none."""
+    matchups pages of the enemies it does worst against, after its own matchups page. Empty when there are none."""
     hard = sorted(matchup_rows(h["id"]), key=lambda r: r["edge"])
     rank = {r["enemy"]["name"]: i for i, r in enumerate(hard)}
     pairs = sorted(COMPARE_LINKS.get(h["id"], ()), key=lambda c: rank.get(c[0], len(rank)))
@@ -1251,10 +1251,13 @@ def hero_versus(h: dict) -> str:
         href = hero_matchups_href(r["enemy"])
         if len(links) < VERSUS_LINKS and r["edge"] < 0 and href.endswith("/matchups/"):
             links.append((href, f"{r['enemy']['name']} matchups"))
+    own = hero_matchups_href(h)
+    if MATCHUPS and own.endswith("/matchups/") and matchups_body(h):  # only when this hero's page gets built
+        links.insert(0, (own, f"All {h['name']} matchups"))
     if not links:
         return ""
     body = "".join(f'<a href="{path}">{e(text)}</a>' for path, text in links)
-    return f'<section class="hbblock quiet" id="versus"><h2>{e(h["name"])} matchup pages</h2><p class="jump">{body}</p></section>'
+    return f'<section class="hbblock quiet" id="versus"><h2>Matchups and compare</h2><p class="jump">{body}</p></section>'
 
 
 @functools.cache
