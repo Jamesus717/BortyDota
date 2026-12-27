@@ -34,7 +34,7 @@ test("each picker side shows the portrait and name of its selected hero", () => 
 test("data that never answers: picker shown at once, the rest of the page after 1.5 s at most", () => {
   const block = src.slice(src.indexOf("/* Hero compare"), src.indexOf("/* clear first */"));
   const below = { style: {} }, page = { style: {} }, timers = [];
-  const out = { nextElementSibling: below }, button = { addEventListener() {} };
+  const out = { nextElementSibling: below, style: {} }, button = { addEventListener() {} };
   const form = { hidden: true, parentNode: page, addEventListener() {}, querySelector: () => button, querySelectorAll: () => [] };
   const doc = { querySelectorAll: () => [form], querySelector: () => out };
   new Function("document", "location", "fetch", "FRESH", "setTimeout", "addEventListener", "showFaces", block)(
@@ -45,6 +45,7 @@ test("data that never answers: picker shown at once, the rest of the page after 
   assert.equal(timers[0][1], 1500);
   timers[0][0]();
   assert.ok(!below.style.visibility);
+  assert.equal(out.style.minHeight, "49vh");   // the result's space is held before the page below is shown
 });
 
 test("data late after 8 s: a message with Try again; data that still arrives replaces it", async () => {
