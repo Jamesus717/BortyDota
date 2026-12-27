@@ -197,3 +197,8 @@ def test_home_picker_and_more_heroes_say_games_count_all_roles(out):
     bs.build_home([hero])
     assert "games in our data (all roles)." in (out / "index.html").read_text(encoding="utf-8")
     assert "games (all roles)." in bs.more_grid([hero])
+
+
+@pytest.mark.parametrize("bucket, says", [((9, 15), "9 to 15 min"), ((21, 24), "21 to 24 min"), ((75, 108), "75 to 108 min")])
+def test_minutes_says_the_whole_bucket(bucket, says):
+    assert proof_page.minutes({"from": bucket[0], "to": bucket[1]}) == says
