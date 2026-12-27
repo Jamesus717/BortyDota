@@ -73,3 +73,16 @@ def test_built_pages(full_site):
     cards = re.findall(r"<li><h2>.*?</li>", hub)
     assert len(cards) == len(stats) and all(c.count("<img ") >= 2 for c in cards)  # an icon on both answers
     assert f'href="{bs.GRADE_PATH}">Grade your game</a>' in hub
+
+
+def test_hub_card_names_every_tied_leader():
+    keys = ["parasma", "starforge", "other"]
+    rows = [{"key": k, "amount": a, "pct": False, "cost": 1000, "per": p, "who": ""}
+            for k, a, p in zip(keys, (40, 40, 10), (40.0, 30.0, 10.0))]
+    stats = {"intelligence": {"label": "Intelligence", "rows": rows, "other": []}}
+    pages = {}
+    item_stats.build(lambda path, title, desc, body, **kw: pages.update({path: body}), stats,
+                     {k: {"img": f"{k}.png"} for k in keys}, set(), str.title, {}, "7.42a", "Site", "", "/grade/")
+    card = re.search(r"<li><h2>.*?</li>", pages[item_stats.PATH]).group()
+    most = card.split('<p class="item faint">')[0]
+    assert "Most: Parasma and Starforge" in most and 'src="starforge.png"' in most

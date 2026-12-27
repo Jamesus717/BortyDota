@@ -193,10 +193,10 @@ def build(page, stats: dict, const: dict, pages: set[str], name, won: dict, patc
 <p class="more">Other stats: {more}</p></div></section>"""
         page(path, fit_title(f"Dota 2 best item for {stat}", f", patch {patch}", f" | {site}"), answer(s, name), body,
              active="items", extra_head=CSS + crumbs_ld(("Items", "/items/"), ("By stat", PATH), (s["label"], path)), scope=scope)
-        top, value = s["rows"][0], best(s["rows"], "per")
-        icons = "".join(picture(r["key"], const) for r in value)
+        most, value = best(s["rows"], "amount"), best(s["rows"], "per")
+        top_icons, icons = ("".join(picture(r["key"], const) for r in rows) for rows in (most, value))
         cards.append(f'<li><h2><a href="{path}">{s["label"]}</a></h2>'
-                     f'<p class="item">{picture(top["key"], const)}<span>Most: {e(name(top["key"]))}</span> <b class="num">{amount_text(top)}</b></p>'
+                     f'<p class="item">{top_icons}<span>Most: {e(names_text(most, name))}</span> <b class="num">{amount_text(most[0])}</b></p>'
                      f'<p class="item faint">{icons}<span>Per 1,000 gold: {e(names_text(value, name))} <span class="num">{per_text(value[0])}</span></span></p></li>')
     body = f"""<section><div class="wrap"><div class="head"><p class="crumbs"><a href="/items/">Items</a> / By stat</p>
 <h1 class="page-title">Dota 2 best items by stat</h1>
