@@ -2871,8 +2871,14 @@ def build_tiers() -> None:
         # Phones: title, short intro, search, attribute filter, then the list. The rest folds shut or sits below the list;
         # both folds open only from 1200px (data-wide-open), where the picks box is the right-hand column (jarvis.css).
         picks = tier_answer(rows, kind, label, roles).removesuffix("</div>") + way_on() + "</div>"
+        total, rank = f"{site_matches():,}", e(S['scope']['rank'])
+        # A role page lists heroes by tag, but their numbers cover every role: say so once, above the list.
+        intro = (f"Heroes tagged {e(role)}. Win rates and games cover all their games in any role, from {total} ranked games ({rank})."
+                 if role else f"Heroes ranked by overall win rate (all roles) in {total} ranked games ({rank}).")
+        about = (f"Dota 2 heroes tagged {role}, ranked by win rate across all roles" if role
+                 else f"Dota 2 {label.lower() + ' ' if kind else ''}heroes ranked by win rate")
         body = f"""<section><div class="wrap"><div class="head tiers-head"><h1 class="page-title">{pre}Dota 2 hero tier list, patch {e(S['scope']['patch'])}</h1>
-<p>Heroes ranked by overall win rate (all roles) in {site_matches():,} ranked games ({e(S['scope']['rank'])}). Each win rate has a 95% likely range.</p>
+<p>{intro} Each win rate has a 95% likely range.</p>
 <div class="tools" data-tier-search hidden><label class="tool-search"><span class="sr">Filter heroes</span><input type="search" placeholder="Filter heroes" autocomplete="off"></label>
 <span class="faint num" data-count aria-live="polite"></span></div>
 {attr_nav}
@@ -2886,7 +2892,7 @@ def build_tiers() -> None:
 <p class="faint">Player skill and the draft are mixed into win rate. Order inside a tier is just by win rate, so close neighbours are not really different.</p></div></section>{"" if kind else grid}"""
         title = f"{pre}Dota 2 hero tier list, patch {S['scope']['patch']} | {NAME}"
         page(f"{TIERS_PATH}role/{role_slug(role)}/" if role else tier_path(attr), title,
-             f"Dota 2 {label.lower() + ' ' if kind else ''}heroes ranked by win rate with 95% ranges and games played. Tiers only where the ranges separate. Patch {S['scope']['patch']}, {S['scope']['rank']}.",
+             f"{about}, with 95% ranges and games played. Tiers only where the ranges separate. Patch {S['scope']['patch']}, {S['scope']['rank']}.",
              body, active="tiers", image=image,
              image_alt=f"Hero tier list: {c['above']} clearly above average, {c['avg']} about average, {c['below']} clearly below, patch {S['scope']['patch']}")
 # (position, address, name, what the page title calls them)

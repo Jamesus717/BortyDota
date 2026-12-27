@@ -74,6 +74,8 @@ def test_tier_role_pages_only_list_heroes_with_that_role(out, monkeypatch):
     for h in data_heroes():
         has = f'href="/heroes/{h["slug"]}/"' in page
         assert has == ("Support" in bs.hero_roles(h["id"]))
+    assert "Heroes tagged Support. Win rates and games cover all their games in any role" in page
+    assert 'content="Dota 2 heroes tagged Support, ranked by win rate across all roles, with 95% ranges' in page
     main = (out / "tiers" / "index.html").read_text(encoding="utf-8")
     assert 'href="/tiers/role/support/"' in main and 'aria-label="Filter by role"' in main
 
