@@ -119,9 +119,9 @@ export async function grantCheckout(env: Env, steamId: string, customer: string 
     const there = founderOnly(env, stays).length > 0;
     // Paying twice: we can only store one customer, so flag it. Cancelling or refunding is done by hand.
     if (here && there) console.error("stripe: two running subscriptions for one buyer, check by hand", ref);
-    if (!here) {
-      if (there) cust = stored!;   // an old event: keep the customer who is paying now
-      else if (stays.length) return null;   // only something else runs there: leave the plan as it is
+    if (there) cust = stored!;   // never replace a customer who is still paying (a second payment, or an old event)
+    else if (!here) {
+      if (stays.length) return null;   // only something else runs there: leave the plan as it is
       else plan = "free";
     }
   }
@@ -130,6 +130,24 @@ export async function grantCheckout(env: Env, steamId: string, customer: string 
      ON CONFLICT(steam_id) DO UPDATE SET plan = ?3, stripe_customer_id = COALESCE(?2, stripe_customer_id)`,
   ).bind(steamId, cust, plan).run();
   return plan;
+}
+
+/** The stored customer has stopped paying: does another customer of the same buyer (a second payment) still pay?
+    If so it is stored instead. Throws if Stripe can't be asked.
+    ponytail: looks at the newest 100 checkout sessions of the account; store the buyer's customers if sales outrun that. */
+export async function moveToPayingCustomer(env: Env, ended: string): Promise<string | null> {
+  const row = await env.DB.prepare("SELECT steam_id FROM users WHERE stripe_customer_id = ?1").bind(ended).first<{ steam_id: string }>();
+  if (!row) return null;
+  const { data } = await stripeApi<{ data: { status: string; client_reference_id: string | null; customer: string | null }[] }>(
+    env, "GET", "/checkout/sessions", { limit: "100" });
+  for (const s of data) {
+    if (s.client_reference_id !== row.steam_id || s.status !== "complete" || !s.customer || s.customer === ended) continue;
+    if (!(await founderSubs(env, s.customer)).length) continue;
+    await env.DB.prepare("UPDATE users SET stripe_customer_id = ?2 WHERE steam_id = ?1").bind(row.steam_id, s.customer).run();
+    console.error("stripe: premium moved to the buyer's other running subscription, check by hand");
+    return s.customer;
+  }
+  return null;
 }
 
 /** Scheduled to end? The portal sets cancel_at (flexible billing), our button sets cancel_at_period_end. */
