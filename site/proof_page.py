@@ -108,6 +108,11 @@ class Data:
         return b and {**b, "dw": b["dw5"]}
 
 
+def minutes(b: dict) -> str:
+    """A timing bucket's real range, "21 to 24 min": never one minute standing in for the whole bucket."""
+    return f"{b['from']} to {b['to']} min"
+
+
 def rng(r: dict) -> str:
     return f"{signed(r['lo'])} to {signed(r['hi'])}"
 
@@ -291,7 +296,7 @@ def surprises(d: Data) -> str:
 Its buyers' team was at {helm['w0']:.1f}% when they bought it{spot}.</li>""")
     b1, b2 = d.curve("black_king_bar", 21), d.curve("black_king_bar", 30)
     if b1 and b2:
-        items.append(f"""<li><div class="picons">{icons(d, "black_king_bar")}</div><strong>BKB adds more at 30+ minutes than at 22</strong>: at {b1['from']} to {b1['to']} min {stat(b1)}, at {b2['from']} to {b2['to']} min {stat(b2)}.
+        items.append(f"""<li><div class="picons">{icons(d, "black_king_bar")}</div><strong>BKB adds more at {minutes(b2)} than at {minutes(b1)}</strong>: at {minutes(b1)} {stat(b1)}, at {minutes(b2)} {stat(b2)}.
 <br><span class="dim">Why it's plausible:</span> by 30 minutes every enemy has their disables and items, and one fight can end the game, so not being stunned is worth more.
 This is not "buy BKB later": it compares different buyers, and the ranges are close.</li>""")
     axe, cent = d.first_row("2", "blink"), d.first_row("96", "blink")
