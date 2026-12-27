@@ -31,6 +31,8 @@ class Stats:
 def out(tmp_path, monkeypatch):
     monkeypatch.setattr(bs, "OUT", tmp_path)
     monkeypatch.setattr(bs, "SHARE_IMAGES", False)
+    # every page asks for /proof/, which would read the fake stats here (cached, so only when run alone)
+    monkeypatch.setattr(bs, "proof_body", lambda path: "")
     return tmp_path
 
 

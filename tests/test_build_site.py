@@ -182,6 +182,16 @@ def test_item_meta_still_names_the_hero_when_the_long_sentence_does_not_fit(out,
     assert f"{words} {'A' * length}." in meta and len(meta) <= 160
 
 
+def test_no_best_on_when_another_usual_buyer_is_higher(out, monkeypatch):
+    # the hero with 500+ buys is named, but a usual buyer with fewer buys clearly helps more
+    pairs = _made_up_item(monkeypatch, [(1.6, 0.7, 2.4, 1270, 40.0), (4.5, 2.0, 7.0, 242, 40.0)])
+    bs.build_item("black_king_bar", pairs, next(s for s in bs.S["overall"] if s["key"] == "black_king_bar"))
+    page = (out / "items" / "black-king-bar" / "index.html").read_text(encoding="utf-8")
+    name = pairs[0][0]["name"]
+    assert f"Helps <strong>{name}</strong>" in page and f"Helps {name}." in page
+    assert "Best on" not in page and "best on" not in page
+
+
 def test_no_best_on_without_a_clear_gain(out, monkeypatch):
     pairs = _made_up_item(monkeypatch, [(1.6, -0.5, 3.7, 1270, 40.0)])
     bs.build_item("black_king_bar", pairs, next(s for s in bs.S["overall"] if s["key"] == "black_king_bar"))
