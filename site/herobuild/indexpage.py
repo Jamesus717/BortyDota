@@ -45,10 +45,7 @@ def hero_link(stats: Stats, hero_id: str, pos: str) -> str:
     base = f"/heroes/{slug}/"
     if pos == "all":
         return base
-    try:
-        hero = stats.hero(str(hero_id)) or {}
-    except Exception:  # noqa: BLE001 - fixtures without hero files
-        hero = {}
+    hero = _hero_file(stats, hero_id)
     built = hero.get("positions") or {}
     if hero:  # same rule as the hero pages: one page per position the export has (position_min_games+); default sits at base
         return base if pos not in built or default_position(hero) == pos else f"{base}pos-{pos}/"
@@ -59,13 +56,16 @@ def hero_link(stats: Stats, hero_id: str, pos: str) -> str:
     return f"{base}pos-{pos}/"
 
 
+def _hero_file(stats: Stats, hero_id: str) -> dict:
+    try:
+        return stats.hero(str(hero_id)) or {}
+    except Exception:  # noqa: BLE001 - fixtures without hero files
+        return {}
+
 
 def _block(stats: Stats, h: dict, pos: str) -> dict:
     """The hero file's build for one position ('all' included); {} when the export has none."""
-    try:
-        hero = stats.hero(str(h["id"])) or {}
-    except Exception:  # noqa: BLE001 - fixtures without hero files
-        return {}
+    hero = _hero_file(stats, h["id"])
     return (hero.get("positions") or {}).get(pos) or {}
 
 
@@ -82,13 +82,19 @@ def _tile(stats: Stats, h: dict, pos: str) -> str:
            if meta.get("img") else '<span class="hbportrait none" aria-hidden="true"></span>')
     bi = h.get("best_item") or {}
     block = _block(stats, h, pos)
-    clear = _clear_best(stats, block)
+    # The best item is the one on the page the tile opens: on the all-roles list that is the hero's default position.
+    hero = _hero_file(stats, h["id"])
+    at = default_position(hero) if pos == "all" and hero else pos
+    clear = _clear_best(stats, _block(stats, h, at))
+    role = ""
+    if pos == "all" and at != "all" and len(set(hero.get("positions") or {}) - {"all"}) > 1:
+        role = f' <span class="sub hbas">as {e(POS_NAME[at])}</span>'
     wr = h.get("wr") if pos == "all" else block.get("wr")
     if pos != "all" and not block:
         best = '<span class="hbbest"><span class="sub">Too few games here</span></span>'
     elif clear:
         best = (f'<span class="hbbest"><span class="sub">Best item</span> <span class="hbitem">{item_icon(stats, clear["key"], 32, "")}'
-                f'<span class="hbiname">{e(stats.item_name(clear["key"]))}</span></span> {dw_chip(clear)}</span>')
+                f'<span class="hbiname">{e(stats.item_name(clear["key"]))}</span></span> {dw_chip(clear)}{role}</span>')
     elif bi.get("key") or pos != "all":  # no item clearly helps yet: say so rather than show a thin or unsure "best"
         best = '<span class="hbbest"><span class="sub">No clear best item yet</span></span>'
     else:
