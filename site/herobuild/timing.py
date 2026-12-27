@@ -40,7 +40,9 @@ def _windows(bs: list[dict]) -> str:
     said = []
     for r in runs:
         a, z = r[0], r[-1]
-        if "at" not in a:  # export buckets have real edges
+        if "edge" in a:
+            said.append(f'at {data.minute_range(a["edge"][0], z["edge"][1])}')
+        elif "at" not in a:  # export buckets have real edges
             said.append(f'between {_m(a["from"])} and {_m(z["to"])} min')
         elif len(r) == 1:  # curve points: name the buys' own average minute
             said.append(f'around {_m(a["at"])} min')
@@ -198,16 +200,19 @@ def svg_chart(item: dict, label: str) -> str:
 
 def _when(b: dict) -> str:
     """A bucket's minutes, as the numbers table says them."""
+    if "edge" in b:
+        return data.minute_range(*b["edge"])
     return f'around {_m(b["at"])} min' if "at" in b else f'{_m(b["from"])} to {_m(b["to"])} min'
 
 
-def strongest(stats: Stats, hero_id: str, pos: str, curves: dict | None = None) -> dict | None:
+def strongest(stats: Stats, hero_id: str, pos: str, curves: dict | None = None,
+              edges: dict | None = None) -> dict | None:
     """The biggest clear gain among the numbers the panel shows for this hero, for the share card and description.
     Only full cards (those with a table) and never an all-heroes chart. None when no minute clearly helps."""
     build = ((stats.hero(hero_id) or {}).get("positions") or {}).get(pos) or {}
     hname = stats.hero_meta(hero_id).get("name", "this hero")
     role = None if pos == "all" else f"Position {pos}"
-    srcs = _sources(stats, hero_id, build, hname, role, curves)[:SHOWN_CARDS]
+    srcs = _sources(stats, hero_id, build, hname, role, curves, edges)[:SHOWN_CARDS]
     clear = [(b, k, s) for k, item, s in srcs if "all heroes" not in s for b in _counted(item) if verdict(b) == "helps"]
     if not clear:
         return None
@@ -278,20 +283,26 @@ INTRO = ('<p class="tintro">The <b class="g">yellow line is ΔW by the minute yo
          '<span class="k kg">win rate</span><span class="k kz">win chance when bought</span></p>')
 
 
-def from_curve(points: list) -> list[dict]:
+def from_curve(points: list, bins: list | None = None) -> list[dict]:
     """A site.json hero curve, [[minute, ΔW, low, high, buys], …], as timing buckets. Each bucket keeps its average
-    minute ("at"); its edges sit halfway to the next point. Tiers as in the export: 100+ solid, 30+ thin."""
+    minute ("at"); its edges sit halfway to the next point, unless `bins` (site.json build.curves.edges) has the real
+    ones. Tiers as in the export: 100+ solid, 30+ thin."""
     ms = [p[0] for p in points]
     mids = [(a + b) / 2 for a, b in zip(ms, ms[1:])]
     first = ms[0] - (mids[0] - ms[0]) if mids else ms[0] - 2.5
     last = ms[-1] + (ms[-1] - mids[-1]) if mids else ms[-1] + 2.5
     edges = [max(first, 0.0), *mids, last]
-    return [{"from": round(edges[i], 1), "to": round(edges[i + 1], 1), "at": p[0], "n": p[4], "dw5": p[1], "lo": p[2],
-             "hi": p[3], "tier": "solid" if p[4] >= data.SOLID else "thin" if p[4] >= data.SHOWN else "too_few"}
-            for i, p in enumerate(points)]
+    out = [{"from": round(edges[i], 1), "to": round(edges[i + 1], 1), "at": p[0], "n": p[4], "dw5": p[1], "lo": p[2],
+            "hi": p[3], "tier": "solid" if p[4] >= data.SOLID else "thin" if p[4] >= data.SHOWN else "too_few"}
+           for i, p in enumerate(points)]
+    if bins and len(bins) == len(points):
+        for b, (lo, hi) in zip(out, bins):
+            b.update({"from": lo, "to": b["to"] if hi is None else hi, "edge": [lo, hi]})
+    return out
 
 
-def _sources(stats: Stats, hero_id: str, build: dict, hname: str, role: str | None, curves: dict | None) -> list[tuple]:
+def _sources(stats: Stats, hero_id: str, build: dict, hname: str, role: str | None, curves: dict | None,
+             edges: dict | None = None) -> list[tuple]:
     """(key, item, source label) per card. Each item's chart comes from, in order: this role's own timing, the hero's
     curve over all roles, or (path items only) all heroes. The headline chip and behind/even/ahead always stay this
     role's numbers, as in the All items table. `role` is None on the all-roles page (the hero curve is then its own)."""
@@ -304,7 +315,7 @@ def _sources(stats: Stats, hero_id: str, build: dict, hname: str, role: str | No
             continue
         pts = (curves or {}).get(f"{hero_id}:{r['key']}")
         if pts:
-            item = {**r, "timing": from_curve(pts), "good_window": None}
+            item = {**r, "timing": from_curve(pts, (edges or {}).get(f"{hero_id}:{r['key']}")), "good_window": None}
             label = f"Chart: {e(hname)}, all roles, {sum(p[4] for p in pts):,} buys as a core item." if role else ""
             out.append((r["key"], item, label))
             continue
@@ -318,7 +329,7 @@ def _sources(stats: Stats, hero_id: str, build: dict, hname: str, role: str | No
     return first + rest
 
 
-def render(stats: Stats, hero_id: str, pos: str, curves: dict | None = None) -> str:
+def render(stats: Stats, hero_id: str, pos: str, curves: dict | None = None, edges: dict | None = None) -> str:
     """`curves` = site.json build.curves.hero_item ("<heroId>:<itemKey>" -> points). Without it, no hero curves."""
     hero = stats.hero(hero_id) or {}
     build = (hero.get("positions") or {}).get(pos) or {}
@@ -327,7 +338,7 @@ def render(stats: Stats, hero_id: str, pos: str, curves: dict | None = None) -> 
     head = ('<h2 id="when-h">When to buy</h2><p class="hbwhat">Does buying an item earlier or later change how much it helps? '
             'Each chart shows the win chance it added by the minute it was bought.</p>')
     note = ""
-    srcs = _sources(stats, hero_id, build, hname, role, curves)
+    srcs = _sources(stats, hero_id, build, hname, role, curves, edges)
     if not srcs:
         return (f'<section class="hbpanel hbblock" id="timing">{head}'
                 '<p class="tempty">Not enough games to read timing yet.</p></section>')

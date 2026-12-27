@@ -9,7 +9,7 @@
 "use strict";
 (() => {
   const draft = typeof signedTenths === "function" ? { signedTenths } : require("./draft.js");
-  const { swappedOut, timelineMarks } = typeof window === "undefined" ? require("./report.js") : window.dotawpaReportMaths;
+  const { swappedOut, timelineMarks, boughtAt } = typeof window === "undefined" ? require("./report.js") : window.dotawpaReportMaths;
 
   const GRADES = [[15, "A"], [8, "B"], [0, "C"], [-8, "D"]];   // average ΔW (tenths) at or above → letter, else F
   const LETTERS = ["A", "B", "C", "D", "F"];
@@ -59,7 +59,8 @@
     if (off < OFF_MINUTES || top[1] - here[1] < OFF_DW) return null;
     // off is shown next to the rounded minutes in the text ("19 min" vs "around 12 min"), so it subtracts those
     return { key: buy.key, minute: buy.minute, late: true, off: Math.round(buy.minute) - Math.round(top[0]), gap: top[1] - here[1],
-             here: { minute: here[0], dw: here[1], n: here[2] }, top: { minute: top[0], dw: top[1], n: top[2] },
+             here: { minute: here[0], dw: here[1], n: here[2], ...(here[3] && { edge: here[3] }) },
+             top: { minute: top[0], dw: top[1], n: top[2], ...(top[3] && { edge: top[3] }) },
              usual: u, small: buy.small };
   }
 
@@ -93,8 +94,8 @@
         head: `${item(m.key)} ${m.off} min past its best time`,   // counted from the best-ΔW minute, not the usual one
         text: `You bought it at ${min(m.minute)}` +
           ` (usual ${u.pos ? `on pos ${u.pos}` : `on ${hero}`}: ${min(u.minute)}, ${n(u.n)} buys).` +
-          ` On ${hero}, all roles, it's linked to the most ΔW around ${min(m.top.minute)}: ${draft.signedTenths(m.top.dw)}` +
-          ` (${n(m.top.n)} buys) vs ${draft.signedTenths(m.here.dw)} around ${min(m.here.minute)} (${n(m.here.n)} buys).` });
+          ` On ${hero}, all roles, it's linked to the most ΔW ${boughtAt(m.top.minute, m.top.edge)}: ${draft.signedTenths(m.top.dw)}` +
+          ` (${n(m.top.n)} buys) vs ${draft.signedTenths(m.here.dw)} ${boughtAt(m.here.minute, m.here.edge)} (${n(m.here.n)} buys).` });
     }
     if (r.worst) {
       const w = r.worst;

@@ -141,3 +141,10 @@ def test_report_asks_for_changes_only_when_the_build_wrote_the_file(out):
     (out / "data").mkdir()
     (out / "data" / "changes.json").write_text("{}", encoding="utf-8")
     assert " data-report data-changes " in bs.report_block()
+
+
+def test_report_data_carries_bin_edges_only_when_they_match():
+    edges = {"item": {"yasha": [[14, 16]]}, "hero_item": {"8:yasha": []}}
+    d = report_data.report_data(DRAFT, CONSTANTS, {**CURVES, "edges": edges}, 123, {})
+    assert d["curves"]["item"]["yasha"] == [[14.2, 12, 300, [14, 16]]]
+    assert d["curves"]["hero_item"]["8:yasha"] == [[15, 20, 120]]

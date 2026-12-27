@@ -209,3 +209,13 @@ def test_thin_bin_ranges_do_not_set_the_scale():
     ticks = re.findall(r'class="tick"[^>]*text-anchor="end">([^<]+)</text>', svg)
     assert "-12%" not in "".join(ticks) and "−12%" not in "".join(ticks)
     assert any(t in ("-4%", "−4%") for t in ticks) and any(t in ("+3%", "+4%") for t in ticks)
+
+
+def test_hero_curve_names_the_bin_when_the_edges_match():
+    pts = [[12.0, 2.0, 1.0, 3.0, 400], [21.0, 1.0, 0.2, 1.8, 300], [55.0, -1.5, -2.5, -0.5, 200]]
+    stats = stats_for([row("yasha", dw5=1.9, lo=1.2, hi=2.6, n=900)])
+    html = timing.render(stats, "1", "all", curves={"1:yasha": pts}, edges={"1:yasha": [[12, 14], [20, 23], [50, None]]})
+    assert "20-23 min" in html and "50+ min" in html and "around" not in html
+    plain = timing.render(stats, "1", "all", curves={"1:yasha": pts})
+    assert plain == timing.render(stats, "1", "all", curves={"1:yasha": pts}, edges={"1:yasha": [[12, 14]]})
+    assert "around 21 min" in plain
