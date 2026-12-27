@@ -246,6 +246,8 @@ def aggregate(args: argparse.Namespace) -> int:
         initial_probability_band
     )
 
+    # A hero is one player in a match, so a repeated pair means later core buys are in too.
+    later_buys = frame.duplicated(["match_id", "hero_id"]).any()
     rng = np.random.default_rng(args.seed)
     by_item = aggregate_records(
         frame,
@@ -272,7 +274,7 @@ def aggregate(args: argparse.Namespace) -> int:
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "input": str(input_path),
         "prediction_mode": "out_of_sample",
-        "action_scope": "first_core_item",
+        "action_scope": "all_core_items" if later_buys else "first_core_item",
         "minimum_actions": args.min_actions,
         "bootstrap_repetitions": args.bootstrap_repetitions,
         "action_count": int(len(frame)),
