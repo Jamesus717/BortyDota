@@ -1,4 +1,4 @@
-import { founderSubs, grantCheckout, isOurs, logStripeError } from "../_lib/billing";
+import { founderSubs, grantCheckout, isOurs, logStripeError, moveToPayingCustomer } from "../_lib/billing";
 import { json, type Handler } from "../_lib/env";
 import { PAID_STATUSES, verifyStripeSignature } from "../_lib/stripe";
 
@@ -12,6 +12,7 @@ import { PAID_STATUSES, verifyStripeSignature } from "../_lib/stripe";
 //    Events can arrive late, twice or out of order, and a customer can have two subscriptions, so with
 //    STRIPE_SECRET_KEY set we ask Stripe what is running now. If that fails: 500 and no change, Stripe sends it again
 //    (for up to 3 days). Without the key the event decides.
+//    When the stored customer stops paying but another customer of that buyer still pays, that one is stored instead.
 //    An event for another price or product changes nothing, and only our own subscriptions count as running.
 // Secret: STRIPE_WEBHOOK_SECRET (whsec_...) in Cloudflare Pages env vars, never in the repo.
 // Any 2xx tells Stripe to stop retrying, so return 400 only for bad signatures and 500 only for real failures.
@@ -55,7 +56,7 @@ export const onRequestPost: Handler = async ({ request, env }) => {
   }
 
   if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
-    const cust = customerId(o);
+    let cust = customerId(o);
     if (!cust) return json({ ok: true, matched: false });
     if (!isOurs(env, o)) {
       console.warn("stripe-webhook: subscription for another product, nothing changed", event.id);
@@ -63,7 +64,11 @@ export const onRequestPost: Handler = async ({ request, env }) => {
     }
     let paid = event.type === "customer.subscription.updated" && PAID_STATUSES.has(String(o.status));
     if (env.STRIPE_SECRET_KEY) {
-      try { paid = (await founderSubs(env, cust)).length > 0; } catch (err) {
+      try {
+        paid = (await founderSubs(env, cust)).length > 0;
+        const other = paid ? null : await moveToPayingCustomer(env, cust);
+        if (other) [cust, paid] = [other, true];
+      } catch (err) {
         logStripeError("webhook lookup", err);
         return json({ error: "could not ask Stripe" }, 500);
       }

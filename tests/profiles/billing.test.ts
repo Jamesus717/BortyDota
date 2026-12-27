@@ -397,7 +397,7 @@ describe("paying only once", () => {
   it("a second subscription that gets through is logged with the event and no customer or Steam ID", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const calls = stripe([], { cus_new: [sub()], cus_old: [sub({ id: "sub_old" })] });
-    expect((await hook({ plan: "premium", stripe_customer_id: "cus_old" })).writes).toEqual([[ID, "cus_new", "premium"]]);
+    expect((await hook({ plan: "premium", stripe_customer_id: "cus_old" })).writes).toEqual([[ID, "cus_old", "premium"]]);
     const said = JSON.stringify(log.mock.calls);
     expect(said).toContain("two running subscriptions");
     expect(said).toContain("checkout.session.completed evt\"");
@@ -647,5 +647,117 @@ describe("a hung Stripe", () => {
       expect(r.status).toBe(500);
       expect(writes).toEqual([]);
     }
+  });
+});
+
+describe("one Steam ID, two Stripe customers", () => {
+  const WHSEC = "whsec_test_" + "a".repeat(24);
+  /** One users row that keeps what is written, and Stripe with these running subscriptions and paid sessions. */
+  function world(start: Row = free) {
+    const row = { ...start! };
+    const subs: Record<string, ReturnType<typeof sub>[]> = {};
+    const paid: string[] = [];
+    const down = { now: false };
+    const db = { prepare: (sql: string) => ({ bind: (...p: unknown[]) => ({
+      first: async () => (/WHERE stripe_customer_id/.test(sql) ? (p[0] === row.stripe_customer_id ? { steam_id: ID } : null) : { ...row }),
+      run: async () => {
+        if (/^INSERT/.test(sql)) { row.stripe_customer_id = p[1] as string; row.plan = p[2] as string; }
+        else if (/SET stripe_customer_id/.test(sql)) row.stripe_customer_id = p[1] as string;
+        else if (p[0] === row.stripe_customer_id) row.plan = p[1] as string;
+        else return { meta: { changes: 0 } };
+        return { meta: { changes: 1 } };
+      },
+    }) }) };
+    fakeStripe(c => {
+      if (down.now) return [500, {}];
+      if (c.url.pathname === "/v1/checkout/sessions") return [200, { data: paid.map(customer => ({ status: "complete", client_reference_id: ID, customer })) }];
+      if (c.method === "POST") return [200, sub({ cancel_at_period_end: true, cancel_at: END })];
+      return [200, { data: subs[c.url.searchParams.get("customer")!] ?? [] }];
+    });
+    const e = env(free, { DB: db, STRIPE_WEBHOOK_SECRET: WHSEC });
+    const send = async (type: string, object: object) => {
+      const body = JSON.stringify({ id: "evt", type, data: { object } });
+      return (await run(webhook, new Request("https://x.test/api/stripe-webhook",
+        { method: "POST", body, headers: { "stripe-signature": await signStripePayload(body, WHSEC) } }), e)).status;
+    };
+    const checkoutFor = (customer: string) =>
+      send("checkout.session.completed", { client_reference_id: ID, customer, payment_status: "paid" });
+    const buy = (customer: string) => { subs[customer] = [sub({ id: "sub_" + customer })]; paid.unshift(customer); return checkoutFor(customer); };
+    const end = (customer: string) => { delete subs[customer]; return send("customer.subscription.deleted", sub({ customer, status: "canceled" })); };
+    return { row, subs, down, e, send, checkoutFor, buy, end };
+  }
+  const on = (customer: string) => ({ plan: "premium", stripe_customer_id: customer });
+  const quiet = () => vi.spyOn(console, "error").mockImplementation(() => {});
+
+  it("a second payment that is then cancelled leaves the founder premium on the first", async () => {
+    const log = quiet();
+    const w = world();
+    await w.buy("cus_a");
+    await w.buy("cus_b");
+    expect(JSON.stringify(log.mock.calls)).toContain("two running subscriptions");
+    await w.end("cus_b");
+    expect(w.row).toEqual(on("cus_a"));
+  });
+  it("someone else paying with the founder's Steam ID doesn't take over: the founder still cancels their own", async () => {
+    quiet();
+    const w = world();
+    await w.buy("cus_a");
+    await w.buy("cus_stranger");
+    const r = await run(change, await req("/api/subscription", { method: "POST", body: { action: "cancel" } }), w.e);
+    expect(r.status).toBe(200);
+    expect(vi.mocked(console.error).mock.calls).toHaveLength(1);
+    await w.end("cus_stranger");
+    expect(w.row).toEqual(on("cus_a"));
+  });
+  it.each(["ended", "cancelling at period end"])("first %s while a second payment still runs: premium moves to the second", async how => {
+    quiet();
+    const w = world();
+    await w.buy("cus_a");
+    if (how !== "ended") w.subs.cus_a = [sub({ cancel_at_period_end: true, cancel_at: END })];
+    await w.buy("cus_b");
+    expect(w.row).toEqual(on("cus_a"));
+    await w.end("cus_a");
+    expect(w.row).toEqual(on("cus_b"));
+    await w.end("cus_b");
+    expect(w.row).toEqual({ plan: "free", stripe_customer_id: "cus_b" });
+  });
+  it("first purchase; cancel at period end keeps premium; truly ended, then bought again", async () => {
+    const w = world();
+    await w.buy("cus_a");
+    expect(w.row).toEqual(on("cus_a"));
+    w.subs.cus_a = [sub({ cancel_at_period_end: true, cancel_at: END })];
+    await w.send("customer.subscription.updated", sub({ customer: "cus_a", cancel_at_period_end: true }));
+    expect(w.row).toEqual(on("cus_a"));
+    await w.end("cus_a");
+    expect(w.row.plan).toBe("free");
+    await w.buy("cus_b");
+    expect(w.row).toEqual(on("cus_b"));
+  });
+  it("Stripe down during the check: 500 and nothing changes", async () => {
+    quiet();
+    const w = world();
+    await w.buy("cus_a");
+    w.down.now = true;
+    expect(await w.checkoutFor("cus_b")).toBe(500);
+    expect(await w.end("cus_a")).toBe(500);
+    expect(w.row).toEqual(on("cus_a"));
+  });
+  it("the same events twice end the same", async () => {
+    quiet();
+    const w = world();
+    await w.buy("cus_a");
+    await w.buy("cus_b");
+    await w.checkoutFor("cus_b");
+    expect(w.row).toEqual(on("cus_a"));
+    await w.end("cus_a");
+    await w.end("cus_a");
+    expect(w.row).toEqual(on("cus_b"));
+  });
+  it("deleted for the second customer arriving before its checkout", async () => {
+    const w = world();
+    await w.buy("cus_a");
+    await w.end("cus_b");
+    await w.checkoutFor("cus_b");
+    expect(w.row).toEqual(on("cus_a"));
   });
 });
