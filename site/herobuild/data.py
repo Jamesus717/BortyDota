@@ -397,6 +397,15 @@ def best_path(build: dict) -> dict | None:
     return most_played_path(build)
 
 
+def page_path(build: dict, pos: str) -> dict | None:
+    """The core order a build page shows: best_path, or None for a thin role or an order with under SHOWN games."""
+    path = best_path(build)
+    most = most_played_path(build)
+    if not path or not path.get("path") or (most or path)["n"] < SHOWN or is_thin_role(pos, build.get("games")):
+        return None
+    return path
+
+
 def most_played_path(build: dict) -> dict | None:
     """Strictly the path with the most games. 3-item paths first, but if the top 3-item path has under SHOWN games
     and a 2-item path has more, use the 2-item path (thin early data: 2 items with 40 games beat 3 with 4)."""
