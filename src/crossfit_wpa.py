@@ -25,7 +25,8 @@ The draft goes in as a hero bag by default (see hero_encoding.py).
 Purchases are never all in memory: actions.csv is read in chunks and split into
 small files of whole matches per fold, each scored file is written sorted, and
 the sorted parts are merged into scored_actions.csv. The working files sit next
-to --output and are removed afterwards.
+to --output and are removed afterwards; those of a killed run are removed by the
+next run for the same --output (not on Windows).
 """
 
 from __future__ import annotations
@@ -37,16 +38,22 @@ import csv
 import heapq
 import json
 import pickle
+import re
+import shutil
 import tempfile
 from collections import defaultdict
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from operator import itemgetter
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 import numpy as np
 import pandas as pd
 from lightgbm import LGBMClassifier
+
+if os.name != "nt":
+    import fcntl
 
 from matrix_store import MatrixStore, fit_binned, predict_raw
 from hero_encoding import build_bag_preprocessor
@@ -333,11 +340,64 @@ def merge_parts(output: Path, parts: list[Path]) -> np.ndarray:
     return np.frombuffer(deltas, dtype=np.float64)
 
 
+def lock_folder(path: Path) -> int:
+    """Lock a real folder (not a symlink) while the returned descriptor is open.
+    The kernel drops the lock when the process dies, however it dies. Raises
+    OSError if another run holds it."""
+    handle = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(handle)
+        raise
+    return handle
+
+
+def remove_dead_parts(parent: Path, prefix: str) -> None:
+    """Remove the working folders that killed runs left behind."""
+    removed = []
+    for path in sorted(parent.iterdir()):
+        if not re.fullmatch(re.escape(prefix) + "[a-z0-9_]{8}", path.name):
+            continue
+        try:
+            handle = lock_folder(path)
+        except OSError:  # its run is alive, or it is not a real folder
+            continue
+        try:
+            shutil.rmtree(path)
+            removed.append(path.name)
+        finally:
+            os.close(handle)
+    if removed:
+        print(f"Removed leftovers of killed runs in {parent}: {', '.join(removed)}", flush=True)
+
+
+@contextmanager
+def parts_folder(output: Path) -> Iterator[Path]:
+    """A working folder next to `output`, removed afterwards."""
+    prefix = f".crossfit-parts-{output.name}-"
+    if os.name == "nt":  # no folder locks, so nothing left behind is touched
+        with tempfile.TemporaryDirectory(prefix=prefix, dir=output.parent) as folder:
+            yield Path(folder)
+        return
+    remove_dead_parts(output.parent, prefix)
+    # Locked before it gets the name other runs look for.
+    new = Path(tempfile.mkdtemp(prefix=".crossfit-new-", dir=output.parent))
+    handle = lock_folder(new)
+    folder = new.with_name(prefix + new.name[-8:])
+    try:
+        new.rename(folder)
+        yield folder
+    finally:
+        shutil.rmtree(folder if folder.exists() else new)
+        os.close(handle)
+
+
 def crossfit(args: argparse.Namespace) -> int:
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".crossfit-parts-", dir=output.parent) as folder:
-        return _crossfit(args, Path(folder))
+    with parts_folder(output) as folder:
+        return _crossfit(args, folder)
 
 
 def _crossfit(args: argparse.Namespace, folder: Path) -> int:

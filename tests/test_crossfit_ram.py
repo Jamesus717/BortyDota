@@ -165,6 +165,32 @@ def test_part_files_removed_after_a_crash(tmp_path, monkeypatch):
     assert not list((tmp_path / "out").glob("*")), "part files left behind"
 
 
+def test_killed_run_leftovers_removed(tmp_path, monkeypatch, capsys):
+    fcntl = pytest.importorskip("fcntl")
+    write_input(tmp_path)
+    out = tmp_path / "out"
+    prefix = ".crossfit-parts-scored_actions.csv-"
+    dead, live = out / f"{prefix}deadrun1", out / f"{prefix}liverun1"
+    other = out / ".crossfit-parts-other.csv-deadrun1"
+    for folder in (dead, live, other, tmp_path / "target"):
+        folder.mkdir(parents=True)
+        (folder / "scored-0.csv").write_text("x")
+    link = out / f"{prefix}symlink1"
+    link.symlink_to(tmp_path / "target", target_is_directory=True)
+    handle = crossfit_wpa.os.open(live, crossfit_wpa.os.O_RDONLY)
+    fcntl.flock(handle, fcntl.LOCK_EX)
+    try:
+        run(tmp_path, monkeypatch, "--fast-scoring")
+    finally:
+        crossfit_wpa.os.close(handle)
+    assert not dead.exists()
+    for folder in (live, other, link):
+        assert (folder / "scored-0.csv").exists(), folder.name
+    assert dead.name in capsys.readouterr().out
+    golden = GOLDEN / "crossfit" / "scored_actions.csv"
+    assert (out / "scored_actions.csv").read_bytes() == golden.read_bytes()
+
+
 def test_missing_state_rows_stop_before_training(tmp_path, monkeypatch):
     write_input(tmp_path)
     write_state_rows(tmp_path)
