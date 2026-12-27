@@ -84,7 +84,8 @@ def _start(stats: Stats, build: dict) -> str:
 
 
 def _simple_list(stats: Stats, build: dict, rows: list[dict], cls: str, title: str, top: int, note: bool) -> str:
-    """The `top` most bought early items or boots, each tagged, plus the best-ΔW choice when it is another one."""
+    """The `top` most bought early items or boots, each tagged, plus the best-ΔW choice when it is another one
+    (tagged "Best ΔW" only when it clearly helps and nothing shown is higher)."""
     if not rows:
         return ""
     # chip uses the item's own row so each item has one ΔW on the page (the early table keeps its early-buy sample)
@@ -95,9 +96,12 @@ def _simple_list(stats: Stats, build: dict, rows: list[dict], cls: str, title: s
     ok = [r for r in rows if r.get("n", 0) >= floor and own[r["key"]].get("dw5") is not None]
     best = max(ok, key=lambda r: own[r["key"]]["dw5"]) if len(ok) > 1 else None
     shown = rows[:top] + ([best] if best and best not in rows[:top] else [])
+    # "Best" is a claim: only on a clear help that no shown number (too-few rows have none) beats
+    tagged = best is not None and data.verdict(own[best["key"]]) == "helps" and not any(
+        data.verdict(own[r["key"]]) != "thin" and own[r["key"]]["dw5"] > own[best["key"]]["dw5"] for r in shown)
     items = ""
     for r in shown:
-        tags = [t for t, hit in (("Most bought", r is most), ("Best ΔW", r is best)) if hit]
+        tags = [t for t, hit in (("Most bought", r is most), ("Best ΔW", tagged and r is best)) if hit]
         tag = f'<span class="hbslot">{" · ".join(tags)}</span>' if tags else ""
         items += _step(stats, build, r["key"], data.buy_minute_text(build, r), data.dw_chip(own[r["key"]]), tag)
     foot = ""
