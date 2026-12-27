@@ -13,7 +13,7 @@ export const onRequestGet: Handler = async ({ request, env }) => {
   try {
     await env.DB.prepare(
     `INSERT INTO users (steam_id, display_name, avatar_url, last_seen_at) VALUES (?1, ?2, ?3, datetime('now'))
-     ON CONFLICT(steam_id) DO UPDATE SET display_name = excluded.display_name, avatar_url = excluded.avatar_url, last_seen_at = datetime('now')`,
+     ON CONFLICT(steam_id) DO UPDATE SET display_name = COALESCE(excluded.display_name, users.display_name), avatar_url = COALESCE(excluded.avatar_url, users.avatar_url), last_seen_at = datetime('now')`,
     ).bind(steamId, p?.personaname ?? null, p?.avatarfull ?? null).run();
   } catch {
     return redirect("/me/?error=steam");
