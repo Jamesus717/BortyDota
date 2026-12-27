@@ -302,10 +302,12 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   const picksKey = () => [mine && mine.id, ...enemies.map(h => h.id).sort((a, b) => a - b)].join(",");
 
   const today = () => new Date().toISOString().slice(0, 10);
-  function uses() { try { const u = JSON.parse(localStorage.getItem(KEY) || "{}"); return u.d === today() ? u.n : 0; } catch { return 0; } }
-  // The same picks again (a second press, or reloading a shared link) don't cost another free draft.
-  function spend(picks) { try { localStorage.setItem(KEY, JSON.stringify({ d: today(), n: uses() + 1, k: picks })); } catch { /* private window */ } }
-  function lastPicks() { try { const u = JSON.parse(localStorage.getItem(KEY) || "{}"); return u.d === today() ? u.k : null; } catch { return null; } }
+  function saved() { try { const u = JSON.parse(localStorage.getItem(KEY) || "{}"); return u.d === today() ? u : {}; } catch { return {}; } }
+  const uses = () => { const { n } = saved(); return Number.isInteger(n) && n >= 0 ? n : 0; };
+  // Every lineup built today (one string in the old saved shape). Any of them again (a second press, a reload, going back) is free.
+  const built = () => { const { k } = saved(); return Array.isArray(k) ? k : typeof k === "string" ? [k] : []; };
+  function spend(picks) { try { localStorage.setItem(KEY, JSON.stringify({ d: today(), n: uses() + 1, k: [...built(), picks].slice(-FREE) })); } catch { /* private window */ } }
+  const paid = picks => built().includes(picks);
   let premium = false;   // set from /api/me below: founders skip the daily limit
   const left = () => (premium ? Infinity : Math.max(0, FREE - uses()));
   // The star is drawn (.vm-star in jarvis.css): the display font has no ★ glyph, it showed as an empty box.
@@ -589,7 +591,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     prefilled = false; sync(); remember();
     out.innerHTML = "";
     limit.hidden = true;
-    if (!left() && picksKey() !== lastPicks()) {
+    if (!left() && !paid(picksKey())) {
       drawLimit();
       $("#limit-h").focus({ preventScroll: true });
       limit.scrollIntoView({ block: "nearest" });
@@ -603,7 +605,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
 
   // Recommend and a shared link: one free use for a new lineup, none for the same one again. Callers check the allowance.
   function draft() {
-    const picks = picksKey(), repeat = !premium && picks === lastPicks();
+    const picks = picksKey(), repeat = !premium && paid(picks);
     if (!showBuild()) return false;
     if (!premium && !repeat) spend(picks);
     drawQuota();
@@ -861,9 +863,9 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   const nav = performance.getEntriesByType("navigation")[0]?.type;
   function openLink() {
     if (!link || link !== location.search || out.childElementCount) return;   // not a full link, or the picks changed
-    const spent = !left() && picksKey() !== lastPicks();   // nothing free left: say so now, not after a tap
+    const spent = !left() && !paid(picksKey());   // nothing free left: say so now, not after a tap
     if (spent) { drawLimit(true); unreserve(); $("#limit-h").focus({ preventScroll: true }); }   // focus: a screen reader hears the panel
-    else if (!mayAutoBuild(nav, premium, picksKey() === lastPicks(), left()) || !draft()) return;
+    else if (!mayAutoBuild(nav, premium, paid(picksKey()), left()) || !draft()) return;
     // phones: the answer is below the fold. Only from the top of a fresh visit, so nothing moves under the reader.
     if (nav === "navigate" && !scrollY && matchMedia("(max-width: 639px)").matches) (spent ? limit : out).scrollIntoView({ behavior: "instant", block: spent ? "nearest" : "start" });
   }
@@ -876,7 +878,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     if (premium) { limit.hidden = true; drawQuota(); }
     if (signedIn) openLink();   // a founder's plan has to be known first
     unreserve();
-    if (!prefilled && mine && pos && !out.childElementCount && canRestore(loadGame(savedGame(), picksKey()), lastPicks(), premium)) showBuild();
+    if (!prefilled && mine && pos && !out.childElementCount && canRestore(loadGame(savedGame(), picksKey()), paid(picksKey()) ? picksKey() : null, premium)) showBuild();
     let y = null;
     try { y = savedScroll(sessionStorage.getItem(PLACE), location.search, nav); } catch { /* private window */ }
     if (y !== null) scrollTo({ top: y, behavior: "instant" });

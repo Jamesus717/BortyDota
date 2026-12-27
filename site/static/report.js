@@ -1177,13 +1177,13 @@
     const limit = () => ({ signal: AbortSignal.timeout(10000) });
     try {
       // Each body is read as soon as its answer is in: a fetch's time limit also kills a body still unread.
-      const read = (url, opts) => fetch(url, opts).then(async x => ({ ok: x.ok, status: x.status, body: await x.json() }));
+      const read = (url, opts) => fetch(url, opts).then(async x => ({ ok: x.ok, status: x.status, body: await x.json().catch(e => { if (x.ok) throw e; return {}; }) }));   // an error page may not be JSON
       // A data file that fails must not hide what /api/games says, so it only counts after that is checked.
       const file = url => read(url, { signal: AbortSignal.timeout(18000) }).catch(() => ({ ok: false }));
       const [d, r, g] = await Promise.all([
         file("/data/draft.json"), file("/data/report.json"), read(seen?.prev ? `/api/games?since=${seen.prev.newest}` : "/api/games", { credentials: "same-origin", signal: AbortSignal.timeout(18000) }),   // the server waits up to 15 s for STRATZ
       ]);
-      const data = g.body;
+      const data = g.ok ? g.body : g.body || {};
       if (!g.ok) {
         signedOut = g.status === 401;
         canRetry = !signedOut;

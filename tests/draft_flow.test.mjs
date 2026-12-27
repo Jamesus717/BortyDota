@@ -390,3 +390,41 @@ test("the grade-your-items line shows under a result only", async () => {
   const none = await open("?vs=axe");
   assert.equal(none.$("#out").childElementCount, 0);
 });
+
+const THREE = { ...DATA, heroes: [...DATA.heroes, [3, "Bane", "bane", "/n.png"]] };
+const A = "?hero=juggernaut&pos=1&vs=axe", B = "?hero=juggernaut&pos=1&vs=bane";
+const today = new Date().toISOString().slice(0, 10);
+const usage = store => JSON.parse(store["dwpa-draft-uses"]);
+const visit = (search, store) => open(search, { store, data: THREE });
+
+test("A, B, then A again costs two free builds", async () => {
+  const store = {};
+  for (const search of [A, B, A]) assert.equal((await visit(search, store)).built(), true, search);
+  assert.equal(usage(store).n, 2);
+});
+
+test("a lineup built earlier today still builds with no free builds left", async () => {
+  const store = {};
+  for (const search of [A, B, "?hero=juggernaut&pos=1&vs=axe,bane", A]) assert.equal((await visit(search, store)).built(), true, search);
+  assert.equal(usage(store).n, 3);
+});
+
+test("the old saved shape, one lineup as a string, still counts as a repeat", async () => {
+  const store = { "dwpa-draft-uses": JSON.stringify({ d: today, n: 3, k: "8,2" }) };
+  const p = await visit(A, store);
+  assert.equal(p.built(), true);
+  assert.equal(usage(store).n, 3);
+});
+
+test("junk in the saved lineups or count neither repeats nor throws", async () => {
+  for (const k of [7, { "8,2": 1 }, null]) {
+    const store = { "dwpa-draft-uses": JSON.stringify({ d: today, n: 1, k }) };
+    assert.equal((await visit(A, store)).built(), true, JSON.stringify(k));
+    assert.equal(usage(store).n, 2, JSON.stringify(k));
+  }
+  for (const n of ["2", -5, 1.5, null, {}]) {
+    const store = { "dwpa-draft-uses": JSON.stringify({ d: today, n }) };
+    assert.equal((await visit(A, store)).built(), true, JSON.stringify(n));
+    assert.equal(usage(store).n, 1, JSON.stringify(n));
+  }
+});
