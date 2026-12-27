@@ -283,7 +283,7 @@ function tableTools(tools) {
   }));
   if (text) text.addEventListener("input", () => { apply(); save(); });
   sort.addEventListener("change", () => { order(); tally(); save(); });
-  if (tools.dataset.tools === "timing-hub") keepText(text);   // /items/ keeps its own in the address
+  if (text && tools.dataset.tools === "timing-hub") keepText(text);   // /items/ keeps its own in the address
   tools.hidden = false;
   apply();
   const states = document.querySelector(`[data-states][data-for="${tools.dataset.tools}"]`);
