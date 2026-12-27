@@ -3783,7 +3783,7 @@ def report_block() -> str:
 <div class="rg-locked" data-report-locked hidden>
 <div class="premium"><div>{FOUNDER_BADGE}<h3 data-report-locked-title>The full report is for founders</h3>
 <ul class="rg-gets" id="rg-gets">
-<li><b>Every game graded</b><span>: up to 20 of your latest games, each with a grade, takeaways, a buy timeline and a share card.</span></li>
+<li><b>Your latest games graded</b><span>: up to 20, each with a grade, takeaways, a buy timeline and a share card.</span></li>
 <li><b>Season card</b><span>: your average grade and how many buys came late, across those games.</span></li>
 <li><b>Patterns</b><span>: your strongest buys, the swaps that keep coming up and your timings.</span></li>
 <li><b>Hero pool coach</b><span>: which heroes and roles to keep and which builds to fix, from up to 200 games this patch.</span></li>
