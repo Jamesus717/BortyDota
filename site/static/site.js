@@ -631,12 +631,15 @@ document.querySelectorAll("[data-compare]").forEach(form => {
     out.append(box.firstChild, copyRow(), table, go, note);
   }
   /* The picker shows at once. A linked pair is drawn when the data arrives, above the rest of the page: what sits
-     below the result is held unseen till then, 1.5 s at most. */
+     below the result is held unseen till then, 1.5 s at most. If the data is later than that, the result holds 49vh
+     (set while the page below is still unseen), so late data moves nothing in view and no hole is over half a screen. */
   const below = [];
   for (let x = out.nextElementSibling; x; x = x.nextElementSibling) below.push(x);
   const unseen = on => below.forEach(x => { x.style.visibility = on ? "hidden" : ""; });
   const wait = () => { out.textContent = "Loading the comparison…"; };
-  if (/[?&]a=/.test(location.search)) { wait(); unseen(true); setTimeout(() => unseen(false), 1500); }
+  const linking = /[?&]a=/.test(location.search);
+  const hold = () => { if (linking) out.style.minHeight = "49vh"; unseen(false); };
+  if (linking) { wait(); unseen(true); setTimeout(hold, 1500); }
   form.hidden = false;
   const sels = form.querySelectorAll("select");
   let touched = false, asked = false;   // what the visitor did before the data came still counts
@@ -645,14 +648,14 @@ document.querySelectorAll("[data-compare]").forEach(form => {
   form.addEventListener("change", redraw);
   addEventListener("pageshow", faces);   // the browser may put old picks back after Back or reload
   form.querySelector("[data-swap]").addEventListener("click", () => { [sels[0].value, sels[1].value] = [sels[1].value, sels[0].value]; redraw(); });
-  form.addEventListener("submit", ev => { ev.preventDefault(); if (data) return draw(sels[0].value, sels[1].value); asked = true; if (pick !== false) wait(); });
+  form.addEventListener("submit", ev => { ev.preventDefault(); if (data) return draw(sels[0].value, sels[1].value); asked = true; out.style.minHeight = "49vh"; if (pick !== false) wait(); });
   /* No data after 8 s, or the request failed: say so and offer another go. Data that still arrives replaces the message. */
   const slow = () => {
     const p = el("p", "The hero data has not loaded. "), again = el("button", "Try again", "btn line");
     again.type = "button";
     again.addEventListener("click", () => { pick = null; wait(); load(); });
     p.append(again); out.replaceChildren(p);
-    pick = false; unseen(false);
+    pick = false;   // the page below is shown by the 1.5 s timer, also when the request fails at once
   };
   let timer;
   const load = () => {
@@ -661,6 +664,7 @@ document.querySelectorAll("[data-compare]").forEach(form => {
     Promise.all(["compare-data", "compare-pick-data"].map(f => fetch(`/assets/${f}.json`, FRESH).then(r => r.json()))).then(([d, p]) => {
       if (data) return;   // an earlier try got there first
       clearTimeout(timer);
+      if (pick === false) out.style.minHeight ||= `${out.offsetHeight}px`;   // no pair to draw: the message's space stays
       data = d; pick = p;
       const linked = pairFromSearch(location.search, data.heroes);
       if (linked && !touched) [sels[0].value, sels[1].value] = linked;
