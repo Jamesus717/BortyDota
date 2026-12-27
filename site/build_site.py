@@ -1477,7 +1477,19 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             hrefs["timing/"] = base + "timing/"
         if matchups:
             hrefs["matchups/"] = match_href
-        role = "" if pos == "all" else f" {hb.POS_NAME[pos].lower()}"
+        # what titles and descriptions call this page: the position number and role word, or "all roles" on /all/
+        word = "" if pos == "all" else hb.POS_NAME[pos].lower()
+        role = f" pos {pos} {word}" if word else "" if pos == default else " all roles"
+        inall = " in all roles" if role == " all roles" else ""
+        posrole = "" if inall else role
+
+        def titled(what: str) -> str:
+            """The <title> head. The hero's main page shows the position number only where it fits with the patch."""
+            head = f"{name}{role} Dota 2 {what}"
+            if word and pos == default and len(f"{head} {patch}") > 60:
+                return f"{name} {word} Dota 2 {what}"
+            return head
+
         best = card.helping_path(build, pos) if card else None
         lead = f"Best-supported core order: {path_words([HB.item_name(k) for k in best['path']])}." if best else ""
         sample = f"patch {patch}, from {build.get('games') or 0:,} ranked games."
@@ -1489,7 +1501,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                  tabs: bool = True, image: str = "", image_alt: str = "") -> None:
             """blocks: (anchor id, nav title, html). The overview (sub == "") opens with the quick guide."""
             cp = card.render_parts(HB, h["id"], pos, sub if tabs else None, updated, item_pages_built,
-                                   title=card.SUB_TITLE.get(sub)) if card else {}
+                                   title=card.SUB_TITLE["matchups/"] if sub == "matchups/" else None) if card else {}
             path = match_href if sub == "matchups/" else base + sub
             nav = hero_nav(name, hrefs, sub, [(a, t) for a, t, _ in blocks])
             main = "".join(x for _, _, x in blocks)
@@ -1558,15 +1570,18 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
         more_heroes = role_tier_links(h["id"]) + hero_versus(h) + more_heroes
         facts = card.share_facts(HB, build, pos) if card else None
         image, image_alt = hero_share_image(base, name, facts)
-        emit("", blocks, fit_title(f"{name}{role} Dota 2 build", f" {patch}", ": items, skills, timings", f" | {NAME}"),
+        emit("", blocks, fit_title(titled("build"), f" {patch}", ": items, skills, timings", f" | {NAME}"),
              fit(f"{name}{role} build, {sample}", lead, "Items, skills and timings."),
              more_heroes + (embed_block(h) if pos == default else ""),
              image=image, image_alt=image_alt)
         if item_secs:
-            emit("items/", item_secs, fit_title(f"{name}{role} Dota 2 items", f" {patch}", ": every item ranked by ΔW", f" | {NAME}"),
-                 fit(f"Every item {name}{role} buys, {sample}", "Ranked by win chance added, not win rate.", lead))
+            emit("items/", item_secs, fit_title(titled("items"), f" {patch}", ": every item ranked by ΔW", f" | {NAME}"),
+                 fit(f"Every item {name}{posrole} buys{inall}, {sample}", "Ranked by win chance added, not win rate.", lead))
         if skill_secs:
-            emit("skills/", skill_secs, fit_title(f"{name}{role} Dota 2 skills and talents", f" {patch}", f" | {NAME}"),
+            head = titled("skills and talents")
+            if len(head) > 60:
+                head = titled("skills")
+            emit("skills/", skill_secs, fit_title(head, f" {patch}", f" | {NAME}"),
                  f"{name}{role} skill order, max order and talents, {sample}")
         if "timing" in mods:
             curves = (BUILD or {}).get("curves", {}).get("hero_item")
@@ -1581,12 +1596,12 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                 if pos == default:
                     image = timing_share_image(slug, {"name": name, **top})
                     image_alt = f"{name} item timings: {said}" if image else ""
-            first = f"When to buy {name}{role} items, patch {patch}."
+            first = f"When to buy {name}{posrole} items{inall}, patch {patch}."
             emit("timing/", [("timing", "When to buy", mods["timing"].render(HB, h["id"], pos, curves=curves, edges=edges)
                               + f'<p class="more"><a href="{TIMINGS_PATH}">Item timings for every hero</a></p>')],
-                 fit_title(f"{name}{role} Dota 2 item timings", ": when to buy", f" {patch}", f" | {NAME}"),
+                 fit_title(titled("item timings"), ": when to buy", f" {patch}", f" | {NAME}"),
                  fit(first, said) if said else
-                 fit(f"When to buy {name}{role} items, {sample}", "Win chance added by the minute bought."),
+                 fit(f"When to buy {name}{posrole} items{inall}, {sample}", "Win chance added by the minute bought."),
                  image=image, image_alt=image_alt)
         if matchups and pos == default:
             blocks = [("matchups", "Matchups", hb_block(
@@ -1646,8 +1661,8 @@ def build_thin_roles(h: dict, hero: dict, neighbours: list[dict], mods: dict, al
 <section><div class="wrap"><p class="more"><a href="/how-it-works/">How it works</a> · <a href="{METHOD_PATH}">How ΔW works</a></p></div></section>
 {ad('hero-bottom')}"""
         body = hb_relink(body, all_base, "", all_items_anchor)
-        page(path, fit_title(f"{name} {role} Dota 2 build", f" {patch}", ": few games so far", f" | {NAME}"),
-             fit(f"{name} as {role} in patch {patch}: only {hb.plural(games, "ranked games")} so far, too few for {article(role)} {role} build.",
+        page(path, fit_title(f"{name} pos {pos} {role} Dota 2 build", f" {patch}", ": few games so far", f" | {NAME}"),
+             fit(f"{name} as pos {pos} {role} in patch {patch}: only {hb.plural(games, "ranked games")} so far, too few for {article(role)} {role} build.",
                  "Shows the all-roles build."),
              body, active="heroes",
              extra_head='<meta name="robots" content="noindex,follow">' + hb_head()
@@ -3522,11 +3537,12 @@ def icompare_facts(heroes: list[dict]) -> dict[str, dict]:
 
 
 NAMED_BUILT: list[tuple[dict, dict]] = []  # the named pair pages of this build, for search and item pages
+PAIRS_BUILT: list[tuple[dict, dict]] = []  # every pair page of this build, for item pages
 
 
 def icompare_links(key: str) -> str:
-    """An item page's links to the named pair pages that item is in."""
-    links = [f'<a href="{icompare_path(a, b)}">{e(a["name"])} vs {e(b["name"])}</a>' for a, b in NAMED_BUILT if key in (a["key"], b["key"])]
+    """An item page's links to the pair pages that item is in."""
+    links = [f'<a href="{icompare_path(a, b)}">{e(a["name"])} vs {e(b["name"])}</a>' for a, b in PAIRS_BUILT if key in (a["key"], b["key"])]
     return f'<p class="more">Compare: {" · ".join(links)}</p>' if links else ""
 
 
@@ -3534,6 +3550,7 @@ def build_item_compare(heroes: list[dict]) -> list[str]:
     """/compare-items/ plus pre-built pages for the named and most-bought pairs; the JS picker handles any pair.
     A sortable /items/ index already exists, so this is the new view. Returns the paths built."""
     NAMED_BUILT.clear()
+    PAIRS_BUILT.clear()
     facts = icompare_facts(heroes)
     if not facts:
         return []
@@ -3545,6 +3562,7 @@ def build_item_compare(heroes: list[dict]) -> list[str]:
     named = {icompare_path(a, b) for a, b in NAMED_BUILT}
     top = [(a, b) for a, b in top if icompare_path(a, b) not in named]
     pairs = NAMED_BUILT + top
+    PAIRS_BUILT.extend(pairs)
     cards = {icompare_path(a, b): story_share_image(icompare_path(a, b), "Compare items", f"{a['name']} vs {b['name']}",
                                                     "Which did better?", "Win chance added, win rate and buys for each.")
              for a, b in NAMED_BUILT}
