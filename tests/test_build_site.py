@@ -742,3 +742,43 @@ def test_curve_minutes_name_the_bin_only_when_it_matches_the_points(monkeypatch,
     html = bs.timing_curve(key)
     assert all(f"<li>{w}: " in html for w in want)
     assert f"Highest when bought {'around' if want[1].startswith('around') else 'at'}\n<b>" in html
+
+
+@pytest.mark.parametrize("lo, n, claims", [(1.0, 900, True), (-1.0, 900, False), (1.0, 60, False), (1.0, 12, False)])
+def test_hero_meta_claims_a_core_order_only_when_the_page_does(out, monkeypatch, lo, n, claims):
+    if not bs.HB:
+        pytest.skip("needs the 7.42a stats")
+    h = hero_with_everything()
+    path = {"path": ["blink", "black_king_bar", "force_staff"], "n": n, "share": 50.0, "dw5": [2.0] * 3,
+            "dw5_lo": [lo] * 3, "dw5_hi": [3.0] * 3}
+    build = {"games": 2000, "core_builds": [path], "items": []}
+    card = bs.hb_mod("card")
+    monkeypatch.setattr(card.data, "item_row", lambda b, k: None)
+    assert bool(card.helping_path(build, "1")) is claims
+    pages = {}
+    monkeypatch.setattr(bs, "page", lambda url, title, desc, body, **kw: pages.update({url: desc}))
+    monkeypatch.setattr(card, "helping_path", lambda b, p: path if claims else None)
+    bs.build_hero_v2(h, [h], bs.hb_modules())
+    desc = pages[f"/heroes/{h['slug']}/"]
+    assert "Best build by win chance added" not in desc and ("Best-supported core order:" in desc) is claims
+    assert 70 <= len(desc) <= 160
+
+
+@pytest.mark.parametrize("dw, shown", [(0.4, True), (0.0, False), (-2.0, False)])
+def test_report_card_names_a_best_slot_only_when_it_gains(monkeypatch, dw, shown):
+    slot = {"order": 2, "n": 2658, "dw5": dw, "lo": dw - 0.6, "hi": dw + 0.6}
+    _made_up_item(monkeypatch, [], {"buys": 5000, "dw5": -1.0, "lo": -1.5, "hi": -0.5, "by_order": [slot]})
+    assert ("Best as" in [c[0] for c in bs.card_facts("black_king_bar")["cells"]]) is shown
+
+
+def test_thin_role_meta_says_one_game_not_one_games(out, monkeypatch):
+    if not bs.HB:
+        pytest.skip("needs the 7.42a stats")
+    h = hero_with_everything()
+    data = bs.hb_mod("card").data
+    monkeypatch.setattr(data, "missing_roles", lambda *a: [("1", 1)])  # one game at carry, no block for it
+    pages = {}
+    monkeypatch.setattr(bs, "page", lambda url, title, desc, body, **kw: pages.update({url: desc}))
+    bs.build_hero_v2(h, [h], bs.hb_modules())
+    said = [d for d in pages.values() if "too few for a" in d]
+    assert any("only 1 ranked game so far" in d for d in said), said

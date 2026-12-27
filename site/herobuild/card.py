@@ -362,6 +362,12 @@ def _confidence(rows: list[tuple[str, dict, dict | None, bool]], path: dict) -> 
     return "No core item clearly helps yet", "thin"
 
 
+def helping_path(build: dict, pos: str) -> dict | None:
+    """The page's core order, only when at least one of its steps clearly helps and it isn't thin data."""
+    path = data.page_path(build, pos)
+    return path if path and _confidence(_core_rows(build, path), path)[1] == "ok" else None
+
+
 def preview(stats: Stats, build: dict, pos: str, back: str, pages: set | None = None) -> str:
     """The home page's build preview for one hero: the same rail and evidence as the hero page's answer bar (start,
     core 1-3 with minute and ΔW, late picks; games, role, patch, confidence). "" when the answer bar would say
