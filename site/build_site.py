@@ -1082,7 +1082,8 @@ def card_facts_new(key: str) -> dict | None:
     bins = solid(f.get("timing"))
     if bins:
         r = max(bins, key=lambda x: x["lo"])  # best low end of the range, so a noisy bin can't win
-        cells.append(("Strongest time", f"{r['from']:.0f}–{r['to']:.0f} min", spread(r)))  # evidence, not a set minute
+        if r["dw5"] > 0:  # a minute that loses is no "strongest time"
+            cells.append(("Strongest time", f"{r['from']:.0f}–{r['to']:.0f} min", spread(r)))  # evidence, not a set minute
 
     def picks(rows: list[dict]) -> list[tuple[dict, float]]:
         return [(heroes[str(r["hero"])], r["dw5"]) for r in rows if str(r.get("hero")) in heroes][:3]
@@ -1112,7 +1113,8 @@ def card_facts(key: str) -> dict | None:
     points = BUILD["curves"]["item"].get(key)
     if points:
         top = max(points, key=lambda p: p[2])  # best low end of the range, so a thin bin can't win on noise
-        cells.append(("Strongest time", point_minutes(points, "item", key)[points.index(top)], f"{hb.dwp(top[1])} from {top[4]:,} buys"))
+        if top[1] > 0:
+            cells.append(("Strongest time", point_minutes(points, "item", key)[points.index(top)], f"{hb.dwp(top[1])} from {top[4]:,} buys"))
     card = BUILD.get("cards", {}).get(key, {})
 
     def picks(entries: list) -> list[tuple[dict, float]]:
@@ -2255,9 +2257,13 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
             f"{' in the 5 minutes after the buy' if five else ''}, "
             f"{LABEL[v].lower()}, from {overall['n']:,} buys. Its win rate is {overall['wr']:.1f}%, "
             f"and buyers already had a {overall['w0']:.0f}% chance when they bought it.")
-    if named:
-        h, s = max([p for p in named if p[1]["n"] >= HOME_MIN_BUYS] or named, key=lambda p: p[1]["dw"])
-        lead += f" Best on <strong>{e(h['name'])}</strong> at <strong>{hb.dwp(s['dw'])}</strong>."
+    helped = [(h, s) for h, s in named if verdict(s) == "helps"]  # no "best" without a clear gain
+    best_on = best_name = ""
+    if helped:
+        h, s = max([p for p in helped if p[1]["n"] >= HOME_MIN_BUYS] or helped, key=lambda p: p[1]["dw"])  # 500+ buys first
+        higher = any(verdict(x) == "helps" and x["dw"] > s["dw"] for _, x in rows)
+        best_on, best_name = "Among its usual buyers, best on" if higher else "Best on", h["name"]
+        lead += f" {best_on} <strong>{e(best_name)}</strong> at <strong>{hb.dwp(s['dw'])}</strong>."
     if five:
         lead += f" Counted until it's sold or the game ends, it's {hb.dwp(end['dw'])}."
         scale = five_min_scale([s for _, s in rows])
@@ -2297,12 +2303,11 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
 {item_stats.item_line(stat_rankings(), key)}<div class="wrap">{way_on(founders=True)}</div>{premium()}"""
     new = card_facts_new(key)  # the headline's row, also for items under the core cost
     shown = new["row"] if new else overall
-    helped = [(s["n"] >= HOME_MIN_BUYS, s["dw"], h["name"]) for h, s in named if verdict(s) == "helps"]  # 500+ buys first
     card = f"Tier {facts['tier']} ({facts['label'].lower()}). " if facts and facts['tier'] else ""
     asks = " and ".join(["when to buy"] * bool(when) + ["who it did better or worse against"] * bool(against))
     desc = fit(f"{card}{it['name']}{short}{': ' + asks if asks else ' item stats'}, patch {S['scope']['patch']}.",
                f"{hb.dwp(shown['dw'])} win chance added from {shown['n']:,} buys.",
-               f"Best on {max(helped)[2]}." if helped else "", f"{S['scope']['rank']}.")
+               f"{best_on} {best_name}." if best_name else "", f"{S['scope']['rank']}.")
     if when:  # after the head (title + data sentence), before the report card
         cut = body.find("</section>")
         cut = cut + len("</section>") if cut >= 0 else 0

@@ -6,6 +6,7 @@ import re
 import sys as _sys
 from datetime import date
 from pathlib import Path as _Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -140,6 +141,49 @@ def test_item_page_takes_one_answer_from_the_7_42a_file(out):
     assert f"{f['buys']:,} buys, range" in card
     facts = bs.card_facts(key)
     assert facts["tier"] == bs.page_tier(key)["tier"]
+
+
+def _made_up_item(monkeypatch, heroes, item_file=None):
+    """The item page on made-up numbers: heroes is [(dw, lo, hi, buys, buy_rate)] for the first heroes of the site."""
+    ids = [str(h["id"]) for h in bs.S["heroes"][:len(heroes)]]
+    pairs = [(h, {"key": "black_king_bar", "n": n, "dw": dw, "lo": lo, "hi": hi, "wr": 50.0, "w0": 50.0})
+             for h, (dw, lo, hi, n, _) in zip(bs.S["heroes"], heroes)]
+    page = SimpleNamespace(top_block=lambda *a, **k: "", render=lambda *a, **k: "<p>w</p>", head_assets=lambda: [],
+                           clear_heroes=lambda *a, **k: [])
+    if not bs.HB:
+        pytest.skip("needs the 7.42a stats")
+    monkeypatch.setattr(bs.HB, "item_file", lambda k: item_file)
+    monkeypatch.setattr(bs.HB, "item_heroes", lambda k: [
+        {"hero": i, "n": n, "dw5": dw, "buy_rate": rate} for i, (dw, _, _, n, rate) in zip(ids, heroes)])
+    real = bs.hb_mod
+    monkeypatch.setattr(bs, "hb_mod", lambda name: page if name == "itempage" else real(name))
+    monkeypatch.setattr(bs, "hero_pairs_now", lambda k: pairs)
+    return pairs
+
+
+@pytest.mark.parametrize("other, words", [((4.5, 2.0, 7.0), "Among its usual buyers, best on"), ((4.5, -1.0, 10.0), "Best on"),
+                                          ((0.5, 0.2, 0.8), "Best on")])
+def test_best_on_says_when_it_means_usual_buyers_only(out, monkeypatch, other, words):
+    pairs = _made_up_item(monkeypatch, [(1.6, 0.7, 2.4, 1270, 40.0), (*other, 242, 1.0)])
+    bs.build_item("black_king_bar", pairs, next(s for s in bs.S["overall"] if s["key"] == "black_king_bar"))
+    page = (out / "items" / "black-king-bar" / "index.html").read_text(encoding="utf-8")
+    name = pairs[0][0]["name"]
+    assert f"{words} <strong>{name}</strong>" in page and f"{words} {name}." in page
+    assert ("usual buyers" in page) is (words != "Best on")
+
+
+def test_no_best_on_without_a_clear_gain(out, monkeypatch):
+    pairs = _made_up_item(monkeypatch, [(1.6, -0.5, 3.7, 1270, 40.0)])
+    bs.build_item("black_king_bar", pairs, next(s for s in bs.S["overall"] if s["key"] == "black_king_bar"))
+    assert "Best on" not in (out / "items" / "black-king-bar" / "index.html").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("dw, shown", [(0.4, True), (-0.5, False)])
+def test_report_card_has_no_strongest_time_when_that_minute_loses(monkeypatch, dw, shown):
+    _made_up_item(monkeypatch, [], {"buys": 5000, "dw5": -1.0, "lo": -1.5, "hi": -0.5,
+                                    "timing": [{"from": 12, "to": 15, "n": 3440, "dw5": dw, "lo": dw - 0.6, "hi": dw + 0.6}]})
+    cells = [c[0] for c in bs.card_facts("black_king_bar")["cells"]]
+    assert ("Strongest time" in cells) is shown
 
 
 def _cheap(rows):

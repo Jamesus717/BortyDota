@@ -211,7 +211,12 @@ That's what the calibration chart below checks. Brier score {m['brier']:.3f} (al
 </div></section>"""
 
 
-def sanity_rows(d: Data) -> list[tuple[str, str, str, str, bool]]:
+def below(a: dict, b: dict) -> bool | str:
+    """Is a lower than b? True only when the ranges don't overlap, "leans" when only the point values say so."""
+    return True if a["hi"] < b["lo"] else "leans" if a["dw"] < b["dw"] else False
+
+
+def sanity_rows(d: Data) -> list[tuple[str, str, str, str, bool | str]]:
     """(claim a Dota player already believes, what the data says, why it fits, icons, does the data still agree).
     Each skips itself if its data is missing. The agree flag is worked out, so a data refresh can't leave a false mark."""
     out: list[tuple[str, str, str, str, bool]] = []
@@ -220,13 +225,13 @@ def sanity_rows(d: Data) -> list[tuple[str, str, str, str, bool]]:
         out.append(("A late Battle Fury is a trap",
                     f"Bought at {early['from']} to {early['to']} min: {stat(early)}. At {late['from']} to {late['to']} min: {stat(late)}.",
                     "Battle Fury is a farming item. Late, the farm it would speed up is already gone.",
-                    icons(d, "bfury"), late["dw"] < early["dw"]))
+                    icons(d, "bfury"), below(late, early)))
     early, late = d.curve("radiance", 12), d.curve("radiance", 21)
     if early and late:
         out.append(("Radiance is a timing item",
                     f"At {early['from']} to {early['to']} min: {stat(early)}. At {late['from']} to {late['to']} min: {stat(late)}.",
                     "Its burn matters most while enemy heroes are small. The value falls as they get tanky.",
-                    icons(d, "radiance"), late["dw"] < early["dw"]))
+                    icons(d, "radiance"), below(late, early)))
     rad = [(d.hero(h), d.first_row(h, "radiance")) for h in ("36", "42", "54")]  # Necrophos, Wraith King, Lifestealer
     rad = [(n, r) for n, r in rad if r]
     if rad:
@@ -276,7 +281,7 @@ def sanity_rows(d: Data) -> list[tuple[str, str, str, str, bool]]:
         out.append(("Aeon Disk is a late-game item",
                     f"At {a1['from']} to {a1['to']} min: {stat(a1)}. At {a2['from']} to {a2['to']} min: {stat(a2)}.",
                     "Late fights are about who gets caught and dies first. That's exactly what it stops.",
-                    icons(d, "aeon_disk"), a2["dw"] > a1["dw"]))
+                    icons(d, "aeon_disk"), below(a1, a2)))
     return out
 
 
@@ -317,7 +322,8 @@ def sanity_section(d: Data) -> str:
         return ""
     heads = ("What players say", "What ΔW says", "Why that fits")
     mark = '<span class="agree">✓ ΔW agrees</span>'
-    body = "".join(f'<tr><td><span class="picons">{icons}</span><strong>{c}</strong>{mark if ok else ""}</td>'
+    lean = '<span class="agree">leans that way</span>'
+    body = "".join(f'<tr><td><span class="picons">{icons}</span><strong>{c}</strong>{lean if ok == "leans" else mark if ok else ""}</td>'
                    f'<td data-l="{heads[1]}">{what}</td><td class="dim"{f' data-l="{heads[2]}"' if why else ""}>{why}</td></tr>'
                    for c, what, why, icons, ok in rows)
     cols = "".join(f'<th scope="col">{h}</th>' for h in heads)
