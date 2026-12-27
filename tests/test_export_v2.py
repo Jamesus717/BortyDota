@@ -635,3 +635,25 @@ def test_matchup_lists_in_batches_equal_one_join(monkeypatch):
     whole = ev.matchup_lists(pg)
     monkeypatch.setattr(ev, "MATCHUP_BATCH", 7)
     assert whole and ev.matchup_lists(pg) == whole
+
+
+def test_a_second_talent_of_a_tier_is_not_a_pick():
+    a, b = "special_bonus_h1_a", "special_bonus_h1_b"
+    tiers = {"npc_dota_hero_x": {"talents": [{"name": a, "level": 2}, {"name": b, "level": 2}]}}
+    pg = pd.DataFrame({"abil": [[a, "h1_q", b], [b]], "won": [True, False]})
+    (tier,) = ev.skill_block(pg, "npc_dota_hero_x", tiers)["talents"]
+    assert {o["ability"]: (o["n"], o["share"], o["wr"]) for o in tier["options"]} == {a: (1, 50.0, 100.0),
+                                                                                     b: (1, 50.0, 0.0)}
+
+
+def test_repeat_buys_of_an_item_count_one_player(tmp_path, monkeypatch):
+    monkeypatch.setattr(ev, "ITEM_ROW_MIN", 1)
+    monkeypatch.setattr(ev, "FILE_MIN_BUYS", 1)
+    thrice = [{"time": t, "key": "magic_wand"} for t in (130, 400, 700)]
+    data, config = write_dataset(tmp_path, [make_match(1, True, {0: thrice}),
+                                            make_match(2, False, {0: [{"time": 600, "key": "magic_wand"}]})])
+    d = ev.Data(data, config)
+    block = ev.hero_block(d, 1, d.pg[d.pg["hero"] == 1], d.buys[d.buys["hero"] == 1], 2)
+    for row in (block["items"][0], block["early"][0], ev.item_rows(d)["magic_wand"]):
+        assert (row["n"], row["wr"], row["tier"]) == (2, 50.0, "too_few")
+    assert block["items"][0]["avg_min"] == 6.1  # first buys at 130 s and 600 s keep the timing
