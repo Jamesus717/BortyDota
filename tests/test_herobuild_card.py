@@ -513,3 +513,35 @@ def test_home_preview_is_empty_without_an_order_to_show():
     assert card.preview(FakeStats(h), block(core_builds=[]), "all", "juggernaut") == ""
     thin = [dict(c, n=data.SHOWN - 1) for c in block()["core_builds"]]
     assert card.preview(FakeStats(h), block(core_builds=thin), "all", "juggernaut") == ""
+
+
+def _said(behind, even, ahead):
+    rows = [{"state": s, "n": 200, "dw5": v, "lo": v - 0.4, "hi": v + 0.4}
+            for s, v in (("behind", behind), ("even", even), ("ahead", ahead))]
+    return card._states({"context": rows})
+
+
+def test_adds_the_most_only_above_every_other_judged_state():
+    assert "Adds the most when bought while behind." in _said(3.0, 1.0, 0.5)
+    some = _said(2.2, 2.1, 0.5)  # behind clears ahead only
+    assert "Adds the most" not in some and " top" not in some
+    assert "Adds more behind than ahead." in some
+    assert "Adds more when even than ahead." in _said(2.1, 2.2, 0.5)
+    assert "The ranges overlap" in _said(2.2, 2.1, 2.0)
+
+
+def _tagged(*rows):
+    """rows: (key, buys, dw5, lo); the list shows the two most bought plus the best choice."""
+    items = [{"key": k, "n": n, "avg_min": 9.0, "dw5": v, "lo": lo, "hi": v + 0.5} for k, n, v, lo in rows]
+    return card._simple_list(FakeStats(hero()), {"items": items}, items, "early", "Early", 2, False).count("Best ΔW")
+
+
+def test_best_tag_needs_a_clear_help_and_no_higher_shown_row():
+    assert _tagged(("tango", 900, 1.0, 0.5), ("branches", 800, 0.4, 0.1)) == 1
+    assert _tagged(("tango", 900, -0.7, -1.2), ("branches", 800, -0.9, -1.4)) == 0  # clearly hurts
+    assert _tagged(("tango", 900, 0.2, -0.3), ("branches", 800, 0.1, -0.4)) == 0  # not sure yet
+    # a shown row under the "best" share floor, with enough buys for a number, is higher
+    assert _tagged(("tango", 9000, 3.9, 3.4), ("magic_wand", 8000, 1.0, 0.5)) == 1
+    assert _tagged(("tango", 9000, 3.9, 3.4), ("branches", 150, 5.0, 4.5), ("magic_wand", 8000, 1.0, 0.5)) == 0
+    # a higher number on a "too few games" row does not count
+    assert _tagged(("tango", 900, 1.0, 0.5), ("branches", 90, 5.0, 4.5), ("magic_wand", 800, 0.4, 0.1)) == 1

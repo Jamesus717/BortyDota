@@ -196,8 +196,8 @@ def _situational(stats: d.Stats, build: dict) -> str:
                     + _td("Win %", _wr(r), "col-wr") + "</tr>")
     heads = [("Item", "col-item"), ("ΔW", "col-dw"), ("Behind / even / ahead", "col-ctx"), ("Best vs", "col-vs"),
              ("Median minute", "col-min r"), ("Buys", "col-n r"), ("Win %", "col-wr r")]
-    intro = ("Items outside the best path, best ΔW first. Behind, even and ahead are the buyer's net-worth lead at the buy "
-             "(under −3k, within 3k, over +3k): the same item can help in one state and not another.")
+    intro = ("Items outside the best path: clearly helps first, then not sure yet, clearly hurts and too few games, "
+             "each by ΔW. Behind, even and ahead are the buyer's net-worth lead at the buy (under −3k, within 3k, over +3k): the same item can help in one state and not another.")
     return _sec("situational", "Situational items", _table("sit", "Situational items by ΔW", heads, rows), intro)
 
 

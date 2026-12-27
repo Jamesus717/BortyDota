@@ -84,7 +84,8 @@ def _start(stats: Stats, build: dict) -> str:
 
 
 def _simple_list(stats: Stats, build: dict, rows: list[dict], cls: str, title: str, top: int, note: bool) -> str:
-    """The `top` most bought early items or boots, each tagged, plus the best-ΔW choice when it is another one."""
+    """The `top` most bought early items or boots, each tagged, plus the best-ΔW choice when it is another one
+    (tagged "Best ΔW" only when it clearly helps and nothing shown is higher)."""
     if not rows:
         return ""
     # chip uses the item's own row so each item has one ΔW on the page (the early table keeps its early-buy sample)
@@ -95,9 +96,12 @@ def _simple_list(stats: Stats, build: dict, rows: list[dict], cls: str, title: s
     ok = [r for r in rows if r.get("n", 0) >= floor and own[r["key"]].get("dw5") is not None]
     best = max(ok, key=lambda r: own[r["key"]]["dw5"]) if len(ok) > 1 else None
     shown = rows[:top] + ([best] if best and best not in rows[:top] else [])
+    # "Best" is a claim: only on a clear help that no shown number (too-few rows have none) beats
+    tagged = best is not None and data.verdict(own[best["key"]]) == "helps" and not any(
+        data.verdict(own[r["key"]]) != "thin" and own[r["key"]]["dw5"] > own[best["key"]]["dw5"] for r in shown)
     items = ""
     for r in shown:
-        tags = [t for t, hit in (("Most bought", r is most), ("Best ΔW", r is best)) if hit]
+        tags = [t for t, hit in (("Most bought", r is most), ("Best ΔW", tagged and r is best)) if hit]
         tag = f'<span class="hbslot">{" · ".join(tags)}</span>' if tags else ""
         items += _step(stats, build, r["key"], data.buy_minute_text(build, r), data.dw_chip(own[r["key"]]), tag)
     foot = ""
@@ -247,28 +251,32 @@ STATES = (("behind", "Behind", "over 3k net worth behind"), ("even", "Even", "wi
 
 
 def _states(item: dict | None) -> str:
-    """Behind / even / ahead for one item (its own buys, all orders). The state it clearly adds most in is marked,
-    but only when its range sits above another state's range; otherwise the sentence says they look alike."""
+    """Behind / even / ahead for one item (its own buys, all orders). "Most" (mark and sentence) only when the top
+    range sits above every other judged state's; above just one, the sentence names that pair; else they look alike."""
     ctx = {c.get("state"): c for c in (item or {}).get("context") or [] if c.get("dw5") is not None}
     if not ctx:
         return ""
     lis, said = [], ""
     ok = [(s, c) for s, c in ctx.items() if data.verdict(c) != "thin"]
     top = max(ok, key=lambda sc: sc[1]["dw5"]) if ok else None
-    clear = bool(top and data.verdict(top[1]) == "helps"
-                 and any(c is not top[1] and c.get("hi") is not None and top[1]["lo"] > c["hi"] for _s, c in ok))
+    others = [(s, c) for s, c in ok if c is not top[1]] if top and data.verdict(top[1]) == "helps" else []
+    below = [s for s, c in others if top[1]["lo"] > c["hi"]]
+    clear = bool(below) and len(below) == len(others)
     for state, label, rule in STATES:
         c = ctx.get(state)
         if not c:
             lis.append(f'<li class="v-thin"><span class="gs-l"><b>{label}</b></span><span class="gs-n">no data</span></li>')
             continue
         v = data.verdict(c)
-        mark = " top" if clear and top and top[0] == state else ""
+        mark = " top" if clear and top[0] == state else ""
         lis.append(f'<li class="v-{v}{mark}" title="{e(rule)}"><span class="gs-l"><b>{label}</b></span>{data.dw_chip(c)}'
                    f'<span class="gs-n">{data.plural(c.get("n", 0) or 0, "buys")}</span></li>')
-    if clear and top:
+    if clear:
         said = {"behind": "Adds the most when bought while behind.", "even": "Adds the most when the game is even.",
                 "ahead": "Adds the most when bought while ahead."}.get(top[0], "")
+    elif below:  # beats some states, not all: name only those
+        name = {"behind": "behind", "even": "when even", "ahead": "ahead"}
+        said = f"Adds more {name[top[0]]} than {' and '.join(name[s] for s in below)}."
     elif len(ok) >= 2:
         said = "The ranges overlap, so no game state clearly stands out."
     else:

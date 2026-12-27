@@ -272,3 +272,9 @@ def test_vs_cell_mutes_low_sample_enemies_and_reasons_skip_them():
     row["vs"]["best"] = row["vs"]["best"][1:]                            # only a thin entry: no "best against"
     assert "best against" not in card._reason(stats, row)
     assert tables._vs_cell(stats, {"key": "y"}) == '<span class="sub">–</span>'
+
+
+def test_situational_caption_says_the_real_order():
+    intro = section(html(), "situational")
+    assert "best ΔW first" not in intro
+    assert "clearly helps first, then not sure yet, clearly hurts and too few games, each by ΔW" in intro

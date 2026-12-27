@@ -3785,7 +3785,7 @@ def report_block() -> str:
 <div class="rg-locked" data-report-locked hidden>
 <div class="premium"><div>{FOUNDER_BADGE}<h3 data-report-locked-title>The full report is for founders</h3>
 <ul class="rg-gets" id="rg-gets">
-<li><b>Every game graded</b><span>: up to 20 of your latest games, each with a grade, takeaways, a buy timeline and a share card.</span></li>
+<li><b>Your latest games graded</b><span>: up to 20, each with a grade, takeaways, a buy timeline and a share card.</span></li>
 <li><b>Season card</b><span>: your average grade and how many buys came late, across those games.</span></li>
 <li><b>Patterns</b><span>: your strongest buys, the swaps that keep coming up and your timings.</span></li>
 <li><b>Hero pool coach</b><span>: which heroes and roles to keep and which builds to fix, from up to 200 games this patch.</span></li>
@@ -3813,7 +3813,7 @@ def me_example() -> str:
     return f"""<div class="me-eg" role="region" aria-labelledby="me-eg-h"><h2 id="me-eg-h">Example report: what you get when you sign in</h2>
 <div class="me-eg-row">{go_premium.card_preview()}{go_premium.season_strip()}</div>
 <p class="me-eg-how">Your latest ranked games, each graded A to F on item choices, with up to 3 plain lines: an item bought past its best time, a swap the data prefers against
-those enemies, and your strongest buy. Free: your latest game. {"Founders" if founders_cfg()["enabled"] else "Premium"}: every game, plus a season card.</p>
+those enemies, and your strongest buy. Free: your latest game. {"Founders" if founders_cfg()["enabled"] else "Premium"}: your latest 20 games, plus a season card.</p>
 <p class="me-eg-how">Not ready to sign in? <a href="{GRADE_PATH}">Type in one game and grade it</a>.</p></div>"""
 
 
