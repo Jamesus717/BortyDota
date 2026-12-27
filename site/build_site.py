@@ -1902,7 +1902,7 @@ def build_heroes_index(heroes: list[dict]) -> None:
             # Search and positions come first; the OpenDota role tags are tucked away.
             tags, nav = (f'<details class="role-tags"><summary>Filter by role tag</summary>{nav}</details>' if nav else ""), ""
         body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">{e(title)}</h1>
-<p>{intro}Pick a hero to see which first core items add win chance. Each tile shows the item that adds the most win chance (ΔW) for that hero, from {hb.HEADLINE_BUYS}+ buys, then games and win rate.{" Roles are OpenDota's tags: a hero can have several." if role else ""}</p>{nav}</div>
+<p>{intro}Pick a hero to see which items add win chance. Each tile shows the item that adds the most win chance (ΔW) for that hero, from {hb.HEADLINE_BUYS}+ buys, then games and win rate.{" Roles are OpenDota's tags: a hero can have several." if role else ""}</p>{nav}</div>
 {search_box(heroes) if not role else ''}<div class="spacer"></div>{((ix.positions_nav("all") if hb_has_positions() else "") + ix.hero_grid(HB, "all")) if ix and not role else hero_grid(sorted(part, key=lambda h: h['name']))}{tags}</div></section>{role_items_section(role) if role else ''}{ad('heroes-index')}"""
         page(f"/heroes/role/{role_slug(role)}/" if role else "/heroes/",
              fit_title(f"{role} Dota 2 heroes" if role else "All Dota 2 heroes", ": first core items" if role else ": best first core items",

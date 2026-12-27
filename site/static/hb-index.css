@@ -16,8 +16,8 @@
 .hbtile > .hbtext > .sub { grid-area: meta; }
 /* The item row takes the tile's full width. "Best item" is read out but not drawn (the line above the list says it);
    "No clear best item yet" stays. */
-.hbbest { grid-area: best; position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; }
-.hbbest > .sub:not(:only-child) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.hbbest { grid-area: best; position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; row-gap: 0; }
+.hbbest > .sub:not(:only-child, .hbas) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .hbitem { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .hbiname { font-size: 0.875rem; }
 
