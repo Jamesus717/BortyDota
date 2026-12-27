@@ -51,5 +51,12 @@
   "Rod of Atos": ["atos"],
   "Observer Ward": ["obs"],
   "Magic Wand": ["wand"],
-  "Divine Rapier": ["rapier"]
+  "Divine Rapier": ["rapier"],
+  "Assault Cuirass": ["ac"],
+  "Kaya and Sange": ["kns", "k&s"],
+  "Yasha and Kaya": ["ynk", "y&k"],
+  "Drum of Endurance": ["drums"],
+  "Tranquil Boots": ["tranqs"],
+  "Arcane Boots": ["manaboots"],
+  "Daedalus": ["crit"]
 }
