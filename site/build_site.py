@@ -247,7 +247,7 @@ def stories() -> list[dict]:
     if not HB:
         return []
     heroes = {hid: {**c, "positions": (HB.hero(hid) or {}).get("positions") or {}} for hid, c in HB.const["heroes"].items()}
-    return insights.stories(heroes, HB.const["items"], HB.item_name)
+    return insights.stories(heroes, HB.const["items"], HB.item_name, home_pages())
 
 
 HOOK_SCRIPTS = ('<script src="/assets/sort.js" defer></script>\n'
