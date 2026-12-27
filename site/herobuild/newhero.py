@@ -92,7 +92,7 @@ def quick(stats, d: dict, back: str, pages: set) -> str:
         if not rows:
             continue
         lis = "".join(f'<li class="hbq-step">{card._kicker("", _mins(r))}{_icon(stats, r, back, pages)}'
-                      f'{card._verdict_line(_row(r))}{card._range(_row(r), "buys")}</li>' for r in rows)
+                      f'{card._verdict_line(_row(r))}{card._range(_row(r), data.count_word())}</li>' for r in rows)
         groups.append(f'<div class="nhq-g"><h3 class="nhq-h">{label}</h3><ol class="nhq-row">{lis}</ol></div>')
     ex = good[0]
     example = (f'<p class="hbq-dw"><b>ΔW</b> = win chance gained in the 5 minutes after you buy an item. Example: '
@@ -117,7 +117,7 @@ def answer(stats, d: dict, steps: dict, back: str, pages: set) -> str:
     when = f'<span class="ans-when num">~{round(m)} min <span>(median buy time)</span></span>' if m is not None else ""
     why = (f'{data.dw_chip(row, big=True)} <b>Clearly helps so far:</b> linked to <b class="num">{e(data.dwp(r.get("dw5")))}</b> '
            f'win chance in the 5 minutes after the buy (likely {e(data.dw_range(row["lo"], row["hi"]))}, '
-           f'{row["n"]:,} buys).')
+           f'{row["n"]:,} {data.count_word()}).')
     patch = str((getattr(stats, "meta", None) or {}).get("patch", ""))
     ev = card._evidence([("Games", f'{d.get("games", 0):,}', "")] + ([("Patch", patch, "")] if patch else [])
                         + [("Confidence", "Early data: numbers will move", "thin")])
@@ -141,7 +141,7 @@ def _detail(r: dict) -> str:
         bits.append(f"likely {data.dw_range(r['lo'], r['hi'])}")
     else:
         bits.append("too few games for a verdict")
-    bits.append(f"{r.get('n', 0):,} buys")
+    bits.append(f"{r.get('n', 0):,} {data.count_word()}")
     m = _mins(r)
     if m is not None:
         bits.append(f"~{round(m)} min")

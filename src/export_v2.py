@@ -1142,6 +1142,7 @@ def build_meta(d: Data) -> dict:
                                                         "to": iso(to_ts)},
             "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "rank_floor": f"{MEDALS.get(rank // 10, 'Ancient')} {rank % 10}+", "mode": "Ranked All Pick",
+            "count_unit": "games",  # item n = player-games (#314); the site words its counts by this
             "matches": len(d.matches), "buys": int(len(d.buys)),
             "collapse_parts": {"within_s": COLLAPSE_SECONDS, "rule": "no other item bought in between", "collapsed_buys": int(getattr(d, "collapsed", 0))},
             "sources": {k: round(v / len(d.matches), 3) for k, v in sorted(src.items())} if d.matches else {},

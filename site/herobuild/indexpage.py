@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from html import escape as e
 
-from .data import HEADLINE_BUYS, POS_NAME, Stats, default_position, dw_chip, item_icon, pct, plural, verdict
+from .data import HEADLINE_BUYS, POS_NAME, Stats, count_word, default_position, dw_chip, item_icon, pct, plural, verdict
 
 POS_ORDER = ["all", "1", "2", "3", "4", "5"]
 DEFAULT_SHARE = 60.0   # a position holding this % of a hero's games is that hero's default page
@@ -81,9 +81,9 @@ def best_line(stats: Stats, build: dict, href: str) -> str:
     if not r:
         return ""
     return (f'<div class="wrap"><p class="hbtopitem"><span class="sub">Best item</span> <a href="{e(href)}">{item_icon(stats, r["key"], 32, "")}'
-            f'{e(stats.item_name(r["key"]))}</a> {dw_chip(r)} <span class="sub">from {r["n"]:,} buys</span>'
-            f'<span class="sub hbtopnote">Picked from items with {HEADLINE_BUYS}+ buys that clearly help, counting every buy. '
-            f'Numbers for one build order, buy slot or game state count only some buys, so they can be higher.</span></p></div>')
+            f'{e(stats.item_name(r["key"]))}</a> {dw_chip(r)} <span class="sub">from {r["n"]:,} {count_word()}</span>'
+            f'<span class="sub hbtopnote">Picked from items with {HEADLINE_BUYS}+ {count_word()} that clearly help, counting every buy. '
+            f'Numbers for one build order, buy slot or game state count only some {count_word()}, so they can be higher.</span></p></div>')
 
 
 def _tile(stats: Stats, h: dict, pos: str) -> str:

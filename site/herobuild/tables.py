@@ -163,7 +163,7 @@ def _vs_cell(stats: d.Stats, row: dict) -> str:
         name = m.get("name") or f'Hero {b.get("hero")}'
         thin = b.get("tier") == "thin"
         n = b.get("n")
-        tip = e(f"{name}: few games ({n:,} buys), rough" if thin and isinstance(n, int) else
+        tip = e(f"{name}: few games ({n:,} {d.count_word()}), rough" if thin and isinstance(n, int) else
                 f"{name}: few games, rough" if thin else name)
         alt = tip if thin else e(name)
         cls = "hicon thin" if thin else "hicon"
@@ -191,10 +191,10 @@ def _situational(stats: d.Stats, build: dict) -> str:
                     + _td("Behind / even / ahead", f'<div class="ctxs">{bars}</div>', "col-ctx")
                     + _td("Best vs", _vs_cell(stats, r), "col-vs")
                     + _td("Median minute", f'<span class="num">{d.minute(r.get("median_min"))}</span>', "col-min")
-                    + _td("Buys", f'<span class="num">{r["n"]:,}</span>', "col-n")
+                    + _td(d.count_word().title(), f'<span class="num">{r["n"]:,}</span>', "col-n")
                     + _td("Win %", _wr(r), "col-wr") + "</tr>")
     heads = [("Item", "col-item"), ("ΔW", "col-dw"), ("Behind / even / ahead", "col-ctx"), ("Best vs", "col-vs"),
-             ("Median minute", "col-min r"), ("Buys", "col-n r"), ("Win %", "col-wr r")]
+             ("Median minute", "col-min r"), (d.count_word().title(), "col-n r"), ("Win %", "col-wr r")]
     intro = ("Items outside the best path: clearly helps first, then not sure yet, clearly hurts and too few games, "
              "each by ΔW. Behind, even and ahead are the buyer's net-worth lead at the buy (under −3k, within 3k, over +3k): the same item can help in one state and not another.")
     return _sec("situational", "Situational items", _table("sit", "Situational items by ΔW", heads, rows), intro)
@@ -242,11 +242,11 @@ def _simple_items(stats: d.Stats, build: dict, rows_in: list[dict], cls: str, ca
                     + _td("Share", _rate(stats, r["key"], r.get("share")), "col-share")
                     + _td("Minute", f'<span class="num">{d.buy_minute_text(build, r)}</span>', "col-min")
                     + _td("ΔW", d.dw_chip(r), "col-dw")
-                    + _td("Buys", f'<span class="num">{r["n"]:,}</span>', "col-n")
+                    + _td(d.count_word().title(), f'<span class="num">{r["n"]:,}</span>', "col-n")
                     + _td("Win %", _wr(r), "col-wr") + "</tr>")
     if not rows:
         return ""
-    heads = [("Item", "col-item"), ("Share", "col-share r"), ("Minute", "col-min r"), ("ΔW", "col-dw"), ("Buys", "col-n r"), ("Win %", "col-wr r")]
+    heads = [("Item", "col-item"), ("Share", "col-share r"), ("Minute", "col-min r"), ("ΔW", "col-dw"), (d.count_word().title(), "col-n r"), ("Win %", "col-wr r")]
     return _table(cls, caption, heads, rows)
 
 
@@ -420,11 +420,11 @@ def _slots(stats: d.Stats, build: dict) -> str:
                 pairs.append((r, bo))
         pairs.sort(key=lambda rb: -rb[1]["n"])
         rows = ["<tr>" + _td("Item", _item_cell(stats, r["key"]), "col-item", True) + _td("ΔW", d.dw_chip(bo), "col-dw")
-                + _td("Buys", f'<span class="num">{bo["n"]:,}</span>', "col-n")
+                + _td(d.count_word().title(), f'<span class="num">{bo["n"]:,}</span>', "col-n")
                 + _td("Minute", f'<span class="num">{d.buy_minute_text(build, {**bo, "key": r["key"]})}</span>', "col-min") + "</tr>"
                 for r, bo in pairs[:5]]
         if rows:
-            heads = [("Item", "col-item"), ("ΔW", "col-dw"), ("Buys", "col-n r"), ("Minute", "col-min r")]
+            heads = [("Item", "col-item"), ("ΔW", "col-dw"), (d.count_word().title(), "col-n r"), ("Minute", "col-min r")]
             blocks.append(f'<h3 class="hbt-h3">{label}</h3>' + _table("slot", f"Top items as the {label}", heads, rows))
     if not blocks:
         return ""
@@ -446,12 +446,12 @@ def _all_items(stats: d.Stats, build: dict, pages: dict[str, str] | None = None)
                     + _td("ΔW to end", f'<span class="plain num">{d.dwp(r.get("dw_end"))}</span>', "col-dwend")
                     + _td("Buy rate", _rate(stats, r["key"], r.get("buy_rate")), "col-share")
                     + _td("Median minute", f'<span class="num">{d.minute(r.get("median_min"))}</span>', "col-min")
-                    + _td("Buys", f'<span class="num">{r["n"]:,}</span>', "col-n")
+                    + _td(d.count_word().title(), f'<span class="num">{r["n"]:,}</span>', "col-n")
                     + _td("Win %", _wr(r), "col-wr") + "</tr>")
     if not rows:
         return ""
     heads = [("Item", "col-item"), ("ΔW", "col-dw"), ("ΔW to end", "col-dwend r"), ("Buy rate", "col-share r"),
-             ("Median minute", "col-min r"), ("Buys", "col-n r"), ("Win %", "col-wr r")]
+             ("Median minute", "col-min r"), (d.count_word().title(), "col-n r"), ("Win %", "col-wr r")]
     return _sec("items", "All items",
                 f'<details class="hbt-more"><summary>All items ({len(rows)})</summary>{_table("all", "All items by ΔW, too few games last", heads, rows)}</details>')
 

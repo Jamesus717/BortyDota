@@ -37,7 +37,7 @@ def _hero_table(stats: Stats, title: str, rows: list[dict], dw_head: str = "ΔW"
         f'<tr><th scope="row">{_hero_cell(stats, r.get("hero"))}</th>'
         f'<td class="dwc">{dw_chip(r)}</td><td class="num">{(r.get("n") or 0):,}</td></tr>' for r in rows)
     return (f'<div class="ihero"><h3>{e(title)}</h3><table><thead><tr><th scope="col">Hero</th>'
-            f'<th scope="col">{dw_head}</th><th scope="col">Buys</th></tr></thead><tbody>{body}</tbody></table></div>')
+            f'<th scope="col">{dw_head}</th><th scope="col">{data.count_word().title()}</th></tr></thead><tbody>{body}</tbody></table></div>')
 
 
 STATE_RULE = {"behind": ("Bought while behind", "over 3,000 net worth behind"),
@@ -56,11 +56,11 @@ def _state_split(rows: list[dict], level: int = 3) -> str:
         if level == 2 and data.verdict(r) == "thin":
             continue  # the top of the page only shows answers the data can support
         v = data.verdict(r)
-        word = {"helps": "Clearly helps", "hurts": "Clearly hurts", "unsure": "Not sure yet", "thin": "Too few buys to say"}[v]
+        word = {"helps": "Clearly helps", "hurts": "Clearly hurts", "unsure": "Not sure yet", "thin": f"Too few {data.count_word()} to say"}[v]
         rng = (f", likely {data.dw_range(r['lo'], r['hi'])}"
                if v != "thin" and r.get("lo") is not None and r.get("hi") is not None else "")
         cells.append(f'<li class="v-{v}"><span class="istate-l">{label}</span> <b class="num">{data.dwp(r["dw5"])}</b> win chance'
-                     f'<span class="istate-v">{word}{rng}</span><span class="sub">{(r.get("n") or 0):,} buys, {rule}</span></li>')
+                     f'<span class="istate-v">{word}{rng}</span><span class="sub">{(r.get("n") or 0):,} {data.count_word()}, {rule}</span></li>')
     if not cells:
         return ""
     return f'<h{level} class="istate-h">Behind, even or ahead</h{level}><ul class="istate">{"".join(cells)}</ul>'
@@ -74,7 +74,7 @@ def _clear_split(rows: list[dict]) -> bool:
 
 def _slot_dw(r: dict) -> str:
     if (r.get("n") or 0) < data.SOLID:
-        return f'<span class="sub">{data.dwp(r.get("dw5"))}, too few buys</span>'
+        return f'<span class="sub">{data.dwp(r.get("dw5"))}, too few {data.count_word()}</span>'
     return f'<b>{data.dwp(r.get("dw5"))}</b>'
 
 
@@ -86,7 +86,7 @@ def _by_order(rows: list[dict]) -> str:
         f'<tr><th scope="row">{ORDINAL[r["order"]]} core item</th><td class="num">{(r.get("n") or 0):,}</td>'
         f'<td class="num">{_slot_dw(r)}</td></tr>' for r in rows)
     return ('<div class="iorder"><h3>By core slot</h3><table><thead><tr><th scope="col">Bought as</th>'
-            '<th scope="col">Buys</th><th scope="col">ΔW</th></tr></thead>'
+            '<th scope="col">{data.count_word().title()}</th><th scope="col">ΔW</th></tr></thead>'
             f'<tbody>{body}</tbody></table></div>')
 
 
@@ -133,7 +133,7 @@ def render(stats: Stats, key: str, split: bool = True) -> str:
     note = ""
     empty = f"No {'other ' if best or worst else ''}hero has a clear result yet." if rows else "Not enough games yet."
     if item.get("heroes_rare"):
-        note = (f"No hero with {data.SOLID}+ buys gets this in {data.LIST_MIN_RATE:.0f}% of games or more, "
+        note = (f"No hero with {data.SOLID}+ {data.count_word()} gets this in {data.LIST_MIN_RATE:.0f}% of games or more, "
                 "so these lists include heroes who rarely buy it.")
     elif all(r.get("buy_rate") is None for r in stats.item_heroes(key)):
         note = data.NO_RATE
@@ -168,7 +168,7 @@ def hero_list(stats: Stats, item: dict, key: str) -> str:
     """The heroes the item clearly helps, as a list. "" when there are none."""
     rows = "".join(
         f'<li>{_hero_cell(stats, r.get("hero"))} {dw_chip(r)}'
-        f'<span class="sub num">{_likely(r)}, {(r.get("n") or 0):,} buys</span></li>' for r in clear_heroes(stats, item, key))
+        f'<span class="sub num">{_likely(r)}, {(r.get("n") or 0):,} {data.count_word()}</span></li>' for r in clear_heroes(stats, item, key))
     return f'<ul class="iclear">{rows}</ul>' if rows else ""
 
 
@@ -193,7 +193,7 @@ def first_line(stats: Stats, key: str, full: bool = True) -> str:
     most = top(every) if full else top([r for part in _page_heroes(stats, item, key)[1:] for r in part])
     if most:
         # a hero left out of the tables may have more buys: then say which heroes are compared
-        lead = "Most buys" if [r["n"] for r in most] == [r["n"] for r in top(every)] else "Most buys of the heroes below"
+        lead = f"Most {data.count_word()}" if [r["n"] for r in most] == [r["n"] for r in top(every)] else f"Most {data.count_word()} of the heroes below"
         parts.append(f"{lead}: {e(', '.join(name(r) for r in most))}.")
     return f'<p class="ifirst">{" ".join(parts)}</p>' if parts else ""
 
@@ -217,7 +217,7 @@ def _best_when(item: dict) -> str:
     if win.get("from") is None or win.get("to") is None:
         return ""
     n = sum(b.get("n") or 0 for b in item.get("timing") or [] if b["from"] >= win["from"] and b["to"] <= win["to"])
-    buys = f' <span class="num">{n:,} buys</span> in that window.' if n else ""
+    buys = f' <span class="num">{n:,} {data.count_word()}</span> in that window.' if n else ""
     return (f'<div><h2>When it has helped</h2><p>Clearly helps when bought between <b class="num">{round(win["from"])} and '
             f'{round(win["to"])} min</b>.{buys}</p>'
             '<p class="sub">A pattern in past games, not a minute to aim for. <a href="#when">Chart and numbers</a></p></div>')
@@ -233,7 +233,7 @@ def top_block(stats: Stats, key: str, heroes_anchor: str = "#by-hero", total: in
     ov["n"] = item.get("buys", item.get("n", 0))
     v = data.verdict(ov)
     small = "smaller sample" if v != "thin" and ov["n"] < data.HEADLINE_BUYS else ""  # same rule and words as the games report
-    nums = " · ".join(x for x in (_likely(ov) if v != "thin" else "", f"{ov['n']:,} buys", small) if x)
+    nums = " · ".join(x for x in (_likely(ov) if v != "thin" else "", f"{ov['n']:,} {data.count_word()}", small) if x)
     eg = ""
     if item.get("w0") is not None:
         moved = "higher" if item["dw5"] >= 0 else "lower"

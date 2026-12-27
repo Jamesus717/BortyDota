@@ -542,13 +542,13 @@ def home_board(pages: set[str], limit: int = 6) -> str:
     li = "".join(
         f'<li><span class="rk num">{i}</span><img src="{e(HB.item(r["key"]).get("img", ""))}" alt="" width="44" height="32" loading="lazy">'
         f'<span class="bn">{home_item_link(r["key"], HB.item_name(r["key"]), pages)}'
-        f'<span class="faint num">{(r.get("buys") or r.get("n") or 0):,} buys</span></span>'
+        f'<span class="faint num">{(r.get("buys") or r.get("n") or 0):,} {hb.count_word()}</span></span>'
         f'<span class="bb" aria-hidden="true"><i style="--w:{max(4, r["dw5"] / top * 100):.0f}%"></i></span>'
         f'<b class="num">{e(hb.dwp(r["dw5"]))}</b></li>'
         for i, r in enumerate(rows, 1))
     return (f'<div class="board"><div class="board-head"><h2>Adding the most win chance</h2>'
             f'<p class="faint">Win chance gained in the 5 minutes after the buy, vs where the buyer already was. All heroes. '
-            f'Only items that clearly help, with {HOME_MIN_BUYS}+ buys.</p></div>'
+            f'Only items that clearly help, with {HOME_MIN_BUYS}+ {hb.count_word()}.</p></div>'
             f'<ol class="board-list">{li}</ol><p class="board-more"><a href="/items/">Every item, ranked</a></p></div>')
 
 
@@ -1072,12 +1072,12 @@ def card_facts_new(key: str) -> dict | None:
     heroes = {str(h["id"]): h for h in S["heroes"]}
 
     def spread(r: dict) -> str:
-        return f"{hb.dwp(r['dw5'])} from {r['n']:,} buys"
+        return f"{hb.dwp(r['dw5'])} from {r['n']:,} {hb.count_word()}"
 
     def solid(rows: list[dict] | None) -> list[dict]:
         return [r for r in rows or [] if (r.get("n") or 0) >= MIN and r.get("lo") is not None and r.get("hi") is not None]
     rng = f", range {span(s['lo'], s['hi'])}" if s["lo"] is not None and s["hi"] is not None else ""
-    cells = [("Any core slot", hb.dwp(s["dw"]), f"{s['n']:,} buys{rng}")]
+    cells = [("Any core slot", hb.dwp(s["dw"]), f"{s['n']:,} {hb.count_word()}{rng}")]
     slots = [r for r in solid(f.get("by_order")) if r.get("order") in (1, 2, 3)]
     if slots:
         r = max(slots, key=lambda x: x["dw5"])
@@ -1595,7 +1595,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                 top["dw"] = hb.dwp(top["dw"])
                 # a role page borrowing an all-roles chart says so: the number isn't that role's own
                 said = (f"{top['item']} bought {top['when']}: {top['dw']} win chance added "
-                        f"({top['n']:,} buys{', all roles' if top['all_roles'] else ''}).")
+                        f"({top['n']:,} {top.get('word', 'buys')}{', all roles' if top['all_roles'] else ''}).")
                 if pos == default:
                     image = timing_share_image(slug, {"name": name, **top})
                     image_alt = f"{name} item timings: {said}" if image else ""
@@ -2097,7 +2097,7 @@ def new_items_section() -> str:
         return ""
     li = "".join(f'<li><a href="{item_url(r["key"])}"><img src="{e(HB.item(r["key"]).get("img", ""))}" alt="" width="44" '
                  f'height="32" loading="lazy"><span>{e(HB.item_name(r["key"]))}</span></a> {hb.dw_chip(dict(r, n=r.get("buys", 0)))}'
-                 f'<span class="faint num">{r.get("buys", 0):,} buys</span></li>' for r in rows)
+                 f'<span class="faint num">{r.get("buys", 0):,} {hb.count_word()}</span></li>' for r in rows)
     note = new_sample().get("note", "")
     return (f'<section class="newitems" aria-labelledby="new-h"><h2 id="new-h">{NEW_BADGE} New items</h2>'
             f'<details class="myth-fold" data-wide-open><summary>{len(rows)} new items, small sample</summary>'
@@ -2121,9 +2121,9 @@ def new_item_block(r: dict, ip) -> str:
     buys, med = f.get("buys") or 0, f.get("median_min")
     row = dict(f, n=buys)
     v = hb.verdict(row)
-    facts = f'{buys:,} buys' + ("" if med is None else f", usually bought at {hb.minute(med)}")
+    facts = f'{buys:,} {hb.count_word()}' + ("" if med is None else f", usually bought at {hb.minute(med)}")
     if v == "thin" or f.get("dw5") is None:
-        answer = '<p><strong>Not sure yet.</strong> Too few buys to say what it does.</p>'
+        answer = '<p><strong>Not sure yet.</strong> Too few {hb.count_word()} to say what it does.</p>'
     else:
         heroes = ip.hero_list(HB, f, key)
         answer = (f'<p>Win chance added: {hb.dw_chip(row)} <span class="faint num">likely {hb.dw_range(f["lo"], f["hi"])}</span> '
@@ -2195,14 +2195,14 @@ def build_new_item(r: dict) -> str:
 <div><p class="ifrom" data-from hidden></p><p class="crumbs"><a href="/items/">Items</a> / {e(name)}</p>
 <h1>{e(name)} {NEW_BADGE}{cost_tag(key)}</h1>
 {ip.first_line(HB, key, full=False) if top else ""}
-<p class="answer num">Bought in {games:,} of the {pool:,} games where we can see its buys{rate}, {(f.get('buys') or 0):,} buys in all.</p>
+<p class="answer num">Bought in {games:,} of the {pool:,} games where we can see its buys{rate}, {(f.get('buys') or 0):,} {hb.count_word()} in all.</p>
 <p class="faint">{e(smp.get('note', ''))} Treat these numbers as early: the sample is small.</p>{new_items_link(key)}</div></div>
 {top}</div></section>
 <div class="wrap">{when}</div>
 {'' if top else f'<section><div class="wrap">{explainer()}</div></section>'}"""
     path = item_url(key)
     page(path, fit_title(f"{name} Dota 2 item", " (new in 7.42)", ": win chance added", f", {S['scope']['patch']}", f" | {NAME}"),
-         f"{name}, new in Dota 2 7.42: win chance added in the 5 minutes after the buy, from {hb.plural(f.get('buys') or 0, 'buys')}.",
+         f"{name}, new in Dota 2 7.42: win chance added in the 5 minutes after the buy, from {hb.plural(f.get('buys') or 0, hb.count_word())}.",
          body, active="items",
          extra_head=(hb_css(ip.head_assets()) if when else "") + crumbs_ld(("Items", "/items/"), (name, path)))
     return path
@@ -4141,7 +4141,7 @@ def tier_tile(r: dict, pages: set[str]) -> str:
     inner = f'{pic}<span class="tl-n">{e(name)}</span>{late}'
     link = f'<a class="tl-a" href="{item_url(key)}">{inner}</a>' if key in pages else f'<span class="tl-a">{inner}</span>'
     if HB.is_new(key):
-        link += f'<span class="faint">{hb.NEW_SMALL}, {hb.plural(r.get("buys") or 0, "buys")}</span>'
+        link += f'<span class="faint">{hb.NEW_SMALL}, {hb.plural(r.get("buys") or 0, hb.count_word())}</span>'
     return f'<li class="tl-item">{link}{hb.dw_chip(dict(r, n=r.get("buys") or r.get("n") or 0))}</li>'
 
 
@@ -4157,7 +4157,7 @@ def build_item_tier_list() -> list[str]:
         for t, desc in ITEM_TIERS)
     thin = ""
     if tiers["?"]:
-        thin = (f'<div class="tl-row tl-thin"><div class="tl-label"><b>?</b><span>Under {hb.SOLID} buys: too few to rank</span></div>'
+        thin = (f'<div class="tl-row tl-thin"><div class="tl-label"><b>?</b><span>Under {hb.SOLID} {hb.count_word()}: too few to rank</span></div>'
                 f'<ul class="tl-items">{"".join(tier_tile(r, pages) for r in tiers["?"])}</ul></div>')
     m = HB.meta
     how = (f"<ul class=\"tl-how\"><li><b>S</b>: the likely range is above zero and the item adds {ITEM_TIER_S:g}+ points of win chance.</li>"

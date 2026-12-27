@@ -62,6 +62,8 @@ class Stats:
     def __init__(self, folder: Path) -> None:
         self.folder = folder
         self.meta = self._read("meta.json")
+        global _count_words
+        _count_words = ("game", "games") if self.meta.get("count_unit") == "games" else ("buy", "buys")
         self.const = self._read("constants.json")
         # site URLs use hyphens (/heroes/monkey-king/); the export's slug is the internal name (monkey_king)
         for h in (self.const.get("heroes") or {}).values():
@@ -194,6 +196,15 @@ def signed(v: float | None, d: int = 1) -> str:
     if float(s) == 0:
         return f"{0:.{d}f}"
     return ("+" if v > 0 else "−") + s
+
+
+_count_words = ("buy", "buys")
+
+
+def count_word(n: int | None = None) -> str:
+    """The word for an item row's n from the 7.42a export: "games" once meta.json has count_unit (n counts
+    player-games), else "buys" (older data). Without n: the plural. Set by the last Stats loaded."""
+    return _count_words[0 if n == 1 else 1]
 
 
 def plural(n: int, word: str) -> str:
