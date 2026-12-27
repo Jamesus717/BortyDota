@@ -433,6 +433,21 @@ def test_by_level_uses_hero_level_not_skill_point_number():
     assert {r["level"]: r["talent"] for r in block["talent_levels"]}[20] == 100.0
 
 
+def test_a_part_built_straight_in_counts_in_item_stats_but_not_in_build_order(tmp_path):
+    log = [{"time": 1000, "key": "yasha"}, {"time": 1060, "key": "manta"}]
+    data, config = write_dataset(tmp_path, [make_match(1, True, {0: log})])
+    items = json.loads((data / "constants" / "items.json").read_text(encoding="utf-8"))
+    items.update({"yasha": {"cost": 2050, "created": True},
+                  "manta": {"cost": 4650, "created": True, "components": ["yasha"]}})
+    (data / "constants" / "items.json").write_text(json.dumps(items), encoding="utf-8")
+    d = ev.Data(data, config)
+    assert d.buys["key"].tolist() == ["yasha", "manta"] and d.collapsed == 1
+    assert d.buys["core_order"].fillna(0).tolist() == [0, 1]  # build order: Manta only, as the first item
+    assert d.buys["key"].value_counts().to_dict() == {"yasha": 1, "manta": 1}
+    block = ev.hero_block(d, 1, d.pg[d.pg["hero"] == 1], d.buys[d.buys["hero"] == 1], 1)
+    assert block["core_builds"] == [] and block["early"] == []  # one build step: no 2-item path
+
+
 def test_collapse_reads_the_recipe_tree_from_item_data_for_any_item():
     """No hand-made list: the real OpenDota/dotaconstants items.json decides what is a part of what."""
     import json
