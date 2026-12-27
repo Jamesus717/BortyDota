@@ -9,4 +9,4 @@ def test_column_rules_reach_the_folded_grid():
     rules = [line for line in CSS.splitlines() if "grid-template-columns: repeat(" in line and ".hbblock" in line]
     assert len(rules) == 2
     for rule in rules:
-        assert ".hbblock > .grid, .hbblock > .cfold > .grid {" in rule
+        assert ".hbblock > .cfold > .grid, .hbblock > .grid {" in rule
