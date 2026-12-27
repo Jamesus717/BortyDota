@@ -141,3 +141,17 @@ def test_head_to_head_and_overall_lines_say_which_is_which(monkeypatch):
     assert '<p class="qa-vs">Head to head: ' in html and "Not sure yet" in html
     assert "<strong>Overall, against all opponents: " in html
     assert 'vs.prepend("Head to head: ")' in (bs.SITE / "static" / "site.js").read_text()   # the picker says the same
+
+
+def test_picker_is_a_versus_screen_starting_on_the_most_played_pair(out, monkeypatch):
+    a, b, c = hero_list(3)
+    fake(monkeypatch, [a, b, c], [[5000, 50.0]] * 3,
+         {(1, 2): [900, 52.0, 48.7, 55.3], (2, 1): [900, 48.0, 44.7, 51.3], (0, 1): [200, 50.0, 43.1, 56.9]})
+    bs.build_compare([a, b, c])
+    html = (out / "compare" / "index.html").read_text(encoding="utf-8")
+    first, second = sorted((b, c), key=lambda h: h["slug"])
+    assert re.findall(r'<option value="(\w+)"[^>]* selected>', html) == [first["id"], second["id"]]
+    assert re.findall(r'<p class="vs-name" aria-hidden="true">([^<]*)</p>', html) == [bs.e(first["name"]), bs.e(second["name"])]
+    assert html.count(f'data-img="{bs.e(a["img"])}"') == 2 and html.count('width="256" height="144"') == 2
+    assert '<span class="hpair">' in html.split('class="qa-list">')[1].split("</ol>")[0]
+    assert "With JavaScript on" not in html and "Game counts are head to head." in html
