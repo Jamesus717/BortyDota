@@ -157,3 +157,25 @@ def test_proof_item_rows_are_the_item_files(tmp_path, monkeypatch):
     (tmp_path / "proof.json").write_text("{}", encoding="utf-8")
     assert bs.proof_body.__wrapped__(tmp_path / "proof.json") == [
         {"key": "rapier", "n": 7, "dw": -1.0, "lo": -2.0, "hi": 0.0, "wr": 50.3, "w0": 49.3}]
+
+
+def test_proof_hero_and_timing_rows_are_the_export_files(tmp_path, monkeypatch):
+    bucket = {"from": 9, "to": 12, "n": 7, "dw5": 2.0, "lo": 1.0, "hi": 3.0}
+    slot = {"order": 1, "n": 9, "dw5": -1.0, "lo": -2.0, "hi": 0.0}
+    hero = {"positions": {"all": {"items": [{"key": "radiance", "by_order": [slot, {**slot, "order": 2, "n": 5}]}]}}}
+    build = {"any": [], "order": {"1": {"by_hero": {"36": [made_up(*RANGES["above"], "radiance")]}}},
+             "curves": {"item": {"bfury": [[11.5, 9.0, 8.0, 10.0, 100]]}}}
+    monkeypatch.setattr(bs, "S", {"items": {}, "heroes": [{"id": "36"}], "build": build})
+    monkeypatch.setattr(bs, "BUILD", build)
+    monkeypatch.setattr(bs, "HB", type("Files", (), {"item_file": lambda self, key: {"timing": [bucket]},
+                                                     "hero": lambda self, hid: hero})())
+    monkeypatch.setattr(proof_page, "body", lambda S, P, name: proof_page.Data(S, P))
+    (tmp_path / "proof.json").write_text("{}", encoding="utf-8")
+    d = bs.proof_body.__wrapped__(tmp_path / "proof.json")
+    assert d.first_row("36", "radiance") == {"key": "radiance", "n": 9, "dw": -1.0, "lo": -2.0, "hi": 0.0}
+    assert d.curve("bfury", 9) == {**bucket, "dw": 2.0}
+
+
+def test_heroes_list_says_games_count_all_roles(out):
+    bs.build_heroes_index([h for h in bs.S["heroes"] if bs.S["by_hero"].get(h["id"])])
+    assert "then games and win rate (all roles)." in (out / "heroes" / "index.html").read_text(encoding="utf-8")
