@@ -267,7 +267,7 @@ def sanity_rows(d: Data) -> list[tuple[str, str, str, str, bool]]:
                    else "it doesn't move the game")
         out.append(("Divine Rapier is a desperation buy",
                     f"{stat(rap)}. Buyers' team was at {rap['w0']:.1f}% when bought.",
-                    f"Usually bought from behind to force a comeback. On average {average}.",
+                    f"It drops when its owner dies, so buying one is a gamble. On average {average}.",
                     icons(d, "rapier"), rap["w0"] < 50))
     a1, a2 = d.curve("aeon_disk", 31, 35), d.curve("aeon_disk", 41, 50)
     if a1 and a2:
