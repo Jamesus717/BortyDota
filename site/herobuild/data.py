@@ -52,8 +52,8 @@ def stats_dir() -> Path | None:
 
 
 def level_name(key: str, name: str) -> str:
-    """All five Dagon levels share one name; lists need to tell them apart."""
-    return f"Dagon {key.partition('_')[2] or 1}" if key == "dagon" or key.startswith("dagon_") else name
+    """All five Dagon levels share one name; lists need to tell them apart. The first is plain "Dagon"."""
+    return f"Dagon {key.partition('_')[2]}" if key.startswith("dagon_") else "Dagon" if key == "dagon" else name
 
 
 class Stats:

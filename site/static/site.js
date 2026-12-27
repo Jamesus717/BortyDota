@@ -645,16 +645,32 @@ document.querySelectorAll("[data-compare]").forEach(form => {
   form.addEventListener("change", redraw);
   addEventListener("pageshow", faces);   // the browser may put old picks back after Back or reload
   form.querySelector("[data-swap]").addEventListener("click", () => { [sels[0].value, sels[1].value] = [sels[1].value, sels[0].value]; redraw(); });
-  form.addEventListener("submit", ev => { ev.preventDefault(); if (data) draw(sels[0].value, sels[1].value); else if (pick !== false) { asked = true; wait(); } });
-  Promise.all(["compare-data", "compare-pick-data"].map(f => fetch(`/assets/${f}.json`, FRESH).then(r => r.json()))).then(([d, p]) => {
-    data = d; pick = p;
-    const linked = pairFromSearch(location.search, data.heroes);
-    if (linked && !touched) [sels[0].value, sels[1].value] = linked;
-    out.textContent = "";
-    if (linked || asked) draw(sels[0].value, sels[1].value);
-    faces();
-    unseen(false);
-  }).catch(() => { pick = false; unseen(false); pickerFailed({ hidden: true }, out); });   // the picker stays on screen: say why it cannot compare
+  form.addEventListener("submit", ev => { ev.preventDefault(); if (data) return draw(sels[0].value, sels[1].value); asked = true; if (pick !== false) wait(); });
+  /* No data after 8 s, or the request failed: say so and offer another go. Data that still arrives replaces the message. */
+  const slow = () => {
+    const p = el("p", "The hero data has not loaded. "), again = el("button", "Try again", "btn line");
+    again.type = "button";
+    again.addEventListener("click", () => { pick = null; wait(); load(); });
+    p.append(again); out.replaceChildren(p);
+    pick = false; unseen(false);
+  };
+  let timer;
+  const load = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (!data) slow(); }, 8000);
+    Promise.all(["compare-data", "compare-pick-data"].map(f => fetch(`/assets/${f}.json`, FRESH).then(r => r.json()))).then(([d, p]) => {
+      if (data) return;   // an earlier try got there first
+      clearTimeout(timer);
+      data = d; pick = p;
+      const linked = pairFromSearch(location.search, data.heroes);
+      if (linked && !touched) [sels[0].value, sels[1].value] = linked;
+      out.textContent = "";
+      if (linked || asked) draw(sels[0].value, sels[1].value);
+      faces();
+      unseen(false);
+    }).catch(() => { clearTimeout(timer); if (!data) slow(); });
+  };
+  load();
 });
 
 /* clear first */
