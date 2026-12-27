@@ -148,6 +148,8 @@ a.tl-a:hover .tl-n, a.tl-a:focus-visible .tl-n { color: var(--gold-text); text-d
 .tm-title, .tm-link { display: grid; gap: 4px; margin: 0 0 12px; max-width: 420px; font-size: 0.85rem; color: var(--haze); }
 .tm-title input, .tm-link input, .tm-poolhead input { font: inherit; font-size: 1rem; color: var(--bone); background: var(--abyss); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-height: 44px; width: 100%; }
 .tm-title input:focus-visible, .tm-poolhead input:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+/* tiermaker.js fills the maker after first paint: keep the footer below the fold until then (no hole without JS) */
+.js #maker { min-height: 100vh; }
 .tm-rows { display: grid; gap: 8px; }
 .tm-row { display: grid; grid-template-columns: 76px minmax(0, 1fr); min-height: 68px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--abyss); }
 .tm-label { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; border-right: 1px solid var(--line); background: var(--slate-2); color: var(--bone); cursor: pointer; font: inherit; }

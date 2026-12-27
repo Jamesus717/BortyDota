@@ -617,6 +617,8 @@ def test_item_tier_list_has_s_to_d_and_a_maker(out):
     js = (bs.ROOT / "site" / "static" / "tiermaker.js").read_text(encoding="utf-8")
     assert 'zone.setAttribute("role", "group")' in js  # a plain div may not carry the row's aria-label (axe)
     assert 'data-tm-pool role="group" aria-label="Unplaced items"' in maker
+    css = (bs.ROOT / "site" / "static" / "hb-base.css").read_text(encoding="utf-8")
+    assert 'id="maker"' in maker and ".js #maker { min-height: 100vh; }" in css  # footer must not jump when the JS fills it
 
 
 def test_me_page_has_steam_sign_in_sign_out_and_stays_out_of_search(out):
