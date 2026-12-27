@@ -506,13 +506,21 @@ form[data-counter] .btn { min-height: 48px; }
 .my-heroes .search { margin: 0 0 10px; z-index: 5; }   /* its opening animation traps the list's z-index: lift the whole box over the chips */
 .my-heroes .chip .x { min-width: 44px; min-height: 44px; }
 .my-heroes .btn { min-height: 44px; margin-top: 10px; }
-@media (scripting: enabled) { form[data-compare][hidden] { display: flex !important; visibility: hidden; } }
-@media (scripting: enabled) and (max-width: 600px) { form[data-compare][hidden] { display: grid !important; } }
-@media (max-width: 600px) {
-  form[data-compare]:not([hidden]) { display: grid !important; }
-  form[data-compare] .tool-sort { display: grid; grid-template-columns: 4em minmax(0, 1fr); }
-  form[data-compare] select { width: 100%; font-size: 1rem; }
-}
+@media (scripting: enabled) { form[data-compare][hidden] { display: grid !important; visibility: hidden; } }
+/* versus picker on /compare/: two heroes face each other, "vs" and Swap between */
+.tools.vs-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 14px clamp(8px, 2.5vw, 24px); max-width: 780px; margin-bottom: 20px; }
+.vs-side { display: grid; gap: 8px; min-width: 0; align-self: start; }
+.vs-side img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 9px; background: var(--slate-2); }
+.vs-name { margin: 0; min-height: 2.5em; font: 700 clamp(0.875rem, 3.8vw, 1.375rem)/1.25 var(--display); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }  /* two lines kept: a long name moves nothing */
+.vs-side .tool-sort { display: grid; gap: 4px; font-size: 0.875rem; color: var(--dusk); }
+.vs-side .tool-sort select { width: 100%; font-size: 1rem; }
+.vs-mid { display: grid; justify-items: center; gap: 10px; }
+.vs-word { font: 700 1.5rem var(--display); color: var(--gold-text); }
+.vs-mid .btn.line { padding-inline: 10px; }
+.vs-pick > .btn.primary { grid-column: 1 / -1; justify-self: center; width: 100%; max-width: 420px; }
+.qa-list .name .hpair { display: inline-flex; vertical-align: middle; margin-right: 10px; }
+.qa-list .hpair img { width: 44px; height: 25px; border-radius: 4px; object-fit: cover; }
+@media (max-width: 599px) { .qa-list .hpair img { width: 32px; height: 18px; } }
 /* head to head leads the pair answer */
 .qa-vs { display: block; padding: 4px 0; color: var(--bone); line-height: 1.45; }
 .qa-vs strong { font-size: 1.5rem; }

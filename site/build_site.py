@@ -3213,7 +3213,7 @@ def compare_index_answer(pairs: list[tuple[dict, dict, int]]) -> str:
         h = compare_h2h(a, b)
         if not h:
             continue
-        lines.append(f'<a class="name" href="{compare_path(a, b)}">{e(a["name"])} vs {e(b["name"])}</a>'
+        lines.append(f'<a class="name" href="{compare_path(a, b)}"><span class="hpair">{row_img(a)}{row_img(b)}</span>{e(a["name"])} vs {e(b["name"])}</a>'
                      f' <span>{e(a["name"])} wins</span> <b class="num">{h["wr"]:.1f}%</b>'
                      f' <span class="range">range {h["lo"]:.1f}% to {h["hi"]:.1f}%</span>'
                      f' <span class="qa-n num">{h["n"]:,} games</span> {h2h_tag(a, b, h)}')
@@ -3275,20 +3275,28 @@ The items below are the most bought, not the best: the ΔW next to each says how
         for hero, other in ((a, b), (b, a)):
             COMPARE_LINKS.setdefault(hero["id"], []).append((other["name"], compare_path(a, b)))
     by_name = sorted(facts.values(), key=lambda f: f["hero"]["name"])
-    opts = "".join(f'<option value="{f["hero"]["id"]}">{e(f["hero"]["name"])}</option>' for f in by_name)
+    start = pairs[0][:2] if pairs else [f["hero"] for f in by_name[:2]]   # the most played pair
+
+    def side(n: int, hero: dict) -> str:
+        """One half of the versus picker: portrait and name of the hero its <select> holds (site.js keeps them in step)."""
+        opts = "".join(f'<option value="{h["id"]}" data-img="{e(h["img"])}"{" selected" if h["id"] == hero["id"] else ""}>{e(h["name"])}</option>'
+                       for h in (f["hero"] for f in by_name))
+        return (f'<div class="vs-side"><img src="{e(hero["img"])}" alt="" width="256" height="144" loading="lazy">'
+                f'<p class="vs-name" aria-hidden="true">{e(hero["name"])}</p>'
+                f'<label class="tool-sort">Hero {n} <select name="{"ab"[n - 1]}">{opts}</select></label></div>')
+
+    mid = '<div class="vs-mid"><span class="vs-word" aria-hidden="true">vs</span><button class="btn line" type="button" data-swap>Swap</button></div>'
     plain = "".join(f'<li><a href="{compare_path(a, b)}"><span class="hpair">{row_img(a)}{row_img(b)}</span>{e(a["name"])} vs {e(b["name"])}</a>'
                     f'<em class="num">{n:,} games</em></li>' for a, b, n in pairs)
     allh = "".join(f'<li><a href="/heroes/{f["hero"]["slug"]}/">{row_img(f["hero"])}{e(f["hero"]["name"])}</a></li>' for f in by_name)
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Compare two Dota 2 heroes</h1></div>
-<form class="tools" data-compare hidden>
-<label class="tool-sort">Hero 1 <select name="a">{opts}</select></label>
-<button class="btn line" type="button" data-swap>Swap</button>
-<label class="tool-sort">Hero 2 <select name="b">{opts}</select></label>
+<form class="tools vs-pick" data-compare hidden>
+{mid.join(side(n, h) for n, h in enumerate(start, 1))}
 <button class="btn primary" type="submit">Compare</button></form>
 <div data-compare-result role="status" aria-live="polite"></div>
 {compare_index_answer(pairs)}
 <p>{gl("win-rate", "Win rate")} with a 95% {gl("wilson-range", "likely range")}, games played ({gl("sample-size", "sample size")}), most-bought {gl("core-item", "core items")} and, when we have {MIN}+ games, how one does against the other. Ranked games, {scope}.</p>
-{wide_fold("Popular pairs", f'<p class="faint">With JavaScript on, the picker above compares any two heroes. These pages work without it. Game counts are head to head.</p><ul class="hrows">{plain}</ul>')}
+{wide_fold("Popular pairs", f'<p class="faint">Game counts are head to head.</p><ul class="hrows">{plain}</ul>')}
 {wide_fold("All heroes", f'<ul class="hrows names">{allh}</ul>')}
 </div></section>"""
     page(COMPARE_PATH, f"Compare Dota 2 heroes: win rate, items, matchup, patch {S['scope']['patch']} | {NAME}",

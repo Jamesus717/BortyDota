@@ -18,3 +18,15 @@ test("unknown, same, half or markup slugs give the plain form", () => {
     assert.equal(pairFromSearch(q, rows), null, q);
   }
 });
+
+const showFaces = new Function(`/*${src.split("/* versus faces")[1]?.split("/* end versus faces */")[0]}; return showFaces;`)();
+
+test("each picker side shows the portrait and name of its selected hero", () => {
+  const side = (name, url) => {
+    const parts = { select: { selectedOptions: [{ textContent: name, dataset: { img: url } }] }, img: {}, ".vs-name": {} };
+    return { parts, querySelector: q => parts[q] };
+  };
+  const sides = [side("Axe", "/axe.webp"), side("Anti-Mage", "/am.webp")];
+  showFaces(sides);
+  assert.deepEqual(sides.map(s => [s.parts.img.src, s.parts[".vs-name"].textContent]), [["/axe.webp", "Axe"], ["/am.webp", "Anti-Mage"]]);
+});

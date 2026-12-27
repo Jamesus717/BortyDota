@@ -585,6 +585,14 @@ const bar = ([dw, lo, hi], scale, v) => {
 /* A picker whose data did not load stays hidden: say so in its result box. */
 const pickerFailed = (form, out) => { if (form.hidden) out.textContent = "The picker could not load. Reload the page to try again."; };
 
+/* versus faces: each side of the hero picker shows the portrait and name its <select> holds */
+const showFaces = sides => sides.forEach(side => {
+  const o = side.querySelector("select").selectedOptions[0];
+  side.querySelector("img").src = o.dataset.img;
+  side.querySelector(".vs-name").textContent = o.textContent;
+});
+/* end versus faces */
+
 /* Hero compare: the form is hidden until JS runs. Any two heroes, drawn from /assets/compare-data.json (head to head)
    and compare-pick-data.json (aggregates only). Without JS the page links to pre-built popular pairs. */
 document.querySelectorAll("[data-compare]").forEach(form => {
@@ -626,13 +634,15 @@ document.querySelectorAll("[data-compare]").forEach(form => {
     data = d; pick = p;
     form.hidden = false;
     const sels = form.querySelectorAll("select");
-    if (sels[1].options.length > 1) sels[1].selectedIndex = 1;
-    const redraw = () => { if (out.firstChild) draw(sels[0].value, sels[1].value); };   // once shown, follow the picks
+    const faces = () => showFaces(form.querySelectorAll(".vs-side"));
+    const redraw = () => { faces(); if (out.firstChild) draw(sels[0].value, sels[1].value); };   // once shown, follow the picks
     form.addEventListener("change", redraw);
+    addEventListener("pageshow", faces);   // the browser may put old picks back after Back or reload
     form.querySelector("[data-swap]").addEventListener("click", () => { [sels[0].value, sels[1].value] = [sels[1].value, sels[0].value]; redraw(); });
     form.addEventListener("submit", ev => { ev.preventDefault(); draw(sels[0].value, sels[1].value); });
     const linked = pairFromSearch(location.search, data.heroes);
     if (linked) { [sels[0].value, sels[1].value] = linked; draw(...linked); }
+    faces();
   }).catch(() => pickerFailed(form, out));
 });
 
