@@ -189,10 +189,11 @@
           .sort((a, b) => b[1] - a[1])[0];
         const top = swaps.length ? common(swaps) : null;
         const score = mean(compared.map(b => b.score));
-        const swap = top && { key: top[0], times: swaps.length,
+        const swap = top && { key: top[0], times: top[1],
                               score: mean(swaps.filter(b => b.swap.key === top[0]).map(b => b.swap.score)) };
-        const verdict = score < 0 || (score < GOOD_BUY && swaps.length * 2 >= compared.length) ? "weak"
-          : score >= GOOD_BUY && !swaps.length ? "good" : "ok";
+        const shown = Math.round(score);   // judged as printed
+        const verdict = shown < 0 || (shown < GOOD_BUY && swaps.length * 2 >= compared.length) ? "weak"
+          : shown >= GOOD_BUY && !swaps.length ? "good" : "ok";
         return { ...out, score, typical: mean(compared.map(b => b.typical)), n: compared[0].n,
                  small: compared.some(b => b.small), swap, verdict };
       }).sort((a, b) => b.times - a.times || (b.score ?? -1e9) - (a.score ?? -1e9));
@@ -504,7 +505,7 @@
         return li;
       }
       text.append(el("span", "faint",
-        `Bought at ${Math.round(b.minute)} min, ${paceText(b.minute - b.typical)} usual on ${hero(r.game.hero).name} ` +
+        `Bought at ${Math.round(b.minute)} min, ${paceText(Math.round(b.minute) - Math.round(b.typical))} usual on ${hero(r.game.hero).name} ` +
         `(${Math.round(b.typical)} min) · ${b.n.toLocaleString("en-GB")} buys`));
       if (b.small) text.append(tag(true));
       if (b.timing) {

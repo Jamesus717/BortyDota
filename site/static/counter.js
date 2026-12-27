@@ -19,8 +19,8 @@ document.querySelectorAll("[data-counter]").forEach(form => {
       const rows = enemies.map(e => data.h2h[`${hid}|${e}`]).filter(Boolean);
       if (!rows.length || rows.length < need) continue;
       const avg = i => rows.reduce((t, r) => t + r[i], 0) / rows.length - H[3];
-      const edge = Math.round(avg(1) * 10) / 10, lo = avg(2), hi = avg(3);
-      res.push({ id: hid, name: H[0], slug: H[1], edge, lo: Math.round(lo * 10) / 10, hi: Math.round(hi * 10) / 10, k: rows.length, n: rows.reduce((t, r) => t + r[0], 0), v: lo > 0 ? "helps" : hi < 0 ? "hurts" : "unsure" });
+      const [edge, lo, hi] = [1, 2, 3].map(i => Math.round(avg(i) * 10) / 10);   // judged as printed
+      res.push({ id: hid, name: H[0], slug: H[1], edge, lo, hi, k: rows.length, n: rows.reduce((t, r) => t + r[0], 0), v: lo > 0 ? "helps" : hi < 0 ? "hurts" : "unsure" });
     }
     return res.sort((a, b) => b.edge - a.edge || (a.id < b.id ? -1 : 1));
   }

@@ -3410,8 +3410,9 @@ def counter_scores(enemy_ids: list[str], matchups: dict | None = None, minimum: 
         if not rows or len(rows) < need:
             continue
         k = len(rows)
-        edge, lo, hi = (sum(r[i] for r in rows) / k - base for i in (1, 2, 3))
-        out.append({"id": hid, "edge": round(edge, 1), "lo": round(lo, 1), "hi": round(hi, 1), "k": k, "n": sum(r[0] for r in rows),
+        # Judged as printed. Plain adds and halves up, exactly as counter.js does (sum() and round() do neither).
+        edge, lo, hi = (math.floor((functools.reduce(lambda t, r: t + r[i], rows, 0) / k - base) * 10 + 0.5) / 10 for i in (1, 2, 3))
+        out.append({"id": hid, "edge": edge, "lo": lo, "hi": hi, "k": k, "n": sum(r[0] for r in rows),
                     "v": "helps" if lo > 0 else "hurts" if hi < 0 else "unsure"})
     return sorted(out, key=lambda r: (-r["edge"], r["id"]))
 

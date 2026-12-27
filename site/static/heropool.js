@@ -111,7 +111,7 @@
     return [...groups.values()].map(x => {
       const flagged = x.buys.filter(b => b.swap || b.late != null).length;
       const out = { hero: x.hero, pos: x.pos, games: x.games, wins: x.wins, compared: x.buys.length,
-                    average: mean(x.buys.map(b => b.score)), flagged,
+                    average: x.buys.length ? Math.round(mean(x.buys.map(b => b.score))) : null, flagged,   // judged as printed
                     flagShare: x.buys.length ? flagged / x.buys.length : 0,
                     small: x.buys.some(b => b.small), role: betterRole(R, x.hero, x.pos), worst: worstItem(x.buys),
                     targets: x.pos ? timingTargets(R.pos_minutes, x.hero, x.pos, x.core, OFF_MINUTES) : [] };
@@ -181,7 +181,7 @@
     const hero = id => H.get(id) || { name: "Unknown hero", slug: "", img: "data:," };
     const item = key => (D.items[key] || [key])[0];
     const small = on => (on ? el("span", "rg-small", "smaller sample") : null);
-    const builds = g => [`Your builds were linked to `, dwText(Math.round(g.average)), " on average against your enemies"];
+    const builds = g => [`Your builds were linked to `, dwText(g.average), " on average against your enemies"];
 
     function why(g) {
       const h = hero(g.hero);
