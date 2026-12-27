@@ -221,3 +221,16 @@ test("a kept filter, sort or Show all holds the list unseen until the scripts ha
     }
   }
 });
+
+test("the hold also covers the tier list's section links, and Back or reload on /items/ with nothing saved", () => {
+  const rule = read("../site/static/fix.css").match(/^\.hold .*visibility: hidden; \}$/m)[0];
+  for (const part of ['.hold .jump[aria-label="On this page"]', ".hold .tiers-picks"]) assert.ok(rule.includes(part), part);
+  const boot = read("../site/sitekit/chrome.py").match(/^HOLD_BOOT = "(.*)"$/m)[1];
+  for (const [type, path, held] of [["back_forward", "/items/", true], ["reload", "/items/", true], ["navigate", "/items/", false], ["reload", "/tiers/", false]]) {
+    const classes = new Set();
+    new Function("history", "document", "addEventListener", "setTimeout", "location", "performance", boot)({ state: null },
+      { documentElement: { classList: { add: c => classes.add(c), remove: c => classes.delete(c) } } },
+      () => {}, () => {}, { pathname: path, search: "" }, { getEntriesByType: () => [{ type }] });
+    assert.equal(classes.has("hold"), held, `${type} ${path}`);
+  }
+});
