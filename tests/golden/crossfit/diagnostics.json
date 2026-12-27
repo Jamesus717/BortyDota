@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-27T10:57:15.047100+00:00",
+  "actions_path": "/srv/immich/borty-work/tmp/t/tmpccfzm3l3/actions.csv",
+  "model_path": "crossfit (3 folds)",
+  "split": "all (cross-fit)",
+  "prediction_mode": "out_of_sample",
+  "action_blind": true,
+  "input_actions": 72,
+  "scored_actions": 72,
+  "matches_scored": 24,
+  "delta_w": {
+    "mean": -0.0831664998331665,
+    "median": -0.15715715715715714,
+    "min": -0.8408408408408409,
+    "max": 0.8408408408408409
+  },
+  "win_probability_metrics": {
+    "log_loss": 0.9723892210028875,
+    "brier_score": 0.3279531555484838,
+    "accuracy": 0.5090403337969402,
+    "ece_20": 0.24344789852439364,
+    "roc_auc": 0.510383361787987
+  }
+}
