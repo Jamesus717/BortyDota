@@ -619,6 +619,10 @@ h2 .newbadge { margin: 0 6px 0 0; }
 .prem { display: flex; align-items: center; justify-content: center; min-height: 42px; border-radius: 9px; text-decoration: none;
   font-weight: 600; color: var(--on-gold); background: var(--gold); }
 .prem:hover { filter: brightness(1.06); }
+/* The founder link is in the markup twice: above the nav on desktop (seen without scrolling), in the foot on phones */
+.side-panel > .prem { flex: none; }
+@media (min-width: 1024px) { .side-foot .prem { display: none; } }
+@media (max-width: 1023px) { .side-panel > .prem { display: none; } }
 /* Premium features in the nav: yellow text and a star */
 .side nav a.nav-prem, .side nav a.nav-prem[aria-current] { color: var(--gold-text); }
 .prem-star { margin-left: 6px; font-size: 0.8em; color: var(--gold-text); }
