@@ -214,17 +214,17 @@ test("the guide box sits under the lists and three redraws leave one", async () 
 const GUIDE = readFileSync(new URL("../site/static/guide.js", import.meta.url), "utf8");
 
 /** guide.js drawing one box into the fake DOM. */
-function guideBox(premium) {
+function guideBox(premium, positions = { all: { games: 900 } }) {
   const ctx = {
     URLSearchParams, setTimeout, clearTimeout,
     document: { getElementById: () => null, createElement: t => new Node(t), body: new Node("body") },
-    fetch: async () => ({ ok: true, json: async () => ({ positions: { all: { games: 900 } } }) }),
+    fetch: async () => ({ ok: true, json: async () => ({ positions }) }),
   };
   ctx.window = ctx;
   vm.runInNewContext(GUIDE, ctx);
-  return async () => {
+  return async pos => {
     const out = new Node("div");
-    await ctx.dotawpaGuide({ hero: { id: 8, name: "Juggernaut", slug: "juggernaut" }, enemies: [{ id: 2, name: "Axe" }], premium, out });
+    await ctx.dotawpaGuide({ hero: { id: 8, name: "Juggernaut", slug: "juggernaut" }, enemies: [{ id: 2, name: "Axe" }], pos, premium, out });
     return out;
   };
 }
@@ -236,6 +236,21 @@ test("guide box: founders download the lineup build, free players get the founde
   assert.equal(founder.querySelector(".dg-lock"), null);
   assert.match(founder.querySelector("button").textContent, /^Download this build vs this enemy$/);
   assert.equal(founder.querySelector(".dg-note").textContent, "");
+});
+
+test("guide box: the all-roles note follows the chosen role, for founders too", async () => {
+  for (const premium of [false, true]) {
+    const out = await guideBox(premium, { all: { games: 900 }, 1: { games: 1 } })("3");
+    const note = () => out.querySelector(".dg-note").textContent, select = out.querySelector("select");
+    const choose = v => { select.value = v; for (const f of select.on.change) f(); };
+    choose("all");   // the fake select has no first option picked by itself
+    assert.match(note(), /^No guide file for Pos 3 yet/);
+    choose("1");
+    assert.doesNotMatch(note(), /No guide file/);
+    choose("all");
+    assert.match(note(), /^No guide file for Pos 3 yet/);
+    assert.match(out.querySelectorAll("option")[1].textContent, /1 game$/);
+  }
 });
 
 test("guide box: how to install starts closed and stays open across a new build", async () => {

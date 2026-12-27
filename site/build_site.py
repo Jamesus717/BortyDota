@@ -3917,6 +3917,10 @@ def build_grade() -> str:
     return path
 
 
+# Change by hand when the text of /privacy/ changes: the build date would move though the text had not.
+PRIVACY_UPDATED = "2026-12-27"
+
+
 def build_privacy() -> None:
     """/privacy/: plain UK GDPR basics. Keep it in step with functions/ (what sign-in stores) and the analytics setup."""
     mail = (cfg.get("contact_email") or "").strip()
@@ -3927,12 +3931,17 @@ def build_privacy() -> None:
                  if CF_TOKEN else "We may add Cloudflare Web Analytics to count page views. It sets no cookies, doesn't track you "
                  "across sites and doesn't store your IP address. This page will say so when it's on.")
     body = f"""<section><div class="wrap prose"><div class="head"><h1 class="page-title">Privacy</h1>
-<p>What {e(NAME)} stores about you, and why. Last updated {TODAY}.</p></div>
+<p>What {e(NAME)} stores about you, and why. Last updated {PRIVACY_UPDATED}.</p></div>
 <h2>Using the site without signing in</h2>
 <p>You can read every page without an account. We don't use advertising or tracking cookies.</p>
-<p>Your browser keeps a few settings on your own device (localStorage): light or dark theme, which table view you picked,
-how many free counter builds you've used today and the heroes in your last one, and whether "Keep screen on" is switched on. For each Steam account it also keeps when you saw your games report
-and when the newest game it showed started, for this visit and the one before.</p>
+<p>Your browser keeps a few settings and records on your own device (localStorage): light or dark theme, which table view you picked,
+the heroes in "My heroes", your daily question answer and streak, your best quiz score, your timing goals,
+how many free counter builds you've used today and the heroes in your last one, the hero and role you last picked for a counter build,
+and whether "Keep screen on" is switched on. For each Steam account it also keeps when you saw your games report
+and when the newest game it showed started, for this visit and the one before. If you come back from paying for founder access,
+it keeps your Steam ID and the time, so the page knows your payment may still be being confirmed.</p>
+<p>While a tab is open it also remembers a few things that go when you close it (sessionStorage): your sign-in name and avatar,
+your place and ticked items on a counter build, and that you were signing up as a founder or had just paid.</p>
 <p>Only one of these values is sent to us: the start time of the newest game you were shown on your visit before, to count your new games. The rest stays in your browser.
 We don't save what is sent in our database. It is part of the web address, so our host's request logs may hold it. Clear your site data to remove what your browser keeps.</p>
 <h2>Analytics</h2>

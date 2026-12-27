@@ -352,3 +352,14 @@ test("founder, two tabs: a goal saved in the other tab survives this tab's next 
   box.all.find(x => x.tag === "form").on.submit({ preventDefault() {} });
   assert.deepEqual(loadGoals(storage).map(g => g.key), ["manta", "bfury"]);
 });
+
+test("founder: changing a goal keeps its own hero and item when the games loaded have neither", async () => {
+  const mine = { hero: 14, key: "manta", minute: 22 };   // every game loaded is on hero 8
+  const storage = memory(JSON.stringify([mine]));
+  const box = await draw("premium", storage);
+  box.all.find(x => x.id === "goal-change-0").on.click();
+  const by = id => box.all.find(x => x.id === id);
+  assert.deepEqual([by("goal-hero").value, by("goal-item").value, by("goal-minute").value], ["14", "manta", "22"]);
+  box.all.find(x => x.tag === "form").on.submit({ preventDefault() {} });
+  assert.deepEqual(loadGoals(storage), [mine]);
+});

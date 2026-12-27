@@ -293,7 +293,7 @@ def icompare_answer(fa: dict, fb: dict, imgs: tuple[str, str] = ("", "")) -> str
 
 
 def icompare_index_answer(facts: dict[str, dict]) -> str:
-    return quick_answer("Items that clearly add the most win chance", [icompare_side(f, True) for f in icompare_top(facts)],
+    return quick_answer("Items that clearly help, highest ΔW first", [icompare_side(f, True) for f in icompare_top(facts)],
                         f"Ranked by ΔW, not by how often they are bought, across all heroes: the best item for your hero can differ. {dw_line()}",
                         "No item clearly adds win chance yet.")
 
@@ -319,7 +319,7 @@ def embed_html(f: dict) -> str:
         rate = '<div class="wr">Too few games</div>'
     else:
         rate = f'<div class="wr">{f["wr"]:.1f}% <small>win rate, range {f["lo"]:.1f}% to {f["hi"]:.1f}%</small></div>'
-    item = f'<p>Top core item: {e(f["item"])}</p>' if f["item"] else ""
+    item = f'<p>Most-bought core item: {e(f["item"])}</p>' if f["item"] else ""
     url = f"{BASE}/heroes/{f['slug']}/"
     return (f'<!doctype html><html lang="en"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">'

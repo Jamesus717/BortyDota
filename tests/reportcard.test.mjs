@@ -2,6 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import vm from "node:vm";
+import { readFileSync } from "node:fs";
 
 const require = createRequire(import.meta.url);
 const { letter, usual, timingMiss, gradeCard, season, kicker, SUBTITLE } = require("../site/static/reportcard.js");
@@ -226,4 +228,29 @@ test("a late strongest buy keeps its number and says it was late", () => {
 test("no grade: no buys says so, too few comparable buys says not enough data", () => {
   assert.equal(gradeCard(D, R, result([])).noData, "No core item buys recorded in this game.");
   assert.match(gradeCard(D, R, result([buy("manta", 22, 30)])).noData, /^Not enough data: fewer than 2/);
+});
+
+test("season card over one game: game, not games, on the tile and the picture", async () => {
+  const make = () => ({ kids: [], on: {}, setAttribute() {}, append(...k) { this.kids.push(...k); },
+    addEventListener(t, f) { this.on[t] = f; },
+    get text() { return this.kids.map(k => k?.text ?? (typeof k === "string" ? k : "")).join("|"); } });
+  const all = n => [n, ...(n?.kids || []).flatMap(all)];
+  let box, shared;
+  const root = { querySelectorAll: () => [], querySelector: s => (s === "[data-report-games]" ? { before: b => { box = b; } } : null) };
+  const ctx = new Proxy({ measureText: () => ({ width: 0 }), createLinearGradient: () => ({ addColorStop() {} }),
+    createRadialGradient: () => ({ addColorStop() {} }) }, { get: (t, k) => t[k] || (() => {}) });
+  const window = { addEventListener() {}, matchMedia: () => ({ matches: true }),
+    dotawpaReportMaths: require("../site/static/report.js"), dotawpaDate: () => "" };
+  vm.runInNewContext(readFileSync(new URL("../site/static/reportcard.js", import.meta.url), "utf8"), {
+    window, signedTenths: String, setTimeout, File: class {}, usualRow: globalThis.usualRow,
+    document: { querySelector: s => (s === "[data-report]" ? root : null), getElementById: () => null,
+      createElement: t => (t === "canvas" ? { getContext: () => ctx, toBlob: f => f({}) } : make()) },
+    navigator: { canShare: () => true, share: async d => { shared = d; } },
+  });
+  const r = result([buy("manta", 22, 20), buy("yasha", 18, 5)]);
+  window.dotawpaCard([r], D, R, { plan: "premium" });
+  assert.match(box.text, /1 of 1\|game graded/);
+  all(box).find(n => n?.on?.click).on.click();
+  for (let i = 0; i < 20; i++) await new Promise(res => setImmediate(res));
+  assert.equal(shared.title, "1 graded game");
 });

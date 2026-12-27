@@ -47,3 +47,8 @@ test("free: a teaser older than this week's games gives the picture no item", ()
   const m = weekModel(D, facts({ games: 1, won: 0, results: [result(1, 8, ["bfury", 14, 17])], starts: [100, 1] }));
   assert.deepEqual(m.blocks, []);
 });
+
+test("one compared buy this week is said as 1 game", () => {
+  const m = weekModel(D, facts({ results: [], starts: [1], games: 1, week: { late: 1, of: 1 }, habit }));
+  assert.equal(m.blocks[0].text, "Late in 1 of 1 game");
+});

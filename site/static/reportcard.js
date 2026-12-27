@@ -9,7 +9,7 @@
 "use strict";
 (() => {
   const draft = typeof signedTenths === "function" ? { signedTenths } : require("./draft.js");
-  const { swappedOut, timelineMarks, boughtAt } = typeof window === "undefined" ? require("./report.js") : window.dotawpaReportMaths;
+  const { swappedOut, timelineMarks, boughtAt, gamesWord } = typeof window === "undefined" ? require("./report.js") : window.dotawpaReportMaths;
 
   const GRADES = [[15, "A"], [8, "B"], [0, "C"], [-8, "D"]];   // average ΔW (tenths) at or above → letter, else F
   const LETTERS = ["A", "B", "C", "D", "F"];
@@ -345,8 +345,8 @@
     const box = el("section", "rc-season");
     box.setAttribute("data-rc-season", "");
     const model = {
-      grade: s.grade, kicker: "Season card", title: `${s.graded} graded games`,
-      meta: `${s.games} ranked games, ${s.wins} won · ${s.buys} item buys compared` +
+      grade: s.grade, kicker: "Season card", title: gamesWord(s.graded).replace(" ", " graded "),
+      meta: `${gamesWord(s.games).replace(" ", " ranked ")}, ${s.wins} won · ${s.buys} item buys compared` +
         (s.average != null ? ` · average ${draft.signedTenths(Math.round(s.average))} ΔW against your enemies` : ""),
       lines: [s.late
         ? { kind: "timing", head: `${s.late} late ${s.late === 1 ? "buy" : "buys"} flagged`,
@@ -362,7 +362,7 @@
           el("p", "faint", s.graded ? `Average item grade over ${s.graded} graded ${s.graded === 1 ? "game" : "games"}. ${SUBTITLE}`
             : `None of these games had 2+ item buys to compare yet. ${SUBTITLE}`))),
       el("div", "rg-tiles",
-        tile(`${s.graded} of ${s.games}`, "games graded (2+ item buys compared)"),
+        tile(`${s.graded} of ${s.games}`, `${s.games === 1 ? "game" : "games"} graded (2+ item buys compared)`),
         // no-break spaces keep each letter with its count, so a wrap only falls after a "·"
         tile(LETTERS.map(l => `${l} ${s.spread[l]}`).join(" · "), "grades across those games"),
         tile(String(s.late), "late buys flagged: later than usual and 3+ min after the time linked to the most ΔW")),

@@ -293,18 +293,22 @@
 
     function form() {
       if (state.edit == null && goals.length >= MAX) return el("p", "faint", `You have ${MAX} goals. Change or remove one to set another.`);
-      if (!heroes.length) return el("p", "faint", "A goal needs a hero with a known typical item time. Play a few games and check back.");
+      // A goal being changed keeps its own hero and item in the lists, also when these games have neither.
+      const own = state.edit == null ? null : goals[state.edit];
+      const picks = own && !heroes.includes(own.hero) ? [...heroes, own.hero] : heroes;
+      if (!picks.length) return el("p", "faint", "A goal needs a hero with a known typical item time. Play a few games and check back.");
       const taken = new Set(goals.map(g => g.key));
       // Nothing the latest game's advice swaps out is suggested. A goal already set stays.
       const out = (hero, key) => state.latest.hero === hero && swapped(state.latest, state.said, key);
       const list = suggestions(R, state.games, state.habit, out);
-      const ideas = list.filter(s => !taken.has(s.key) && heroes.includes(s.hero));
+      const ideas = list.filter(s => !taken.has(s.key) && picks.includes(s.hero));
       // Until the form is touched it follows the best suggestion, also when the kept games arrive.
-      if (state.auto) Object.assign(state, { hero: ideas[0]?.hero ?? heroes[0], key: null });
-      if (!heroes.includes(state.hero)) state.hero = heroes[0];
+      if (state.auto) Object.assign(state, { hero: ideas[0]?.hero ?? picks[0], key: null });
+      if (!picks.includes(state.hero)) state.hero = picks[0];
       const items = heroItems(R, games, state.hero);
       const idea = ideas.find(s => s.hero === state.hero);
       if (idea) items[idea.key] = idea.minute;
+      if (own?.hero === state.hero) items[own.key] ??= own.minute;
       const keys = Object.keys(items).sort((a, b) => n.item(a).localeCompare(n.item(b)));
       // No suggestion: the item and minute stay empty. "" is kept, so a minute already typed survives a redraw.
       if (state.key !== "" && !(state.key in items)) {
@@ -326,7 +330,7 @@
         s.value = String(value);
         return s;
       };
-      const hero = select(heroes, n.hero, state.hero);
+      const hero = select(picks, n.hero, state.hero);
       hero.addEventListener("change", () => { Object.assign(state, { auto: false, hero: Number(hero.value), key: null }); redraw("#goal-hero"); });
       const item = select(["", ...keys], k => (k ? n.item(k) : "Choose an item"), state.key);
       item.required = true;
