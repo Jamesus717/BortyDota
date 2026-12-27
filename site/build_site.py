@@ -496,6 +496,11 @@ def hero_grid(heroes: list[dict]) -> str:
         for h in heroes) + "</div>"
 
 
+def more_grid(neighbours: list[dict]) -> str:
+    """The "More heroes" tiles: a bare games number on a link to one role's page, so say what it counts."""
+    return hero_grid(neighbours) + '<p class="faint">Numbers are games (all roles).</p>'
+
+
 def more_heroes_for(heroes: list[dict], i: int) -> list[dict]:
     """8 "More heroes" around heroes[i]: at either end of the list the window slides in, so the rows stay even."""
     start = max(0, min(i - 4, len(heroes) - 9))
@@ -659,7 +664,7 @@ def home_pick(heroes: list[dict], total: int, pages: set[str]) -> tuple[str, str
     return (f'<div class="pick" role="group" aria-labelledby="pick-h"><div class="pick-head"><h2 id="pick-h">Pick your hero</h2>'
             f'<a href="/heroes/">All {total} heroes</a></div>'
             f'<ul class="pick-grid" aria-label="Most played heroes">{tiles}</ul>'
-            f'<p class="pick-note">Most played first, with the games in our data. More games, sharper answers.</p></div>', preview)
+            f'<p class="pick-note">Most played first, with the games in our data (all roles). More games, sharper answers.</p></div>', preview)
 
 
 def home_trust(games: int, buys: int, acc: float) -> str:
@@ -1532,7 +1537,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                 "Only enemies where the whole likely range is above or below this hero's usual win rate. "
                 "Win rate, not ΔW.", peek)))
         more_heroes = ('<section class="hbblock quiet" id="heroes"><details class="cfold" open data-wide-open data-shut-narrow>'
-                       f'<summary><h2>More heroes</h2></summary>{hero_grid(neighbours)}</details></section>')
+                       f'<summary><h2>More heroes</h2></summary>{more_grid(neighbours)}</details></section>')
         more_heroes = role_tier_links(h["id"]) + hero_versus(h) + more_heroes
         facts = card.share_facts(HB, build, pos) if card else None
         image, image_alt = hero_share_image(base, name, facts)
@@ -1610,7 +1615,7 @@ def build_thin_roles(h: dict, hero: dict, neighbours: list[dict], mods: dict, al
         role = hb.POS_NAME[pos].lower()
         hrefs = {**all_hrefs, "": path}
         nav = hero_nav(name, hrefs, "", [])
-        more_heroes = f'<section class="hbblock quiet" id="heroes"><h2>More heroes</h2>{hero_grid(neighbours)}</section>'
+        more_heroes = f'<section class="hbblock quiet" id="heroes"><h2>More heroes</h2>{more_grid(neighbours)}</section>'
         body = f"""{tp["head"]}
 {nav}
 {with_draft(tp.get("answer", ""), h, pos)}
@@ -1693,7 +1698,7 @@ Items under {MIN} buys on {e(h['name'])} are early signs only (see {gl("sample-s
 {embed_block(h)}
 <section><div class="wrap">{explainer(five)}</div></section>
 {premium()}
-<section><div class="wrap"><div class="head"><h2>More heroes</h2></div>{hero_grid(neighbours)}</div></section>
+<section><div class="wrap"><div class="head"><h2>More heroes</h2></div>{more_grid(neighbours)}</div></section>
 {ad('hero-bottom')}"""
     desc = fit(f"{h['name']}'s most bought first core item, {S['items'][main_item['key']]['name']}, changes win chance by "
                f"{hb.dwp(main_item['dw'])}.", f"Patch {S['scope']['patch']}.", f"Ranked {S['scope']['rank']}.")
@@ -1906,7 +1911,7 @@ def build_heroes_index(heroes: list[dict]) -> None:
             # Search and positions come first; the OpenDota role tags are tucked away.
             tags, nav = (f'<details class="role-tags"><summary>Filter by role tag</summary>{nav}</details>' if nav else ""), ""
         body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">{e(title)}</h1>
-<p>{intro}Pick a hero to see which items add win chance. Each tile shows the item that adds the most win chance (ΔW) for that hero, from {hb.HEADLINE_BUYS}+ buys, then games and win rate{". Roles are OpenDota's tags: a hero can have several." if role else " (all roles)."}</p>{nav}</div>
+<p>{intro}Pick a hero to see which items add win chance. {"Each tile shows the hero's games (all roles). Roles are OpenDota's tags: a hero can have several." if role else f"Each tile shows the item that adds the most win chance (ΔW) for that hero, from {hb.HEADLINE_BUYS}+ buys, then games and win rate (all roles)."}</p>{nav}</div>
 {search_box(heroes) if not role else ''}<div class="spacer"></div>{((ix.positions_nav("all") if hb_has_positions() else "") + ix.hero_grid(HB, "all")) if ix and not role else hero_grid(sorted(part, key=lambda h: h['name']))}{tags}</div></section>{role_items_section(role) if role else ''}{ad('heroes-index')}"""
         page(f"/heroes/role/{role_slug(role)}/" if role else "/heroes/",
              fit_title(f"{role} Dota 2 heroes" if role else "All Dota 2 heroes", ": best items",
@@ -2867,7 +2872,7 @@ def build_tiers() -> None:
         # both folds open only from 1200px (data-wide-open), where the picks box is the right-hand column (jarvis.css).
         picks = tier_answer(rows, kind, label, roles).removesuffix("</div>") + way_on() + "</div>"
         body = f"""<section><div class="wrap"><div class="head tiers-head"><h1 class="page-title">{pre}Dota 2 hero tier list, patch {e(S['scope']['patch'])}</h1>
-<p>Heroes ranked by overall win rate in {site_matches():,} ranked games ({e(S['scope']['rank'])}). Each win rate has a 95% likely range.</p>
+<p>Heroes ranked by overall win rate (all roles) in {site_matches():,} ranked games ({e(S['scope']['rank'])}). Each win rate has a 95% likely range.</p>
 <div class="tools" data-tier-search hidden><label class="tool-search"><span class="sr">Filter heroes</span><input type="search" placeholder="Filter heroes" autocomplete="off"></label>
 <span class="faint num" data-count aria-live="polite"></span></div>
 {attr_nav}
