@@ -21,24 +21,24 @@ scripts/full_run.sh --slice 3000         # rehearsal: every stage on 3k games, ~
 scripts/full_run.sh --full               # all games: stages 1-3 and state rows, then stops
 scripts/full_run.sh --full --hq-retrain  # HQ only, after judging the win model: cross-fit, export, output check
 ```
-`--full` first checks disk, available RAM (3 GB; 5 GB with `--hq-retrain`, plus 3 GB free swap), inputs and game count. It needs disk for the peak of what that mode writes plus 3 GiB margin, counted as free plus what the run folder already holds: 8.7 GiB for `--full` (5.7 written: the first four rows of the table) and 12.1 GiB with `--hq-retrain` (9.1: all rows except the state rows, deleted after the cross-fit). The snapshot rows go straight from the builder into the matrix through a pipe, so `snapshots.csv` is never written (rerun stage 1 before check 6.1), and `state_rows` is compressed and deleted after the cross-fit. Snapshots and matrix are one step: stopped there, a re-run builds both again; stopped anywhere else, it restarts at the step that did not finish. A run directory is tied to the code it started with: after a change in `rust/`, `src/`, `config/` or the script, move it away and start again.
+`--full` first checks disk, available RAM (3 GB; 5 GB with `--hq-retrain`, plus 3 GB free swap), inputs and game count. It needs disk for the peak of what that mode writes plus 3 GiB margin, counted as free plus what the run folder already holds: 11.4 GiB for `--full` (8.4 on disk: the first four rows of the table) and 18.7 GiB with `--hq-retrain` (15.7, at the end of the cross-fit: those four, plus the scored rows twice, as sorted part files (PR #278) and as the merged file, plus minute probabilities). These are estimates for all core buys (8.4M). The snapshot rows go straight from the builder into the matrix through a pipe, so `snapshots.csv` is never written (rerun stage 1 before check 6.1), and `state_rows` is compressed and deleted after the cross-fit. Snapshots and matrix are one step: stopped there, a re-run builds both again; stopped anywhere else, it restarts at the step that did not finish. A run directory is tied to the code it started with: after a change in `rust/`, `src/`, `config/` or the script, move it away and start again.
 
 | Full-run step | Time | Peak RAM | Disk written |
 |---|---|---|---|
 | snapshots + matrix | 13.7 min (measured) | 117 MB (measured) | 3.5 GiB (measured; compressed, the rows are piped, not written) |
-| item actions | 5.0 min (measured) | 868 MB (measured) | 0.37 GiB (measured) |
-| state requests | 4.2 min (measured) | 1.5 GB (measured) | 35 MiB (measured) |
-| state rows | 7.5 min (measured) | 215 MB (measured) | 1.8 GiB (measured; compressed, deleted after cross-fit) |
-| cross-fit (HQ) | 3-6 h (guess) | ~3.7 GB fit; scoring unknown | 1 GiB |
+| item actions | 5.0 min (measured) | 868 MB (measured) | 1.5 GiB (estimate, all buys) |
+| state requests | 4.2 min (measured) | 1.5 GB (measured) | 0.1 GiB (estimate, all buys) |
+| state rows | 7.5 min (measured) | 215 MB (measured) | 3.3 GiB (estimate, all buys; compressed, deleted after cross-fit) |
+| cross-fit (HQ) | 3-6 h (guess) | ~3.7 GB fit; scoring unknown | 3.7 GiB, plus 3.5 GiB of part files while it merges (estimate) |
 | aggregate (HQ) | 15-20 min (guess) | 1-4 GB (guess) | 0.6 GiB |
-| flatten + pack (HQ) | 5 min | under 1 GB (guess) | 0.7 + 1.9 GiB |
+| flatten + pack (HQ) | 5 min | under 1 GB (guess) | 0.7 + 4.4 GiB (estimate) |
 | export (HQ) | about 100 min (slice x 76), more if swapping; an older estimate said 30-40 min | estimate 4.1 GB | under 1 GiB |
 
-Measured in the full run of 26 Dec (commit 91644a2, `timing.txt`, `du`): 228,887 games listed, all in the snapshot manifest; 228,791 used (96 have no accepted item action, cause not checked). Games date from 25 Nov to 21 Dec 2026. The matrix has 9,247,441 rows x 507 features, and there are 7,035,718 state rows. Preparation took about half an hour; the run folder was then about 5.6 GiB.
+Times, RAM and the matrix size were measured with first core buys only; the disk sizes marked estimate are scaled to all buys. Measured in the full run of 26 Dec (commit 91644a2, `timing.txt`, `du`): 228,887 games listed, all in the snapshot manifest; 228,791 used (96 have no accepted item action, cause not checked). Games date from 25 Nov to 21 Dec 2026. The matrix has 9,247,441 rows x 507 features, and there are 7,035,718 state rows. Preparation took about half an hour; the run folder was then about 5.6 GiB.
 
 Still estimates: every HQ row. Times and disk there are the 3k slice of 24 Dec (cross-fit 160 s, aggregate 13 s, flatten 3 s, export 77 s) times 76, about 4-7 h in total. Cross-fit RAM comes from `docs/rust-port.md`. Export RAM is from synthetic 3k, 15k, 30k and 45k game runs on 26 Dec (178, 443, 689 and 903 MB peak): the line through them gives about 4.1 GB at 228,887 games, five times past the largest run. If the export fails on the server, take `kirbyon-export-inputs.tar` from the run folder to Kirbyon (stage 5).
 
-**Next step:** judge the better win model (HQ only, section 6 and `pipeline/holdout_check.py`), then run `scripts/full_run.sh --full --hq-retrain`. It refuses to start without 5 GB available RAM, 3 GB free swap and 12.1 GiB of disk (free space plus what the run folder already holds). Do not change `rust/`, `src/`, `config/` or the script before it, or the finished stages cannot be reused.
+**Next step:** judge the better win model (HQ only, section 6 and `pipeline/holdout_check.py`), then run `scripts/full_run.sh --full --hq-retrain`. It refuses to start without 5 GB available RAM, 3 GB free swap and 18.7 GiB of disk (free space plus what the run folder already holds). Do not change `rust/`, `src/`, `config/` or the script before it, or the finished stages cannot be reused.
 
 ## Rehearsal, 22 Dec: 3,000 real games from real chunks, 300 trees, capped at 3 GB / 200% CPU
 | Stage | Wall | Peak RAM |
@@ -76,7 +76,7 @@ rust/target/release/actions --chunks-dir $DATA/full --constants-dir $DATA_DIR/co
 ```bash
 $PY src/state_rows.py --output $DATA_DIR/state_requests.txt   # the seconds each match needs, from actions.csv
 rust/target/release/snapshots --requests $DATA_DIR/state_requests.txt --chunks-dir $DATA/full \
-  --constants-dir $DATA_DIR/constants --output $DATA_DIR/state_rows --threads 2   # run by full_run.sh: 1.8 GiB compressed, 215 MB RAM (measured)
+  --constants-dir $DATA_DIR/constants --output $DATA_DIR/state_rows --threads 2   # run by full_run.sh: 1.8 GiB compressed, 215 MB RAM (measured, first buys; all buys 3.3 GiB, estimate)
 $PY src/crossfit_wpa.py --folds 5 --trees 300 --jobs 3 --fit-minute-step 2 --matrix $DATA_DIR/matrix --fast-scoring \
   --state-rows $DATA_DIR/state_rows \
   --constants-dir $DATA_DIR/constants \
@@ -109,7 +109,7 @@ $PY src/export_v2.py --out $DATA_DIR/export --data $DATA_DIR --tables $DATA_DIR/
 ```bash
 git worktree add ../retrain-91644a2 91644a2 && ../retrain-91644a2/scripts/full_run.sh --full --hq-retrain
 ```
-It needs 12.1 GiB of disk (free space plus what the run folder already uses). **Do not delete the run folder or its `matrix/` before the exports (step C) are done**: draft, matchups and proof are made from the matrix.
+It needs 18.7 GiB of disk (free space plus what the run folder already uses). **Do not delete the run folder or its `matrix/` before the exports (step C) are done**: draft, matchups and proof are made from the matrix.
 
 **B. Checks on the model (all must pass; thresholds from docs/retrain-111k.md).** They need `DATA_DIR=/srv/immich/borty-work/dota-data/run` and `PY` as above.
 Checks 2 and 3 need the live build's run folder, which is on Kirbyon. Copy its `wpa/minute_wp.csv`, `wpa/scored_actions.csv` and `model/crossfit_metrics.json` into the same subfolders here first (rehearsed only with stand-ins):
