@@ -103,12 +103,18 @@ $PY src/export_v2.py --out $DATA_DIR/export --data $DATA_DIR --tables $DATA_DIR/
 ```
 
 ## 6. After the run: retrain, exports, checks, swap (in this order)
-**Settle this before step A.** Stage 3 (`actions`) extracts only each player's **first** core item. The published stats were scored on **every** core purchase (`src/extract_all_purchases.py`, about 4 buys per player, with `core_order`). Exports from a first-item run would have no 2nd or 3rd item numbers and much thinner draft item numbers, so `after_retrain.sh` stops on it. Fixing it changes the run's code id and its state rows: HQ's call.
+**Settle this before step A.** The run folder of 26 Dec was made at `91644a2`, where stage 3 (`actions`) extracted only each player's **first** core item. The published stats were scored on **every** core purchase (about 4 buys per player, with `core_order`), so `after_retrain.sh` stops on that folder: a retrain on it would be hours lost. Since #276 stage 3 extracts every core purchase, but that changed the code id, so a current checkout refuses the old folder. The run has to be prepared again in a fresh folder: HQ's call.
 
-**A. Retrain (HQ only, HQ also judges the win model).** Run it from a checkout of `91644a2`, the code id of the run folder; `full_run.sh` from a newer checkout stops:
+**A. Retrain (HQ only, HQ also judges the win model).** Set the old run folder aside (rename, do not delete), then prepare and retrain from one pinned checkout of `main` on the big disk (the system disk is nearly full):
 ```bash
-git worktree add ../retrain-91644a2 91644a2 && ../retrain-91644a2/scripts/full_run.sh --full --hq-retrain
+RETRAIN=/srv/immich/borty-work/wt/BortyDota-retrain
+mv /srv/immich/borty-work/dota-data/run /srv/immich/borty-work/dota-data/run-91644a2
+git fetch origin && git worktree add --lock --detach $RETRAIN origin/main
+$RETRAIN/scripts/full_run.sh --full                 # preparation: about half an hour with first buys only, longer with all
+$RETRAIN/scripts/full_run.sh --full --hq-retrain    # the retrain, after HQ has judged the win model
 ```
+`--lock` keeps the hourly disk clean-up from removing the checkout. Do not commit, pull or check out anything in it until the retrain is done: a changed code id stops the run. The start check wants 5 GB of available RAM and 3 GB of free swap, so stop other heavy jobs first. Cross-fit is one step: if it is killed, all five folds start again.
+
 It needs 18.7 GiB of disk (free space plus what the run folder already uses). **Do not delete the run folder or its `matrix/` before the exports (step C) are done**: draft, matchups and proof are made from the matrix.
 
 **B. Checks on the model (all must pass; thresholds from docs/retrain-111k.md).** They need `DATA_DIR=/srv/immich/borty-work/dota-data/run` and `PY` as above.
