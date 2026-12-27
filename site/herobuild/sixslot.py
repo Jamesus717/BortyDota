@@ -62,7 +62,9 @@ def _rate(build: dict, r: dict) -> float:
     if r.get("buy_rate") is not None:
         return float(r["buy_rate"])
     games = build.get("games") or 0
-    return 100.0 * r.get("n", 0) / games if games else 0.0
+    rate = 100.0 * r.get("n", 0) / games if games else 0.0
+    share = r.get("share")      # a boots row: % of games with a buyer, while n also counts second copies
+    return float(share) if share is not None and share < round(rate, 1) else rate
 
 
 def _boots(build: dict) -> dict | None:
