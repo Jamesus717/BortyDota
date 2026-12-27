@@ -60,7 +60,7 @@ from sitekit.config import (  # noqa: F401 - re-exported
 )
 from sitekit.markup import (  # noqa: F401 - re-exported
     FOUNDER_BADGE, ad, age_notice, bar, data_window, date_range, edge, explainer, gl, item_blurb, item_url, row_aliases,
-    signed, sort_rows, span, stale_days, stat_cells, table, table_tools, verdict, vtag,
+    row_word, signed, sort_rows, span, stale_days, stat_cells, table, table_tools, verdict, vtag,
 )
 from sitekit.chrome import (  # noqa: F401 - re-exported
     ASSET_REF, BRAND_SPACED, HOME_PICKS, INTRO_BOOT_FILE, INTRO_CFG, LOGO_SVG, NAV_MAIN, NAV_MORE, NEW_HERO,
@@ -137,7 +137,7 @@ def item_rows(rows: list[dict], scale: float, blurbs: bool = False, table_id: st
         out.append(f"""<tr {row_attrs(it['name'], s, v)}>
 <td class="col-item"><div class="item"><img src="{e(it['img'])}" alt="" width="44" height="32" loading="lazy"><span><a class="name" href="{item_url(s['key'])}">{e(it['name'])}</a>{tier_chip(s) if chips else ''}{vtag(v)}{extra}</span></div></td>
 {stat_cells(s, scale, v)}""")
-    return table("Item", "".join(out), table_id, dw_label)
+    return table("Item", "".join(out), table_id, dw_label, row_word(rows[0]) if rows else "buys")
 
 
 def hero_rows(rows: list[tuple[dict, dict]], scale: float, table_id: str = "", dw_label: str = "ΔW") -> str:
@@ -148,7 +148,7 @@ def hero_rows(rows: list[tuple[dict, dict]], scale: float, table_id: str = "", d
         out.append(f"""<tr {row_attrs(h['name'], s, v)}>
 <td class="col-item"><div class="item"><img src="{e(h['img'])}" alt="" width="44" height="25" loading="lazy"><span><a class="name" href="/heroes/{h['slug']}/">{e(h['name'])}</a>{vtag(v)}</span></div></td>
 {stat_cells(s, scale, v)}""")
-    return table("Hero", "".join(out), table_id, dw_label)
+    return table("Hero", "".join(out), table_id, dw_label, row_word(rows[0][1]) if rows else "buys")
 
 
 def myth_item(key: str) -> tuple[str, str]:
@@ -164,7 +164,7 @@ def myth_rows(min_buys: int) -> tuple[list[dict], list[dict], str]:
     every other ΔW on the site), else the old first-core-item rows. Only items with a page. dw is the 5-minute ΔW in the first case."""
     if HB and HB.index.get("items"):
         pages = home_pages()
-        pool = [dict(r, dw=r["dw5"], n=r.get("buys") or r.get("n") or 0) for r in HB.index["items"]
+        pool = [dict(r, dw=r["dw5"], n=r.get("buys") or r.get("n") or 0, **hb.word_tag()) for r in HB.index["items"]
                 if r.get("dw5") is not None and r.get("wr") is not None and r.get("key") in pages]
         best: dict[str, dict] = {}  # one row per item: keep only the most-bought Dagon level
         for r in pool:
@@ -207,7 +207,7 @@ def myth_lists(min_buys: int = MYTH_BUYS, skip: frozenset[str] = frozenset(), fo
     if fold:
         lists = f'<details class="myth-fold" data-wide-open><summary>Overrated and underrated items</summary>{lists}</details>{OPEN_WIDE}'
     return f"""<div class="head gap"><h2>Where win rate lies</h2>
-<p>The average {what} wins {average:.1f}% of games. These sit at least {MYTH_GAP:.0f} point from that, with {min_buys}+ buys, and ΔW tells a different story.</p></div>
+<p>The average {what} wins {average:.1f}% of games. These sit at least {MYTH_GAP:.0f} point from that, with {min_buys}+ {row_word(pool[0])}, and ΔW tells a different story.</p></div>
 {lists}"""
 
 
@@ -1068,7 +1068,7 @@ def card_facts_new(key: str) -> dict | None:
     f = HB.item_file(key) if HB else None
     if not f or f.get("dw5") is None:
         return None
-    s = {"n": f.get("buys") or 0, "dw": f["dw5"], "lo": f.get("lo"), "hi": f.get("hi")}
+    s = {"n": f.get("buys") or 0, "dw": f["dw5"], "lo": f.get("lo"), "hi": f.get("hi"), **hb.word_tag()}
     heroes = {str(h["id"]): h for h in S["heroes"]}
 
     def spread(r: dict) -> str:
@@ -1763,7 +1763,7 @@ def export_core_rows(hero_id: str) -> list[dict]:
     Empty when the export has no file for the hero."""
     hero = HB.hero(hero_id) if HB else None
     items = (((hero or {}).get("positions") or {}).get("all") or {}).get("items", [])
-    return [dict(r, dw=r["dw5"]) for r in items if HB.item(r["key"]).get("is_core")
+    return [dict(r, dw=r["dw5"], **hb.word_tag()) for r in items if HB.item(r["key"]).get("is_core")
             and r.get("dw5") is not None and r.get("lo") is not None and r.get("wr") is not None]
 
 
@@ -1929,7 +1929,7 @@ def build_heroes_pos(ix) -> list[str]:
         name = hb.POS_NAME[pos]
         body = (f'<section><div class="wrap"><div class="head"><h1 class="page-title">{e(name)} heroes</h1>'
                 f'<p>Heroes played at position {pos} in patch {e(HB.meta["patch"])}, most games first. Each tile shows the '
-                f'item that adds the most win chance (ΔW) for them, from {hb.HEADLINE_BUYS}+ buys.</p>'
+                f'item that adds the most win chance (ΔW) for them, from {hb.HEADLINE_BUYS}+ {hb.count_word()}.</p>'
                 f'<p><a href="{pos_tier_path(pos)}">{e(next(t for p, _, t in POS_TIERS if p == pos))} tier list: win rate by hero</a></p>{ix.positions_nav(pos)}</div>{ix.hero_grid(HB, pos)}</div></section>')
         path = f"/heroes/pos-{pos}/"
         page(path, fit_title(f"Dota 2 {name.lower()} heroes and best items", f", patch {HB.meta['patch']}", f" | {NAME}"),
@@ -1952,7 +1952,7 @@ def build_heroes_index(heroes: list[dict]) -> None:
             # Search and positions come first; the OpenDota role tags are tucked away.
             tags, nav = (f'<details class="role-tags"><summary>Filter by role tag</summary>{nav}</details>' if nav else ""), ""
         body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">{e(title)}</h1>
-<p>{intro}Pick a hero to see which items add win chance. {"Each tile shows the hero's games (all roles). Roles are OpenDota's tags: a hero can have several." if role else f"Each tile shows the item that adds the most win chance (ΔW) for that hero, from {hb.HEADLINE_BUYS}+ buys, then games and win rate (all roles)."}</p>{nav}</div>
+<p>{intro}Pick a hero to see which items add win chance. {"Each tile shows the hero's games (all roles). Roles are OpenDota's tags: a hero can have several." if role else f"Each tile shows the item that adds the most win chance (ΔW) for that hero, from {hb.HEADLINE_BUYS}+ {hb.count_word()}, then games and win rate (all roles)."}</p>{nav}</div>
 {search_box(heroes) if not role else ''}<div class="spacer"></div>{((ix.positions_nav("all") if hb_has_positions() else "") + ix.hero_grid(HB, "all")) if ix and not role else hero_grid(sorted(part, key=lambda h: h['name']))}{tags}</div></section>{role_items_section(role) if role else ''}{ad('heroes-index')}"""
         page(f"/heroes/role/{role_slug(role)}/" if role else "/heroes/",
              fit_title(f"{role} Dota 2 heroes" if role else "All Dota 2 heroes", ": best items",
@@ -1967,7 +1967,7 @@ def items_now() -> list[dict]:
     Parts built straight into a bigger item count as the bigger item. Empty without that export."""
     if not HB:
         return []
-    rows = [dict(r, dw=r["dw5"], n=r.get("buys") or 0) for r in HB.index.get("items") or []
+    rows = [dict(r, dw=r["dw5"], n=r.get("buys") or 0, **hb.word_tag()) for r in HB.index.get("items") or []
             if r.get("key") in S["items"] and not r.get("is_new") and r.get("dw5") is not None and r.get("wr") is not None]
     return sort_rows(rows)
 
@@ -1975,7 +1975,7 @@ def items_now() -> list[dict]:
 def tier_chip(r: dict) -> str:
     """The item's /tier-list/ letter as a small link to that list: same function, so the two can't disagree."""
     t = item_tier(r)
-    what = "too few buys to rank" if t == "?" else dict(ITEM_TIERS)[t]
+    what = f"too few {row_word(r)} to rank" if t == "?" else dict(ITEM_TIERS)[t]
     return (f'<a class="gchip g-{"q" if t == "?" else t.lower()}" href="{ITEM_TIER_LIST_PATH}" '
             f'title="Tier {t}: {e(what)}" aria-label="Tier {t} on the item tier list, {e(what)}">{t}</a>')
 
@@ -2123,7 +2123,7 @@ def new_item_block(r: dict, ip) -> str:
     v = hb.verdict(row)
     facts = f'{buys:,} {hb.count_word()}' + ("" if med is None else f", usually bought at {hb.minute(med)}")
     if v == "thin" or f.get("dw5") is None:
-        answer = '<p><strong>Not sure yet.</strong> Too few {hb.count_word()} to say what it does.</p>'
+        answer = f'<p><strong>Not sure yet.</strong> Too few {hb.count_word()} to say what it does.</p>'
     else:
         heroes = ip.hero_list(HB, f, key)
         answer = (f'<p>Win chance added: {hb.dw_chip(row)} <span class="faint num">likely {hb.dw_range(f["lo"], f["hi"])}</span> '
@@ -2246,7 +2246,7 @@ def hero_pairs_now(key: str) -> list[tuple[dict, dict]]:
     if not HB:
         return []
     heroes = {str(h["id"]): h for h in S["heroes"]}
-    pairs = [(heroes[r["hero"]], {"key": key, "n": r["n"], "dw": r["dw5"], "lo": r["lo"], "hi": r["hi"], "wr": r["wr"], "w0": r["w0"]})
+    pairs = [(heroes[r["hero"]], {"key": key, "n": r["n"], "dw": r["dw5"], "lo": r["lo"], "hi": r["hi"], "wr": r["wr"], "w0": r["w0"], **hb.word_tag()})
              for r in HB.item_heroes(key) if r["hero"] in heroes and None not in (r["dw5"], r["wr"], r["w0"])]
     return sorted(pairs, key=lambda p: (verdict(p[1]) == "thin", -p[1]["dw"]))
 
@@ -2279,7 +2279,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
         named = solid
     lead = (f"As a first core item <strong>{name}</strong> changes win chance by <strong>{hb.dwp(overall['dw'])}</strong>"
             f"{' in the 5 minutes after the buy' if five else ''}, "
-            f"{LABEL[v].lower()}, from {overall['n']:,} buys. Its win rate is {overall['wr']:.1f}%, "
+            f"{LABEL[v].lower()}, from {overall['n']:,} {row_word(overall)}. Its win rate is {overall['wr']:.1f}%, "
             f"and buyers already had a {overall['w0']:.0f}% chance when they bought it.")
     helped = [(h, s) for h, s in named if verdict(s) == "helps"]  # no "best" without a clear gain
     best_on = best_name = ""
@@ -2322,7 +2322,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
 {item_heroes_section(key) if five and not when else ''}
 {orders}
 <details class="ifold"><summary class="wrap">All heroes: {len(rows)} in the table</summary><section><div class="wrap"><div class="head" id="by-hero"><h2>{f"Is {name} good for your hero?" if rows else f"{name} by hero"}</h2>
-<p>{'Every buy, at any time in the game, 5 minutes after it. ' if now_rows else 'As the first ' + gl("core-item", "core item") + ', 5 minutes after the buy. ' if five else ''}Heroes with {MIN}+ buys come first. Below that it's an early sign only ({gl("sample-size", "sample size")}). Terms: {gl("delta-w", "ΔW")}, {gl("win-rate", "win rate")}, {gl("not-sure-yet", "not sure yet")}.</p></div>
+<p>{'Every buy, at any time in the game, 5 minutes after it. ' if now_rows else 'As the first ' + gl("core-item", "core item") + ', 5 minutes after the buy. ' if five else ''}Heroes with {MIN}+ {row_word(rows[0][1]) if rows else 'buys'} come first. Below that it's an early sign only ({gl("sample-size", "sample size")}). Terms: {gl("delta-w", "ΔW")}, {gl("win-rate", "win rate")}, {gl("not-sure-yet", "not sure yet")}.</p></div>
 {table_tools('item-table', 'heroes', search=True) if len(rows) > 8 else ''}
 {table_html}</div></section></details>
 {'' if top else f'<section><div class="wrap">{explainer(five)}</div></section>'}
@@ -2332,7 +2332,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
     card = f"Tier {facts['tier']} ({facts['label'].lower()}). " if facts and facts['tier'] else ""
     asks = " and ".join(["when to buy"] * bool(when) + ["who it did better or worse against"] * bool(against))
     desc = fit(f"{card}{it['name']}{short}{': ' + asks if asks else ' item stats'}, patch {S['scope']['patch']}.",
-               f"{hb.dwp(shown['dw'])} win chance added from {shown['n']:,} buys.")
+               f"{hb.dwp(shown['dw'])} win chance added from {shown['n']:,} {row_word(shown)}.")
     said = f"{best_on} {best_name}." if best_name else ""
     if best_on.startswith("Among") and len(desc) + len(said) >= 160:  # fit() would drop it and name no hero
         said = f"Helps {best_name}."
@@ -2462,7 +2462,7 @@ def core_item_rows() -> list[dict]:
             continue
         f = HB.item_file(r["key"]) if HB else None
         if f and f.get("dw5") is not None:  # the same numbers as the item's own page
-            r = {"key": r["key"], "n": f.get("buys") or 0, "dw": f["dw5"], **{k: f.get(k) for k in ("lo", "hi", "wr", "w0")}}
+            r = {"key": r["key"], "n": f.get("buys") or 0, "dw": f["dw5"], **hb.word_tag(), **{k: f.get(k) for k in ("lo", "hi", "wr", "w0")}}
         rows.append(r)
     return rows
 
@@ -2474,7 +2474,7 @@ def proof_build() -> dict:
         by_hero = {}
         for h in S.get("heroes", []):
             items = (((HB.hero(h["id"]) or {}).get("positions") or {}).get("all") or {}).get("items") or []
-            by_hero[h["id"]] = [{"key": r["key"], "n": b["n"], "dw": b["dw5"], "lo": b["lo"], "hi": b["hi"]}
+            by_hero[h["id"]] = [{"key": r["key"], "n": b["n"], "dw": b["dw5"], "lo": b["lo"], "hi": b["hi"], **hb.word_tag()}
                                 for r in items for b in r.get("by_order") or [] if b.get("order") == 1]
         build["order"] = {"1": {"by_hero": by_hero}}
         build["timing"] = {k: (HB.item_file(k) or {}).get("timing") or []
@@ -2504,19 +2504,23 @@ def build_method() -> None:
     if big:
         name = e(S["items"][big["key"]]["name"])
         example = f"""<p class="explain"><strong>A real example.</strong> {name} is the most bought core item:
-{big['n']:,} buys. When it was bought, the buyer's team had on average a <strong>{big['w0']:.1f}%</strong> chance to win.
+{big['n']:,} {row_word(big)}. When it was bought, the buyer's team had on average a <strong>{big['w0']:.1f}%</strong> chance to win.
 Five minutes later that chance had moved by <strong>{signed(big['dw'])} points</strong>. That {signed(big['dw'])} is {name}'s ΔW.
 Its final win rate was {big['wr']:.1f}%, but that mostly shows the buyers were already {"ahead" if big['w0'] >= 50 else "behind"}, not what the item did.</p>"""
 
     sizes = ""
     if big and small:
         sname = e(S["items"][small["key"]]["name"])
-        sizes = f"""<div class="method-table"><table><thead><tr><th scope="col">Item</th><th scope="col" class="r">Buys</th>
+        words = {row_word(big), row_word(small)}
+        mixed = len(words) > 1
+        head = "Sample" if mixed else words.pop()
+        cell = {k: f"{r['n']:,}" + (f" {row_word(r)}" if mixed else "") for k, r in (("big", big), ("small", small))}
+        sizes = f"""<div class="method-table"><table><thead><tr><th scope="col">Item</th><th scope="col" class="r">{head.title()}</th>
 <th scope="col" class="r">ΔW</th><th scope="col" class="r">Likely range</th></tr></thead><tbody>
-<tr><td>{e(S['items'][big['key']]['name'])}</td><td class="r num">{big['n']:,}</td><td class="r num">{hb.dwp(big['dw'])}</td><td class="r num">{span(big['lo'], big['hi'])}</td></tr>
-<tr><td>{sname}</td><td class="r num">{small['n']:,}</td><td class="r num">{hb.dwp(small['dw'])}</td><td class="r num">{span(small['lo'], small['hi'])}</td></tr>
+<tr><td>{e(S['items'][big['key']]['name'])}</td><td class="r num">{cell['big']}</td><td class="r num">{hb.dwp(big['dw'])}</td><td class="r num">{span(big['lo'], big['hi'])}</td></tr>
+<tr><td>{sname}</td><td class="r num">{cell['small']}</td><td class="r num">{hb.dwp(small['dw'])}</td><td class="r num">{span(small['lo'], small['hi'])}</td></tr>
 </tbody></table></div>
-<p>Same data, same maths. The item with more buys has a much tighter range{
+<p>Same data, same maths. The item with {"the bigger sample" if mixed else "more " + head} has a much tighter range{
 f", and {sname}'s range crosses 0, so it says {vtag(verdict(small))}" if verdict(small) == "unsure" else ""}.</p>"""
 
     if rule:
@@ -2549,14 +2553,14 @@ It's in <strong>win chance points</strong>: {hb.dwp(2.0)} means a team at 50% en
 {example}</div></section>
 <section><div class="wrap prose" id="sizes"><h2 class="bone">Sample sizes and how sure we are</h2>
 <p>The data is {site_matches():,} ranked games ({e(S['scope']['mode'])}, {e(S['scope']['rank'])}, patch {e(S['scope']['patch'])}).
-Every row on the site says how many buys it comes from.</p>
+Every row on the site says how many {"buys" if hb.count_word() == "buys" else "games or buys"} it comes from.</p>
 <p>Each ΔW comes with a <strong>likely range</strong> (the thin line on each bar). Ranges worked out this way catch the true answer
 95 times out of 100. Each game counts once, so ten buys in one stomp can't fake a result.</p>
 <p>The range decides the label: <span class="v helps">{LABEL['helps']}</span> when the whole range is above 0,
 <span class="v hurts">{LABEL['hurts']}</span> when it's all below 0, <span class="v unsure">{LABEL['unsure']}</span> when it crosses 0,
-and <span class="v thin">{LABEL['thin']}</span> under {MIN:,} buys, where we don't show a verdict at all.</p>
+and <span class="v thin">{LABEL['thin']}</span> under {MIN:,} {hb.count_word()}, where we don't show a verdict at all.</p>
 {sizes}
-<p>Under about 300 buys a range is still wide, so we keep those items out of lists like "Where win rate lies".</p>
+<p>Under about 300 {hb.count_word()} a range is still wide, so we keep those items out of lists like "Where win rate lies".</p>
 <p>The same rules sort heroes on the <a href="/tiers/">hero tier list</a>: a hero is only "clearly" above or below average when the whole 95% range is, and under {MIN:,} games there is no verdict.</p></div></section>
 <section><div class="wrap prose" id="core"><h2 class="bone">What counts as a core item</h2>
 {core}{parts}</div></section>
@@ -3248,7 +3252,7 @@ def compare_facts(h: dict) -> dict | None:
     lo, hi = (None, None) if thin else tuple(round(x, 1) for x in wilson_pct(wins, n))
     rows = export_core_rows(h["id"]) or order_rows("1", h["id"]) or sort_rows(S["by_hero"].get(h["id"], []))
     items = [{"name": HB.item_name(r["key"]) if HB else S["items"][r["key"]]["name"], "n": r["n"],
-              "dw": round(r["dw"], 1), "v": verdict(r)}
+              "dw": round(r["dw"], 1), "v": verdict(r), "word": row_word(r)}
              for r in sorted(rows, key=lambda r: -r["n"])[:COMPARE_ITEMS]]
     return {"hero": h, "n": n, "wr": None if thin else wr, "lo": lo, "hi": hi, "items": items}
 
@@ -3570,20 +3574,21 @@ def build_item_compare(heroes: list[dict]) -> list[str]:
     top = [(a, b) for a, b in top if icompare_path(a, b) not in named]
     pairs = NAMED_BUILT + top
     PAIRS_BUILT.extend(pairs)
+    word = row_word(next(iter(facts.values()))["row"])
     cards = {icompare_path(a, b): story_share_image(icompare_path(a, b), "Compare items", f"{a['name']} vs {b['name']}",
-                                                    "Which did better?", "Win chance added, win rate and buys for each.")
+                                                    "Which did better?", f"Win chance added, win rate and {word} for each.")
              for a, b in NAMED_BUILT}
     scope = f"{e(S['scope']['rank'])}, patch {e(S['scope']['patch'])}"
     for fa, fb in pairs:
         body = f"""<section><div class="wrap"><div class="head"><p class="crumbs"><a href="{ICOMPARE_PATH}">Compare items</a> / {e(fa['name'])} vs {e(fb['name'])}</p>
 <h1 class="page-title">{e(fa['name'])} vs {e(fb['name'])}</h1>
 <div class="cmp-top">{icompare_answer(fa, fb, (item_row_img(fa["key"]), item_row_img(fb["key"])))}<div class="cmp-why">
-<p>Numbers are for {"every buy, at any time in the game" if items_now() else "the first " + gl("core-item", "core item")}, {scope}, with a 95% {gl("wilson-range", "likely range")}. Terms: {gl("delta-w", "ΔW")}, {gl("win-rate", "win rate")}, {gl("sample-size", "buys")}.</p>
+<p>Numbers are for {"every buy, at any time in the game" if items_now() else "the first " + gl("core-item", "core item")}, {scope}, with a 95% {gl("wilson-range", "likely range")}. Terms: {gl("delta-w", "ΔW")}, {gl("win-rate", "win rate")}, {gl("sample-size", word)}.</p>
 <p class="faint"><a href="{ICOMPARE_PATH}">Compare another pair</a> or see <a href="/items/">every item ranked</a>.</p></div></div><div data-pair-copy></div></div>
 {icompare_table(fa, fb)}
 <p class="qa-go"><a class="btn primary" href="{GRADE_PATH}">Grade your game</a></p></div></section>"""
         page(icompare_path(fa, fb), fit_title(f"{fa['name']} vs {fb['name']}", ": win chance added", f", patch {S['scope']['patch']}", f" | {NAME}"),
-             f"{fa['name']} against {fb['name']} in Dota 2: ΔW with 95% ranges, win rate, buys and the best hero for each. Patch {S['scope']['patch']}.",
+             f"{fa['name']} against {fb['name']} in Dota 2: ΔW with 95% ranges, win rate, {word} and the best hero for each. Patch {S['scope']['patch']}.",
              body, active="items", extra_head=COPY_LINK_JS, **dict(zip(("image", "image_alt"), cards.get(icompare_path(fa, fb), ()))))
     by_name = sorted(facts.values(), key=lambda f: f["name"].lower())
     opts = "".join(f'<option value="{f["key"]}">{e(f["name"])}</option>' for f in by_name)
@@ -3594,7 +3599,7 @@ def build_item_compare(heroes: list[dict]) -> list[str]:
     alli = "".join(f'<li><a href="{item_url(f["key"])}">{item_row_img(f["key"])}{e(f["name"])}</a></li>' for f in by_name)
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Compare two Dota 2 items</h1>
 {icompare_index_answer(facts)}
-<p>{gl("delta-w", "ΔW")} with a 95% {gl("wilson-range", "likely range")}, {gl("win-rate", "win rate")}, buys and the best hero for each item. A hero needs {MIN}+ buys to be named. Ranked games, {scope}.</p></div>
+<p>{gl("delta-w", "ΔW")} with a 95% {gl("wilson-range", "likely range")}, {gl("win-rate", "win rate")}, {word} and the best hero for each item. A hero needs {MIN}+ {word} to be named. Ranked games, {scope}.</p></div>
 <form class="tools" data-icompare hidden>
 <label class="tool-sort">Item 1 <select name="a">{opts}</select></label>
 <label class="tool-sort">Item 2 <select name="b">{opts}</select></label>
@@ -3605,7 +3610,7 @@ def build_item_compare(heroes: list[dict]) -> list[str]:
 {wide_fold("All items", f'<ul class="hrows names items">{alli}</ul>')}
 </div></section>"""
     page(ICOMPARE_PATH, f"Compare Dota 2 items: win chance added, patch {S['scope']['patch']} | {NAME}",
-         f"Pick two Dota 2 items and compare ΔW with 95% ranges, win rate, buys and best hero. Patch {S['scope']['patch']}, {S['scope']['rank']}.",
+         f"Pick two Dota 2 items and compare ΔW with 95% ranges, win rate, {word} and best hero. Patch {S['scope']['patch']}, {S['scope']['rank']}.",
          body, active="items", extra_head=COPY_LINK_JS)
     return [ICOMPARE_PATH] + [icompare_path(a, b) for a, b in pairs]
 

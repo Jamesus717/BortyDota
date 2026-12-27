@@ -207,6 +207,11 @@ def count_word(n: int | None = None) -> str:
     return _count_words[0 if n == 1 else 1]
 
 
+def word_tag() -> dict:
+    """{"word": "games"} for a row from the 7.42a export once its n counts player-games; {} for raw buys."""
+    return {"word": count_word()} if count_word() != "buys" else {}
+
+
 def plural(n: int, word: str) -> str:
     """"1 game", "1,200 games"."""
     return f"{n:,} {word[:-1] if n == 1 else word}"

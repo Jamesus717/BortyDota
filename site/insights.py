@@ -146,9 +146,9 @@ def stories(heroes: dict, items: dict, item_name: Callable[[str], str], pages: s
             answer=fit(short, f"Lowest: {item} on {name}, {dw}."),   # long names: the caption has them
             big=dw, caption=f"Win chance in the 5 minutes after {name} buys {item}, the most bought big item",
             chart="Change in win chance after the most bought big item, with 95% ranges",
-            sides=("Lower win chance",), unit="ΔW", sample="buys", ref=0.0,
+            sides=("Lower win chance",), unit="ΔW", sample=data.count_word(), ref=0.0,
             how=f"For each hero's most played position we took the most bought item costing {MIN_COST:,} gold or more (boots left "
-                f"out), with {MIN_BUYS:,} buys or more. ΔW is how much the buyer's win chance moved in the 5 minutes after the buy. "
+                f"out), with {MIN_BUYS:,} {data.count_word()} or more. ΔW is how much the buyer's win chance moved in the 5 minutes after the buy. "
                 "Listed here: items whose whole 95% range is below zero.",
             limit="Players who buy an item differ from players who skip it, so this is a link, not proof. It covers the next "
                   "5 minutes only: an item you upgrade later may pay off after that.")
@@ -163,8 +163,8 @@ def stories(heroes: dict, items: dict, item_name: Callable[[str], str], pages: s
                    f"in {a[0].lower()} and {signed(b[1])} in {b[0].lower()}.",
             big=f"{signed(a[1])} / {signed(b[1])}", caption=f"{item} on {name}: {a[0].lower()} against {b[0].lower()}",
             chart="Change in win chance for the same hero and item in two positions, with 95% ranges",
-            sides=("Helps", "No gain"), unit="ΔW", sample="buys", ref=0.0,
-            how=f"The same hero and item in two positions, {MIN_BUYS:,} buys or more in each. ΔW is how much the buyer's win "
+            sides=("Helps", "No gain"), unit="ΔW", sample=data.count_word(), ref=0.0,
+            how=f"The same hero and item in two positions, {MIN_BUYS:,} {data.count_word()} or more in each. ΔW is how much the buyer's win "
                 "chance moved in the 5 minutes after the buy. Listed only when one position's range is above zero, the other "
                 "shows zero or less, and the two ranges do not overlap.",
             limit="Players who buy the item differ, and a position changes the whole game plan and timing, so this is a link, "

@@ -99,11 +99,16 @@ def stat_cells(s: dict, scale: float, v: str) -> str:
 <td class="r col-n">{s['n']:,}</td></tr>"""
 
 
-def table(first: str, rows: str, table_id: str = "", dw_label: str = "ΔW") -> str:
+def row_word(r: dict) -> str:
+    """The word for a row's n. Rows from the 7.42a export carry "word"; site.json and draft.json rows are raw buys."""
+    return r.get("word", "buys")
+
+
+def table(first: str, rows: str, table_id: str = "", dw_label: str = "ΔW", head: str = "buys") -> str:
     id_attr = f' id="{table_id}"' if table_id else ""
     return f"""<div class="table-wrap"{id_attr}><table>
 <thead><tr><th scope="col">{first}</th><th scope="col" class="col-bar">Win chance added (line = likely range)</th>
-<th scope="col" class="r">{dw_label}</th><th scope="col" class="r col-wr">Win rate</th><th scope="col" class="r">Buys</th></tr></thead>
+<th scope="col" class="r">{dw_label}</th><th scope="col" class="r col-wr">Win rate</th><th scope="col" class="r">{head.title()}</th></tr></thead>
 <tbody>{rows}</tbody></table></div>"""
 
 

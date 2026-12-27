@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -657,3 +658,14 @@ def test_repeat_buys_of_an_item_count_one_player(tmp_path, monkeypatch):
     for row in (block["items"][0], block["early"][0], ev.item_rows(d)["magic_wand"]):
         assert (row["n"], row["wr"], row["tier"]) == (2, 50.0, "too_few")
     assert block["items"][0]["avg_min"] == 6.1  # first buys at 130 s and 600 s keep the timing
+
+
+def test_index_base_win_rate_counts_each_player_once_per_game(monkeypatch):
+    buys = pd.DataFrame({"pid": [1, 1, 1, 1, 2], "won": [1, 1, 1, 1, 0], "part": [False] * 5})
+    d = SimpleNamespace(matches=[1], buys=buys, top_core={}, pg=pd.DataFrame({"hero": [], "pos": []}))
+    monkeypatch.setattr(ev, "new_items", lambda d: [])
+    item = {"n": 500, "matches": 500, "wr": 55.0, "w0": 55.0, "dw5": -1.0, "lo": -2.0, "hi": 0.0, "dw_end": 0.0,
+            "avg_min": 20.0, "tier": "ok"}
+    monkeypatch.setattr(ev, "late_fields", lambda s: {})
+    # per player the base is 50%, so 55% is over it; per buy it would be 80%
+    assert ev.build_index(d, [], {"x": item})["overrated"] == ["x"]

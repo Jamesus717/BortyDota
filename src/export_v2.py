@@ -1173,7 +1173,8 @@ def build_index(d: Data, heroes_out: list[dict], item_stats: dict[str, dict]) ->
                           "best_item": {"key": best_item["key"], "dw5": best_item["dw5"]} if best_item else None,
                           "positions": position_games})
     hero_rows.sort(key=lambda r: (-r["games"], int(r["id"])))
-    base = float(d.buys.loc[~d.buys["part"], "won"].mean() * 100) if len(d.buys) else 50.0
+    # each player once per game, like the item rows wr is compared with: many buys must not weigh a game more (#314)
+    base = float(d.buys.loc[~d.buys["part"]].drop_duplicates("pid")["won"].mean() * 100) if len(d.buys) else 50.0
     rows = []
     fresh = set(new_items(d))
     for key, s in item_stats.items():

@@ -7,7 +7,7 @@ from herobuild import data as hb
 from .chrome import OPEN_WIDE
 from .config import BASE, MIN, NAME, e
 from .hero import METHOD_PATH, fit_title
-from .markup import bar, edge, gl, item_url, signed, vtag
+from .markup import bar, edge, gl, item_url, row_word, signed, vtag
 
 
 TIERS_PATH = "/tiers/"
@@ -87,7 +87,7 @@ def compare_items(f: dict) -> str:
     if not f["items"]:
         return '<span class="faint">No core item data</span>'
     return '<ul class="plain-list">' + "".join(
-        f'<li>{e(i["name"])} <span class="faint">({i["n"]:,} buys, ΔW {hb.dwp(i["dw"])})</span></li>' for i in f["items"]) + "</ul>"
+        f'<li>{e(i["name"])} <span class="faint">({i["n"]:,} {row_word(i)}, ΔW {hb.dwp(i["dw"])})</span></li>' for i in f["items"]) + "</ul>"
 
 
 # The pair page's wording, also shipped to the picker (compare-pick-data.json), so both say the same.
@@ -215,6 +215,15 @@ def icompare_best(f: dict) -> str:
 ICOMPARE_ROWS = ("Win chance added (ΔW, 95% range)", "Verdict", "Win rate", "Buys", "Best hero")
 
 
+def icompare_rows(f: dict) -> tuple[str, ...]:
+    """ICOMPARE_ROWS with the sample row named for where f's numbers come from."""
+    return tuple(row_word(f["row"]).title() if x == "Buys" else x for x in ICOMPARE_ROWS)
+
+
+def icompare_say(f: dict) -> dict:
+    return {**ICOMPARE_SAY, "thin": ICOMPARE_SAY["thin"].replace("buys", row_word(f["row"]))}
+
+
 def icompare_cells(f: dict) -> list[str]:
     """One item's table column: the heading, then a cell for each of ICOMPARE_ROWS."""
     r = f["row"]
@@ -225,9 +234,9 @@ def icompare_cells(f: dict) -> list[str]:
 def icompare_table(fa: dict, fb: dict) -> str:
     (ha, *ca), (hb_, *cb) = icompare_cells(fa), icompare_cells(fb)
     def td(f: dict, label: str, cell: str) -> str:
-        num = ' class="num"' if label == "Buys" else ""
+        num = ' class="num"' if label in ("Buys", "Games") else ""
         return f'<td data-l="{e(f["name"])}"{num}>{cell}</td>'
-    rows = "\n".join(f'<tr><th scope="row">{label}</th>{td(fa, label, x)}{td(fb, label, y)}</tr>' for label, x, y in zip(ICOMPARE_ROWS, ca, cb))
+    rows = "\n".join(f'<tr><th scope="row">{label}</th>{td(fa, label, x)}{td(fb, label, y)}</tr>' for label, x, y in zip(icompare_rows(fa), ca, cb))
     return f"""<div class="table-wrap pair"><table><thead><tr><th scope="col">Measure</th><th scope="col">{ha}</th><th scope="col">{hb_}</th></tr></thead><tbody>
 {rows}</tbody></table></div>"""
 
@@ -245,7 +254,7 @@ ICOMPARE_SAY = {
 def icompare_verdict(fa: dict, fb: dict) -> str:
     a, b = e(fa["name"]), e(fb["name"])
     if fa["v"] == "thin" or fb["v"] == "thin":
-        return ICOMPARE_SAY["thin"]
+        return icompare_say(fa)["thin"]
     ra, rb = fa["row"], fb["row"]
     # Judged as printed: ranges whose printed ends touch are not "whole range above".
     if round(ra["lo"], 1) > round(rb["hi"], 1):
@@ -258,7 +267,8 @@ def icompare_verdict(fa: dict, fb: dict) -> str:
 def icompare_data(facts: dict[str, dict], img) -> dict:
     """What the picker draws from: per item the pair page's own HTML, and the numbers for its bar and verdict.
     img: item key -> its icon. Aggregates only."""
-    return {"say": ICOMPARE_SAY, "rows": ICOMPARE_ROWS, "note": dw_line(),
+    first = next(iter(facts.values()))
+    return {"say": icompare_say(first), "rows": icompare_rows(first), "note": dw_line(),
             "items": {k: [e(f["name"]), k.replace("_", "-"), None if f["v"] == "thin" else [f["row"]["dw"], *(round(f["row"][x], 1) for x in ("lo", "hi"))],
                           f["v"], img(k) + icompare_side(f, True), icompare_cells(f)] for k, f in facts.items()}}
 
@@ -276,9 +286,9 @@ def icompare_side(f: dict, link: bool = False) -> str:
     r = f["row"]
     name = f'<a class="name" href="{item_url(f["key"])}">{e(f["name"])}</a>' if link else f'<span class="qa-lab">{e(f["name"])}</span>'
     if f["v"] == "thin":
-        return f'{name} <span class="qa-none">Too few buys for a ΔW range ({r["n"]:,}; we need {MIN}+)</span>'
+        return f'{name} <span class="qa-none">Too few {row_word(r)} for a ΔW range ({r["n"]:,}; we need {MIN}+)</span>'
     return (f'{name} <b class="num">ΔW {hb.dwp(r["dw"])}</b> <span class="range">range {dw_range(r["lo"], r["hi"])}</span>'
-            f' <span class="qa-n num">{r["n"]:,} buys</span> {vtag(f["v"])}')
+            f' <span class="qa-n num">{r["n"]:,} {row_word(r)}</span> {vtag(f["v"])}')
 
 
 def icompare_answer(fa: dict, fb: dict, imgs: tuple[str, str] = ("", "")) -> str:
