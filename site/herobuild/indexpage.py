@@ -87,8 +87,8 @@ def _tile(stats: Stats, h: dict, pos: str) -> str:
     if pos != "all" and not block:
         best = '<span class="hbbest"><span class="sub">Too few games here</span></span>'
     elif clear:
-        best = (f'<span class="hbbest"><span class="sub">Best item</span> {item_icon(stats, clear["key"], 32)} '
-                f'{dw_chip(clear)}</span>')
+        best = (f'<span class="hbbest"><span class="sub">Best item</span> <span class="hbitem">{item_icon(stats, clear["key"], 32, "")}'
+                f'<span class="hbiname">{e(stats.item_name(clear["key"]))}</span></span> {dw_chip(clear)}</span>')
     elif bi.get("key") or pos != "all":  # no item clearly helps yet: say so rather than show a thin or unsure "best"
         best = '<span class="hbbest"><span class="sub">No clear best item yet</span></span>'
     else:

@@ -13,6 +13,8 @@
 .hbtext { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .hbname { overflow-wrap: anywhere; }
 .hbbest { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.hbitem { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.hbiname { font-size: 0.875rem; }
 
 .hbglance .hbcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 24px; }
 .hbglance h3 { font-size: 1rem; margin: 0 0 8px; }
