@@ -163,8 +163,11 @@ def render_hero(facts: dict, scope: str, site: str, fonts: Path, target: Path) -
     x, right = 72, W - 72
     nf, name = fit(d, facts["name"], lambda s: f.display(s, "Bold"), 80, right - x, 36)
     d.text((x, 166), name, font=nf, fill=BONE, anchor="lm")
-    d.text((x, 248), facts["role"], font=f.display(46, "SemiBold"), fill=GOLD, anchor="lm")
-    d.text((right, 248), f"{facts['games']:,} games, {scope}", font=f.body(34, 600), fill=HAZE, anchor="rm")
+    rf = f.display(46, "SemiBold")
+    d.text((x, 248), facts["role"], font=rf, fill=GOLD, anchor="lm")
+    gf, games = fit(d, f"{facts['games']:,} games with this order, {scope}", lambda s: f.body(s, 600), 34,
+                    int(right - x - d.textlength(facts["role"], font=rf) - 24))
+    d.text((right, 248), games, font=gf, fill=HAZE, anchor="rm")
     # three rows fill the space; fewer rows are taller and sit in the middle of it
     n = len(facts["items"])
     rh = 86 if n > 2 else 130
