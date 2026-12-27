@@ -137,7 +137,7 @@ function role(file: HeroBuildFile, pos: string): string {
 function guideCats(g: PositionGuide, blocks: [string, VsRow[]][]) {
   const cats: [string, string[]][] = [
     ["#DOTA_Item_Build_Starting_Items", g.start],
-    ["Early (best ΔW)", g.early.concat(g.boots ? [g.boots] : [])],
+    ["Early and boots", g.early.concat(g.boots ? [g.boots] : [])],
     [g.core_from === "path" ? "Core order" : "Core items (best ΔW)", g.core],
     ["Situational", g.situational],
     ...blocks.map(([name, rows]) => [name, rows.map((r) => r.key)] as [string, string[]]),
