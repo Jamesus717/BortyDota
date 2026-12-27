@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { onRequestGet as history } from "../../functions/api/history";
 import { onRequestGet as games } from "../../functions/api/games";
+import { onRequestGet as callback } from "../../functions/auth/steam/callback";
 import { onRequestPost as webhook } from "../../functions/api/stripe-webhook";
 import { FOUNDER_PRICE } from "../../functions/_lib/billing";
 import { signStripePayload } from "../../functions/_lib/stripe";
@@ -69,6 +70,36 @@ async function ask(h: unknown, db: D1Database, opts: { id?: string | null; url?:
 }
 
 afterEach(() => vi.restoreAllMocks());
+
+describe("sign-in keeps the saved name and avatar", () => {
+  const signIn = async (db: D1Database, summary: () => Response) => {
+    vi.stubGlobal("fetch", async (u: string) => (String(u).includes("openid") ? new Response("is_valid:true\n") : summary()));
+    const back = "https://x.test/auth/steam/callback";
+    const q = new URLSearchParams({
+      "openid.mode": "id_res", "openid.op_endpoint": "https://steamcommunity.com/openid/login", "openid.return_to": back,
+      "openid.claimed_id": `https://steamcommunity.com/openid/id/${ID}`, "openid.identity": `https://steamcommunity.com/openid/id/${ID}`,
+      "openid.signed": "op_endpoint,claimed_id,identity,return_to,response_nonce", "openid.response_nonce": `${new Date().toISOString().slice(0, 19)}Zabc`,
+    });
+    await (callback as unknown as (c: unknown) => Promise<Response>)({ request: new Request(`${back}?${q}`), env: env(db) });
+    vi.unstubAllGlobals();
+  };
+  const down = () => new Response("", { status: 500 });
+  const profile = (personaname: string, avatarfull: string) => () => Response.json({ response: { players: [{ steamid: ID, personaname, avatarfull }] } });
+  const saved = (raw: InstanceType<typeof DatabaseSync>) => ({ ...(raw.prepare("SELECT display_name, avatar_url FROM users WHERE steam_id = ?1").get(ID) as object) });
+
+  it("survives a failed profile call, and a good one still updates it", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { db, raw } = sqliteD1();
+    await signIn(db, down);
+    expect(saved(raw)).toEqual({ display_name: null, avatar_url: null });
+    await signIn(db, profile("Old", "https://a/old.jpg"));
+    await signIn(db, down);
+    expect(saved(raw)).toEqual({ display_name: "Old", avatar_url: "https://a/old.jpg" });
+    await signIn(db, profile("New", "https://a/new.jpg"));
+    expect(saved(raw)).toEqual({ display_name: "New", avatar_url: "https://a/new.jpg" });
+  });
+});
 
 describe("saveHistory / pruneHistory", () => {
   it("upserts games, so a refetched game is one row, not two", async () => {
