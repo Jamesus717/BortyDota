@@ -1,6 +1,7 @@
 //! Port of `src/extract_item_actions.py`: the first core item each player
 //! completes, as the same actions.csv and diagnostics.json, streamed from a
-//! directory or straight from `.tar.zst` chunks.
+//! directory or straight from `.tar.zst` chunks. With `--all`, every core item
+//! purchase instead (`src/extract_all_purchases.py`), written as games arrive.
 
 use rayon::prelude::*;
 use serde_json::Value;
@@ -14,7 +15,7 @@ use std::sync::mpsc::sync_channel;
 const FIELDS: &str = "action_id,source_path,match_id,match_start_time,patch,match_duration,radiant_win,player_slot,\
 team,hero_id,item_key,item_id,item_name,purchase_log_index,purchase_time,inventory_first_seen_time,\
 inventory_last_seen_time,start_state_time,end_state_time,end_reason,action_quality,candidate_status,\
-exclusion_reason,split\r\n";
+exclusion_reason,split";
 
 struct Item {
     id: i64,
@@ -30,6 +31,7 @@ struct Rules {
     items: HashMap<String, Item>,
     components: HashMap<i64, Vec<String>>,
     split: Option<(Cutoff, Cutoff)>, // calibration, test
+    all: bool,
 }
 
 /// (item key, end reason, split) of an accepted action.
@@ -66,7 +68,7 @@ fn qualifies(key: &str, item: &Value, rule: &Value) -> bool {
         && item.get("cost").and_then(num).is_some_and(|c| c.f() >= min_cost)
 }
 
-fn load_rules(constants: &Path, config: &Path, split_plan: &Path, params: Params) -> Rules {
+fn load_rules(constants: &Path, config: &Path, split_plan: &Path, params: Params, all: bool) -> Rules {
     let core = &read_json(config)["core_items"];
     let values = read_json(&constants.join("items.json"));
     let (mut items, mut components) = (HashMap::new(), HashMap::new());
@@ -88,7 +90,7 @@ fn load_rules(constants: &Path, config: &Path, split_plan: &Path, params: Params
         };
         (cutoff("calibration_cutoff"), cutoff("test_cutoff"))
     });
-    Rules { params, items, components, split }
+    Rules { params, items, components, split, all }
 }
 
 fn split_name(rules: &Rules, m: &Value) -> &'static str {
@@ -214,59 +216,72 @@ fn extract(rules: &Rules, m: &Value, out: &mut Found) -> Result<(), String> {
                 Some((index, time, key, item))
             })
             .collect();
-        let Some(&(index, time, key, item)) = candidates.first() else {
+        if candidates.is_empty() {
             out.reasons.push("no_qualifying_item_purchase");
             continue;
-        };
+        }
         out.match_id = m.get("match_id").and_then(num).ok_or("'match_id'")?.int();
         let split = split_name(rules, m);
-        let found = if candidates.iter().filter(|c| c.1 == time).count() > 1 {
-            Err("tied_first_qualifying_purchase")
-        } else {
-            interval(rules, &inventory(metadata[&slot]), key, item.id, time, duration)
-        };
-        let text = |s: &str| Cell::S(s.to_string());
-        let seen = |f: fn(&Interval) -> i64| found.as_ref().map_or(Cell::Nil, |i| Cell::I(f(i)));
-        let (end_reason, quality, status, excluded) = match &found {
-            Ok(i) => (i.end_reason, i.quality.as_str(), "accepted", ""),
-            Err(reason) => ("", "", "excluded", *reason),
-        };
-        write_row(
-            &mut out.csv,
-            &[
-                text(&format!("{}:{slot}:{index}", out.match_id)),
-                text(&out.source),
-                Cell::I(out.match_id),
-                cell_of(m.get("start_time")),
-                cell_of(m.get("patch")),
-                cell_of(m.get("duration")),
-                Cell::I(truthy(m.get("radiant_win")) as i64),
-                Cell::I(slot),
-                text(if is_radiant(slot) { "radiant" } else { "dire" }),
-                cell_of(player.get("hero_id")),
-                text(key),
-                Cell::I(item.id),
-                item.name.clone(),
-                Cell::I(index as i64),
-                Cell::I(time),
-                seen(|i| i.first_seen),
-                seen(|i| i.last_seen),
-                Cell::I((time - 1).max(0)),
-                seen(|i| i.last_seen),
-                text(end_reason),
-                text(quality),
-                text(status),
-                text(excluded),
-                text(split),
-            ],
-        );
-        out.candidates += 1;
-        match found {
-            Ok(i) => {
-                out.accepted.push((key.to_string(), i.end_reason, split));
-                out.reasons.push("accepted");
+        let snaps = inventory(metadata[&slot]);
+        let mut order = 0;
+        let taken = if rules.all { candidates.len() } else { 1 };
+        for &(index, time, key, item) in &candidates[..taken] {
+            // only the first-buy mode drops a tie
+            let found = if !rules.all && candidates.iter().filter(|c| c.1 == time).count() > 1 {
+                Err("tied_first_qualifying_purchase")
+            } else {
+                interval(rules, &snaps, key, item.id, time, duration)
+            };
+            let text = |s: &str| Cell::S(s.to_string());
+            let seen = |f: fn(&Interval) -> i64| found.as_ref().map_or(Cell::Nil, |i| Cell::I(f(i)));
+            let (end_reason, quality, status, excluded) = match &found {
+                Ok(i) => (i.end_reason, i.quality.as_str(), "accepted", ""),
+                Err(reason) => ("", "", "excluded", *reason),
+            };
+            write_row(
+                &mut out.csv,
+                &[
+                    text(&format!("{}:{slot}:{index}", out.match_id)),
+                    text(&out.source),
+                    Cell::I(out.match_id),
+                    cell_of(m.get("start_time")),
+                    cell_of(m.get("patch")),
+                    cell_of(m.get("duration")),
+                    Cell::I(truthy(m.get("radiant_win")) as i64),
+                    Cell::I(slot),
+                    text(if is_radiant(slot) { "radiant" } else { "dire" }),
+                    cell_of(player.get("hero_id")),
+                    text(key),
+                    Cell::I(item.id),
+                    item.name.clone(),
+                    Cell::I(index as i64),
+                    Cell::I(time),
+                    seen(|i| i.first_seen),
+                    seen(|i| i.last_seen),
+                    Cell::I((time - 1).max(0)),
+                    seen(|i| i.last_seen),
+                    text(end_reason),
+                    text(quality),
+                    text(status),
+                    text(excluded),
+                    text(split),
+                ],
+            );
+            if rules.all {
+                // `core_order`: 1 = the player's first accepted core item
+                order += i64::from(found.is_ok());
+                out.csv.truncate(out.csv.len() - 2); // the line end
+                out.csv.push(b',');
+                write_row(&mut out.csv, &[if found.is_ok() { Cell::I(order) } else { Cell::Nil }]);
             }
-            Err(reason) => out.reasons.push(reason),
+            out.candidates += 1;
+            match found {
+                Ok(i) => {
+                    out.accepted.push((key.to_string(), i.end_reason, split));
+                    out.reasons.push("accepted");
+                }
+                Err(reason) => out.reasons.push(reason),
+            }
         }
     }
     Ok(())
@@ -294,16 +309,61 @@ fn process((name, data): &Game, rules: &Rules) -> Found {
 }
 
 /// Counts in first-seen order (a Python Counter turned into a dict).
-fn count<'a>(keys: impl Iterator<Item = &'a str>) -> Vec<(&'a str, usize)> {
-    let (mut out, mut at) = (Vec::<(&str, usize)>::new(), HashMap::new());
-    for key in keys {
-        let i = *at.entry(key).or_insert_with(|| {
-            out.push((key, 0));
-            out.len() - 1
-        });
-        out[i].1 += 1;
+#[derive(Default)]
+struct Counts {
+    out: Vec<(String, usize)>,
+    at: HashMap<String, usize>,
+}
+
+impl Counts {
+    fn add(&mut self, key: &str) {
+        match self.at.get(key) {
+            Some(&i) => self.out[i].1 += 1,
+            None => {
+                self.at.insert(key.to_string(), self.out.len());
+                self.out.push((key.to_string(), 1));
+            }
+        }
     }
-    out
+
+    fn pairs(&self) -> impl Iterator<Item = (&str, usize)> {
+        self.out.iter().map(|(k, v)| (k.as_str(), *v))
+    }
+}
+
+/// diagnostics.json, added up game by game.
+#[derive(Default)]
+struct Tally {
+    sources: HashSet<String>,
+    repeated: bool,
+    reasons: BTreeMap<&'static str, usize>,
+    rejections: BTreeMap<String, usize>,
+    matches: HashSet<i64>,
+    candidates: usize,
+    accepted: usize,
+    items: Counts,
+    end_reasons: Counts,
+    splits: Counts,
+}
+
+impl Tally {
+    fn add(&mut self, f: Found) {
+        self.repeated |= !self.sources.insert(f.source);
+        f.reasons.iter().for_each(|r| *self.reasons.entry(r).or_default() += 1);
+        if let Some(r) = f.rejected {
+            *self.rejections.entry(r).or_default() += 1;
+        }
+        self.candidates += f.candidates;
+        self.accepted += f.accepted.len();
+        if !f.accepted.is_empty() {
+            self.matches.insert(f.match_id);
+        }
+        for (item, end_reason, split) in &f.accepted {
+            self.items.add(item);
+            self.end_reasons.add(end_reason);
+            self.splits.add(split);
+        }
+    }
 }
 
 /// A `{"key": count}` value as `json.dumps(indent=2)` writes it one level down.
@@ -336,7 +396,7 @@ fn usage() -> ! {
     eprintln!(
         "usage: actions (--matches-dir DIR | --chunks-dir DIR) --constants-dir DIR --output actions.csv \
          --diagnostics diagnostics.json [--split-plan FILE] [--config config/phase1.json] [--threads 2] \
-         [--patch-id N --game-mode N --lobby-type N]"
+         [--all] [--patch-id N --game-mode N --lobby-type N]"
     );
     std::process::exit(2)
 }
@@ -347,8 +407,13 @@ fn main() {
     let (mut matches_dir, mut chunks_dir) = (None::<PathBuf>, None::<PathBuf>);
     let (mut constants, mut output, mut diagnostics) = (None::<PathBuf>, None::<PathBuf>, None::<PathBuf>);
     let (mut patch, mut game_mode, mut lobby, mut threads) = (None, None, None, 2usize);
+    let mut all = false;
     let mut it = std::env::args().skip(1);
     while let Some(k) = it.next() {
+        if k == "--all" {
+            all = true;
+            continue;
+        }
         let v = it.next().unwrap_or_else(|| usage());
         let id = || Some(v.parse::<i64>().unwrap_or_else(|_| usage()));
         match k.as_str() {
@@ -375,63 +440,73 @@ fn main() {
     let (chunks, expected) = chunks_dir.as_deref().map(|d| chunk_dir(d).unwrap_or_else(|e| fail(&e))).unwrap_or_default();
     let (patch, game_mode, lobby) = target_constants(&constants, patch, game_mode, lobby);
     let min_rank = read_json(&config)["min_avg_rank_tier"].as_i64().expect("min_avg_rank_tier");
-    let rules = load_rules(&constants, &config, &split_plan, Params { patch, game_mode, lobby, min_rank });
+    let rules = load_rules(&constants, &config, &split_plan, Params { patch, game_mode, lobby, min_rank }, all);
     rayon::ThreadPoolBuilder::new().num_threads(threads.max(1)).build_global().expect("pool");
 
     let (tx, rx) = sync_channel::<Vec<Game>>(2);
     let reader =
         std::thread::spawn(move || read_games(matches_dir.as_deref(), &chunks, expected, usize::MAX, |_| true, tx));
+    let create = || {
+        for path in [&output, &diagnostics] {
+            std::fs::create_dir_all(path.parent().expect("output path")).ok();
+        }
+        let mut csv = std::io::BufWriter::new(std::fs::File::create(&output).expect("create actions.csv"));
+        let extra = if all { ",core_order" } else { "" };
+        write!(csv, "{FIELDS}{extra}\r\n").expect("write actions.csv");
+        csv
+    };
+    let mut tally = Tally::default();
+    // --all writes each game as it arrives (file name order for a directory, chunk order for
+    // chunks), so memory does not grow with the buys. Without it, everything is kept and sorted.
+    let mut csv = all.then(create);
     let mut found: Vec<Found> = Vec::new();
     for batch in rx {
-        found.par_extend(batch.par_iter().map(|g| process(g, &rules)));
+        let games: Vec<Found> = batch.par_iter().map(|g| process(g, &rules)).collect();
+        match csv.as_mut() {
+            Some(csv) => {
+                for f in games {
+                    csv.write_all(&f.csv).expect("write actions.csv");
+                    tally.add(f);
+                }
+            }
+            None => found.extend(games),
+        }
     }
-    finish_reading(reader, &[]); // nothing written yet
+    finish_reading(reader, std::slice::from_ref(&output));
 
     // Python reads the files in name order; chunks come in any order
     found.sort_by(|a, b| a.source.cmp(&b.source));
-    assert!(found.windows(2).all(|w| w[0].source != w[1].source), "a match file name appears twice");
-    assert!(!found.is_empty(), "No match JSON files found");
-
-    let mut reasons: BTreeMap<&str, usize> = BTreeMap::new();
-    let mut rejections: BTreeMap<&str, usize> = BTreeMap::new();
-    for f in &found {
-        f.reasons.iter().for_each(|r| *reasons.entry(r).or_default() += 1);
-        if let Some(r) = &f.rejected {
-            *rejections.entry(r).or_default() += 1;
-        }
-    }
-    let accepted: Vec<&Accepted> = found.iter().flat_map(|f| &f.accepted).collect();
-    let matches: HashSet<i64> = found.iter().filter(|f| !f.accepted.is_empty()).map(|f| f.match_id).collect();
-    let candidates: usize = found.iter().map(|f| f.candidates).sum();
-    let mut items = count(accepted.iter().map(|a| a.0.as_str()));
-    items.sort_by_key(|i| std::cmp::Reverse(i.1)); // most_common: ties stay in first-seen order
-
-    for path in [&output, &diagnostics] {
-        std::fs::create_dir_all(path.parent().expect("output path")).ok();
-    }
-    let mut csv = std::io::BufWriter::new(std::fs::File::create(&output).expect("create actions.csv"));
-    csv.write_all(FIELDS.as_bytes()).expect("write actions.csv");
-    for f in &found {
-        csv.write_all(&f.csv).expect("write actions.csv");
+    let mut csv = csv.unwrap_or_else(create);
+    for mut f in found {
+        csv.write_all(&std::mem::take(&mut f.csv)).expect("write actions.csv");
+        tally.add(f);
     }
     csv.flush().expect("write actions.csv");
+    if tally.repeated || tally.sources.is_empty() {
+        remove_outputs(std::slice::from_ref(&output));
+        fail(if tally.repeated { "a match file name appears twice" } else { "No match JSON files found" });
+    }
     let fields = [
         ("schema_version", "1".to_string()),
         ("generated_at", json_str(&utc_now())),
-        ("scope", json_str("first_core_item")),
+        ("scope", json_str(if all { "all_core_item_purchases" } else { "first_core_item" })),
         ("target_patch", patch.to_string()),
         ("ranked_lobby", lobby.to_string()),
         ("ranked_game_mode", game_mode.to_string()),
-        ("matches_scanned", found.len().to_string()),
-        ("matches_with_accepted_actions", matches.len().to_string()),
-        ("candidate_records", candidates.to_string()),
-        ("accepted_actions", accepted.len().to_string()),
-        ("excluded_candidates", (candidates - accepted.len()).to_string()),
-        ("action_reasons", object(reasons)),
-        ("match_rejections", object(rejections)),
-        ("accepted_item_counts", object(items)),
-        ("accepted_end_reasons", object(count(accepted.iter().map(|a| a.1)))),
-        ("accepted_splits", object(count(accepted.iter().map(|a| a.2)))),
+        ("matches_scanned", tally.sources.len().to_string()),
+        ("matches_with_accepted_actions", tally.matches.len().to_string()),
+        ("candidate_records", tally.candidates.to_string()),
+        ("accepted_actions", tally.accepted.to_string()),
+        ("excluded_candidates", (tally.candidates - tally.accepted).to_string()),
+        ("action_reasons", object(tally.reasons.iter().map(|(k, v)| (*k, *v)))),
+        ("match_rejections", object(tally.rejections.iter().map(|(k, v)| (k.as_str(), *v)))),
+        ("accepted_item_counts", {
+            let mut items: Vec<_> = tally.items.pairs().collect();
+            items.sort_by_key(|i| std::cmp::Reverse(i.1)); // most_common: ties stay in first-seen order
+            object(items)
+        }),
+        ("accepted_end_reasons", object(tally.end_reasons.pairs())),
+        ("accepted_splits", object(tally.splits.pairs())),
     ];
     let body: Vec<String> = fields.iter().map(|(k, v)| format!("  \"{k}\": {v}")).collect();
     let text = format!("{{\n{}\n}}", body.join(",\n"));

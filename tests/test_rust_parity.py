@@ -492,3 +492,48 @@ def test_chunks_dir_refuses_incomplete_data_and_leaves_no_output(tmp_path, stage
     fails_with("1 matches in list.txt are in no chunk, e.g. 123.json")
     packed.write_bytes(packed.read_bytes()[: packed.stat().st_size // 2])
     fails_with("reading the matches failed")
+
+
+@pytest.mark.skipif(not ACTIONS.exists(), reason="Rust actions not built")
+def test_rust_all_purchases_match_python(tmp_path):
+    data = actions_dataset(tmp_path)
+    # every player of one game: a second and third core item, an excluded buy between two accepted ones
+    path = data / "matches" / "9000000002.json"
+    match = json.loads(path.read_text(encoding="utf-8"))
+    for player in match["players"]:
+        player["purchase_log"] = [{"time": t, "key": k} for t, k in
+                                  [(100, "sange"), (100, "yasha"), (130, "blink"), (200, "sange_and_yasha")]]
+    for team in match["metadata"]["data"]["metadata"]["teams"]:
+        for meta in team["players"]:
+            meta["inventory_snapshot"] = [{"game_time": t, "item_id": i, "backpack_item_id": []}
+                                          for t, i in [(60, []), (120, [29, 42]), (240, [36])]]
+    path.write_text(json.dumps(match), encoding="utf-8")
+    matches, chunks = data / "matches", tmp_path / "chunks"
+    names = sorted((p.name for p in matches.glob("*.json")), reverse=True)
+    chunks.mkdir()
+    subprocess.run(["tar", "--zstd", "-cf", str(chunks / "c.tar.zst"), "-C", str(matches), *names], check=True)
+    (chunks / "list.txt").write_text("\n".join(names) + "\n", encoding="utf-8")
+
+    py, rs, tar = tmp_path / "py", tmp_path / "rs", tmp_path / "tar"
+    python = [sys.executable, ROOT / "src" / "extract_all_purchases.py"]
+    for out, command, source, cwd in ((py, python, ("--matches-dir", matches), ROOT),
+                                      (rs, [ACTIONS, "--all"], ("--matches-dir", matches), ROOT),
+                                      (tar, [ACTIONS, "--all"], ("--chunks-dir", chunks), ROOT)):
+        done = run_actions(data, out, command, *source, cwd=cwd)
+        assert done.returncode == 0, done.stderr
+
+    assert (rs / "actions.csv").read_bytes() == (py / "actions.csv").read_bytes()
+    rows = pd.read_csv(rs / "actions.csv")
+    assert rows["core_order"].max() == 3 and (rows["candidate_status"] == "excluded").any()
+    # from chunks: the same rows in the chunk's order, source_path being the name inside the chunk
+    packed = pd.read_csv(tar / "actions.csv")
+    for frame in (rows, packed):
+        frame["source_path"] = frame["source_path"].map(lambda p: Path(p).name)
+    pd.testing.assert_frame_equal(*(f.sort_values("action_id", ignore_index=True) for f in (packed, rows)))
+
+    want = json.loads((py / "diagnostics.json").read_text(encoding="utf-8"))
+    for out in (rs, tar):
+        got = json.loads((out / "diagnostics.json").read_text(encoding="utf-8"))
+        assert got["scope"] == "all_core_item_purchases"
+        for key in set(got) & set(want) - {"generated_at"}:
+            assert got[key] == want[key], key
