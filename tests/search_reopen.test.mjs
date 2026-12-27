@@ -159,7 +159,7 @@ test("index arriving late: no list after Esc or leaving the box, typing or Arrow
 });
 
 test("counter page, My heroes box: an unknown name is answered in the other hero boxes' words", () => {
-  const setUp = "function setUpPool(" + js.split("function setUpPool(")[1].split('fetch("/assets/compare-data.json"')[0];
+  const setUp = "function setUpPool(" + readFileSync(new URL("../site/static/counter.js", import.meta.url), "utf-8").split("function setUpPool(")[1].split('fetch("/assets/compare-data.json"')[0];
   const node = el();
   node.replaceChildren = () => {};
   node.querySelector = () => node;

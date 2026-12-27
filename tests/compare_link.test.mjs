@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const src = readFileSync(new URL("../site/static/site.js", import.meta.url), "utf-8");
+const compareJs = readFileSync(new URL("../site/static/compare.js", import.meta.url), "utf-8");
 const block = src.split("/* compare address")[1].split("/* end compare address */")[0];
 const pairFromSearch = new Function(`/*${block}; return pairFromSearch;`)();
 const rows = { 1: ["Anti-Mage", "anti-mage"], 2: ["Axe", "axe"] };
@@ -32,7 +33,7 @@ test("each picker side shows the portrait and name of its selected hero", () => 
 });
 
 test("data that never answers: picker shown at once, the rest of the page after 1.5 s at most", () => {
-  const block = src.slice(src.indexOf("/* Hero compare"), src.indexOf("/* clear first */"));
+  const block = compareJs.slice(compareJs.indexOf("/* Hero compare"));
   const below = { style: {} }, page = { style: {} }, timers = [];
   const out = { nextElementSibling: below, style: {} }, button = { addEventListener() {} };
   const form = { hidden: true, parentNode: page, addEventListener() {}, querySelector: () => button, querySelectorAll: () => [] };
@@ -49,7 +50,7 @@ test("data that never answers: picker shown at once, the rest of the page after 
 });
 
 test("data late after 8 s: a message with Try again; data that still arrives replaces it", async () => {
-  const block = src.slice(src.indexOf("/* Hero compare"), src.indexOf("/* clear first */"));
+  const block = compareJs.slice(compareJs.indexOf("/* Hero compare"));
   const node = tag => ({ tag, style: {}, children: [], on: {}, append(...x) { this.children.push(...x); }, addEventListener(t, f) { this.on[t] = f; } });
   const out = Object.assign(node("div"), { nextElementSibling: null, replaceChildren(...x) { this.children = x; } });
   Object.defineProperty(out, "textContent", { set() { this.children = []; }, get: () => "" });
