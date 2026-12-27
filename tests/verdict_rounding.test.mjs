@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 const require = createRequire(import.meta.url);
 const { poolGroups } = require("../site/static/heropool.js");
 const { buildsByHero, paceText } = require("../site/static/report.js");
+const { gradeCard } = require("../site/static/reportcard.js");
 const EDGES = JSON.parse(readFileSync(new URL("verdict_edges.json", import.meta.url), "utf8"));
 const source = name => readFileSync(new URL(`../site/static/${name}`, import.meta.url), "utf8");
 // One function's text out of a page script, from its first line to the line that closes it.
@@ -60,4 +61,12 @@ test("game card: pace is the gap between the two minutes shown", () => {
   });
   buyRow({ game: { hero: 8 } }, { ...buy(5), adj: [], base: 0 });
   assert.match(text, /^Bought at 18 min, 3 min later than usual on Juggernaut \(15 min\)/);
+});
+
+test("game grade: the letter goes by the average shown", () => {
+  const grade = scores => gradeCard({ items: {}, hero: {}, heroes: [] }, { curves: { hero_item: {} } },
+    { game: { hero: 8, enemies: [] }, buys: [], compared: scores.map(score => ({ key: "x", score, minute: 10, typical: 10 })) }).grade;
+  assert.equal(grade([7, 7, 8, 8, 8]), "B");   // 7.6 tenths prints +0.8
+  assert.equal(grade([7, 7, 7, 8, 8]), "C");   // 7.4 prints +0.7
+  assert.equal(grade([-9, -8, -8, -8, -8]), "D");   // -8.2 prints -0.8
 });

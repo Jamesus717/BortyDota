@@ -61,7 +61,8 @@ test("fewer than 2 compared buys: no grade", () => {
 test("the grade is the average enemy-adjusted ΔW of the compared buys", () => {
   assert.equal(gradeCard(D, R, result([buy("manta", 22, 20), buy("blink", 25, 12)])).grade, "A");   // +1.6
   assert.equal(gradeCard(D, R, result([buy("manta", 22, 10), buy("blink", 25, 7)])).grade, "B");    // +0.85
-  assert.equal(gradeCard(D, R, result([buy("manta", 22, -10), buy("blink", 25, -7)])).grade, "F");  // -0.85
+  assert.equal(gradeCard(D, R, result([buy("manta", 22, -10), buy("blink", 25, -8)])).grade, "F");  // -0.9
+  assert.equal(gradeCard(D, R, result([buy("manta", 22, -10), buy("blink", 25, -7)])).grade, "D");  // -0.85 prints -0.8
 });
 
 test("a late buy is 3+ min past the best window and 0.5+ under its peak", () => {
