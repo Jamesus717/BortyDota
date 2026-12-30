@@ -86,7 +86,7 @@ def _by_order(rows: list[dict]) -> str:
         f'<tr><th scope="row">{ORDINAL[r["order"]]} core item</th><td class="num">{(r.get("n") or 0):,}</td>'
         f'<td class="num">{_slot_dw(r)}</td></tr>' for r in rows)
     return ('<div class="iorder"><h3>By core slot</h3><table><thead><tr><th scope="col">Bought as</th>'
-            '<th scope="col">{data.count_word().title()}</th><th scope="col">ΔW</th></tr></thead>'
+            f'<th scope="col">{data.count_word().title()}</th><th scope="col">ΔW</th></tr></thead>'
             f'<tbody>{body}</tbody></table></div>')
 
 

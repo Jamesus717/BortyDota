@@ -4,7 +4,7 @@ site.json's are raw buys. Each number is worded by its own source."""
 import pytest
 
 import build_site as bs
-from herobuild import data as hb
+from herobuild import data as hb, itempage
 
 
 def rows(n_words):
@@ -52,3 +52,8 @@ def test_method_table_words_each_row_only_when_sources_differ(tmp_path, monkeypa
     html = next(tmp_path.rglob("index.html")).read_text(encoding="utf-8")
     assert f'class="r">{head}</th>' in html
     assert all(f'<td class="r num">{c}</td>' in html for c in cells)
+
+
+def test_core_slot_table_heading_is_filled_in(word):
+    html = itempage._by_order([{"order": 1, "n": 50, "dw5": 1.2, "lo": 0.5, "hi": 1.9}])
+    assert f'<th scope="col">{word.title()}</th>' in html and "{" not in html
