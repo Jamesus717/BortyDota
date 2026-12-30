@@ -456,12 +456,13 @@ def repeat_note(paths: list[dict | None]) -> str:
 
 
 def parts_note(meta: dict | None) -> str:
-    """Plain-text line on how parts built straight into a bigger item are counted (meta.collapse_parts), else ""."""
+    """Plain-text line on how parts built straight into a bigger item are shown (meta.collapse_parts), else ""."""
     cp = (meta or {}).get("collapse_parts") or {}
     secs = cp.get("within_s")
     if not secs:
         return ""
     mins = secs / 60
     span = f"within {mins:g} minute{'s' if mins != 1 else ''}" if secs % 60 == 0 else f"within {secs} seconds"
-    return (f"Parts built straight into a bigger item (nothing else bought in between, {span}) count as the bigger "
-            "item, e.g. Sange right before Sange and Yasha. Parts held while buying other items stay their own step.")
+    return (f"Parts built straight into a bigger item (nothing else bought in between, {span}) show as the bigger "
+            "item only in build orders and early items, e.g. Sange right before Sange and Yasha. Item stats still "
+            "count them. Parts held while buying other items stay their own step.")
