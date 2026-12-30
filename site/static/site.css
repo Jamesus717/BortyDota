@@ -625,9 +625,9 @@ h2 .newbadge { margin: 0 6px 0 0; }
 .side-panel > .prem { flex: none; }
 @media (min-width: 1024px) { .side-foot .prem { display: none; } }
 @media (max-width: 1023px) { .side-panel > .prem { display: none; } }
-/* Premium features in the nav: yellow text and a star */
-.side nav a.nav-prem, .side nav a.nav-prem[aria-current] { color: var(--gold-text); }
-.prem-star { margin-left: 6px; font-size: 0.8em; color: var(--gold-text); }
+/* Premium features in the nav: a plain link with a small free-limit tag on the right. One line, never wraps. */
+.side nav a.nav-prem { justify-content: space-between; gap: 8px; white-space: nowrap; }
+.prem-star { padding: 2px 8px; border: 1px solid currentColor; border-radius: 999px; font-size: 0.72rem; font-weight: 600; line-height: 1.3; color: var(--gold-text); }
 /* Signed-in founders: the profile button says "Founder" (the founder button is hidden) */
 .founder-tag { display: inline-block; vertical-align: middle; margin-right: .35em; padding: 1px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; color: var(--on-gold); background: var(--gold); }
 .signin { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 42px; padding: 0 12px; border-radius: 9px;
