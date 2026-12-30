@@ -8,17 +8,9 @@ import build_site as bs
 import insights
 import proof_page
 from sitekit import hero
+from test_contrast import contrast, rgb
 
 CSS = (bs.SITE / "static" / "site.css").read_text(encoding="utf-8")
-
-
-def contrast(a: str, b: str) -> float:
-    def lum(h: str) -> float:
-        c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
-        r, g, b_ = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b_
-    hi, lo = sorted([lum(a), lum(b)], reverse=True)
-    return (hi + 0.05) / (lo + 0.05)
 
 
 def test_model_line_and_key_show_in_light_mode():
@@ -32,7 +24,7 @@ def test_model_line_and_key_show_in_light_mode():
     for block in light:
         tokens = dict(re.findall(r"--([\w-]+): (#[0-9a-f]{6})", block))
         for name in used:
-            assert contrast(tokens[name], tokens["abyss"]) >= 3, name
+            assert contrast(rgb(tokens[name]), rgb(tokens["abyss"])) >= 3, name
 
 
 def test_insight_chart_leaves_room_for_end_labels_on_phones():

@@ -11,7 +11,7 @@ function askQuestion(root, data, row, onPick) {
   const [heroName, heroImg, heroHref] = data.heroes[hero];
   const sides = [[a, adjA, nA], [b, adjB, nB]];
   const best = adjA > adjB ? a : b;
-  const pct = adj => `${adj > 0 ? "+" : ""}${(adj / 10).toFixed(1)}%`;
+  const pct = adj => `${adj > 0 ? "+" : adj < 0 ? "−" : ""}${(Math.abs(adj) / 10).toFixed(1)}%`;
   const add = (parent, tag, props) => parent.appendChild(Object.assign(document.createElement(tag), props));
   $("dq-hero").src = heroImg;
   $("dq-ask").textContent = `${heroName} is on the enemy team. Which item gains more win chance against them, compared with its usual?`;
@@ -37,7 +37,7 @@ function askQuestion(root, data, row, onPick) {
     });
     const [win, lose] = best === a ? sides : [sides[1], sides[0]];
     add($("dq-result"), "p", { className: ok ? "right" : "wrong", textContent: `${ok ? "Right" : "Wrong"}. ${data.items[win[0]][0]} did better against ${heroName}: ` +
-      `${pct(win[1])} against ${pct(lose[1])}.` });
+      `${pct(win[1])}. ${data.items[lose[0]][0]}: ${pct(lose[1])}.` });
   }
 
   const [better, worse] = best === a ? [a, b] : [b, a];

@@ -275,7 +275,7 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
                 f'<meta name="twitter:image" content="{BASE}{image}"><meta name="twitter:image:alt" content="{e(image_alt)}">') if image else '<meta name="twitter:card" content="summary">'
     nav = "".join(
         (f'<a class="nav-prem" href="{href}"{CURRENT if key == active else ""} title="{FREE_DRAFTS} free a day, Founders get unlimited counter builds">{label}'
-         f' <span class="prem-star">{FREE_DRAFTS} free a day</span></a>' if key in PREMIUM_NAV else
+         f' <span class="prem-star" data-free-limit>{FREE_DRAFTS} free a day</span></a>' if key in PREMIUM_NAV else
          f'<a href="{href}"{CURRENT if key == active else ""}>{label}</a>')
         for key, href, label in NAV_MAIN
     )
@@ -3719,7 +3719,7 @@ def build_founders() -> None:
            f'<span>Sign in with Steam</span></a><span data-fd-pay hidden>{founder_cta("founders")}</span>')
     body = f"""<section><div class="wrap fd"><div class="head"><h1 class="page-title">Become a founder</h1>
 <p class="lede">{e(price_line())}. It's early: {e(NAME)} is new, and founders keep it going while we build.</p></div>
-<div class="premium fd-cta"><div><h2>{e(founder_label())}</h2><p>Monthly. Cancel any time.</p></div>{cta}</div>
+<div class="premium fd-cta"><div><h2>{e(founder_label())}</h2><p><span class="fd-step">Sign in with Steam, then pay. </span>Monthly. Cancel any time.</p></div>{cta}</div>
 {age_notice(data_window(S))}
 <h2>What founders get</h2>
 <ul class="fd-gets">
@@ -4061,7 +4061,7 @@ def build_daily() -> str:
 <p data-dq-links></p>
 <p data-dq-links><a href="/quiz/">Play the 10-question item quiz</a></p></div>
 </div></div>
-<p class="faint">{QUESTION_NOTE}</p>
+<p class="faint dq-note">{QUESTION_NOTE}</p>
 </div></section>"""
     image, image_alt = story_share_image("/daily/", "Daily question", "Daily Dota 2 item question", "Which did better?",
                                          "Two items, one enemy hero. A new question every day.")
@@ -4084,7 +4084,7 @@ def build_quiz() -> str:
 {COPY_HTML}
 <p data-dq-links><a href="/daily/">Today&#8217;s daily question</a></p></div>
 </div>
-<p class="faint">{QUESTION_NOTE}</p>
+<p class="faint dq-note">{QUESTION_NOTE}</p>
 </div></section>"""
     image, image_alt = story_share_image("/quiz/", "Item quiz", "Dota 2 item quiz", "10 quick questions",
                                          "Two items, one enemy hero. Which did better against them?")

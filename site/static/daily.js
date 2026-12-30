@@ -31,24 +31,26 @@ function answerDaily(store, today, ok, q) {
 const resultText = (day, s, url) =>
   `BortyDota daily item question, ${new Date(day * 864e5).toISOString().slice(0, 10)}: ${s.ok ? "I got it right" : "I missed it"}. Streak ${s.streak}.\n${url}`;
 
-function showDaily(root, data, now) {
+/* clock gives the time now: the page can stay open for hours before the answer. */
+function showDaily(root, data, clock) {
   const $ = name => root.querySelector(`[data-${name}]`);
-  const today = utcDay(now), store = () => localStorage;
+  const today = utcDay(clock()), store = () => localStorage;
   let record = readDaily(store, today);
   const add = (parent, tag, props) => parent.appendChild(Object.assign(document.createElement(tag), props));
   const row = data.q[dayIndex(today, data.q.length)], [hero, a, b] = row, id = `${hero}:${a}:${b}`;
   // Today's answer was to another question: the data was rebuilt during the day.
   const other = () => record.day === today && record.q !== undefined && record.q !== id;
+  const next = () => utcDay(clock()) > today ? "Reload the page for the new one." : `New one in ${hoursLeft(clock())}h.`;
   const q = askQuestion(root, data, row, ok => {
     record = answerDaily(store, today, ok, id);
     if (other()) already(); else reveal();
   });
 
   function already() {
-    root.classList.remove("dq-done");   // no answer to hold the height for
+    // dq-done stays: taking its height away here moves everything below.
     $("dq-hero").hidden = true;
     $("dq-picks").textContent = "";
-    $("dq-ask").textContent = `You already answered today’s question. Streak ${record.streak}. Best ${record.best}. New one in ${hoursLeft(now)}h.`;
+    $("dq-ask").textContent = `You already answered today’s question. Streak ${record.streak}. Best ${record.best}. ${next()}`;
   }
 
   function reveal() {
@@ -60,7 +62,7 @@ function showDaily(root, data, now) {
         link.append(text);
       });
     $("dq-score").textContent = `Streak ${record.streak}`;
-    $("dq-next").textContent = `Best ${record.best}. New one in ${hoursLeft(now)}h.` +
+    $("dq-next").textContent = `Best ${record.best}. ${next()}` +
       (record.saved === false ? " This browser won’t save your streak." : "");
     $("dq-after").hidden = false;
   }
@@ -75,7 +77,7 @@ if (typeof document !== "undefined") {
   loadQuestions("daily", 1, { loading: "Loading today’s question…",
     empty: "No clear question in the current data. Check back after the next update.",
     failed: "Today’s question didn’t load. Check your connection and reload the page." },
-    (root, data) => showDaily(root, data, Date.now()));
+    (root, data) => showDaily(root, data, Date.now));
 }
 
 if (typeof module !== "undefined") module.exports = { utcDay, dayIndex, hoursLeft, readDaily, answerDaily, resultText, DAILY_KEY, DAILY_EPOCH };
