@@ -129,7 +129,7 @@ def render(stats: Stats, build: dict, name: str, items_href: str | None) -> tupl
         tiles.append(
             f'<li class="six-i"><span class="six-n" aria-hidden="true">{i}</span>{data.item_icon(stats, k, 56)}'
             f'<span class="six-name">{e(stats.item_name(k))}</span>{data.dw_chip(r)}'
-            f'<span class="sub num">{data.plural(r.get("n", 0), "buys")}, any order · {e(data.buy_minute_text(build, r))}</span>'
+            f'<span class="sub num">{data.plural(r.get("n", 0), data.count_word())}, any order · {e(data.buy_minute_text(build, r))}</span>'
             f'<span class="sub num">bought in {_rate(build, r):.0f}% of games</span></li>')
     link = f' <a href="{items_href}">See every item</a>.' if items_href else ""
     has_boots = any(_is_boots(build, r) for r in six)
@@ -141,8 +141,8 @@ def render(stats: Stats, build: dict, name: str, items_href: str | None) -> tupl
     elif upgraded and boots_pick(build):
         boot_note = "No separate boots are listed: an item here is built from them."
     else:
-        boot_note = f"No boots are listed: none reach {MIN_RATE:g}% of games with {data.SHOWN}+ buys."
-    buys = (f"{data.SOLID}+ buys where we have them; fewer are marked" if thin else f"{data.SOLID}+ buys each")
+        boot_note = f"No boots are listed: none reach {MIN_RATE:g}% of games with {data.SHOWN}+ {data.count_word()}."
+    buys = (f"{data.SOLID}+ {data.count_word()} where we have them; fewer are marked" if thin else f"{data.SOLID}+ {data.count_word()} each")
     why = (f'<p class="six-why">Why these: full items bought in at least {MIN_RATE:g}% of {e(name)} games ({buys}). '
            f'Small early items, like Wraith Band or Soul Ring, are not counted. Of the rest, those bought in '
            f'{CORE_RATE:g}% or more get a slot first, whatever their ΔW (the most bought win if they '

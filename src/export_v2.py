@@ -1142,6 +1142,7 @@ def build_meta(d: Data) -> dict:
                                                         "to": iso(to_ts)},
             "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "rank_floor": f"{MEDALS.get(rank // 10, 'Ancient')} {rank % 10}+", "mode": "Ranked All Pick",
+            "count_unit": "games",  # item n = player-games (#314); the site words its counts by this
             "matches": len(d.matches), "buys": int(len(d.buys)),
             "collapse_parts": {"within_s": COLLAPSE_SECONDS, "rule": "no other item bought in between", "collapsed_buys": int(getattr(d, "collapsed", 0))},
             "sources": {k: round(v / len(d.matches), 3) for k, v in sorted(src.items())} if d.matches else {},
@@ -1172,7 +1173,8 @@ def build_index(d: Data, heroes_out: list[dict], item_stats: dict[str, dict]) ->
                           "best_item": {"key": best_item["key"], "dw5": best_item["dw5"]} if best_item else None,
                           "positions": position_games})
     hero_rows.sort(key=lambda r: (-r["games"], int(r["id"])))
-    base = float(d.buys.loc[~d.buys["part"], "won"].mean() * 100) if len(d.buys) else 50.0
+    # each player once per game, like the item rows wr is compared with: many buys must not weigh a game more (#314)
+    base = float(d.buys.loc[~d.buys["part"]].drop_duplicates("pid")["won"].mean() * 100) if len(d.buys) else 50.0
     rows = []
     fresh = set(new_items(d))
     for key, s in item_stats.items():

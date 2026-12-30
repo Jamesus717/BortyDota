@@ -213,11 +213,12 @@ def strongest(stats: Stats, hero_id: str, pos: str, curves: dict | None = None,
     hname = stats.hero_meta(hero_id).get("name", "this hero")
     role = None if pos == "all" else f"Position {pos}"
     srcs = _sources(stats, hero_id, build, hname, role, curves, edges)[:SHOWN_CARDS]
-    clear = [(b, k, s) for k, item, s in srcs if "all heroes" not in s for b in _counted(item) if verdict(b) == "helps"]
+    clear = [(b, k, s, item.get("unit")) for k, item, s in srcs if "all heroes" not in s for b in _counted(item) if verdict(b) == "helps"]
     if not clear:
         return None
-    b, key, source = max(clear, key=lambda c: c[0]["lo"])
-    return {"item": stats.item_name(key), "when": _when(b), "dw": b["dw5"], "n": b["n"], "all_roles": bool(source)}
+    b, key, source, unit = max(clear, key=lambda c: c[0]["lo"])
+    return {"item": stats.item_name(key), "when": _when(b), "dw": b["dw5"], "n": b["n"], "all_roles": bool(source),
+            **({"word": "games"} if (unit or data.count_word()) == "games" else {})}
 
 
 def numbers_table(item: dict) -> str:
@@ -237,7 +238,7 @@ def numbers_table(item: dict) -> str:
     wr_h = '<th scope="col">Win rate</th>' if has_wr else ""
     return ('<details class="tnums"><summary>See the numbers</summary><div class="tscroll"><table>'
             f'<thead><tr><th scope="col">Bought at</th><th scope="col">ΔW (likely range)</th>{wr_h}'
-            '<th scope="col">Buys</th></tr></thead>'
+            f'<th scope="col">{(item.get("unit") or data.count_word()).title()}</th></tr></thead>'
             f'<tbody>{"".join(rows)}</tbody></table></div></details>')
 
 
@@ -315,7 +316,7 @@ def _sources(stats: Stats, hero_id: str, build: dict, hname: str, role: str | No
             continue
         pts = (curves or {}).get(f"{hero_id}:{r['key']}")
         if pts:
-            item = {**r, "timing": from_curve(pts, (edges or {}).get(f"{hero_id}:{r['key']}")), "good_window": None}
+            item = {**r, "timing": from_curve(pts, (edges or {}).get(f"{hero_id}:{r['key']}")), "good_window": None, "unit": "buys"}  # site.json curves count raw buys
             label = f"Chart: {e(hname)}, all roles, {sum(p[4] for p in pts):,} buys as a core item." if role else ""
             out.append((r["key"], item, label))
             continue

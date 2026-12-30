@@ -647,7 +647,7 @@ document.querySelectorAll("[data-icompare]").forEach(form => {
     const scale = Math.max(0, ...ranged.flat().map(Math.abs)) * 1.05 || 1;
     const verdict = !R || !S ? say.thin : R[1] > S[2] ? fill(say.above, A, B) : S[1] > R[2] ? fill(say.above, B, A) : say.overlap;
     const sides = [A, B].map(X => `<li>${X[4]}${X[2] ? bar(X[2], scale, X[3]) : ""}</li>`).join("");
-    const rows = data.rows.map((label, n) => `<tr><th scope="row">${label}</th>${[A, B].map(X => `<td data-l="${X[0]}"${label === "Buys" ? ' class="num"' : ""}>${X[5][n + 1]}</td>`).join("")}</tr>`).join("");
+    const rows = data.rows.map((label, n) => `<tr><th scope="row">${label}</th>${[A, B].map(X => `<td data-l="${X[0]}"${label === "Buys" || label === "Games" ? ' class="num"' : ""}>${X[5][n + 1]}</td>`).join("")}</tr>`).join("");
     const box = el("div"), table = el("div", null, "table-wrap pair"), go = el("p", null, "qa-go"), grade = el("a", "Grade your game", "btn primary");
     box.innerHTML = `<div class="qa qa-pair" role="region" aria-labelledby="qa-pick"><h2 class="qa-h" id="qa-pick">${fill(say.q, A, B)}</h2>` +
       `<p class="qa-verdict"><strong>${verdict}</strong></p><ol class="qa-list">${sides}</ol><p class="qa-note">${ranged.length ? say.key : ""}${data.note}</p></div>`;

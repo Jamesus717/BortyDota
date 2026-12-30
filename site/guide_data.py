@@ -164,7 +164,7 @@ def how_section() -> str:
             f'its Best 6-slot build. Where the page shows no core order (too few games), the file takes the order with the '
             f'best average ΔW (300+ games) or, without one, the best single items. It adds early items with ΔW of 0 or '
             f'more and the hero\'s situational items. '
-            f'Hover an item in game to see its ΔW, usual minute and number of buys.</p>'
+            f'Hover an item in game to see its ΔW, usual minute and number of {data.count_word()}.</p>'
             f'<p>Founders can also pick up to five enemies in the <a href="/draft/">Counter build</a> and download '
             f'the standard build plus the items that gain most against them, and the standard items that do worse. '
             f'An item is only listed with enough buys on your hero and against each of those heroes; if none passes, '

@@ -12,7 +12,7 @@ import html
 from collections.abc import Callable
 
 import web_images
-from sitekit.markup import bar, item_url
+from sitekit.markup import bar, item_url, row_word
 
 e = html.escape
 PATH = "/proof/"
@@ -119,7 +119,7 @@ def rng(r: dict) -> str:
 
 def stat(r: dict, label: str = "") -> str:
     """'+2.3% (range +1.9% to +2.7%, 5,975 buys)'"""
-    return f"<b>{signed(r['dw'])}</b> <span class=\"dim\">({label}range {rng(r)}, {r['n']:,} buys)</span>"
+    return f"<b>{signed(r['dw'])}</b> <span class=\"dim\">({label}range {rng(r)}, {r['n']:,} {row_word(r)})</span>"
 
 
 # ---------- sections ----------
@@ -291,7 +291,7 @@ def surprises(d: Data) -> str:
     top = max(d.any.values(), key=lambda r: r["dw"]) if d.any else None
     if helm:
         heroes = [(d.hero(h), d.first_row(h, "helm_of_the_dominator")) for h in ("77", "38", "55")]  # Lycan, Beastmaster, Dark Seer
-        heroes = [f"{e(n)} {signed(r['dw'])} ({r['n']:,} buys)" for n, r in heroes if r]
+        heroes = [f"{e(n)} {signed(r['dw'])} ({r['n']:,} {row_word(r)})" for n, r in heroes if r]
         rank = "the highest ΔW of any core item" if top and top["key"] == "helm_of_the_dominator" else "one of the highest ΔWs"
         bought = round(helm["w0"], 1)  # the number as shown
         spot = (", so it is often bought from a losing spot, which hides its value in the win rate" if bought < 50
@@ -307,7 +307,7 @@ This is not "buy BKB later": it compares different buyers, and the ranges are cl
     axe, cent = d.first_row("2", "blink"), d.first_row("96", "blink")
     es = d.first_row("7", "blink")
     if axe and es:
-        extra = f", Centaur {signed(cent['dw'])} ({cent['n']:,} buys)" if cent else ""
+        extra = f", Centaur {signed(cent['dw'])} ({cent['n']:,} {row_word(cent)})" if cent else ""
         items.append(f"""<li><div class="picons">{icons(d, "blink", "2", "96", "7")}</div><strong>Blink first on Axe shows no gain</strong> in the 5 minutes after the buy: {stat(axe)}{extra}, against Earthshaker's {signed(es['dw'])}.
 <br><span class="dim">Our best guess:</span> Axe can already start fights with Call and buys Blink on a fixed schedule, so its value comes in fights later than our 5-minute window.
 We don't have a firm answer. We show it because a tool that only ever agrees with you isn't measuring anything.</li>""")
@@ -358,7 +358,7 @@ def winrate_section(d: Data) -> str:
 <p>ΔW (5 min) <b class="num">{signed(r["dw"])}</b> <span class="dim">(#{rank(r["key"], "dw")})</span></p>
 {bar(r, dw_scale, "helps" if r["lo"] > 0 else "hurts" if r["hi"] < 0 else "unsure")}
 <dl><dt>STRATZ win rate</dt><dd class="num">{swr}</dd><dt>Win chance when bought</dt><dd class="num">{r["w0"]:.1f}%</dd>
-<dt>Buys</dt><dd class="num">{r["n"]:,}</dd></dl></div>"""
+<dt>{row_word(r).title()}</dt><dd class="num">{r["n"]:,}</dd></dl></div>"""
 
     s_hi = st.get("octarine_core")
     confirm = f" STRATZ, with different games, has it at {s_hi['wr']:.1f}%, so this isn't a quirk of our sample." if s_hi else ""
@@ -368,7 +368,7 @@ def winrate_section(d: Data) -> str:
     why = f"""<p>But look at when it's bought. At the moment of purchase, the buyer's team already had a <strong>{hi['w0']:.1f}%</strong> chance to win.
 Octarine is a late, luxury item: teams that can afford it are usually already winning, and would have won about {hi['w0']:.0f}% of the time anyway.</p>
 <p>ΔW asks a different question: <strong>after the buy, did the win chance go up?</strong> Over the next 5 minutes it moved by just {signed(hi['dw'])} points
-(range {rng(hi)}, {hi['n']:,} buys): #{rank('octarine_core', 'dw')} of {n}.</p>
+(range {rng(hi)}, {hi['n']:,} {row_word(hi)}): #{rank('octarine_core', 'dw')} of {n}.</p>
 <p>Radiance is the opposite. Its buyers win {only}{lo['wr']:.1f}%, {lead} it's often bought from {spot} spot ({lo['w0']:.1f}% when bought). But it adds {signed(lo['dw'])} points, #{rank('radiance', 'dw')} of {n}.</p>"""
     return f"""<section><div class="wrap prose" id="winrate"><h2 class="bone">3. Why ΔW beats win rate: Octarine Core</h2>
 <div class="duels">{card("octarine_core", "Octarine Core", hi)}{card("radiance", "Radiance", lo)}</div>
@@ -381,12 +381,13 @@ Octarine is a late, luxury item: teams that can afford it are usually already wi
 def limits_section(d: Data) -> str:
     S = d.S
     w = S.get("data", {})
+    word = row_word(next(iter(d.any.values()), {}))
     return f"""<section><div class="wrap prose" id="limits"><h2 class="bone">4. Honest limits</h2>
 <p><strong>Not cause and effect.</strong> ΔW removes "bought it while already winning", but not player skill, the enemy draft or what else happened in those 5 minutes.
 Read it as "teams that bought this then gained", not "this item makes you win".</p>
 <p><strong>One patch, one rank band.</strong> {S['totals']['matches']:,} {e(S['scope']['mode'])} games, {e(S['scope']['rank'])}, patch {e(S['scope']['patch'])},
 played {e(w.get('first_match', '?'))} to {e(w.get('last_match', '?'))}. It says nothing about Herald games, pro games or older patches.</p>
-<p><strong>Sample sizes.</strong> Every row shows its buy count and a 95% range. Under {S['totals']['min_support']:,} buys there's no verdict at all, and under about 300 the range is still wide.
+<p><strong>Sample sizes.</strong> Every row shows its {'buy count' if word == 'buys' else 'count'} and a 95% range. Under {S['totals']['min_support']:,} {word} there's no verdict at all, and under about 300 the range is still wide.
 Hero-by-item rows are much thinner than the all-hero numbers above.</p>
 <p><strong>A 5-minute window.</strong> Items that pay off slowly (Midas, some late-game items) can look smaller than they are.</p>
 <p><strong>The model is a few points too sure of itself</strong> either side of 50% (see the calibration chart). That can stretch a ΔW slightly, in the same direction for every item, so it moves rankings far less than raw numbers.</p></div></section>"""

@@ -142,7 +142,7 @@ def _too_few_core(stats: Stats, build: dict, thin_role: bool = False) -> str:
     lead = ("Not enough games for a build yet. Most bought core items so far:" if thin_role
             else "Not enough games for a full core build yet. Most bought core items so far:")
     lis = "".join(f'<li class="hbstep">{_icon(stats, build, r["key"])}<span class="hbname">{e(stats.item_name(r["key"]))}</span>'
-                  f'{data.dw_chip(r)}<span class="sub num">{r["n"]:,} buys · {e(data.minute(r.get("median_min")))}</span></li>'
+                  f'{data.dw_chip(r)}<span class="sub num">{r["n"]:,} {data.count_word()} · {e(data.minute(r.get("median_min")))}</span></li>'
                   for r in rows)
     return _block("core", "Core", f'<p class="hblabel">{lead}</p><ul class="hbsteps">{lis}</ul>')
 
@@ -203,7 +203,7 @@ def _then_li(stats: Stats, build: dict, r: dict) -> str:
             f'<span class="hbname">{e(stats.item_name(r["key"]))}</span>'
             f'<span class="hbnext-n"><span class="hbnext-l">Win chance added</span>{data.dw_chip(r)}</span>'
             f'<span class="hbnext-n"><span class="hbnext-l">Bought in</span><span>'
-            + (f'{data.NEW_SMALL}, {data.plural(r["n"], "buys")}' if stats.is_new(r["key"]) else
+            + (f'{data.NEW_SMALL}, {data.plural(r["n"], data.count_word())}' if stats.is_new(r["key"]) else
                f'<b class="num">{e(data.pct(r.get("buy_rate")))}</b> of games') + '</span></span>'
             f'<span class="hbnext-n"><span class="hbnext-l">When</span>{e(_reason(stats, r))}</span></div></li>')
 
@@ -270,7 +270,7 @@ def _states(item: dict | None) -> str:
         v = data.verdict(c)
         mark = " top" if clear and top[0] == state else ""
         lis.append(f'<li class="v-{v}{mark}" title="{e(rule)}"><span class="gs-l"><b>{label}</b></span>{data.dw_chip(c)}'
-                   f'<span class="gs-n">{data.plural(c.get("n", 0) or 0, "buys")}</span></li>')
+                   f'<span class="gs-n">{data.plural(c.get("n", 0) or 0, data.count_word())}</span></li>')
     if clear:
         said = {"behind": "Adds the most when bought while behind.", "even": "Adds the most when the game is even.",
                 "ahead": "Adds the most when bought while ahead."}.get(top[0], "")
@@ -288,7 +288,7 @@ def _states(item: dict | None) -> str:
 def _why(row: dict, item: dict | None, in_order: bool, n: int) -> str:
     """One plain sentence on why this item, from the numbers on its chip. Linked to, never "causes"."""
     v = data.verdict(row)
-    where = f"in games with this exact order ({n:,})" if in_order else f"across all its buys ({row.get('n', 0) or 0:,})"
+    where = f"in games with this exact order ({n:,})" if in_order else f"across all its {data.count_word()} ({row.get('n', 0) or 0:,})"
     if v == "thin":
         return f"Too few games to say if it helps yet ({row.get('n', 0) or 0:,})."
     rng = f'likely {data.dw_range(row["lo"], row["hi"])}'
@@ -403,7 +403,7 @@ def answer_bar(stats: Stats, build: dict, pos: str, back: str, pages: set | None
         rows = sorted((r for r in build.get("items", []) if stats.item(r["key"]).get("is_core")), key=lambda r: -r["n"])[:3]
         if not rows:
             return ""
-        lis = "".join(f'<li style="--i:{i}"><span class="r-k num"><b>Most bought</b> · {r["n"]:,} buys</span>'
+        lis = "".join(f'<li style="--i:{i}"><span class="r-k num"><b>Most bought</b> · {r["n"]:,} {data.count_word()}</span>'
                       f'{_rail_item(stats, build, r["key"], back, pages)}{data.dw_chip(r)}</li>' for i, r in enumerate(rows))
         ev = _evidence([("Games", f"{games:,}", ""), ("Role", role, ""), ("Patch", patch, ""), ("Rank", rank, ""),
                         ("Confidence", "Too few games for a build", "thin")])
@@ -722,8 +722,8 @@ def _firstcore(stats: Stats, build: dict) -> str:
         line = (f"Most players buy <b>{mn}</b> first. <b>{bn}</b> looks a bit better ({gain}), "
                 "but the ranges overlap, so it may just be noise.")
     rng = f'likely {e(data.dw_range(best["lo"], best["hi"]))}' if best.get("lo") is not None and best.get("hi") is not None else ""
-    sub = (f'<p class="sub num hbfirst-n">{bn}: {rng}, {best["n"]:,} buys. '
-           f'{mn}: {e(data.dwp(most["dw5"]))}, {most["n"]:,} buys.</p>')
+    sub = (f'<p class="sub num hbfirst-n">{bn}: {rng}, {best["n"]:,} {data.count_word()}. '
+           f'{mn}: {e(data.dwp(most["dw5"]))}, {most["n"]:,} {data.count_word()}.</p>')
     icons = "".join(f'<a class="hbi" href="{e(_link(build, r["key"]))}">{data.item_icon(stats, r["key"], 44)}</a>' for r in (most, best))
     return (f'<section class="hbfirst" id="first" aria-labelledby="first-h"><h2 id="first-h">Most bought vs best ΔW</h2>'
             f'<div class="hbfirst-r"><span class="hbfirst-i">{icons}</span><div><p class="hbfirst-t">{line}</p>{sub}</div></div></section>')
@@ -838,7 +838,7 @@ def _alt_li(stats: Stats, build: dict, r: dict, back: str, pages: set | None) ->
     m, avg = data.buy_minute(build, r)
     when = f'~{round(m)} min{" avg" if avg else ""} · ' if m is not None else ""
     return (f'<li>{_qicon(stats, build, r["key"], 32, back, pages)}{_verdict_line(r)}'
-            f'<p class="hbq-n num">{e(when)}{data.plural(r.get("n", 0) or 0, "buys")}</p></li>')
+            f'<p class="hbq-n num">{e(when)}{data.plural(r.get("n", 0) or 0, data.count_word())}</p></li>')
 
 
 BEST_NOTE = '<p class="hblabel">Best-supported path: each step’s own evidence; not a combined score.</p>'
@@ -878,7 +878,7 @@ def _qpath(stats: Stats, build: dict, p: dict, back: str, pages: set | None,
         top = (_kicker(f"Core {i + 1}", None) + _qname(stats, build, key, back, pages) if slim else
                _kicker(f"Core {i + 1}", _at(p.get("avg_min"), i), avg=True) + _qicon(stats, build, key, 52, back, pages) + _verdict_line(row))
         steps.append(f'<li class="hbq-step">{top}'                     # under the rail, the first step's window is already in the "why" sentence
-                     f'{_range(row, "games in this order" if own else "buys, any order")}{"" if slim and i == 0 and _window_text(item) else _window(item)}{alt}</li>')
+                     f'{_range(row, "games in this order" if own else f"{data.count_word()}, any order")}{"" if slim and i == 0 and _window_text(item) else _window(item)}{alt}</li>')
     # one plain sentence, with the reason the win rate runs high (games that go well get to finish the build)
     n = p.get("n", 0)
     note = (f'<b>{n:,}</b> games ({e(data.pct(data.path_share(build, p)))} of games) used this exact order and won '
@@ -899,7 +899,7 @@ def _qlate(stats: Stats, build: dict, rows: list[dict], back: str, pages: set | 
         m = data.buy_minute(build, r)[0]
         return m if m is not None and (after is None or m >= after) else None
     lis = "".join(f'<li>{_kicker("", when(r))}{_qicon(stats, build, r["key"], 40, back, pages)}'
-                  f'{data.dw_chip(r)}{_range(r, "buys")}</li>' for r in rows)
+                  f'{data.dw_chip(r)}{_range(r, data.count_word())}</li>' for r in rows)
     return f'<li class="hbq-step hbq-late"><p class="hbq-k">Late: pick one</p><ul>{lis}</ul></li>'
 
 
@@ -1007,8 +1007,8 @@ def situational(stats: Stats, build: dict, back: str, pages: set | None = None) 
             continue
         lis = "".join(
             f'<li class="hbsit-i">{_qicon(stats, build, r["key"], 40, back, pages)}{_verdict_line(a)}'
-            f'{_range(a, "buys while " + state)}'
-            f'<p class="hbq-n num">While {other}: {e(data.dwp(b["dw5"]))} ({b["n"]:,} buys)</p></li>'
+            f'{_range(a, data.count_word() + " while " + state)}'
+            f'<p class="hbq-n num">While {other}: {e(data.dwp(b["dw5"]))} ({b["n"]:,} {data.count_word()})</p></li>'
             for r, a, b in rows)
         groups.append(f'<div class="hbsit-g"><h3>{title}</h3><ul>{lis}</ul></div>')
     if not groups:
