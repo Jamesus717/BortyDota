@@ -275,7 +275,7 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
                 f'<meta name="twitter:image" content="{BASE}{image}"><meta name="twitter:image:alt" content="{e(image_alt)}">') if image else '<meta name="twitter:card" content="summary">'
     nav = "".join(
         (f'<a class="nav-prem" href="{href}"{CURRENT if key == active else ""} title="{FREE_DRAFTS} free a day, Founders get unlimited counter builds">{label}'
-         f' <span class="prem-star" data-free-limit>{FREE_DRAFTS} free a day</span></a>' if key in PREMIUM_NAV else
+         f' <span class="prem-star" data-free-limit>{FREE_DRAFTS} free<span class="sr"> a day</span></span></a>' if key in PREMIUM_NAV else
          f'<a href="{href}"{CURRENT if key == active else ""}>{label}</a>')
         for key, href, label in NAV_MAIN
     )
