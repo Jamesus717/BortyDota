@@ -55,18 +55,18 @@ test("the copied text has the link and no item names", () => {
 });
 
 // The page script on a stand-in DOM, with a saved record for today. Returns what the question area shows.
-function page(saved) {
-  const nodes = {}, node = () => ({ textContent: "", hidden: false, kids: [], classList: { add() {}, remove() {}, toggle() {} },
+function page(saved, clock = () => DAY * 864e5) {
+  const nodes = {}, removed = [], node = () => ({ textContent: "", hidden: false, kids: [], classList: { add() {}, remove() {}, toggle() {} },
     setAttribute() {}, addEventListener() {}, append() {}, appendChild(k) { this.kids.push(k); return k; } });
-  const root = { querySelector: s => (nodes[s] ||= node()), classList: { remove() {} } };
+  const root = { querySelector: s => (nodes[s] ||= node()), classList: { remove(c) { removed.push(c); } } };
   const context = { document: { createElement: node, querySelector: () => null }, localStorage: store(JSON.stringify(saved))() };
   for (const name of ["question", "daily"])
     vm.runInNewContext(readFileSync(new URL(`../site/static/${name}.js`, import.meta.url), "utf8"), context);
   const data = { heroes: { 1: ["Axe", "a.png", "/axe/"] }, items: { x: ["X", "x.png", "/x/"], y: ["Y", "y.png", "/y/"] },
     q: [["1", "x", "y", 20, 2000, -20, 2000]] };
-  context.showDaily(root, data, DAY * 864e5);
+  context.showDaily(root, data, clock);
   const at = name => root.querySelector(`[data-${name}]`);
-  return { ask: at("dq-ask").textContent, result: at("dq-result").textContent, score: at("dq-score").textContent };
+  return { ask: at("dq-ask").textContent, result: at("dq-result").textContent, score: at("dq-score").textContent, next: at("dq-next").textContent, removed };
 }
 
 test("the question changed during the day: no result for it, the streak is kept", () => {
@@ -74,8 +74,16 @@ test("the question changed during the day: no result for it, the streak is kept"
   const other = page({ ...saved, q: "1:x:z" });
   assert.equal(other.ask, "You already answered today’s question. Streak 3. Best 4. New one in 24h.");
   assert.equal(other.result, "");
+  assert.deepEqual(other.removed, [], "the held height stays, or the page jumps");
   for (const q of ["1:x:y", undefined]) assert.equal(page({ ...saved, q }).score, "Streak 3", String(q));   // same, or an old record
   const s = store();
   d.answerDaily(s, DAY, true, "1:x:y");
   assert.equal(d.readDaily(s, DAY).q, "1:x:y");
+});
+
+test("the hours left are counted when you answer, not when the page opened", () => {
+  const saved = { day: DAY, ok: true, streak: 3, best: 4, q: "1:x:y" };
+  const at = hours => { const times = [0, ...hours]; return () => (DAY * 24 + (times.length > 1 ? times.shift() : times[0])) * 36e5; };
+  assert.equal(page(saved, at([20])).next, "Best 4. New one in 4h.");
+  assert.equal(page(saved, at([25])).next, "Best 4. Reload the page for the new one.");
 });

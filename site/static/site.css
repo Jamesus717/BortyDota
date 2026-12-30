@@ -276,6 +276,7 @@ tr.thin .dw { color: var(--haze); }
 .table-wrap { border: 1px solid var(--line); border-radius: 12px; padding: 14px 6px 4px; background: var(--slate); -webkit-overflow-scrolling: touch; }
 .plans-wrap { border: 1px solid var(--line); border-radius: 12px; padding: 14px 6px 4px; background: var(--slate); }
 .plans thead th:first-child { width: 40%; }
+@media (min-width: 1000px) { .plans thead th:first-child { width: 48%; } }
 .plans tbody th { font-size: inherit; font-weight: 400; color: var(--bone); padding: 10px; vertical-align: middle; }
 .plans tbody tr:last-child th { border-bottom: 0; }
 .plans-note { margin-top: 10px; max-width: 75ch; }

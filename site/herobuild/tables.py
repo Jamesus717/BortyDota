@@ -163,7 +163,7 @@ def _vs_cell(stats: d.Stats, row: dict) -> str:
         name = m.get("name") or f'Hero {b.get("hero")}'
         thin = b.get("tier") == "thin"
         n = b.get("n")
-        tip = e(f"{name}: few games ({n:,} {d.count_word()}), rough" if thin and isinstance(n, int) else
+        tip = e(f"{name}: few games ({n:,} {d.count_word(n)}), rough" if thin and isinstance(n, int) else
                 f"{name}: few games, rough" if thin else name)
         alt = tip if thin else e(name)
         cls = "hicon thin" if thin else "hicon"

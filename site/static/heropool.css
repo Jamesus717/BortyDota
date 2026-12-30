@@ -23,7 +23,7 @@
 .hpc-mark { color: var(--dusk); white-space: nowrap; }
 .hpc-target.late .hpc-mark { color: var(--hurts-text); font-weight: 700; }
 .hpc-target.late .hpc-mark::before { content: "\25B2" / ""; margin-right: 5px; }
-.hpc-row.hpc-example { grid-template-columns: auto minmax(0, 1fr) auto; opacity: 0.85; }
+.hpc-row.hpc-example { grid-template-columns: auto minmax(0, 1fr) auto; }
 .hpc-ex-tag { align-self: start; justify-self: start; padding: 1px 8px; border-radius: 6px; border: 1px dashed var(--dusk); color: var(--haze); font-size: 0.75rem; font-weight: 700; }
 .hpc-lock { margin-top: 12px; }
 @media (max-width: 560px) {

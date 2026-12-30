@@ -43,7 +43,9 @@
   .hbt.all .col-item .hbt-item > div { min-width: min-content; }
   .hbt.all .col-item .iicon { max-width: none; flex-shrink: 0; }
 }
-.hbt tr.thin { opacity: 0.62; }
+/* Few games: quieter words and pictures. Not opacity on the row, which made the words too faint to read. */
+.hbt tr.thin td { color: var(--haze); }
+.hbt tr.thin img { opacity: 0.6; }
 
 /* paths */
 .hbt .psteps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
@@ -102,11 +104,11 @@
 .hbt-lvgrid th.gl .aicon { margin-right: 6px; }
 .hbt-lvgrid td.g { border-radius: 3px; color: var(--bone); font-weight: 600; }
 .hbt-lvgrid td.s0 { background: var(--slate); color: var(--dusk); font-weight: 400; }
-.hbt-lvgrid td.s1 { background: color-mix(in srgb, var(--arcane) 14%, var(--slate)); }
-.hbt-lvgrid td.s2 { background: color-mix(in srgb, var(--arcane) 26%, var(--slate)); }
-.hbt-lvgrid td.s3 { background: color-mix(in srgb, var(--arcane) 38%, var(--slate)); }
-.hbt-lvgrid td.s4 { background: color-mix(in srgb, var(--arcane) 52%, var(--slate)); }
-.hbt-lvgrid td.s5 { background: color-mix(in srgb, var(--arcane) 66%, var(--slate)); }
+.hbt-lvgrid td.s1 { background: color-mix(in srgb, var(--arcane) 10%, var(--slate)); }
+.hbt-lvgrid td.s2 { background: color-mix(in srgb, var(--arcane) 19%, var(--slate)); }
+.hbt-lvgrid td.s3 { background: color-mix(in srgb, var(--arcane) 28%, var(--slate)); }
+.hbt-lvgrid td.s4 { background: color-mix(in srgb, var(--arcane) 40%, var(--slate)); }
+.hbt-lvgrid td.s5 { background: color-mix(in srgb, var(--arcane) 52%, var(--slate)); }
 .hbt-grid:focus-visible { outline-offset: 2px; }
 
 /* talents: left | level | right, like the game tree */
@@ -146,7 +148,6 @@ ol.talents { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   .hbt td.col-ctx::before, .hbt td.col-vs::before { display: none; }
   .hbt td.col-vs:has(> .sub) { display: none !important; }
   .hbt td.col-wr { margin-left: auto; }
-  .hbt tr.thin { opacity: 0.7; }
   /* starting sets: the four numbers side by side, label over value */
   .hbt.start tbody tr { justify-content: space-between; align-items: flex-start; column-gap: 6px; }
   .hbt.start tbody td { flex-direction: column; gap: 0; }

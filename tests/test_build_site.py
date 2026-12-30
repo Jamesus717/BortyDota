@@ -680,7 +680,7 @@ def test_item_tier_list_has_s_to_d_and_a_maker(out):
     html = (out / "tier-list" / "index.html").read_text(encoding="utf-8")
     for t in "SABCD":
         assert f'class="tl-row tl-{t}"' in html
-    assert re.search(r'href="/tier-list/"[^>]*>Tier List</a>', html) and 'href="/tier-list/make/"' in html
+    assert re.search(r'href="/tier-list/"[^>]*>Item tier list</a>', html) and 'href="/tier-list/make/"' in html
     tiers = bs.item_tier_rows()
     assert all(r["dw5"] >= bs.ITEM_TIER_S for r in tiers["S"])
     assert all(r["dw5"] < bs.ITEM_TIER_S for r in tiers["A"] + tiers["B"])

@@ -51,7 +51,8 @@ function combo(input, list, { options, draw, choose, empty = "No match", picked,
     if (!shown.length) {
       const li = document.createElement("li");
       const had = picked && searchMatches(picked(), text)[0];
-      li.className = "none"; li.textContent = combo.said.textContent = had ? `${had.name} is already ${pickedAs}` : empty;
+      li.className = "none"; li.textContent = combo.said.textContent = had ? `${had.name} is already ${pickedAs}`
+        : typeof empty === "function" ? empty() : empty;
       list.removeAttribute("role");  // a message, not a choice: a listbox must hold options
       list.append(li);
       return;
@@ -394,15 +395,23 @@ document.querySelectorAll("[data-hero-search]").forEach(box => {
    Without JS the form submits to /search/, a plain list of every page. */
 document.querySelectorAll("[data-site-search]").forEach(form => {
   const input = form.querySelector("input"), list = form.querySelector("ul");
-  let index = [], loading = null;
+  let index = [], loading = null, empty = "Loading…";
+  // Typed before the index arrived: redraw the list, unless Esc or leaving the box has closed it since.
+  const redraw = () => { if (list.children.length) input.dispatchEvent(new Event("input")); };
   function load() {
-    loading = loading || fetch("/assets/search-index.json", FRESH).then(r => r.json())
+    if (!loading && !index.length) empty = "Loading…";
+    loading = loading || fetch("/assets/search-index.json", FRESH).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(rows => {
         index = rows.map(([name, url, kind, aliases]) => ({ name, url, kind, aliases }));
-        // Typed before the index arrived: redraw the list, unless Esc or leaving the box has closed it since.
-        if (list.children.length) input.dispatchEvent(new Event("input"));
+        empty = "No hero or item by that name";
+        redraw();
       })
-      .catch(() => { loading = null; });
+      .catch(() => {
+        loading = null;   // the next key press tries again
+        empty = "Search did not load. Check your connection.";
+        const li = list.children[0];   // only change the words: a redraw would ask again at once, for ever
+        if (li && li.className === "none") li.textContent = combo.said.textContent = empty;
+      });
     return loading;
   }
   input.addEventListener("focus", load);
@@ -410,7 +419,7 @@ document.querySelectorAll("[data-site-search]").forEach(form => {
     options: text => searchMatches(index, text),
     draw: o => { const k = document.createElement("small"); k.textContent = o.kind; return [o.name, " ", k]; },
     choose: o => { location.href = o.url; },
-    empty: "No hero or item by that name",
+    empty: () => empty,
   });
   input.addEventListener("input", load);
   // Enter picks a suggestion in combo(); the Search button falls through to /search/?q=.
@@ -796,6 +805,8 @@ function tagFounderLinks(user) {
   if (user.plan === "premium") {
     // Founders don't need the "Founder: £2/mo" button: the profile button below shows their Founder tag.
     document.querySelectorAll("[data-nav-prem]").forEach(a => { a.hidden = true; });
+    document.querySelectorAll("[data-free-limit]").forEach(x => x.remove());   // "3 free a day" is not their limit
+    document.querySelectorAll("a.nav-prem").forEach(a => a.removeAttribute("title"));
     // Nothing left to sell them: the other founder buttons become a way to their profile.
     document.querySelectorAll("a[data-founder-link], main a.btn[href='/founders/']").forEach(a => {
       a.removeAttribute("data-founder-link");

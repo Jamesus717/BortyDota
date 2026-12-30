@@ -286,6 +286,6 @@
     const kept = await keptGames(async () => (await reply).clone(), results.length);   // report.js asked
     if (!kept || mine !== run) return;   // the latest games above stay
     show(D, R, box, kept.map(g => compareGame(D, R, g)),
-      `From ${plural(kept.length, "analysed game", "analysed games")} we've kept for you this patch (up to 200). The rest of this page covers only your latest ${results.length}.`);
+      `From ${plural(kept.length, "analysed game", "analysed games")} we've kept for you this patch (up to 200). The graded games on this page are your latest ${results.length}.`);
   };
 })();
