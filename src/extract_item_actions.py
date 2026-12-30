@@ -37,6 +37,9 @@ DEFAULT_OUTPUT = DATA_DIR / "wpa" / "actions.csv"
 DEFAULT_DIAGNOSTICS = DATA_DIR / "wpa" / "diagnostics.json"
 DEFAULT_SPLIT_PLAN = ROOT / "evaluation_split.json"
 
+# Used up the moment it is bought: no snapshot ever holds it, and its effect lasts to the end of the game.
+CONSUMED_ON_PURCHASE = {"ultimate_scepter_2"}
+
 ACTION_FIELDS = [
     "action_id",
     "source_path",
@@ -86,7 +89,23 @@ def load_item_constants(path: Path) -> tuple[dict[str, dict[str, Any]], dict[int
         record["key"] = key
         by_key[key] = record
         by_id[item_id] = record
+    for record in by_key.values():
+        record["all_parts"] = all_parts(record, by_key)
     return by_key, by_id
+
+
+def all_parts(item: dict[str, Any], by_key: dict[str, dict[str, Any]]) -> set[str]:
+    """Every item that goes into this one, through all steps (Yasha is in Manta, and in what Manta builds)."""
+    found: set[str] = set()
+    todo = [item]
+    while todo:
+        components = todo.pop().get("components")
+        for part in components if isinstance(components, list) else []:
+            if isinstance(part, str) and part not in found:
+                found.add(part)
+                if part in by_key:
+                    todo.append(by_key[part])
+    return found
 
 
 def load_target_constants(constants_dir: Path) -> tuple[int, int, int]:
@@ -199,10 +218,15 @@ def is_upgrade_transition(
     added_ids = current_ids - previous_ids
     for item_id in added_ids:
         item = items_by_id.get(item_id)
-        components = item.get("components") if item else None
-        if isinstance(components, list) and item_key in components:
+        if item and item_key in (item.get("all_parts") or item.get("components") or ()):
             return True
     return False
+
+
+def next_same_purchase(purchases: list[tuple[int, str]], position: int) -> int | None:
+    """When the player next buys the same item. purchases: (time, item key) in log order."""
+    key = purchases[position][1]
+    return next((time for time, other in purchases[position + 1:] if other == key), None)
 
 
 def find_inventory_interval(
@@ -213,7 +237,11 @@ def find_inventory_interval(
     purchase_time: int,
     duration: int,
     items_by_id: dict[int, dict[str, Any]],
+    next_purchase: int | None = None,
 ) -> dict[str, Any]:
+    """The snapshots that show a bought item. next_purchase: when the same item is bought again; a first sighting
+    from then on belongs to that buy. An item built into a bigger one before any snapshot saw it counts too: its
+    window ends at the snapshot that first shows the bigger item."""
     snapshots = sorted_inventory_snapshots(metadata_player)
     if not snapshots:
         return {
@@ -233,17 +261,32 @@ def find_inventory_interval(
             "reason": "item_already_held_before_purchase",
         }
 
+    if item_key in CONSUMED_ON_PURCHASE:
+        seen = [int(s["game_time"]) for s in snapshots if purchase_time <= int(s["game_time"]) < duration]
+        if not seen:
+            return {"accepted": False, "reason": "item_not_seen_after_purchase"}
+        return accepted_interval(purchase_time, seen[0], seen[-1], "terminal_censored", "consumed_on_purchase")
+
+    def in_time(snapshot: dict[str, Any]) -> bool:
+        time = int(snapshot["game_time"])
+        return time >= purchase_time and (next_purchase is None or time < next_purchase)
+
     target_count = before_count + 1
     first_index = next(
         (
             index
             for index, snapshot in enumerate(snapshots)
-            if int(snapshot["game_time"]) >= purchase_time
+            if in_time(snapshot)
             and item_count(snapshot, item_id) >= target_count
         ),
         None,
     )
     if first_index is None:
+        held_before = before[-1] if before else {}
+        for snapshot in filter(in_time, snapshots):
+            seen_time = int(snapshot["game_time"])
+            if seen_time < duration and is_upgrade_transition(item_key, held_before, snapshot, items_by_id):
+                return accepted_interval(purchase_time, seen_time, seen_time, "upgraded", "seen_as_upgrade")
         return {
             "accepted": False,
             "reason": "item_not_seen_after_purchase",
@@ -289,13 +332,17 @@ def find_inventory_interval(
     else:
         end_reason = "inventory_exit_unknown"
 
+    return accepted_interval(purchase_time, first_seen, last_seen, end_reason,
+                             "unknown_exit" if end_reason == "inventory_exit_unknown" else "")
+
+
+def accepted_interval(purchase_time: int, first_seen: int, last_seen: int, end_reason: str, note: str) -> dict[str, Any]:
     quality = ["validated"]
     inventory_lag = first_seen - purchase_time
     if inventory_lag > 60:
         quality.append("inventory_lag_gt_60")
-    if end_reason == "inventory_exit_unknown":
-        quality.append("unknown_exit")
-
+    if note:
+        quality.append(note)
     return {
         "accepted": True,
         "inventory_first_seen_time": first_seen,
@@ -460,6 +507,7 @@ def extract_match_actions(
             purchase_time=first_time,
             duration=duration,
             items_by_id=items_by_id,
+            next_purchase=next_same_purchase([(int(p["time"]), str(i["key"])) for _, p, i in candidates], 0),
         )
         if not interval.get("accepted"):
             reason = str(interval["reason"])

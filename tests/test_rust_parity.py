@@ -361,7 +361,9 @@ def actions_dataset(tmp_path: Path) -> Path:
 
     items = {"blink": item(1, "Blink Dagger", created=False), "sange": item(29, "Sange"),
              "yasha": item(42, 'Yasha, "the" blade \u00e9'), "flask": item(50, "Salve", qual="consumable"),
-             "sange_and_yasha": item(36, "", components=["sange", "yasha"])}
+             "sange_and_yasha": item(36, "", components=["sange", "yasha"]),
+             "big_blade": item(37, "Two steps up", components=["sange_and_yasha"]),
+             "ultimate_scepter_2": item(38, "Used up at once")}
     (data / "constants" / "items.json").write_text(json.dumps(items), encoding="utf-8")
 
     base = [json.loads(p.read_text(encoding="utf-8")) for p in sorted((FIXTURE / "matches").glob("*.json"))]
@@ -507,6 +509,14 @@ def test_rust_all_purchases_match_python(tmp_path):
         for meta in team["players"]:
             meta["inventory_snapshot"] = [{"game_time": t, "item_id": i, "backpack_item_id": []}
                                           for t, i in [(60, []), (120, [29, 42]), (240, [36])]]
+    # never seen themselves: built into something bigger (one step, two steps), bought again, used up at once
+    metas = [meta for team in match["metadata"]["data"]["metadata"]["teams"] for meta in team["players"]]
+    for n, (buys, snaps) in enumerate([
+            ([(100, "sange"), (110, "sange_and_yasha")], [(60, []), (120, []), (240, [36])]),
+            ([(100, "yasha"), (300, "ultimate_scepter_2")], [(60, []), (120, []), (240, [37]), (360, [37]), (420, [37])]),
+            ([(100, "blink"), (200, "blink"), (200, "sange")], [(60, []), (120, []), (240, [1, 36])])]):
+        match["players"][n]["purchase_log"] = [{"time": t, "key": k} for t, k in buys]
+        metas[n]["inventory_snapshot"] = [{"game_time": t, "item_id": i, "backpack_item_id": []} for t, i in snaps]
     path.write_text(json.dumps(match), encoding="utf-8")
     matches, chunks = data / "matches", tmp_path / "chunks"
     names = sorted((p.name for p in matches.glob("*.json")), reverse=True)
@@ -525,6 +535,8 @@ def test_rust_all_purchases_match_python(tmp_path):
     assert (rs / "actions.csv").read_bytes() == (py / "actions.csv").read_bytes()
     rows = pd.read_csv(rs / "actions.csv")
     assert rows["core_order"].max() == 3 and (rows["candidate_status"] == "excluded").any()
+    notes = rows["action_quality"].fillna("")
+    assert notes.str.contains("seen_as_upgrade").sum() == 3 and notes.str.contains("consumed_on_purchase").sum() == 1
     # from chunks: the same rows in the chunk's order, source_path being the name inside the chunk
     packed = pd.read_csv(tar / "actions.csv")
     for frame in (rows, packed):

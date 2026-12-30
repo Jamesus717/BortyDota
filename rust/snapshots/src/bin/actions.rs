@@ -23,13 +23,17 @@ struct Item {
     qualifies: bool,
 }
 
+/// `CONSUMED_ON_PURCHASE`: no snapshot ever holds it, and its effect lasts to the end of the game.
+const CONSUMED_ON_PURCHASE: [&str; 1] = ["ultimate_scepter_2"];
+
 /// (start time, match id)
 type Cutoff = (i64, i64);
 
 struct Rules {
     params: Params,
     items: HashMap<String, Item>,
-    components: HashMap<i64, Vec<String>>,
+    /// item id -> every item that goes into it, through all steps (`all_parts`)
+    parts: HashMap<i64, HashSet<String>>,
     split: Option<(Cutoff, Cutoff)>, // calibration, test
     all: bool,
 }
@@ -83,6 +87,18 @@ fn load_rules(constants: &Path, config: &Path, split_plan: &Path, params: Params
         let name = if truthy(value.get("dname")) { cell_of(value.get("dname")) } else { Cell::S(key.clone()) };
         items.insert(key.clone(), Item { id, name, qualifies: qualifies(key, value, core) });
     }
+    let all_parts = |id: &i64| {
+        let (mut found, mut todo) = (HashSet::new(), vec![*id]);
+        while let Some(id) = todo.pop() {
+            for part in components.get(&id).into_iter().flatten() {
+                if found.insert(part.clone()) {
+                    todo.extend(items.get(part).map(|i: &Item| i.id));
+                }
+            }
+        }
+        found
+    };
+    let parts = components.keys().map(|id| (*id, all_parts(id))).collect();
     let split = split_plan.exists().then(|| {
         let plan = read_json(split_plan);
         let cutoff = |n: &str| -> Cutoff {
@@ -90,7 +106,7 @@ fn load_rules(constants: &Path, config: &Path, split_plan: &Path, params: Params
         };
         (cutoff("calibration_cutoff"), cutoff("test_cutoff"))
     });
-    Rules { params, items, components, split, all }
+    Rules { params, items, parts, split, all }
 }
 
 fn split_name(rules: &Rules, m: &Value) -> &'static str {
@@ -142,6 +158,27 @@ struct Interval {
     quality: String,
 }
 
+/// `accepted_interval`
+fn accepted(purchase_time: i64, first_seen: i64, last_seen: i64, end_reason: &'static str, note: &str) -> Interval {
+    let mut quality = String::from("validated");
+    if first_seen - purchase_time > 60 {
+        quality.push_str(";inventory_lag_gt_60");
+    }
+    if !note.is_empty() {
+        quality.push(';');
+        quality.push_str(note);
+    }
+    Interval { first_seen, last_seen, end_reason, quality }
+}
+
+/// `is_upgrade_transition`: something built from `key` is new in `after`.
+fn upgrade(rules: &Rules, key: &str, before: &[i64], after: &[i64]) -> bool {
+    let count = |ids: &[i64], x: i64| ids.iter().filter(|&&i| i == x).count();
+    after.iter().any(|&added| {
+        count(after, added) > count(before, added) && rules.parts.get(&added).is_some_and(|parts| parts.contains(key))
+    })
+}
+
 /// `find_inventory_interval`
 fn interval(
     rules: &Rules,
@@ -150,15 +187,29 @@ fn interval(
     id: i64,
     purchase_time: i64,
     duration: i64,
+    next_purchase: Option<i64>,
 ) -> Result<Interval, &'static str> {
     let holds = |s: &(i64, Vec<i64>)| s.1.contains(&id);
     if snaps.is_empty() {
         return Err("missing_inventory_snapshots");
     }
-    if snaps.iter().take_while(|s| s.0 < purchase_time).last().is_some_and(holds) {
+    let before = snaps.iter().take_while(|s| s.0 < purchase_time).last();
+    if before.is_some_and(holds) {
         return Err("item_already_held_before_purchase");
     }
-    let first = snaps.iter().position(|s| s.0 >= purchase_time && holds(s)).ok_or("item_not_seen_after_purchase")?;
+    if CONSUMED_ON_PURCHASE.contains(&key) {
+        let mut seen = snaps.iter().map(|s| s.0).filter(|&t| purchase_time <= t && t < duration);
+        let first = seen.next().ok_or("item_not_seen_after_purchase")?;
+        let last = seen.last().unwrap_or(first);
+        return Ok(accepted(purchase_time, first, last, "terminal_censored", "consumed_on_purchase"));
+    }
+    let in_time = |s: &(i64, Vec<i64>)| s.0 >= purchase_time && next_purchase.is_none_or(|next| s.0 < next);
+    let Some(first) = snaps.iter().position(|s| in_time(s) && holds(s)) else {
+        let held = before.map_or(&[][..], |s| &s.1);
+        let built = snaps.iter().find(|s| in_time(s) && s.0 < duration && upgrade(rules, key, held, &s.1));
+        let seen = built.ok_or("item_not_seen_after_purchase")?.0;
+        return Ok(accepted(purchase_time, seen, seen, "upgraded", "seen_as_upgrade"));
+    };
     let first_seen = snaps[first].0;
     if first_seen >= duration {
         return Err("item_first_seen_at_or_after_match_end");
@@ -168,28 +219,11 @@ fn interval(
     let last = (first..exit.unwrap_or(snaps.len())).rev().find(|&i| snaps[i].0 < duration && holds(&snaps[i]));
     let end_reason = match exit {
         None => "terminal_censored",
-        Some(exit) => {
-            let (before, after) = (&snaps[exit - 1].1, &snaps[exit].1);
-            let count = |ids: &[i64], x: i64| ids.iter().filter(|&&i| i == x).count();
-            let upgraded = after.iter().any(|&added| {
-                count(after, added) > count(before, added)
-                    && rules.components.get(&added).is_some_and(|parts| parts.iter().any(|p| p == key))
-            });
-            if upgraded {
-                "upgraded"
-            } else {
-                "inventory_exit_unknown"
-            }
-        }
+        Some(exit) if upgrade(rules, key, &snaps[exit - 1].1, &snaps[exit].1) => "upgraded",
+        Some(_) => "inventory_exit_unknown",
     };
-    let mut quality = String::from("validated");
-    if first_seen - purchase_time > 60 {
-        quality.push_str(";inventory_lag_gt_60");
-    }
-    if end_reason == "inventory_exit_unknown" {
-        quality.push_str(";unknown_exit");
-    }
-    Ok(Interval { first_seen, last_seen: snaps[last.expect("end state")].0, end_reason, quality })
+    let note = if end_reason == "inventory_exit_unknown" { "unknown_exit" } else { "" };
+    Ok(accepted(purchase_time, first_seen, snaps[last.expect("end state")].0, end_reason, note))
 }
 
 /// `validate_match` + `extract_match_actions`
@@ -225,12 +259,14 @@ fn extract(rules: &Rules, m: &Value, out: &mut Found) -> Result<(), String> {
         let snaps = inventory(metadata[&slot]);
         let mut order = 0;
         let taken = if rules.all { candidates.len() } else { 1 };
-        for &(index, time, key, item) in &candidates[..taken] {
+        for (at, &(index, time, key, item)) in candidates[..taken].iter().enumerate() {
+            // `next_same_purchase`
+            let next = candidates[at + 1..].iter().find(|c| c.2 == key).map(|c| c.1);
             // only the first-buy mode drops a tie
             let found = if !rules.all && candidates.iter().filter(|c| c.1 == time).count() > 1 {
                 Err("tied_first_qualifying_purchase")
             } else {
-                interval(rules, &snaps, key, item.id, time, duration)
+                interval(rules, &snaps, key, item.id, time, duration, next)
             };
             let text = |s: &str| Cell::S(s.to_string());
             let seen = |f: fn(&Interval) -> i64| found.as_ref().map_or(Cell::Nil, |i| Cell::I(f(i)));

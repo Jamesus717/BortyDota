@@ -1,6 +1,8 @@
 """Pins how a purchase becomes a holding window (the original extract_item_actions)."""
 
-from extract_item_actions import find_inventory_interval
+import json
+
+from extract_item_actions import find_inventory_interval, load_item_constants, next_same_purchase
 
 ITEM = 1
 UPGRADE = 2
@@ -13,9 +15,9 @@ def player(*held_by_time):
         for t, ids in held_by_time]}
 
 
-def interval(meta, purchase=100, duration=1000):
+def interval(meta, purchase=100, duration=1000, **extra):
     return find_inventory_interval(meta, item_key="blade", item_id=ITEM, purchase_time=purchase,
-                                   duration=duration, items_by_id=ITEMS)
+                                   duration=duration, items_by_id=ITEMS, **extra)
 
 
 def test_held_to_the_end_is_censored_at_the_last_snapshot():
@@ -41,3 +43,37 @@ def test_rejections():
 def test_slow_inventory_is_flagged():
     out = interval(player((59, []), (239, [ITEM])))
     assert out["inventory_lag_seconds"] == 139 and "inventory_lag_gt_60" in out["action_quality"]
+
+
+def test_built_into_a_bigger_item_before_any_snapshot_still_counts():
+    out = interval(player((59, []), (119, []), (179, [UPGRADE]), (239, [UPGRADE])))
+    assert out["accepted"] and out["end_reason"] == "upgraded" and "seen_as_upgrade" in out["action_quality"]
+    assert (out["inventory_first_seen_time"], out["inventory_last_seen_time"]) == (179, 179)
+    # a bigger item held since before the buy is not this one, and one first seen at the end is too late
+    assert not interval(player((59, [UPGRADE]), (119, [UPGRADE])))["accepted"]
+    assert not interval(player((59, []), (1000, [UPGRADE])))["accepted"]
+
+
+def test_a_sighting_after_the_next_buy_belongs_to_that_buy():
+    held = player((59, []), (119, []), (179, [ITEM]))
+    assert interval(held)["accepted"]
+    assert interval(held, next_purchase=150)["reason"] == "item_not_seen_after_purchase"
+    assert interval(held, purchase=150)["inventory_first_seen_time"] == 179
+    assert next_same_purchase([(100, "blade"), (120, "axe"), (150, "blade")], 0) == 150
+    assert next_same_purchase([(100, "blade"), (120, "axe"), (150, "blade")], 1) is None
+
+
+def test_blessing_is_used_up_at_once_and_lasts_to_the_end():
+    held = player((59, []), (119, []), (179, []), (1000, []))
+    out = find_inventory_interval(held, item_key="ultimate_scepter_2", item_id=9, purchase_time=100, duration=1000,
+                                  items_by_id=ITEMS)
+    assert (out["inventory_first_seen_time"], out["inventory_last_seen_time"]) == (119, 179)
+    assert out["end_reason"] == "terminal_censored" and "consumed_on_purchase" in out["action_quality"]
+
+
+def test_parts_are_followed_through_every_step(tmp_path):
+    path = tmp_path / "items.json"
+    path.write_text(json.dumps({"blade": {"id": 1}, "sword": {"id": 2, "components": ["blade", "recipe_sword"]},
+                                "greatsword": {"id": 3, "components": ["sword"]}, "axe": {"id": 4, "components": None}}))
+    by_key, _ = load_item_constants(path)
+    assert by_key["greatsword"]["all_parts"] == {"sword", "blade", "recipe_sword"} and by_key["axe"]["all_parts"] == set()
