@@ -38,6 +38,7 @@ from extract_item_actions import (
     base_action_record,
     find_inventory_interval,
     is_qualifying_item,
+    next_same_purchase,
     load_item_constants,
     load_split_plan,
     load_target_constants,
@@ -64,8 +65,7 @@ def extract_match_purchases(match, *, source_path, current_patch, ranked_lobby,
         if not isinstance(purchase_log, list):
             reasons["missing_purchase_log"] += 1
             continue
-        order = 0
-        found = False
+        candidates: list[tuple[int, int, dict[str, Any]]] = []
         for purchase_index, purchase in enumerate(purchase_log):
             if not isinstance(purchase, dict):
                 continue
@@ -76,13 +76,17 @@ def extract_match_purchases(match, *, source_path, current_patch, ranked_lobby,
             item = items_by_key.get(key)
             if item is None or not is_qualifying_item(item):
                 continue
-            found = True
+            candidates.append((purchase_index, int(time), item))
+        bought = [(time, str(item["key"])) for _, time, item in candidates]
+        order = 0
+        for position, (purchase_index, time, item) in enumerate(candidates):
             record = base_action_record(match, source_path, player, item,
-                                        purchase_index, int(time), split)
+                                        purchase_index, time, split)
             record["core_order"] = ""
             interval = find_inventory_interval(
                 metadata_player, item_key=str(item["key"]), item_id=int(item["id"]),
-                purchase_time=int(time), duration=duration, items_by_id=items_by_id)
+                purchase_time=time, duration=duration, items_by_id=items_by_id,
+                next_purchase=next_same_purchase(bought, position))
             if not interval.get("accepted"):
                 record["exclusion_reason"] = str(interval["reason"])
                 reasons[record["exclusion_reason"]] += 1
@@ -100,7 +104,7 @@ def extract_match_purchases(match, *, source_path, current_patch, ranked_lobby,
             })
             records.append(record)
             reasons["accepted"] += 1
-        if not found:
+        if not candidates:
             reasons["no_qualifying_item_purchase"] += 1
     return records, reasons
 
