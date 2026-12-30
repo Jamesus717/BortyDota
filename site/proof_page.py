@@ -358,7 +358,7 @@ def winrate_section(d: Data) -> str:
 <p>ΔW (5 min) <b class="num">{signed(r["dw"])}</b> <span class="dim">(#{rank(r["key"], "dw")})</span></p>
 {bar(r, dw_scale, "helps" if r["lo"] > 0 else "hurts" if r["hi"] < 0 else "unsure")}
 <dl><dt>STRATZ win rate</dt><dd class="num">{swr}</dd><dt>Win chance when bought</dt><dd class="num">{r["w0"]:.1f}%</dd>
-<dt>Buys</dt><dd class="num">{r["n"]:,}</dd></dl></div>"""
+<dt>{row_word(r).title()}</dt><dd class="num">{r["n"]:,}</dd></dl></div>"""
 
     s_hi = st.get("octarine_core")
     confirm = f" STRATZ, with different games, has it at {s_hi['wr']:.1f}%, so this isn't a quirk of our sample." if s_hi else ""

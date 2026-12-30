@@ -121,7 +121,7 @@ def table_tools(table_id: str, noun: str, search: bool = False, more: str | None
            f'<input type="search" placeholder="Filter {noun}" autocomplete="off"></label>') if search else ""
     sort = """<label class="tool-sort"><span class="faint">Sort</span><select>
 <option value="dw:1">Most win chance added</option><option value="dw:-1">Least win chance added</option>
-<option value="wr:1">Highest win rate</option><option value="n:1">Most buys</option></select></label>"""
+<option value="wr:1">Highest win rate</option><option value="n:1">Most bought</option></select></label>"""
     count = '<span class="faint num" data-count aria-live="polite"></span>'
     tail = f"{sort}\n{count}" if more is None else f"""{count}
 <details class="ifold more-filters"><summary>More filters <span data-on></span></summary><div class="more-body">{more}

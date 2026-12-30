@@ -1,9 +1,12 @@
 """Item counts from the 7.42a export are player-games once meta.json has count_unit (#314);
 site.json's are raw buys. Each number is worded by its own source."""
 
+from types import SimpleNamespace
+
 import pytest
 
 import build_site as bs
+import proof_page
 from herobuild import data as hb, itempage
 
 
@@ -57,3 +60,11 @@ def test_method_table_words_each_row_only_when_sources_differ(tmp_path, monkeypa
 def test_core_slot_table_heading_is_filled_in(word):
     html = itempage._by_order([{"order": 1, "n": 50, "dw5": 1.2, "lo": 0.5, "hi": 1.9}])
     assert f'<th scope="col">{word.title()}</th>' in html and "{" not in html
+
+
+def test_proof_cards_label_the_count_like_the_sentence_under_them(word, monkeypatch):
+    monkeypatch.setattr(proof_page, "item_img", lambda d, key: "")
+    r = {k: {**row, "key": k} for k, row in zip(("octarine_core", "radiance"), rows([word, word]))}
+    html = proof_page.winrate_section(SimpleNamespace(any=r, P={}))
+    assert html.count(f"<dt>{word.title()}</dt>") == 2 and f"1,234 {word}" in html
+    assert f"<dt>{other(word).title()}</dt>" not in html
