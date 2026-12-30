@@ -90,7 +90,7 @@
 
 /* skill orders */
 .lvs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 4px; }
-.lv { display: grid; justify-items: center; gap: 1px; }
+.lv { display: grid; justify-items: center; align-content: start; gap: 1px; }
 .lvn { font-size: 0.7rem; color: var(--haze); }
 
 /* per-level grid: its own scroll container, solid fills */
@@ -173,6 +173,7 @@ ol.talents { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 @media (max-width: 600px) { /* 8 across, so levels 1 and 9 line up; the key under the table says what a skill icon in a gold box means */
   .lvs { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
   .lv.lvtier { padding: 2px 0; }
-  .lv.lvtier:has(.talent) { grid-column: span 2; }
+  .lv.lvtier:has(.talent) { grid-column: span 3; }  /* 2 split words such as Bladeform */
+  .lvtag { max-width: 100%; }
 }
 .hbt-lvgrid th.gl .hbchip { width: 28px; min-width: 28px; height: 28px; font-size: 0.75rem; margin-right: 6px; vertical-align: middle; }
