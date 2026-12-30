@@ -364,7 +364,7 @@
       el("div", "rg-tiles",
         tile(`${s.graded} of ${s.games}`, `${s.games === 1 ? "game" : "games"} graded (2+ item buys compared)`),
         // no-break spaces keep each letter with its count, so a wrap only falls after a "·"
-        tile(LETTERS.map(l => `${l} ${s.spread[l]}`).join(" · "), "grades across those games"),
+        tile(LETTERS.map(l => `${l} ${s.spread[l]}`).join(" · "), s.graded === 1 ? "grade in that game" : "grades across those games"),
         tile(String(s.late), "late buys flagged: later than usual and 3+ min after the time linked to the most ΔW")),
       s.graded ? shareButton("Share season card", model, `${FILE_SLUG}-season.png`) : null);
     return box;

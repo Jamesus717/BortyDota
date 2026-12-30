@@ -134,7 +134,7 @@ test("index arriving late: no list after Esc or leaving the box, typing or Arrow
     const input = el(), list = el();
     input.addEventListener = (k, f) => { const prev = input.on[k]; input.on[k] = ev => { prev?.(ev); f(ev); }; };
     let arrive, loading;
-    const fetch = () => loading = new Promise(r => { arrive = () => r({ json: () => [["Sniper", "/heroes/sniper/", "Hero"]] }); });
+    const fetch = () => loading = new Promise(r => { arrive = () => r({ ok: true, json: () => [["Sniper", "/heroes/sniper/", "Hero"]] }); });
     const form = { querySelector: s => s === "input" ? input : list };
     const document = { createElement: el, body: el(), querySelectorAll: () => [form] };
     const searchMatches = (index, q) => index.filter(o => o.name.toLowerCase().startsWith(q));
@@ -142,7 +142,8 @@ test("index arriving late: no list after Esc or leaving the box, typing or Arrow
     new Function("document", "fetch", "searchMatches", "FRESH", "Event", `${src}; ${block}`)(document, fetch, searchMatches, {}, class {});
     const key = k => input.on.keydown({ key: k, preventDefault() {} });
     input.value = "sn";
-    input.on.input();  // opens "No match" while the index loads
+    input.on.input();  // says it is loading
+    assert.equal(list.children[0].textContent, "Loading…");
     if (close === "Escape") key(close);
     if (close === "blur") input.on.blur();
     arrive();
@@ -167,4 +168,28 @@ test("counter page, My heroes box: an unknown name is answered in the other hero
   new Function("document", "data", "box", "only", "loadPool", "combo", "heroRow", `let pool; ${setUp} setUpPool();`)(
     { querySelectorAll: () => [] }, { heroes: {} }, node, node, () => [], (input, list, o) => { box = o; }, () => []);
   assert.equal(box.empty, "No hero by that name");
+});
+
+test("header search: a failed index says so, once, and the next key press asks again", async () => {
+  const block = "document.querySelectorAll(\"[data-site-search]\")" +
+    js.split("document.querySelectorAll(\"[data-site-search]\")")[1].split("// Enter picks a suggestion")[0] + "});";
+  const input = el(), list = el(), settle = () => new Promise(r => setImmediate(r));
+  input.addEventListener = (k, f) => { const prev = input.on[k]; input.on[k] = ev => { prev?.(ev); f(ev); }; };
+  input.dispatchEvent = () => input.on.input();
+  let asked = 0, ok = false;
+  const fetch = async () => { asked++; return { ok, status: 500, json: () => [["Sniper", "/heroes/sniper/", "Hero"]] }; };
+  const document = { createElement: el, body: el(), querySelectorAll: () => [{ querySelector: s => s === "input" ? input : list }] };
+  const searchMatches = (index, q) => index.filter(o => o.name.toLowerCase().startsWith(q));
+  new Function("document", "fetch", "searchMatches", "FRESH", "Event", `${src}; ${block}`)(document, fetch, searchMatches, {}, class {});
+  input.value = "sn";
+  input.on.input();
+  await settle();
+  assert.deepEqual([asked, list.children[0].textContent], [1, "Search did not load. Check your connection."]);
+  ok = true;
+  input.on.input();
+  await settle();
+  assert.deepEqual([asked, list.children[0].className], [2, undefined]);
+  input.value = "zz";
+  input.on.input();
+  assert.equal(list.children[0].textContent, "No hero or item by that name");
 });

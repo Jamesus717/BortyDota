@@ -39,3 +39,4 @@
 .daily .btn { min-height: 44px; }
 .daily [data-quiz-list] li { margin-bottom: 8px; }
 .daily textarea { width: 100%; font: inherit; color: var(--bone); background: var(--slate); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+.daily .dq-note { margin-top: 20px; }

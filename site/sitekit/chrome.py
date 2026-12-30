@@ -13,7 +13,7 @@ from .markup import item_url
 
 
 NAV_MAIN = (("home", "/", "Home"), ("heroes", "/heroes/", "Heroes"), ("items", "/items/", "Items"),
-            ("tierlist", "/tier-list/", "Tier List"), ("tiers", "/tiers/", "Hero tiers"),
+            ("tierlist", "/tier-list/", "Item tier list"), ("tiers", "/tiers/", "Hero tier list"),
             ("draft", "/draft/", "Counter build"), ("grade", "/grade/", "Grade a game"))
 NAV_MORE = (("compare", "/compare/", "Compare heroes"), ("counter", "/counter/", "Counter picks"),
             ("daily", "/daily/", "Daily question"), ("quiz", "/quiz/", "Item quiz"),
@@ -171,8 +171,8 @@ HOME_PICKS = 12  # hero tiles on the home picker, most played first (phones show
 def home_paths() -> str:
     paths = (("/heroes/", "Heroes", "What to buy on your hero, by role and timing"),
              ("/items/", "Items", "Every item ranked by the win chance it adds"),
-             (ITEM_TIER_LIST_PATH, "Tier list", "S to D, or make your own"),
-             ("/draft/", "Counter build", f"{FREE_DRAFTS} free a day. Your hero against their five: the items for that game"),
+             (ITEM_TIER_LIST_PATH, "Item tier list", "S to D, or make your own"),
+             ("/draft/", "Counter build", f"<span data-free-limit>{FREE_DRAFTS} free a day. </span>Your hero against their five: the items for that game"),
              ("/grade/", "Grade a game", "Type in the items from a game you played"),
              ("/daily/", "Daily question", "Two items, one enemy hero. A new one every day"))
     links = "".join(
