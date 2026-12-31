@@ -10,7 +10,7 @@ def test_search_pages_have_one_next_step_to_a_built_page(full_site):
     pages = {"counter": ("/draft/", "Pick your hero and their 5: get your items"),
              "items/new": ("/grade/", "Grade your last game")}
     for pos, slug, label in bs.POS_TIERS:
-        pages[f"tiers/{slug}"] = (f"/draft/?pos={pos}", f"Playing {label.lower()}? Get a counter build")
+        pages[f"tiers/{slug}"] = (f"/draft/?pos={pos}", f"Playing {label.lower()}? See your counter items")
     built = 0
     for path, (href, text) in pages.items():
         file = full_site / path / "index.html"

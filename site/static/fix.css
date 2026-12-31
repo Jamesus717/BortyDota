@@ -22,15 +22,12 @@
   .hbpos a, a.hbchip { display: inline-flex; align-items: center; }
   .tool-chips button { min-width: 46px; }
   .hbi { min-height: 44px; display: inline-flex; align-items: center; }
-  .plain-list li a, .board-more a, .more > a, .hbitem a.hcell, h3 > a, .bn a, .hbonpage a, footer span > a, a.faint[href] { display: inline-flex; align-items: center; min-height: 44px; }
+  .plain-list li a, .more > a, .hbitem a.hcell, h3 > a, .hbonpage a, footer span > a, a.faint[href] { display: inline-flex; align-items: center; min-height: 44px; }
   .plain-list li a { min-width: 44px; }
-  .rail a.r-i, .fnd-list li > a { display: inline-flex; align-items: center; min-height: 44px; }
+  .rail a.r-i { display: inline-flex; align-items: center; min-height: 44px; }
   /* The grade letters stay small to look at; the tap area around them is 44px. */
   a.gchip { position: relative; }
   a.gchip::after { content: ""; position: absolute; inset: -11px -10px; }
-  /* Same trick for the item names on the home hook card, so the card does not grow. */
-  a.hk-name { position: relative; }
-  a.hk-name::after { content: ""; position: absolute; inset: -12px 0; }
   /* Standalone links, folds and sort buttons that were under 44px. */
   .ans-next > a, .ans-item a, .fnav-foot a { display: inline-flex; align-items: center; min-height: 44px; }
   .ans-next > a { min-width: 44px; justify-content: center; }
@@ -115,8 +112,6 @@
 .nh-art { display: block; width: min(100%, 420px); height: auto; border-radius: 12px; margin: 16px 0; }
 .nh-page p { max-width: 62ch; }
 .nh-lede { font-size: 1.15rem; }
-/* Home hook: the line under each item is a sentence, so let it wrap. */
-.hk-wr { white-space: normal; margin-top: 4px; }
 /* New hero: early item builds under the holding page (herobuild/newhero.py) */
 .nh-early-builds { margin: 16px 0; }
 .nh-early-builds .hbq { padding: 0; margin: 0 0 20px; max-width: none; }

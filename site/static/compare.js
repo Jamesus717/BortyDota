@@ -31,7 +31,7 @@ document.querySelectorAll("[data-compare]").forEach(form => {
     const box = el("div"), table = el("div", null, "table-wrap pair"), go = el("p", null, "qa-go"), note = el("p");
     box.innerHTML = `<div class="qa qa-pair qa-heroes" role="region" aria-labelledby="qa-pick"><h2 class="qa-h" id="qa-pick">Who wins more: ${A[0]} or ${B[0]}?</h2>` +
       `<p class="qa-vs">${vs.innerHTML}</p><p class="qa-verdict"><strong>${verdict}</strong></p><ol class="qa-list">${sides}</ol>` +
-      `${R || S ? `<p class="qa-note">${say.key}</p>` : ""}<p class="qa-go"><a class="btn line" href="/draft/?hero=${A[1]}&amp;vs=${B[1]}">Counter build against ${B[0]}</a></p></div>`;
+      `${R || S ? `<p class="qa-note">${say.key}</p>` : ""}<p class="qa-go"><a class="btn line" href="/draft/?hero=${A[1]}&amp;vs=${B[1]}">Counter items against ${B[0]}</a></p></div>`;
     table.innerHTML = `<table><thead><tr><th scope="col">Measure</th><th scope="col">${X[2][0]}</th><th scope="col">${Y[2][0]}</th></tr></thead>` +
       `<tbody>${rows}<tr><th scope="row">Head to head</th><td colspan="2">${head.innerHTML}</td></tr></tbody></table>`;
     const grade = el("a", "Grade your game", "btn primary");

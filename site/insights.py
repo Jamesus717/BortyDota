@@ -296,14 +296,6 @@ def index_body(found: list[dict]) -> str:
             f'<ul class="stat-hub ins-hub">{"".join(hub_card(s) for s in found)}</ul></div></section>')
 
 
-def home_row(found: list[dict]) -> str:
-    if not found:
-        return ""
-    items = "".join(f'<li><a href="{s["path"]}"><b>{e(s["question"])}</b><span>{e(s["short"])}</span></a></li>' for s in found)
-    return (f'<section class="tight"><div class="wrap"><nav class="paths asks" aria-label="Questions the data answers">'
-            f'<ul>{items}</ul></nav></div></section>')
-
-
 def hero_line(found: list[dict], hero_id: str) -> str:
     """Links from a hero page to the stories that list this hero."""
     mine = [s for s in found if any(r["id"] == hero_id for r in s["rows"])]

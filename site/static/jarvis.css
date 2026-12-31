@@ -357,15 +357,14 @@ h2 > .st { position: relative; top: -0.15em; }
   table.mu > thead th:nth-child(5) { width: 9%; }
 }
 
-/* ---- Site tour button (sidebar foot, the drawer on phones): beside the theme switch. The home replays the intro
+/* ---- Site tour button (in the menu's More group). The home replays the intro
    and the tour (intro.js); other pages link to /?guide=1. ---- */
-.side-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.side-duo .theme { min-width: 0; padding: 0 8px; }
 .tourbtn { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; padding: 0 8px;
   border: 1px solid var(--line); border-radius: 9px; color: var(--haze); font-size: 0.9rem; text-decoration: none; white-space: nowrap; }
 .tourbtn::before { content: "?" / ""; display: inline-grid; place-items: center; width: 17px; height: 17px; flex: none;
   border: 1.5px solid currentColor; border-radius: 50%; font: 700 0.7rem/1 var(--body); }
 .tourbtn:hover { color: var(--bone); border-color: var(--fog); }
+.nav-more .tourbtn { justify-content: flex-start; border: 0; }
 
 /* ======================================================================================
    Counter build (/draft/): a sample-size meter you can tell apart without colour, the buy minute on every row,

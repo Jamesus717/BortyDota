@@ -227,7 +227,7 @@ those enemies, and your strongest buy. Each line shows how many buys it rests on
 <p>Download a {e(brand.NAME)} build as a Dota 2 guide file. Put it in your guides folder and it shows in the shop during your match.</p>
 <p>Founders can pick 5 enemies: the guide adds the items that gain most against them (enemy effect from all heroes).</p>
 {plans("The standard build for any hero and role.", "The standard build plus the items that gain most against your 5 enemies.")}
-{status("build" in live, draft_path, "Open Counter build")}</div>
+{status("build" in live, draft_path, "Open Counter items")}</div>
 {build_preview()}</div></section>"""
     goals = f"""<section class="gp-feat" id="timing-goals" tabindex="-1" aria-labelledby="gp-h-goals"><div class="gp-row">
 <div class="gp-text"><h2 id="gp-h-goals">Timing goals {state("goals" in live)}</h2>
@@ -265,7 +265,7 @@ a coach for their hero pool, {e(brand.NAME)} builds inside Dota 2, timing goals 
 <section class="gp-also" id="also"><div class="wrap">
 <div class="head"><h2>Also for founders</h2></div>
 <ul class="gp-also-list">
-<li><strong>Unlimited counter builds.</strong> Free accounts get {free_drafts} a day.</li>
+<li><strong>Unlimited Counter items.</strong> Free accounts get {free_drafts} a day.</li>
 <li><strong>No ads</strong>, on any page.</li>
 <li><strong>Your price locked</strong> for as long as you stay, even when Premium costs more.</li>
 </ul>

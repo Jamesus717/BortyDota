@@ -315,11 +315,11 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
   const drawQuota = () => {
     const eg = $(".draft-eg");   // another hero's example: gone once the visitor picks; the locked panel has a button for it
     if (eg) eg.hidden = !!(mine || enemies.length);
-    if (premium) { quota.replaceChildren(star(), " Founder: unlimited counter builds"); return; }
+    if (premium) { quota.replaceChildren(star(), " Founder: unlimited Counter items"); return; }
     const more = el("a");
     more.href = "/premium/";
     more.append(star(), " Founders: unlimited");   // star inside, so the two never wrap apart
-    quota.replaceChildren((left() > 0 ? `${left()} of ${FREE} free counter builds left today` : "No free counter builds left today") + " · ",
+    quota.replaceChildren((left() > 0 ? `${left()} of ${FREE} free Counter items uses left today` : "No free Counter items uses left today") + " · ",
                           more);
   };
   // Only ask /api/me when the wpa_hint cookie says a session exists. Always fresh (not the 5-minute nav cache),

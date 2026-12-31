@@ -584,7 +584,7 @@
       card.style.setProperty("--i", Math.min(i, 6));
       const href = counterLink(D, g);
       if (href) {
-        const link = el("a", "rg-counter", "Counter build for this game");
+        const link = el("a", "rg-counter", "Counter items for this game");
         link.href = href;
         card.append(link);
       }
@@ -769,7 +769,7 @@
         }
         // With an item named, the link opens the same hero, role and enemy it was scored for.
         const href = plan ? counterLink(D, { hero: plan.hero, position: r.pos, enemies: [r.id] }) : r.href;
-        const links = [[href, `Counter build vs ${h.name}`], [r.page, `${h.name} matchups`]].filter(([to]) => to).map(([to, words]) => {
+        const links = [[href, `Counter items vs ${h.name}`], [r.page, `${h.name} matchups`]].filter(([to]) => to).map(([to, words]) => {
           const a = el("a", "rg-counter", words);
           a.href = to;
           return a;
@@ -1077,7 +1077,7 @@
       button.type = "button";
       button.addEventListener("click", retry);
     } else {
-      button = el("a", signedOut ? "btn primary" : main, signedOut ? "Sign in with Steam" : "Open Counter build");
+      button = el("a", signedOut ? "btn primary" : main, signedOut ? "Sign in with Steam" : "Open Counter items");
       button.href = signedOut ? "/auth/steam/login" : "/draft/";
     }
     status.after(button);

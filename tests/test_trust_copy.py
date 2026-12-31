@@ -14,18 +14,6 @@ def out(tmp_path, monkeypatch):
     return tmp_path
 
 
-def buys_shown(html: str) -> list[int]:
-    return [int(n.replace(",", "")) for n in re.findall(r'<span class="faint num">([\d,]+) buys</span>', html)]
-
-
-def test_home_board_only_lists_items_with_500_plus_buys():
-    if not bs.HB:
-        pytest.skip("no herobuild data")
-    board = bs.home_board(bs.home_pages())
-    assert board and f"{bs.HOME_MIN_BUYS}+ buys" in board
-    assert buys_shown(board) and min(buys_shown(board)) >= bs.HOME_MIN_BUYS
-
-
 def test_win_rate_lies_lists_respect_the_buy_floor():
     rows, _pool, _what = bs.myth_rows(bs.HOME_MIN_BUYS)
     assert all(r["n"] >= bs.HOME_MIN_BUYS for r in rows)
@@ -85,8 +73,8 @@ STORED = {
     "dotawpa-daily": "your daily question answer and streak",
     "dotawpa-quiz": "your best quiz score",
     "dotawpa-goals": "your timing goals",
-    "dwpa-draft-uses": "how many free counter builds you've used today",
-    "dwpa-draft-last": "the hero and role you last picked for a counter build",
+    "dwpa-draft-uses": "how many free Counter items uses you've had today",
+    "dwpa-draft-last": "the hero and role you last picked for Counter items",
     "dwpa-keep-screen-on": "\"Keep screen on\"",
     "dotawpa-seen": "when you saw your games report",
     "dotawpa-paid": "your Steam ID and the time",

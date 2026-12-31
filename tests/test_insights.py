@@ -106,7 +106,7 @@ def test_most_bought_is_a_big_item_and_clearly_below_zero():
 
 def test_too_few_rows_means_no_page_and_no_link():
     got = insights.stories(heroes(insights.MIN_ROWS - 1, block(4000, 44.0), block(1500, 51.0)), ITEMS, str.title)
-    assert got == [] and insights.home_row(got) == "" and insights.hero_line(got, "0") == ""
+    assert got == [] and insights.hero_line(got, "0") == ""
 
 
 def test_hero_line_only_for_listed_heroes():
@@ -115,13 +115,13 @@ def test_hero_line_only_for_listed_heroes():
     assert insights.hero_line(got, "99") == ""
 
 
-def test_hub_and_home_show_the_same_short_answer():
+def test_hub_shows_each_short_answer():
     got = insights.stories(heroes(5, block(4000, 44.0, [row("kaya", 2.0)]), block(1500, 51.0, [row("kaya", -1.5)])),
                            {**ITEMS, "kaya": {**ITEMS["kaya"], "img": "/kaya.png"}}, str.title)
-    hub, home = insights.index_body(got), insights.home_row(got)
+    hub = insights.index_body(got)
     for story in got:
         assert story["answer"].startswith(story["short"])
-        assert story["short"] in hub and story["short"] in home and story["big"] in hub
+        assert story["short"] in hub and story["big"] in hub
     assert 'src="/h0.png"' in hub and 'src="/kaya.png"' in hub
     assert 'href="/grade/">Grade your game</a>' in insights.body(got[0], "Updated today.", "/grade/")
 

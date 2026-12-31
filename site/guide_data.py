@@ -149,7 +149,7 @@ def button_html(hero_id: str, hero_name: str, pos: str) -> str:
             f'<details class="hbg-how"><summary>How to install</summary>{install_steps(title)}'
             f'<p class="faint">An in-game guide file with this page\'s {escape(role)} build: start, early, core order, boots '
             f'and situational items, each with its ΔW and sample. Free for every hero and role. Founders can also get it '
-            f'with the items that gain most against the enemies picked in the Counter build. '
+            f'with the items that gain most against the enemies picked in Counter items. '
             f'<a href="/how-it-works/#{HOW_ANCHOR}">More</a></p></details></div>')
 
 
@@ -165,7 +165,7 @@ def how_section() -> str:
             f'best average ΔW (300+ games) or, without one, the best single items. It adds early items with ΔW of 0 or '
             f'more and the hero\'s situational items. '
             f'Hover an item in game to see its ΔW, usual minute and number of {data.count_word()}.</p>'
-            f'<p>Founders can also pick up to five enemies in the <a href="/draft/">Counter build</a> and download '
+            f'<p>Founders can also pick up to five enemies in the <a href="/draft/">Counter items</a> and download '
             f'the standard build plus the items that gain most against them, and the standard items that do worse. '
             f'An item is only listed with enough buys on your hero and against each of those heroes; if none passes, '
             f'the page says so. The enemy effects are each item\'s ΔW against those heroes, compared '

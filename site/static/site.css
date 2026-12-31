@@ -456,7 +456,7 @@ section > .wrap#timing > .chart:first-child { margin-top: 0; }
 
 /* Touch screens of any width: links on their own get a taller tap area. Inline padding does not move the layout. */
 @media (pointer: coarse) {
-  .hk-name, .plans tbody th a { padding-block: 4px; }
+  .plans tbody th a { padding-block: 4px; }
   .hpc-why a { padding-block: 10px; }
 }
 
@@ -617,6 +617,8 @@ h2 .newbadge { margin: 0 6px 0 0; }
 .side nav a[aria-current]::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 4px; border-radius: 0 3px 3px 0; background: var(--gold); }
 .nav-more { padding-top: 12px; border-top: 1px solid var(--line); }
 .nav-more a { font-size: 0.92rem; }
+.nav-more summary { cursor: pointer; min-height: 42px; padding: 10px 12px; color: var(--haze); font-weight: 600; }
+.nav-more details[open] { display: grid; gap: 2px; }
 .side-foot { margin-top: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .prem { display: flex; align-items: center; justify-content: center; min-height: 42px; border-radius: 9px; text-decoration: none;
   font-weight: 600; color: var(--on-gold); background: var(--gold); }
@@ -680,34 +682,10 @@ h2 .newbadge { margin: 0 6px 0 0; }
 .stats dt { color: var(--dusk); font-size: 0.875rem; }
 .stats dd { margin: 4px 0 0; font: 700 clamp(1.4rem, 2.6vw, 1.9rem)/1.1 var(--display); letter-spacing: -0.03em; }
 
-/* The one loud thing: the ranked board, with a black-and-yellow hazard edge */
-.board { position: relative; padding: 22px 20px 16px; background: var(--slate); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
-.board::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 8px;
-  background: repeating-linear-gradient(-45deg, var(--gold) 0 12px, var(--logo-tile) 12px 24px); }
-.board-head h2 { font-size: 1.35rem; margin: 6px 0 4px; }
-.board-head p { margin: 0 0 12px; }
-.board-list { list-style: none; margin: 0; padding: 0; display: grid; }
-.board-list li { display: grid; grid-template-columns: 22px 44px minmax(0, 1.4fr) minmax(48px, 0.7fr) auto; align-items: center; gap: 12px;
-  padding: 10px 0; border-top: 1px solid var(--line); }
-.board-list .rk { font: 700 0.95rem var(--display); color: var(--dusk); }
-.board-list li:first-child .rk { color: var(--gold-text); }
-.board-list img { width: 44px; height: 32px; object-fit: cover; border-radius: 5px; }
-.bn { display: grid; min-width: 0; }
-.bn a, .bn span:first-child { color: var(--bone); font-weight: 600; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bn a:hover { color: var(--gold-text); text-decoration: underline; }
-.bb { height: 10px; border-radius: 5px; background: var(--slate-2); overflow: hidden; }
-.bb i { display: block; height: 100%; width: var(--w); border-radius: 5px; background: var(--gold); transform-origin: left; }
-.board-list b { font: 700 1.2rem var(--display); color: var(--helps-text); min-width: 3.2em; text-align: right; }
-.board-more { margin: 12px 0 0; font-size: 0.92rem; }
-
 /* New 7.42 items */
 
-/* Motion: one load moment (board bars grow, stats count up) and a small lift on hover. Off for reduced motion. */
+/* Motion: one load moment (stats count up) and a small lift on hover. Off for reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
-  .bb i { animation: grow 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-  .board-list li:nth-child(2) .bb i { animation-delay: 60ms; } .board-list li:nth-child(3) .bb i { animation-delay: 120ms; }
-  .board-list li:nth-child(4) .bb i { animation-delay: 180ms; } .board-list li:nth-child(5) .bb i { animation-delay: 240ms; }
-  .board-list li:nth-child(6) .bb i { animation-delay: 300ms; }
   .tile, .cta, .stats div { transition: transform 0.16s ease, border-color 0.16s ease; }
   .tile:hover, .cta:hover { transform: translateY(-2px); }
 }
@@ -715,10 +693,6 @@ h2 .newbadge { margin: 0 6px 0 0; }
 .tile:hover { outline: 1px solid var(--gold); }
 
 @media (max-width: 480px) {
-  .board { padding: 18px 12px 12px; }
-  .board-list li { grid-template-columns: 18px 38px minmax(0, 1fr) auto; grid-template-areas: "rk img name dw" ". . bar bar"; gap: 6px 10px; }
-  .board-list .rk { grid-area: rk; } .board-list img { grid-area: img; width: 38px; height: 28px; }
-  .bn { grid-area: name; } .bb { grid-area: bar; } .board-list b { grid-area: dw; font-size: 1.05rem; }
   .stats dd { font-size: 1.35rem; }
 }
 @media (max-width: 480px) { .scope-bar .upd { display: none; } }
@@ -967,7 +941,7 @@ main section.lead { padding: clamp(20px, 3vw, 34px) 0 clamp(28px, 4vw, 44px); }
 .home-lead { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
 .home-lead h1 { font-size: clamp(2.4rem, 4.4vw, 3.6rem); line-height: 1; margin-bottom: 10px; }
 .home-lead .lede { margin: 0; }
-.home-lead h1, .pick-head h2, .hp-h, .why-text h2, .fnd h2, .gp-text h2 { text-wrap: balance; }
+.home-lead h1, .pick-head h2, .hp-h, .gp-text h2 { text-wrap: balance; }
 .pg-home .nh-band { padding-top: 10px; }
 .pg-home .nh-band a { padding: 8px 12px; gap: 12px; }
 .pg-home .nh-thumb { width: 64px; border-radius: 6px; }
@@ -1033,7 +1007,6 @@ main section.lead { padding: clamp(20px, 3vw, 34px) 0 clamp(28px, 4vw, 44px); }
   .hp.hud { max-width: none; padding: 16px 22px 18px; }
   .has-hp .pk.on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
 }
-@media (max-width: 1199px) { .has-hp .pick { order: 1; } }
 /* 6 a row where the tiles have the width to themselves; 4 beside the preview until the screen is very wide */
 @media (min-width: 900px) { .pick-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @media (min-width: 1200px) and (max-width: 1599px) { .has-hp .pick-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -1041,47 +1014,6 @@ main section.lead { padding: clamp(20px, 3vw, 34px) 0 clamp(28px, 4vw, 44px); }
 @media (prefers-reduced-motion: no-preference) {
   /* only after a swap (site.js sets data-swapped): the first build is there at once */
   .hp[data-swapped] .hp-pane:not([hidden]) .rail li { animation: step-in 240ms var(--ease) both; animation-delay: calc(var(--i, 0) * 40ms); }
-}
-/* the hook beside what it means */
-.why-duo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; align-items: center; }
-.why-text h2 { font-size: clamp(1.4rem, 2vw, 1.75rem); margin-bottom: 10px; }
-.why-text p { margin: 0 0 10px; color: var(--haze); max-width: 52ch; }
-.why-text .more { margin: 0; }
-@media (min-width: 900px) { .why-duo { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); column-gap: clamp(28px, 4vw, 56px); } }
-/* the proof beside the founder offer */
-.proof-duo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-items: start; }
-@media (min-width: 1100px) {
-  .proof-duo:has(> .fnd) { grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr); }
-  .proof-duo:has(> .fnd) .hsteps { grid-template-columns: minmax(0, 1fr); }
-}
-/* The hook: the one loud thing on the page. Win rate struck through like the headline, ΔW in its verdict colour. */
-.hook { position: relative; margin: 0; padding: 26px 20px 16px; background: var(--slate); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
-.hook::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 8px;
-  background: repeating-linear-gradient(-45deg, var(--gold) 0 12px, var(--logo-tile) 12px 24px); }
-.hk-list { list-style: none; margin: 0; padding: 0; display: grid; }
-.hk-row { display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; grid-template-areas: "img name dw" "img wr dw" "bar bar bar";
-  gap: 0 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
-.hk-row:first-child { padding-top: 4px; }
-.hk-row img { grid-area: img; width: 50px; height: 36px; border-radius: 6px; object-fit: cover; align-self: start; margin-top: 4px; }
-.hk-name { grid-area: name; color: var(--bone); font: 600 1.05rem/1.25 var(--display); letter-spacing: -0.02em; text-decoration: none; }
-.hk-name:hover { color: var(--gold-text); text-decoration: underline; }
-.hk-wr { grid-area: wr; margin: 0; color: var(--haze); font-size: 0.9rem; white-space: nowrap; }
-.hk-wr span { font: 700 1.25rem/1.1 var(--display); letter-spacing: -0.03em; color: var(--dusk);
-  text-decoration: line-through; text-decoration-color: var(--gold); text-decoration-thickness: 0.1em; }
-.hk-dw { grid-area: dw; margin: 0; text-align: right; font-size: 0.9rem; color: var(--haze); line-height: 1.15; }
-.hk-dw b { display: block; font: 800 1.9rem/1 var(--display); letter-spacing: -0.03em; }
-.hk-word { font-weight: 600; }
-.hk-row.helps .hk-dw b, .hk-row.helps .hk-word { color: var(--helps-text); }
-.hk-row.hurts .hk-dw b, .hk-row.hurts .hk-word { color: var(--hurts-text); }
-.hk-bar { grid-area: bar; position: relative; height: 8px; margin-top: 10px; border-radius: 5px; background: var(--slate-2); }
-.hk-bar::before { content: ""; position: absolute; left: calc(50% - 1px); top: -3px; bottom: -3px; width: 2px; background: var(--fog); }
-.hk-bar i { position: absolute; top: 0; bottom: 0; width: var(--w); }
-.hk-row.helps .hk-bar i { left: 50%; border-radius: 0 5px 5px 0; background: var(--arcane); transform-origin: left; }
-.hk-row.hurts .hk-bar i { right: 50%; border-radius: 5px 0 0 5px; background: var(--ember); transform-origin: right; }
-.hook figcaption { margin-top: 12px; color: var(--haze); font-size: 0.9rem; max-width: 60ch; }
-@media (prefers-reduced-motion: no-preference) {
-  .hk-bar i { animation: grow 0.9s 0.25s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-  .hk-row + .hk-row .hk-bar i { animation-delay: 0.45s; }
 }
 /* Search + sign in */
 .home-search { max-width: 520px; margin-top: 0; }
@@ -1096,14 +1028,9 @@ main section.lead { padding: clamp(20px, 3vw, 34px) 0 clamp(28px, 4vw, 44px); }
 /* "Nothing found" has its own Clear search button: hide the browser's x then. visibility keeps its space, so nothing moves. */
 section:has(#search-note button) #page-q::-webkit-search-cancel-button { visibility: hidden; }
 .home-search small { color: var(--haze); margin-left: 6px; }
-.lead-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 16px; }
 .btn.steam { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; text-align: left; line-height: 1.25; }
 .btn.steam svg { flex: none; }
 .btn.primary:hover { filter: brightness(1.06); }
-.lead-alt { font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; }
-/* The board is quiet now: the hook carries the stripe */
-.board::before { content: none; }
-.board { padding-top: 18px; }
 /* Quick paths */
 main section.tight { padding: 0 0 clamp(28px, 4vw, 48px); border-top: 0; }
 .paths ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -1112,54 +1039,19 @@ main section.tight { padding: 0 0 clamp(28px, 4vw, 48px); border-top: 0; }
 .paths b { color: var(--bone); font: 600 1.05rem var(--display); letter-spacing: -0.02em; }
 .paths a:hover { border-color: var(--gold); border-left-color: var(--gold); }
 .paths a:hover b { color: var(--gold-text); }
-/* Six start cards: 2 x 3 on phones, 3 x 2 from 600 px */
-@media (min-width: 600px) { .paths.start ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-/* The questions: stacked, or one row when wide, so none sits alone */
-.paths.asks ul { grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 900px) { .paths.asks ul { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }
-/* Board + where win rate lies, side by side on wide screens */
-.duo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-items: start; }
-.duo .head.gap { margin-top: 0; }
-/* Home on phones: top 5 on the board, the win rate lists behind a tap. Wider screens: all of it, no toggle. */
+@media (min-width: 900px) { .paths.start ul { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Folds: closed on phones, open with no toggle on wider screens. */
 .myth-fold > summary { cursor: pointer; padding: 11px 0; line-height: 22px; color: var(--gold-text); font-weight: 600; }
 @media (min-width: 601px) { .myth-fold[open] > summary { display: none; } }
-@media (max-width: 600px) { .pg-home .board-list li:nth-child(n + 6) { display: none; } }
-@media (min-width: 1100px) { .duo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .duo .myths { grid-template-columns: 1fr; } }
-/* How it works: a three-step sequence (data, model, ΔW) */
-.hsteps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; counter-reset: hstep; }
-.hsteps li { counter-increment: hstep; position: relative; padding: 16px 16px 16px 58px; background: var(--slate); border: 1px solid var(--line); border-radius: 12px; }
-.hsteps li::before { content: counter(hstep); position: absolute; left: 16px; top: 15px; display: grid; place-items: center; width: 28px; height: 28px;
-  border-radius: 50%; background: var(--gold); color: var(--on-gold); font: 700 0.9rem var(--display); }
-.hsteps h3 { font-size: 1rem; margin: 2px 0 6px; }
-.hsteps p { margin: 0; color: var(--haze); font-size: 0.95rem; }
-.hsteps b { color: var(--bone); font-weight: 600; }
-@media (min-width: 900px) { .hsteps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-/* Founders: a quiet card beside the proof, not a banner */
-.fnd { padding: 18px 20px; background: var(--slate); border: 1px solid var(--line); border-radius: 12px; }
-.fnd h2 { font-size: 1.3rem; margin-bottom: 8px; }
-.fnd > p { margin: 0 0 12px; color: var(--haze); font-size: 0.95rem; }
-.fnd > p.more { margin: 0; }
-.fnd-list { list-style: none; margin: 0 0 12px; padding: 0; }
-.fnd-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; padding: 10px 0; border-top: 1px solid var(--line); }
-.fnd-list a { color: var(--bone); font-weight: 600; }
-.fnd-list a:hover { color: var(--gold-text); }
-.fnd-list .st { margin: 0; justify-self: end; }
-.fnd-list li > span:last-child { grid-column: 1 / -1; color: var(--haze); font-size: 0.875rem; }
 @media (max-width: 480px) {
-  .hook { padding: 22px 14px 12px; }
-  .hk-dw b { font-size: 1.6rem; } .hk-wr span { font-size: 1.15rem; }
   .home-lead { gap: 14px; } .home-lead .lede { font-size: 1.05rem; }
-  .lead-cta .btn.steam { width: 100%; justify-content: center; }
 }
 @media (max-width: 480px) { .scope-home span:nth-child(3) { display: none; } }
-/* Home board: long item names (Helm of the Dominator) wrap instead of cutting off. */
-.board-list .bn a { white-space: normal; overflow: visible; text-overflow: clip; }
 /* Home look: one corner radius with the hero pages, tighter gaps, a quieter "start here" row */
-.pg-home .hook, .pg-home .board, .pg-home .myth, .pg-home .hsteps li, .pg-home .paths a { border-radius: 6px; }
+.pg-home .myth, .pg-home .paths a { border-radius: 6px; }
 .pg-home main section:not(.lead, .tight, .nh-band) { padding-block: clamp(28px, 3.5vw, 44px); }
 .pg-home main section.nh-band { padding: 0 0 clamp(20px, 2.5vw, 28px); border-top: 0; }
 .pg-home .paths a { border-left-width: 1px; padding: 12px 14px; }
-.pg-home .why-text h2, .pg-home .duo h2, .pg-home .trust-how h2 { font-size: clamp(1.45rem, 2.4vw, 1.9rem); line-height: 1.15; }
 @media (max-width: 599px) { .home-lead h1 { font-size: clamp(2.3rem, 11.5vw, 3.2rem); } }
 
 /* /timings/: one tight card per hero, as many columns as fit; the thead is for screen readers */

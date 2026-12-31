@@ -9,13 +9,12 @@ import brand
 from herobuild import data as hb
 import proof_page
 from .config import BASE, ITEM_TIER_LIST_PATH, NAME, ROOT, SITE, cfg, e
-from .markup import item_url
 
 
 NAV_MAIN = (("home", "/", "Home"), ("heroes", "/heroes/", "Heroes"), ("items", "/items/", "Items"),
-            ("tierlist", "/tier-list/", "Item tier list"), ("tiers", "/tiers/", "Hero tier list"),
-            ("draft", "/draft/", "Counter build"), ("grade", "/grade/", "Grade a game"))
-NAV_MORE = (("compare", "/compare/", "Compare heroes"), ("counter", "/counter/", "Counter picks"),
+            ("draft", "/draft/", "Counter items"), ("counter", "/counter/", "Counter heroes"),
+            ("grade", "/grade/", "Grade a game"), ("tiers", "/tiers/", "Tier lists"))
+NAV_MORE = (("tierlist", ITEM_TIER_LIST_PATH, "Item tier list"), ("compare", "/compare/", "Compare heroes"),
             ("daily", "/daily/", "Daily question"), ("quiz", "/quiz/", "Item quiz"),
             ("method", "/how-dw-works/", "How ΔW works"), ("proof", proof_page.PATH, "Can you trust it?"))
 SPONSOR = {"enabled": True, "name": "SecretLeague", "url": "https://secretshopdota.co.uk/", "logo": "/assets/secretleague.png",
@@ -77,7 +76,7 @@ def asset_version() -> str:
 _ASSET_V: str | None = None
 # Nav items with a founder perk: shown in yellow with a star.
 PREMIUM_NAV = {"draft"}
-FREE_DRAFTS = int(cfg["premium"].get("free_draft_uses_per_day", 3))  # Counter builds a day without paying
+FREE_DRAFTS = int(cfg["premium"].get("free_draft_uses_per_day", 3))  # Counter items uses a day without paying
 WORDMARK = wordmark(NAME)
 
 
@@ -108,7 +107,7 @@ def web_manifest() -> str:
                        "icons": [{"src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml"},
                                  icon("icon-192.png", 192), icon("icon-512.png", 512),
                                  icon("icon-maskable-512.png", 512, purpose="maskable")],
-                       "shortcuts": [{"name": "Counter build", "url": "/draft/", "icons": [icon("icon-192.png", 192)]}]},
+                       "shortcuts": [{"name": "Counter items", "url": "/draft/", "icons": [icon("icon-192.png", 192)]}]},
                       ensure_ascii=False)
 
 
@@ -149,10 +148,6 @@ def new_hero_band() -> str:
             f'<span><b>New hero: {e(NEW_HERO["name"])}</b><span>We&#8217;re collecting games now. See what&#8217;s coming &#8594;</span></span></a></div></section>')
 
 
-def home_item_link(key: str, name: str, pages: set[str]) -> str:
-    return f'<a href="{item_url(key)}">{e(name)}</a>' if key in pages else f"<span>{e(name)}</span>"
-
-
 def home_search(prefix: str = "home", label: str = "Find a hero or item", button: str = "btn primary") -> str:
     """Heroes and items, the same index as the header box. Without JS it submits to /search/.
     Also on /search/ and the 404 page (prefix keeps the ids unique next to the header box). The home passes an outline
@@ -170,11 +165,9 @@ HOME_PICKS = 12  # hero tiles on the home picker, most played first (phones show
 
 def home_paths() -> str:
     paths = (("/heroes/", "Heroes", "What to buy on your hero, by role and timing"),
+             ("/draft/", "Counter items", f"<span data-free-limit>{FREE_DRAFTS} free a day. </span>Your hero against their five: the items for that game"),
              ("/items/", "Items", "Every item ranked by the win chance it adds"),
-             (ITEM_TIER_LIST_PATH, "Item tier list", "S to D, or make your own"),
-             ("/draft/", "Counter build", f"<span data-free-limit>{FREE_DRAFTS} free a day. </span>Your hero against their five: the items for that game"),
-             ("/grade/", "Grade a game", "Type in the items from a game you played"),
-             ("/daily/", "Daily question", "Two items, one enemy hero. A new one every day"))
+             ("/grade/", "Grade a game", "Type in the items from a game you played"))
     links = "".join(
         f'<li><a href="{href}"><b>{title}</b><span>{text}</span></a></li>'
         for href, title, text in paths)

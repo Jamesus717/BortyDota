@@ -796,12 +796,6 @@ function tagFounderLinks(user) {
     fdSignin.hidden = true;
     document.querySelector("[data-fd-pay]").hidden = false;
   }
-  // Home: signed-in visitors go straight to their games, not back through Steam.
-  document.querySelectorAll("a[data-games-cta]").forEach(a => {
-    a.href = "/me/";
-    const label = a.querySelector("span");
-    if (label) label.textContent = "See your games";
-  });
   if (user.plan === "premium") {
     // Founders don't need the "Founder: £2/mo" button: the profile button below shows their Founder tag.
     document.querySelectorAll("[data-nav-prem]").forEach(a => { a.hidden = true; });
