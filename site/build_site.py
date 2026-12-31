@@ -1383,7 +1383,7 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             play = f'<div class="wrap">{insights.hero_line(stories(), h["id"])}</div>'
             # the strongest single buy goes at the foot of the build details; on its own when there is no build
             quick = cp.get("quick", "")
-            quick = best_line.join(quick.rsplit("</section>", 1)) if "</section>" in quick else f'<div class="wrap">{best_line}</div>' * bool(best_line)
+            quick = (best_line + "</section>").join(quick.rsplit("</section>", 1)) if "</section>" in quick else f'<div class="wrap">{best_line}</div>' * bool(best_line)
             top = (get + quick + play + cp.get("situational", "")) if sub == "" else key
             # the quick guide explains ΔW itself, with an example: no long method copy under it as well
             why = "" if sub == "" else explainer()

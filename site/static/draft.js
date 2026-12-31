@@ -570,10 +570,10 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     const names = enemies.map(h => h.name).join(", ");
     $("#limit-h").textContent = names ? `${mine.name} vs ${names}` : `${mine.name} ${role}: best items`;
     $("#limit-what").textContent = !n ? `Not enough games on ${mine.name} to rank items yet.`
-      : `${fromLink ? `You've used today's ${FREE} free builds, so the lineup in this link is locked` : "Locked"}: ${n} item${n === 1 ? "" : "s"} ranked for ${mine.name} ${role}${names ? " against this lineup" : ""}, with scores and the number of buys behind each.`;
+      : `${fromLink ? `You've used today's ${FREE} free uses, so the lineup in this link is locked` : "Locked"}: ${n} item${n === 1 ? "" : "s"} ranked for ${mine.name} ${role}${names ? " against this lineup" : ""}, with scores and the number of buys behind each.`;
     const back = new Date();
     back.setUTCHours(24, 0, 0, 0);   // uses() counts by the UTC day
-    $("#limit-back").textContent = `Your ${FREE} free builds come back at ${back.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} your time (midnight UTC).`;
+    $("#limit-back").textContent = `Your ${FREE} free uses come back at ${back.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} your time (midnight UTC).`;
     const pairs = enemies.map(h => [[mine.slug, h.slug].sort().join("-vs-"), h.name]).filter(([p]) => D.pairs?.includes(p));
     $("#limit-free").replaceChildren(...[[`/heroes/${mine.slug}/`, `${mine.name} hero page`], ...pairs.map(([p, name]) => [`/compare/${p}/`, `${mine.name} vs ${name}`])]
       .map(([href, text]) => { const li = el("li"), a = el("a", null, text); a.href = href; li.append(a); return li; }));
