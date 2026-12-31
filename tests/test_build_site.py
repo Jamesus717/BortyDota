@@ -338,17 +338,21 @@ def test_how_dw_works_page_builds_with_live_numbers(out):
     assert f"{big['n']:,} buys" in page
 
 
-def test_every_page_footer_links_to_how_dw_works(out):
+def more_menu(page: str) -> str:
+    return page.split('<nav class="nav-more"', 1)[-1].split("</nav>", 1)[0]
+
+
+def test_every_page_menu_links_to_how_dw_works(out):
     bs.page("/x/", "t", "d", "<p>body</p>")
-    footer = (out / "x" / "index.html").read_text(encoding="utf-8").split("<footer>", 1)[1]
-    assert '<a href="/how-dw-works/">How ΔW works</a>' in footer
+    assert '<a href="/how-dw-works/">How ΔW works</a>' in more_menu((out / "x" / "index.html").read_text(encoding="utf-8"))
 
 
-def test_full_site_build_has_the_method_page_in_every_footer_and_the_sitemap(full_site):
+def test_full_site_build_has_the_method_page_in_every_menu_and_the_sitemap(full_site):
     assert (full_site / "how-dw-works" / "index.html").exists()
     pages = list(full_site.rglob("*.html"))
     assert len(pages) > 100
-    missing = [p for p in pages if "embed" not in p.parts and '<a href="/how-dw-works/">How ΔW works</a>' not in p.read_text(encoding="utf-8").split("<footer>", 1)[-1]]
+    link = re.compile(r'<a href="/how-dw-works/"[^>]*>How ΔW works</a>')
+    missing = [p for p in pages if "embed" not in p.parts and not link.search(more_menu(p.read_text(encoding="utf-8")))]
     assert not missing
     assert "/how-dw-works/</loc>" in (full_site / "sitemap.xml").read_text(encoding="utf-8")
 

@@ -81,9 +81,9 @@ def test_no_raw_data_in_the_page(out, monkeypatch):
 
 def test_nav_search_sitemap_and_methodology_link_to_tiers(out):
     heroes = [h for h in bs.S["heroes"] if bs.S["by_hero"].get(h["id"])]
-    assert ["Hero tier list", "/tiers/", "Page"] in bs.search_index(heroes)
+    assert ["Hero win rates", "/tiers/", "Page", ["tier", "tierlist"]] in bs.search_index(heroes)
     bs.page("/x/", "t", "d", "<p>x</p>")
-    assert 'href="/tiers/">Hero tiers</a>' in (out / "x" / "index.html").read_text(encoding="utf-8")
+    assert 'href="/tiers/">Hero win rates</a>' in (out / "x" / "index.html").read_text(encoding="utf-8")
     bs.build_method()
     assert 'href="/tiers/"' in (out / "how-dw-works" / "index.html").read_text(encoding="utf-8")
 
@@ -92,7 +92,7 @@ def test_full_build_has_tiers_pages_in_sitemap_and_a11y_sample(full_site):
     sitemap = (full_site / "sitemap.xml").read_text(encoding="utf-8")
     for path in ("/tiers/", "/tiers/strength/", "/tiers/universal/"):
         assert f"{bs.BASE}{path}</loc>" in sitemap and (full_site / path.strip("/") / "index.html").exists()
-    assert '["Hero tier list","/tiers/","Page"]' in (full_site / "assets" / "search-index.json").read_text(encoding="utf-8")
+    assert '["Hero win rates","/tiers/","Page",["tier","tierlist"]]' in (full_site / "assets" / "search-index.json").read_text(encoding="utf-8")
     js = (bs.ROOT / "web" / "scripts" / "check-a11y-mobile.mjs").read_text(encoding="utf-8")
     assert '"/tiers/"' in js
 

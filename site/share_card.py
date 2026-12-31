@@ -213,9 +213,9 @@ def render_matchups(facts: dict, scope: str, site: str, fonts: Path, target: Pat
 
 
 def render_tiers(facts: dict, scope: str, site: str, fonts: Path, target: Path) -> Path:
-    """Draw the hero tier list card. facts: counts (above/avg/below/thin), top and bottom ((name, win rate) x3), min.
+    """Draw the hero win rates card. facts: counts (above/avg/below/thin), top and bottom ((name, win rate) x3), min.
     Only numbers already on the page: no match data."""
-    title = facts.get("title", "Hero tier list")
+    title = facts.get("title", "Hero win rates")
     f, img, d = _frame(fonts, site, title)
     x, right = 72, W - 72
     d.text((x, 140), title, font=f.display(64, "Bold"), fill=BONE, anchor="lt")

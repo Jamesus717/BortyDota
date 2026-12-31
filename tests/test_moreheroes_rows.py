@@ -1,4 +1,4 @@
-"""The 8 "More heroes" tiles keep their even rows when the block is a fold (hero pages) or not (thin role pages)."""
+"""The 8 "More heroes" tiles keep their even rows inside a fold (hero pages) or not (thin role pages)."""
 
 from pathlib import Path
 
@@ -11,7 +11,7 @@ def test_column_rules_reach_the_folded_grid():
     rules = [line for line in CSS.splitlines() if "grid-template-columns: repeat(" in line and ".hbblock" in line]
     assert len(rules) == 2
     for rule in rules:
-        assert ".hbblock > .cfold > .grid, .hbblock > .grid {" in rule
+        assert ".hbblock > .grid {" in rule
 
 
 def test_every_hero_gets_8_tiles_even_at_the_ends_of_the_list():

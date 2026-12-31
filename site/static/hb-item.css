@@ -116,8 +116,3 @@ main:has(.itop) .ifold > summary::marker { color: var(--gold); }
 
 /* a card's last line: its 44px link already leaves room under the text */
 .itop .ians > div > p.sub:last-child { margin: 0 0 -10px; }
-/* four jump links: two even rows on phones, not three and one */
-@media (max-width: 480px) {
-  main:has(.itop) .jump:has(> a:nth-child(4):last-child) { display: grid; grid-template-columns: 1fr 1fr; }
-  main:has(.itop) .jump a { justify-content: center; }
-}
