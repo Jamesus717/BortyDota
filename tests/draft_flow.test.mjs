@@ -195,10 +195,10 @@ test("a full link with no free builds left shows the limit box at once", async (
   assert.equal((await open("?vs=axe", { store: { "dwpa-draft-uses": spent() } })).$("#limit").hidden, true);
 });
 
-test("the guide box sits under the lists and three redraws leave one", async () => {
+test("the guide box sits under the details fold and three redraws leave one", async () => {
   const p = await open("?hero=juggernaut&pos=1&vs=axe");
   assert.equal(p.built(), true);
-  const kids = () => p.$(".build").kids.map(k => k.className);
+  const kids = () => p.$("#out").kids.map(k => k.className);
   const inBox = new Node("summary");
   p.$(".dg").append(inBox);
   for (let i = 0; i < 3; i++) {
@@ -208,7 +208,7 @@ test("the guide box sits under the lists and three redraws leave one", async () 
   }
   assert.equal(p.$("#out").querySelectorAll(".dg").length, 1);
   assert.equal(p.guides.length, 1);
-  assert.equal(kids().indexOf("dg-slot"), kids().lastIndexOf("recs") + 1);
+  assert.equal(kids().indexOf("dg-slot"), kids().indexOf("xp") + 2);   // fold, announcer, guide
 });
 
 const GUIDE = readFileSync(new URL("../site/static/guide.js", import.meta.url), "utf8");
@@ -261,9 +261,16 @@ test("guide box: how to install starts closed and stays open across a new build"
   assert.equal((await draw()).querySelector("details").open, true);
 });
 
-test("the guide box sits after the Core and lineup lists", async () => {
+test("full cards and the method sit in closed folds, the guide and the caveat outside them", async () => {
   const p = await open("?hero=juggernaut&pos=1&vs=axe", { split: { all: { 8: { g: 100, i: { bkb: 90 } } } } });
-  assert.deepEqual(p.$(".build").kids.slice(0, 5).map(k => (k.tag === "h3" ? k.textContent : k.className)), ["Core on Juggernaut", "recs", "Best against this lineup", "recs", "dg-slot"]);
+  assert.deepEqual(p.$(".build").kids.slice(0, 4).map(k => (k.tag === "h3" ? k.textContent : k.className)), ["What players usually buy on Juggernaut", "recs", "Best additions against them", "recs"]);
+  const out = p.$("#out").kids, [show, how] = out.filter(k => k.tag === "details" && k.className === "xp");
+  assert.deepEqual([show.kids[0].textContent, how.kids[0].textContent], ["Show details", "How we score this"]);
+  assert.ok(!show.open && !how.open);
+  assert.ok(show.kids.includes(p.$(".build")));
+  assert.match(how.textContent, /Score = win chance the item adds/);
+  assert.ok(out.some(k => k.textContent === "Not cause and effect."));
+  assert.equal(out.filter(k => k.className === "dg-slot").length, 1);
 });
 
 const ITEMS = { a: ["Aaa", "a.png"], b: ["Bbb", "b.png"], c: ["Ccc", "c.png"], d: ["Ddd", "d.png"] };
@@ -301,7 +308,7 @@ test("answer strip: fewer than three, or none clearly good, is said plainly with
   assert.match(one.$(".answer").textContent, /Only 1 item clearly helps against this lineup\./);
   const none = await open(LINK, { data: four({ a: [-4, 400, 0, 0, 0, 22] }) });
   assert.equal(strip(none).length, 0);
-  assert.equal(none.$(".answer").textContent, "No item clearly helps against this lineup. The full list is below.");
+  assert.equal(none.$(".answer").textContent, "No item clearly helps against this lineup. The full list is under Show details.");
 });
 
 // The fourth view: three free ones used, a new lineup in the address.
@@ -379,7 +386,8 @@ test("the example hides once any own hero or enemy is picked", async () => {
 test("answer box: the core build comes first, with the buys behind it", async () => {
   const p = await open(LINK, { data: FOUR, split: { all: { 8: { g: 100, i: { a: 90 } } } } });
   const answer = p.$(".answer");
-  assert.equal(answer.kids[0].textContent, "Core build");
+  assert.equal(answer.kids[0].textContent, "What players usually buy");
+  assert.equal(answer.kids[1].textContent, "The number is for this matchup.");
   assert.match(answer.querySelector("ol").textContent, /[\d,]+ buys/);
 });
 

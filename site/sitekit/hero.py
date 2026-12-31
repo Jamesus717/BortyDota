@@ -187,7 +187,7 @@ HERO_SUBS = (  # (sub-page slug, nav label, nav hint). "" is the overview.
     ("skills/", "Skills & talents", "order and talents"),
     ("matchups/", "Matchups", "best and worst enemies"),
     ("items/", "All items", "every item ranked"),
-    ("timing/", "Detailed data", "when to buy each item"),
+    ("timing/", "Timings", "when to buy each item"),
 )
 HB_KEY = ('<p class="hbkey faint">ΔW = win chance gained in the 5 minutes after the buy, vs where the buyer already was. '
           '<span class="dwchip v-helps"><span class="vm vm-helps" aria-hidden="true">✓</span> clearly helps</span> '
@@ -212,7 +212,7 @@ def hb_fold(bid: str, title: str, what: str, inner: str, wide_open: bool = False
 
 def hero_nav(name: str, hrefs: dict[str, str], current: str, anchors: list[tuple[str, str]]) -> str:
     """Section nav: a tab bar under the hero header at every width (Jarvis pass, 2026-12-15; it was a right rail on
-    wide screens). Each section is its own page; the current page's blocks follow as an "On this page" row."""
+    wide screens). Each section is its own page."""
     items = []
     for sub, label, hint in HERO_SUBS:
         if sub not in hrefs:
@@ -223,12 +223,8 @@ def hero_nav(name: str, hrefs: dict[str, str], current: str, anchors: list[tuple
         if cur and len(anchors) > 1:
             inner += '<ol class="hbnav-sub">' + "".join(f'<li><a href="#{a}">{e(t)}</a></li>' for a, t in anchors) + "</ol>"
         items.append(f"<li>{inner}</li>")
-    onpage = ""
-    if len(anchors) > 1:
-        onpage = ('<nav class="hbonpage" aria-label="On this page"><span>On this page:</span>'
-                  + "".join(f'<a href="#{a}">{e(t)}</a>' for a, t in anchors) + "</nav>")
     return (f'<div class="wrap hbnav-wrap"><nav class="hbnav" aria-label="{e(name)} sections"><p class="hbnav-t">{e(name)}</p>'
-            f'<ol class="hbnav-list">{"".join(items)}</ol></nav>{onpage}</div>')
+            f'<ol class="hbnav-list">{"".join(items)}</ol></nav></div>')
 
 
 def hb_relink(html: str, base: str, sub: str, has_items_anchor: bool) -> str:

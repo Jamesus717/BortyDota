@@ -982,6 +982,6 @@ document.querySelectorAll("a[data-find]").forEach(a => {
 // Phone rows that scroll sideways: a link reached by keyboard is moved clear of the faded right edge
 document.addEventListener("focusin", ev => {
   const a = ev.target;
-  if (a.matches(".hbnav-list a, .hbpos a, .hbonpage a") && a.matches(":focus-visible"))
+  if (a.matches(".hbnav-list a, .hbpos a") && a.matches(":focus-visible"))
     a.scrollIntoView({ block: "nearest", inline: "center" });
 });

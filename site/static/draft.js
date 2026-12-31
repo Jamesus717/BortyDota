@@ -698,7 +698,19 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       awake.append(label, no);
       panel.append(awake);
     }
-    out.append(answer, panel, have, list, say);   // "You have" and the announcer work with the panel folded
+    // The summary box is the answer; the full cards and the method each sit in one closed fold.
+    const fold = el("details", "xp"), how = el("details", "xp");
+    fold.append(el("summary", null, "Show details"), list);
+    how.append(el("summary", null, "How we score this"));
+    how.append(el("p", "faint", "This list covers items from 1,900 gold up. For invisible enemies, think of Dust and Sentry Wards."));
+    how.append(el("p", "muted", hint(enemies.length, " The bars show how many games back it: three for plenty, two for a fair sample, one for an early sign.")));
+    how.append(el("p", "faint", "Score = win chance the item adds in the 5 minutes after buying it, on this hero in this role (items with few games in the role use the all-role number, tagged all roles), plus how much better or worse it does against each enemy than items usually do (faded = under 100 buys). Small samples are pulled toward zero, so thin numbers stay modest. Not cause and effect. \"All buys\" is the item on this hero before enemies, bought in any order. A hero page's core build counts only games with one exact order, so its % can differ."));
+    how.append(el("p", "faint", "Behind, even and ahead compare how an item did when bought at that team net worth lead with how it did overall, "
+      + `on this hero as ${POS_NAME[pos]}. Where that role has under 100 buys, the row uses all roles together and says so. `
+      + "Only 100+ games move a score. The minute only groups by usual buy time. Not cause and effect."));
+    panel.addEventListener("toggle", () => { if (panel.open) fold.open = true; });   // "tap an item" needs the cards
+    fold.open = gameUsed(game);
+    out.append(answer, el("p", "faint", "Not cause and effect."), panel, have, fold, say, guide, how);   // "You have" and the announcer work with the panel folded
 
     async function fetchState() {
       load = "loading"; update();
@@ -750,7 +762,6 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
 
       const rows = applyState(scored.filter(r => !game.bought.includes(r.key)), ing, game.state, pos);
       const { core, best, rare } = groupRows(rows);
-      const held = guide.contains(document.activeElement) ? document.activeElement : null;   // moving the box drops focus
       list.replaceChildren();
       drawAnswer(core, best, game.minute == null ? best : groupByMinute([...core, ...best], game.minute).flatMap(g => g[1]).filter(r => best.includes(r)));
       let n = 1;
@@ -765,10 +776,9 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
       if (first) list.append(el("p", "muted", `Usually bought first: ${D.items[first.key][0]}, around ${Math.round(first.minute)} min. `
         + "The list below is ordered by how much each item helps."));
       if (game.minute == null) {
-        add(`Core on ${mine.name}`, core);
-        add(enemies.length ? "Best against this lineup" : "Other items that help most", best);
+        add(`What players usually buy on ${mine.name}`, core);
+        add(enemies.length ? "Best additions against them" : "Other items that help most", best);
       } else for (const [head, group] of groupByMinute([...core, ...best], game.minute)) add(head, group);
-      list.append(guide);   // the Dota 2 download, after the two main lists
       add("Situational, few players buy it", rare);
       const others = otherRows(rows, { core, best, rare });
       if (others.length) {
@@ -784,32 +794,26 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
         list.append(more);
       }
       if (n === 1) list.append(el("p", "muted", rows.length ? "No other item to suggest here." : "You have every item we can rank here."));
-      list.append(el("p", "faint", "This list covers items from 1,900 gold up. For invisible enemies, think of Dust and Sentry Wards."));
-      list.append(el("p", "muted", hint(enemies.length, " The bars show how many games back it: three for plenty, two for a fair sample, one for an early sign.")));   // the answer first, how to read it after
-      list.append(el("p", "faint", "Score = win chance the item adds in the 5 minutes after buying it, on this hero in this role (items with few games in the role use the all-role number, tagged all roles), plus how much better or worse it does against each enemy than items usually do (faded = under 100 buys). Small samples are pulled toward zero, so thin numbers stay modest. Not cause and effect. \"All buys\" is the item on this hero before enemies, bought in any order. A hero page's core build counts only games with one exact order, so its % can differ."));
-      list.append(el("p", "faint", "Behind, even and ahead compare how an item did when bought at that team net worth lead with how it did overall, "
-        + `on this hero as ${POS_NAME[pos]}. Where that role has under 100 buys, the row uses all roles together and says so. `
-        + "Only 100+ games move a score. The minute only groups by usual buy time. Not cause and effect."));
       list.querySelector(".rec")?.classList.add("next");
       list.querySelectorAll(".got").forEach(b => b.addEventListener("click", () => {
         game.bought.push(b.dataset.key);
         update();
         focusItem();
       }));
-      held?.focus({ preventScroll: true });
     }
 
-    /** The core build first (buying order), then the top 3 of "Best against this lineup" that clearly help
+    /** The core build first (buying order), then the top 3 of "Best additions against them" that clearly help
         (a plus score from 100+ buys), in the list's own order. Each row says how many buys are behind it. */
     function drawAnswer(core, best, shown) {
       const top = topItems(shown);
-      const strip = (head, label, rows) => {
+      const strip = (head, label, rows, note) => {
         const ol = el("ol");
         ol.setAttribute("aria-label", label);
         for (const r of rows) {
           const li = el("li"), name = el("span", "an-name"), img = el("img");
           const b = button("", null, () => {
             const row = [...list.querySelectorAll(".rec")].find(x => x.dataset.key === r.key);
+            fold.open = true;
             row.focus({ preventScroll: true });
             row.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
           });
@@ -820,19 +824,21 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
           li.append(b);
           ol.append(li);
         }
-        answer.append(el("h3", null, head), ol);
+        answer.append(el("h3", null, head), ...(note ? [el("p", "faint", note)] : []), ol);
       };
       answer.replaceChildren();
-      if (core.length) strip("Core build", `Core build on ${mine.name}`, core);
-      if (top.length) strip(enemies.length ? "Against this lineup" : "Also helps",
+      if (core.length) strip("What players usually buy", `What players usually buy on ${mine.name}`, core,
+        enemies.length ? "The number is for this matchup." : "");
+      if (top.length) strip(enemies.length ? "Best additions against them" : "Also helps",
         enemies.length ? "Top items against this lineup" : "Top items", top);
       const against = enemies.length ? " against this lineup" : "";
       if (!best.length) answer.append(el("p", "muted", `No item to rank${against} here.`));
-      else if (!top.length) answer.append(el("p", "muted", `No item clearly helps${against}. The full list is below.`));
+      else if (!top.length) answer.append(el("p", "muted", `No item clearly helps${against}. The full list is under Show details.`));
       else if (top.length < 3) answer.append(el("p", "muted", `Only ${top.length === 1 ? "1 item clearly helps" : "2 items clearly help"}${against}.`));
     }
 
     function focusItem(key) {
+      fold.open = true;
       ((key && list.querySelector(`.got[data-key="${key}"]`)) || list.querySelector(".got") || have.querySelector("button"))?.focus();
     }
 

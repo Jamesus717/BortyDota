@@ -162,24 +162,20 @@ main section.ans-wrap { padding: 14px 0 22px; border-top: 0; }
 .hbnav-wrap .hbnav-list > li > a:hover::after { background: var(--fog); }
 .hbnav-wrap .hbnav-list > li > a[aria-current="page"]:hover::after { background: var(--gold); }
 .hbnav-wrap .hbnav-h { display: none; }
-/* this page's own blocks: a quiet "On this page" row under the tabs */
+/* this page's own blocks: the sub-list under a tab stays hidden */
 .hbnav-wrap .hbnav-sub { display: none; }
-.hbonpage { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 10px 0 0; font-size: var(--fs-sm); color: var(--dusk); }
-.hbonpage a { color: var(--haze); text-decoration: none; }
-.hbonpage a:hover { color: var(--gold-text); text-decoration: underline; }
 .hbl, .hbl.hbl { grid-template-columns: minmax(0, 1fr); }
 .hbl .hbmain { grid-column: 1; }
 @media (max-width: 600px) {
   /* tabs, positions and "on this page": one swipeable row each, so the answer starts higher up. The right edge fades as the cue;
      the padding is wider than the fade, so the last item is clear of it at the end of the scroll */
-  .hbnav-wrap .hbnav-list, main:has(.hbnav-wrap) .hbpos, .hbonpage { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-right: 40px; scroll-padding-inline: 40px;
+  .hbnav-wrap .hbnav-list, main:has(.hbnav-wrap) .hbpos { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-right: 40px; scroll-padding-inline: 40px;
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
             mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
   .hbnav-wrap .hbnav-list { margin: 0 calc(-1 * var(--gutter)); padding-left: var(--gutter); }
-  .hbonpage { margin-top: 2px; }
   main:has(.hbnav-wrap) .hbpos { padding-bottom: 4px; }
-  main:has(.hbnav-wrap) .hbpos a, .hbonpage > * { flex: none; white-space: nowrap; }
-  .hbnav-wrap .hbnav-list a:focus-visible, .hbpos a:focus-visible, .hbonpage a:focus-visible { outline-offset: -2px; }
+  main:has(.hbnav-wrap) .hbpos a { flex: none; white-space: nowrap; }
+  .hbnav-wrap .hbnav-list a:focus-visible, .hbpos a:focus-visible { outline-offset: -2px; }
   .hbnav-wrap .hbnav-list > li > a { padding: 10px 10px; }
 }
 

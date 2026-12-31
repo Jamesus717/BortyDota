@@ -392,21 +392,21 @@ def answer_bar(stats: Stats, build: dict, pos: str, back: str, pages: set | None
     path = data.best_path(build)
     most = data.most_played_path(build)
     role = POS_NAME.get(pos, "All roles")
-    patch, rank = str(stats.meta.get("patch", "")), str(stats.meta.get("rank_floor", ""))
     games = build.get("games") or 0
     thin_note = ""
     if thin_role and all_roles:
         thin_note = (f'<p class="thinbox"><b>All roles combined.</b> Only {data.plural(int(role_games or 0), "games")} as '
                      f'{e(role.lower())}, too few for a build of its own. Treat this as a starting point.</p>')
         role = f"All roles ({role.lower()} has too few games)"
+    # patch, rank and role are in the page subtitle just above; only the all-roles stand-in says something it does not
+    other_role = [("Role", role, "")] if thin_role and all_roles else []
     if not path or not path.get("path") or (most or path)["n"] < data.SHOWN or (thin_role and not all_roles):
         rows = sorted((r for r in build.get("items", []) if stats.item(r["key"]).get("is_core")), key=lambda r: -r["n"])[:3]
         if not rows:
             return ""
         lis = "".join(f'<li style="--i:{i}"><span class="r-k num"><b>Most bought</b> · {r["n"]:,} {data.count_word()}</span>'
                       f'{_rail_item(stats, build, r["key"], back, pages)}{data.dw_chip(r)}</li>' for i, r in enumerate(rows))
-        ev = _evidence([("Games", f"{games:,}", ""), ("Role", role, ""), ("Patch", patch, ""), ("Rank", rank, ""),
-                        ("Confidence", "Too few games for a build", "thin")])
+        ev = _evidence([("Games", f"{games:,}", "")] + other_role + [("Confidence", "Too few games for a build", "thin")])
         return (f'<section class="ans-wrap" aria-labelledby="ans-h"><div class="wrap"><div class="ans hud">'
                 f'<div><p class="ans-k" id="ans-h"><b>Not enough games for a build yet</b></p>'
                 f'<p class="thinbox">Only {data.plural(games, "games")}{" as " + e(role.lower()) if thin_role else ""} so far, too few to name an order with any confidence. '
@@ -420,8 +420,7 @@ def answer_bar(stats: Stats, build: dict, pos: str, back: str, pages: set | None
             if m is not None else "")
     conf, cls = _confidence(rows, path)
     order = "best-supported order" if most and most["path"] != path["path"] else "most played order"
-    ev = _evidence([(f"Games, {order}", f"{path.get('n', 0):,} of {games:,}", ""), ("Role", role, ""),
-                    ("Patch", patch, ""), ("Rank", rank, ""), ("Confidence", conf, cls)]
+    ev = _evidence([(f"Games, {order}", f"{path.get('n', 0):,} of {games:,}", "")] + other_role + [("Confidence", conf, cls)]
                    # the order's record, only with enough games, and never without why it runs high
                    + ([("Won with this order", f"{data.pct(path.get('wr'), 1)} (runs high: winning games finish builds more)",
                         "long")] if path.get("n", 0) >= THIN and path.get("wr") is not None else []))
@@ -742,11 +741,12 @@ def _qicon(stats: Stats, build: dict, key: str, size: int, back: str, pages: set
             f'<span class="hbq-name">{e(stats.item_name(key))}</span></a>')
 
 
-def _verdict_line(row: dict) -> str:
-    """Chip + the verdict in words (the chip's own title and screen-reader text already carry it)."""
+def _verdict_line(row: dict, say_helps: bool = True) -> str:
+    """Chip + the verdict in words (the chip's own title and screen-reader text already carry it).
+    say_helps False: the chip's tick is enough for "Clearly helps"; the other verdicts are still written."""
     v = data.verdict(row)
-    return (f'<p class="hbq-verdict">{data.dw_chip(row)}'
-            f'<span class="hbq-word v-{v}" aria-hidden="true">{data.VERDICT_LABEL[v]}</span></p>')
+    word = f'<span class="hbq-word v-{v}" aria-hidden="true">{data.VERDICT_LABEL[v]}</span>' if say_helps or v != "helps" else ""
+    return f'<p class="hbq-verdict">{data.dw_chip(row)}{word}</p>'
 
 
 def _range(row: dict, unit: str) -> str:
@@ -837,7 +837,7 @@ def slot_alts(build: dict, slot: int, exclude: set, k: int = ALT_MAX) -> list[di
 def _alt_li(stats: Stats, build: dict, r: dict, back: str, pages: set | None) -> str:
     m, avg = data.buy_minute(build, r)
     when = f'~{round(m)} min{" avg" if avg else ""} · ' if m is not None else ""
-    return (f'<li>{_qicon(stats, build, r["key"], 32, back, pages)}{_verdict_line(r)}'
+    return (f'<li>{_qicon(stats, build, r["key"], 32, back, pages)}{_verdict_line(r, say_helps=False)}'
             f'<p class="hbq-n num">{e(when)}{data.plural(r.get("n", 0) or 0, data.count_word())}</p></li>')
 
 

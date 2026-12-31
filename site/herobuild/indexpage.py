@@ -76,14 +76,14 @@ def clear_best(stats: Stats, block: dict) -> dict | None:
 
 
 def best_line(stats: Stats, build: dict, href: str) -> str:
-    """The tile's "Best item" again on the hero page it opens, which otherwise may not list a rarely bought item."""
+    """The tile's "Top single buy" again inside the hero page's build details, which otherwise may not list a rarely bought item."""
     r = clear_best(stats, build)
     if not r:
         return ""
-    return (f'<div class="wrap"><p class="hbtopitem"><span class="sub">Best item</span> <a href="{e(href)}">{item_icon(stats, r["key"], 32, "")}'
+    return (f'<p class="hbtopitem"><span class="sub">Strongest single buy, any order</span> <a href="{e(href)}">{item_icon(stats, r["key"], 32, "")}'
             f'{e(stats.item_name(r["key"]))}</a> {dw_chip(r)} <span class="sub">from {r["n"]:,} {count_word()}</span>'
             f'<span class="sub hbtopnote">Picked from items with {HEADLINE_BUYS}+ {count_word()} that clearly help, counting every buy. '
-            f'Numbers for one build order, buy slot or game state count only some {count_word()}, so they can be higher.</span></p></div>')
+            f'Numbers for one build order, buy slot or game state count only some {count_word()}, so they can be higher.</span></p>')
 
 
 def _tile(stats: Stats, h: dict, pos: str) -> str:
@@ -104,12 +104,12 @@ def _tile(stats: Stats, h: dict, pos: str) -> str:
     if pos != "all" and not block:
         best = '<span class="hbbest"><span class="sub">Too few games here</span></span>'
     elif clear:
-        best = (f'<span class="hbbest"><span class="sub">Best item</span> <span class="hbitem">{item_icon(stats, clear["key"], 32, "")}'
+        best = (f'<span class="hbbest"><span class="sub">Top single buy</span> <span class="hbitem">{item_icon(stats, clear["key"], 32, "")}'
                 f'<span class="hbiname">{e(stats.item_name(clear["key"]))}</span></span> {dw_chip(clear)}{role}</span>')
     elif bi.get("key") or pos != "all":  # no item clearly helps yet: say so rather than show a thin or unsure "best"
-        best = '<span class="hbbest"><span class="sub">No clear best item yet</span></span>'
+        best = '<span class="hbbest"><span class="sub">No clear top single buy yet</span></span>'
     else:
-        best = '<span class="hbbest"><span class="sub">Best item: not enough games yet</span></span>'
+        best = '<span class="hbbest"><span class="sub">Top single buy: not enough games yet</span></span>'
     g = _games_at(h, pos)
     return (f'<a class="hbtile" href="{e(hero_link(stats, h["id"], pos))}">{img}<span class="hbtext">'
             f'<b class="hbname">{name}</b>{best}'

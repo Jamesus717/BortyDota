@@ -62,7 +62,7 @@ def test_hero_grid_filters_and_sorts():
     assert "Jug <b>" not in html
     allh = ix.hero_grid(s, "all")
     assert allh.index("Jug") < allh.index("Axe") < allh.index("Pudge")
-    assert "No clear best item yet" in allh  # fixtures have no hero file, so nothing clearly helps
+    assert "No clear top single buy yet" in allh  # fixtures have no hero file, so nothing clearly helps
     assert "Too few games here" in html and "win rate" not in html  # and no data for any position
 
 
@@ -109,7 +109,7 @@ def _row(key, n, dw):
 def test_best_picks_need_500_buys():
     rows = [_row("1", 166, 4.2), _row("2", 870, 3.0), _row("3", 9000, 1.5)]
     assert ix.clear_best(FakeStats(), {"items": rows})["key"] == "2"
-    assert ix.clear_best(FakeStats(), {"items": rows[:1]}) is None  # the tile then says "No clear best item yet"
+    assert ix.clear_best(FakeStats(), {"items": rows[:1]}) is None  # the tile then says "No clear top single buy yet"
 
 
 def test_item_page_heroes_prefer_500_buys():
