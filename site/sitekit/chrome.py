@@ -13,7 +13,7 @@ from .config import BASE, ITEM_TIER_LIST_PATH, NAME, ROOT, SITE, cfg, e
 
 NAV_MAIN = (("home", "/", "Home"), ("heroes", "/heroes/", "Heroes"), ("items", "/items/", "Items"),
             ("draft", "/draft/", "Counter items"), ("counter", "/counter/", "Counter heroes"),
-            ("grade", "/grade/", "Grade a game"), ("tiers", "/tiers/", "Tier lists"))
+            ("grade", "/grade/", "Grade a game"), ("tiers", "/tiers/", "Hero win rates"))
 NAV_MORE = (("tierlist", ITEM_TIER_LIST_PATH, "Item tier list"), ("compare", "/compare/", "Compare heroes"),
             ("daily", "/daily/", "Daily question"), ("quiz", "/quiz/", "Item quiz"),
             ("method", "/how-dw-works/", "How ΔW works"), ("proof", proof_page.PATH, "Can you trust it?"))

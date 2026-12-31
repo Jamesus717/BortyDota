@@ -206,6 +206,8 @@ details.hbfold[open] > summary::after { content: "−"; }
 details.hbfold > summary h2 { font-size: clamp(1.15rem, 2.4vw, 1.45rem); margin: 0 0 4px; }
 details.hbfold > summary .hbwhat { display: block; margin: 0; }
 details.hbfold[open] > summary { margin-bottom: 14px; }
+.hbfold .hbq { max-width: none; margin: 0; padding: 0; }
+.hbfold .hbblock.quiet { border: 0; padding: 0; }
 .hbmain .hbcard .hbgrid > .hbphase { grid-column: 1 / -1; }
 
 /* phones and tablets: verdict beside the item, so the whole core order fits one screen */

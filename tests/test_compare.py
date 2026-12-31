@@ -91,7 +91,7 @@ def test_nav_search_sitemap_and_a11y_sample_include_compare(full_site):
     sitemap = (full_site / "sitemap.xml").read_text(encoding="utf-8")
     assert f"{bs.BASE}/compare/</loc>" in sitemap and len(re.findall(r"/compare/[a-z0-9_-]+-vs-[a-z0-9_-]+/</loc>", sitemap)) >= 1
     assert '["Compare heroes","/compare/","Page"]' in (full_site / "assets" / "search-index.json").read_text(encoding="utf-8")
-    assert 'href="/compare/">Compare heroes</a>' in (full_site / "index.html").read_text(encoding="utf-8")  # footer (main nav has 4 tabs)
+    assert 'href="/compare/">Compare heroes</a>' in (full_site / "index.html").read_text(encoding="utf-8")  # the menu's More list
     js = (bs.ROOT / "web" / "scripts" / "check-a11y-mobile.mjs").read_text(encoding="utf-8")
     assert '"/compare/"' in js
 

@@ -87,11 +87,11 @@ def test_no_clear_hero_gives_one_note_and_no_empty_headings(tmp_path, monkeypatc
     assert some.count("<h3>Heroes it clearly helps</h3>") == 2   # not on the "Not sure yet" item
 
 
-def test_grade_a_game_is_linked_from_menu_footer_and_home(tmp_path, monkeypatch):
+def test_grade_a_game_is_linked_from_menu_and_home_not_repeated_in_footer(tmp_path, monkeypatch):
     page = build(tmp_path, monkeypatch, [])
     menu = page[page.index('<nav aria-label="Main">'):]
     assert '<a href="/grade/">Grade a game</a>' in menu[:menu.index("</nav>")]
-    assert '<a href="/grade/">Grade a game</a>' in page[page.index("<footer>"):]
+    assert 'href="/grade/"' not in page[page.index("<footer>"):]
     assert 'href="/grade/"' in bs.home_paths()
 
 

@@ -76,7 +76,7 @@ def test_pages_say_what_they_show_and_link_up(out, ids):
 def test_position_lists_are_in_the_site_search(ids, monkeypatch):
     monkeypatch.setattr(bs, "home_pages", lambda: set())
     found = {r[1]: r[0] for r in bs.search_index([])}
-    assert found["/tiers/support/"] == "Soft support tier list" and found["/tiers/carry/"] == "Carry tier list"
+    assert found["/tiers/support/"] == "Soft support win rates" and found["/tiers/carry/"] == "Carry win rates"
     monkeypatch.setattr(bs, "HB", None)
     assert "/tiers/carry/" not in {r[1] for r in bs.search_index([])}
 

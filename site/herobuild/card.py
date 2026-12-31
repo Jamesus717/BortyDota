@@ -928,7 +928,7 @@ def quick(stats: Stats, build: dict, uid: str, back: str, pages: set | None = No
     best, most = data.best_path(build), data.most_played_path(build)
     start = _qstart(stats, build, back, pages)
     ordered = not (thin_role or not best or (most or best)["n"] < data.SHOWN)  # then the rail above shows the order
-    h2 = f'<h2 id="{uid}-q">{"Build details" if ordered else "Quick build"}</h2>' + (f'<p class="hbq-scope">{e(scope)}</p>' if scope else "")
+    h2 = f'<h2 id="{uid}-q">Quick build</h2>' + (f'<p class="hbq-scope">{e(scope)}</p>' if scope else "")
     if not ordered:  # no order worth naming: say so, list what is bought
         core = _too_few_core(stats, build, thin_role) if best or thin_role else ""
         if not start and not core:
@@ -973,7 +973,10 @@ def quick(stats: Stats, build: dict, uid: str, back: str, pages: set | None = No
     how = "".join(f"<p>{e(h)}</p>" for h in how if h)
     more = f'<details class="hbhow"><summary>How we count</summary>{how}</details>' if how else ""
     notes = "".join(f'<p class="hbq-warn">{e(n)}</p>' for n in notes)
-    return f'<section class="hbq" aria-labelledby="{uid}-q">{h2}{body}{notes}{more}</section>'
+    # the rail above already shows this order, so the steps start closed (hb-card.js opens it for a link into it)
+    scope = f'<span class="hbq-scope">{e(scope)}</span>' if scope else ""
+    return (f'<details class="hbblock hbfold"><summary><h2 id="{uid}-q">Build details</h2><span class="hbwhat">Every step with its '
+            f'numbers, more items bought, and how we count.</span>{scope}</summary><div class="hbq">{body}{notes}{more}</div></details>')
 
 
 def split_rows(stats: Stats, build: dict, state: str, other: str, exclude: set) -> list[tuple[dict, dict, dict]]:

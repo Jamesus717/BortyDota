@@ -337,7 +337,7 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
 <main id="main">{body}</main>
 <footer><div class="wrap">
 <span><span translate="no">{e(NAME)}</span> ranks Dota 2 items by the win chance they add. Ranked All Pick, {e(S['scope']['rank'])}, patch {e(S['scope']['patch'])}.</span>
-<span class="flinks"><a href="/how-it-works/">How it works</a> · <a href="/how-dw-works/">How ΔW works</a> · <a href="/tiers/">Hero tiers</a>{timings_foot()}{neutral_foot()} · <a href="/compare/">Compare heroes</a> · <a href="/compare-items/">Compare items</a> · <a href="/counter/">Counter heroes</a> · <a href="/daily/">Daily question</a> · <a href="/quiz/">Item quiz</a> · <a href="/glossary/">Glossary</a>{f' · <a href="{insights.PATH}">Insights</a>' if stories() else ""} · <a href="/draft/">Counter items</a> · <a href="{GRADE_PATH}">Grade a game</a> · <a href="/premium/">{"Free vs Founder" if founders_cfg()["enabled"] else "Premium"}</a>{_founders_foot()} · <a href="/privacy/">Privacy</a></span>
+<span class="flinks"><a href="/how-it-works/">How it works</a> · <a href="/glossary/">Glossary</a>{f' · <a href="{insights.PATH}">Insights</a>' if stories() else ""}{timings_foot()}{neutral_foot()} · <a href="/compare-items/">Compare items</a>{' · <a href="/premium/">Free vs Founder</a>' if founders_cfg()["enabled"] else ""}{_founders_foot()} · <a href="/privacy/">Privacy</a></span>
 <span class="credit">Powered by <a href="https://stratz.com/" rel="noopener">STRATZ</a> and <a href="https://www.opendota.com/" rel="noopener">OpenDota</a>. Dota 2 and its art belong to Valve. Not affiliated with Valve.</span>
 </div></footer>
 </div>
@@ -416,11 +416,11 @@ def search_index(heroes: list[dict]) -> list[list]:
     items = {k: S["items"].get(k, {}).get("name") or HB.item_name(k) for k in sorted(home_pages())}
     rows.append([NEW_HERO["name"], NEW_HERO_PATH, "Hero"])
     rows += [[name, item_url(k), "Item"] for k, name in sorted(items.items(), key=lambda kv: kv[1].lower())]
-    rows.append(["Hero tier list", TIERS_PATH, "Page"])
+    rows.append(["Hero win rates", TIERS_PATH, "Page", ["tier", "tierlist"]])
     if neutral_rows()[0]:
         rows.append(["Neutral item tier list", NEUTRAL_PATH, "Page"])
     if hb_has_positions():
-        rows += [[f"{label} tier list", pos_tier_path(pos), "Page"] for pos, _, label in POS_TIERS]
+        rows += [[f"{label} win rates", pos_tier_path(pos), "Page", ["tier", "tierlist"]] for pos, _, label in POS_TIERS]
     if new_items() and hb_mod("itempage"):
         rows.append(["New items in 7.42", NEW_ITEMS_PATH, "Page"])
     if (OUT / "data" / "report.json").exists():
@@ -639,10 +639,10 @@ def tour_steps() -> list[dict]:
         prem_h = "Free, or premium"
     steps.append({"h": prem_h, "t": prem, "at": prem_at})
     steps.append({"h": "Find your way around",
-                  "t": "Search, heroes, items, tier lists and Counter items are all in this sidebar. Site tour, under "
+                  "t": "Search, heroes, items, win rates and Counter items are all in this sidebar. Site tour, under "
                        "More, plays this again.",
                   "at": [[".side .side-panel", ""],
-                         [".side [data-menu]", "Heroes, items, tier lists and Counter items are in the menu. "
+                         [".side [data-menu]", "Heroes, items, win rates and Counter items are in the menu. "
                                                "Site tour, under More, plays this again."]]})
     return steps
 
@@ -1383,8 +1383,9 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
             play = f'<div class="wrap">{insights.hero_line(stories(), h["id"])}</div>'
             # the strongest single buy goes at the foot of the build details; on its own when there is no build
             quick = cp.get("quick", "")
-            quick = (best_line + "</section>").join(quick.rsplit("</section>", 1)) if "</section>" in quick else f'<div class="wrap">{best_line}</div>' * bool(best_line)
-            top = (get + quick + play + cp.get("situational", "")) if sub == "" else key
+            end = "</div></details>" if quick.endswith("</div></details>") else "</section>"
+            quick = (best_line + end).join(quick.rsplit(end, 1)) if end in quick else f'<div class="wrap">{best_line}</div>' * bool(best_line)
+            top = (get + in_column(quick) + play + cp.get("situational", "")) if sub == "" else key
             # the quick guide explains ΔW itself, with an example: no long method copy under it as well
             why = "" if sub == "" else explainer()
             answer = (with_draft(cp.get("answer", ""), h, "" if pos == default else pos)
@@ -1440,9 +1441,9 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                 "peek", f"{name}’s best and worst matchups",
                 "Only enemies where the whole likely range is above or below this hero's usual win rate. "
                 "Win rate, not ΔW.", peek)))
-        more_heroes = ('<section class="hbblock quiet" id="heroes"><details class="cfold" open data-wide-open data-shut-narrow>'
-                       f'<summary><h2>More heroes</h2></summary>{more_grid(neighbours)}</details></section>')
-        more_heroes = role_tier_links(h["id"]) + hero_versus(h) + more_heroes
+        more_heroes = hb_fold("about", f"More about {name}", "Win rates by role, matchups, comparisons and other heroes.",
+                              role_tier_links(h["id"]) + hero_versus(h)
+                              + f'<section class="hbblock quiet" id="heroes"><h2>More heroes</h2>{more_grid(neighbours)}</section>')
         facts = card.share_facts(HB, build, pos) if card else None
         image, image_alt = hero_share_image(base, name, facts)
         emit("", blocks, fit_title(titled("build"), f" {patch}", ": items, skills, timings", f" | {NAME}"),
@@ -1533,7 +1534,7 @@ def build_thin_roles(h: dict, hero: dict, neighbours: list[dict], mods: dict, al
 {nav}
 {with_draft(tp.get("answer", ""), h, pos)}
 <div class="wrap">{way_on(founders=True)}</div>
-{tp["quick"]}
+{in_column(tp["quick"])}
 <div class="wrap"><p class="more hbthin-more"><a href="{all_base}">Full all-roles build for {e(name)}</a>: items, skills and timings from every role.</p></div>
 {ad('hero-top')}
 <div class="wrap hbl"><div class="hbmain">{more_heroes}</div></div>
@@ -1774,6 +1775,11 @@ not proof that buying then wins. Open a hero to see how the minute changes its w
     return [TIMINGS_PATH]
 
 
+def in_column(quick: str) -> str:
+    """The closed "Build details" fold sits in the same column as the folds below it; a "Quick build" stays as it is."""
+    return f'<div class="wrap hbl"><div class="hbmain">{quick}</div></div>' if quick.startswith("<details") else quick
+
+
 def way_on(founders: bool = False) -> str:
     """The one quiet line under a landing page's main answer: what free sign-in gives. Empty while the report is off.
     founders: hero pages add what a founder gets (the /premium/ table's games-report row)."""
@@ -1788,7 +1794,7 @@ def way_on(founders: bool = False) -> str:
 def role_tier_links(hero_id: str) -> str:
     """Links from a hero page to every position tier list that lists this hero."""
     roles = tier_roles(hero_id)
-    links = " · ".join(f'<a href="{pos_tier_path(p)}">{label} tier list</a>' for p, _, label in POS_TIERS if p in roles)
+    links = " · ".join(f'<a href="{pos_tier_path(p)}">{label} win rates</a>' for p, _, label in POS_TIERS if p in roles)
     return f'<p class="more">{links}</p>' if links else ""
 
 
@@ -1802,7 +1808,7 @@ def build_heroes_pos(ix) -> list[str]:
         body = (f'<section><div class="wrap"><div class="head"><h1 class="page-title">{e(name)} heroes</h1>'
                 f'<p>Heroes played at position {pos} in patch {e(HB.meta["patch"])}, most games first. Each tile shows the '
                 f'item that adds the most win chance (ΔW) for them, from {hb.HEADLINE_BUYS}+ {hb.count_word()}.</p>'
-                f'<p><a href="{pos_tier_path(pos)}">{e(next(t for p, _, t in POS_TIERS if p == pos))} tier list: win rate by hero</a></p>{ix.positions_nav(pos)}</div>{ix.hero_grid(HB, pos)}</div></section>')
+                f'<p><a href="{pos_tier_path(pos)}">{e(next(t for p, _, t in POS_TIERS if p == pos))} win rates by hero</a></p>{ix.positions_nav(pos)}</div>{ix.hero_grid(HB, pos)}</div></section>')
         path = f"/heroes/pos-{pos}/"
         page(path, fit_title(f"Dota 2 {name.lower()} heroes and best items", f", patch {HB.meta['patch']}", f" | {NAME}"),
              f"Dota 2 {name.lower()} heroes in patch {HB.meta['patch']}, with each hero's item that adds the most win chance.",
@@ -2181,13 +2187,14 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
 <p>All heroes, 5 minutes after the buy. An item can be strong early in a build and weak later, or the other way round.</p></div>
 {summary}<div id="timing">{curve}</div></div></section>"""
     against = item_against_section(key, name)
+    wayon = way_on(founders=True)  # it names the Founder extra too, so the Founder box would be a second line about it
     body = f"""<section><div class="wrap">
 <div class="hp item-head"><img src="{e(it['img'])}" alt="{name}" width="88" height="64">
 <div><p class="ifrom" data-from hidden></p><p class="crumbs"><a href="/items/">Items</a> / {name}</p>
 <h1>{name}{short}: which heroes it helps{cost_tag(key)}</h1>
 {'' if top else f'<p class="answer num">{lead}</p>'}
 {new_items_link(key)}</div></div>
-{ip.first_line(HB, key) if top else ""}{top}{icompare_links(key)}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so it is not counted as a core item. The by hero table below uses the old first-item rule (1,900+ gold, or Drum, Vanguard, Veil, Distiller, Mekansm), counted until it is sold or the game ends.</p>' if not_core and not now_rows and key not in EXPORT_ONLY else ''}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so builds don&#8217;t count it as a core item.</p>' if not_core and now_rows else ''}{f'<p class="faint small iblurb">What it does: {e(blurb)}</p>' if blurb else ''}{jump_links([("when", "Timing")] * bool(when) + [("against", "Against heroes")] * bool(against) + [("by-hero", "All heroes")] + [("report-card", "Report card")] * bool(facts))}</div></section>
+{ip.first_line(HB, key) if top else ""}{top}{icompare_links(key)}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so it is not counted as a core item. The by hero table below uses the old first-item rule (1,900+ gold, or Drum, Vanguard, Veil, Distiller, Mekansm), counted until it is sold or the game ends.</p>' if not_core and not now_rows and key not in EXPORT_ONLY else ''}{f'<p class="faint" id="not-core">{name} costs under {BUILD['rule']['min_cost']:,} gold, so builds don&#8217;t count it as a core item.</p>' if not_core and now_rows else ''}{f'<p class="faint small iblurb">What it does: {e(blurb)}</p>' if blurb else ''}</div></section>
 {ad('item-top')}
 {against}
 {fold(f"Report card: tier {facts['tier']}" if facts['tier'] else "Report card", report_card(key, image)) if facts else ''}
@@ -2198,7 +2205,7 @@ def build_item(key: str, rows: list[tuple[dict, dict]], overall: dict, later: di
 {table_tools('item-table', 'heroes', search=True) if len(rows) > 8 else ''}
 {table_html}</div></section></details>
 {'' if top else f'<section><div class="wrap">{explainer(five)}</div></section>'}
-{item_stats.item_line(stat_rankings(), key)}<div class="wrap">{way_on(founders=True)}</div>{premium()}"""
+{item_stats.item_line(stat_rankings(), key)}<div class="wrap">{wayon}</div>{'' if wayon and founders_cfg()["enabled"] else premium()}"""
     new = card_facts_new(key)  # the headline's row, also for items under the core cost
     shown = new["row"] if new else overall
     card = f"Tier {facts['tier']} ({facts['label'].lower()}). " if facts and facts['tier'] else ""
@@ -2433,7 +2440,7 @@ Every row on the site says how many {"buys" if hb.count_word() == "buys" else "g
 and <span class="v thin">{LABEL['thin']}</span> under {MIN:,} {hb.count_word()}, where we don't show a verdict at all.</p>
 {sizes}
 <p>Under about 300 {hb.count_word()} a range is still wide, so we keep those items out of lists like "Where win rate lies".</p>
-<p>The same rules sort heroes on the <a href="/tiers/">hero tier list</a>: a hero is only "clearly" above or below average when the whole 95% range is, and under {MIN:,} games there is no verdict.</p></div></section>
+<p>The same rules sort heroes on the <a href="/tiers/">hero win rates</a> page: a hero is only "clearly" above or below average when the whole 95% range is, and under {MIN:,} games there is no verdict.</p></div></section>
 <section><div class="wrap prose" id="core"><h2 class="bone">What counts as a core item</h2>
 {core}{parts}</div></section>
 <section><div class="wrap prose" id="grades-cut"><h2 class="bone">Item tiers</h2>
@@ -2500,7 +2507,7 @@ We draw it as the thin line on a bar, and write it like &#8220;52.1% to 54.3%&#8
         ("core-item", "Core item", f"""<p>A big purchase that defines a build, not a cheap pickup. Here, any item {gold}. Cheap pickups don&#8217;t count.
 A player&#8217;s core items are numbered 1st, 2nd and 3rd by when they were bought.</p>
 <p>Items are ranked in <a href="{ITEM_TIER_LIST_PATH}">tiers</a>, S to D. See <a href="{METHOD_PATH}#core">what counts as a core item</a>.</p>"""),
-        ("tier", "Tier", """<p>A group of heroes on the <a href="/tiers/">hero tier list</a>. A hero is &#8220;clearly above average&#8221; or &#8220;clearly below&#8221; only when the whole win rate range is above or below 50%.
+        ("tier", "Tier", """<p>A group of heroes on the <a href="/tiers/">hero win rates</a> page. A hero is &#8220;clearly above average&#8221; or &#8220;clearly below&#8221; only when the whole win rate range is above or below 50%.
 Otherwise it is &#8220;about average&#8221;. Order inside a tier is just by win rate, so close neighbours are not really different.</p>"""),
         ("not-sure-yet", "Not sure yet", """<p>The range crosses 0 (or 50%), so the data can&#8217;t say whether the item or hero helps or hurts. It is not a bad score: it just means more games are needed.</p>
 <p>It is different from &#8220;Too few games&#8221;, where there is no range to show at all.</p>"""),
@@ -2805,7 +2812,7 @@ def build_tiers() -> None:
                  if role else f"Heroes ranked by overall win rate (all roles) in {total} ranked games ({rank}).")
         about = (f"Dota 2 heroes tagged {role}, ranked by win rate across all roles, with 95% ranges" if role
                  else f"Dota 2 {label.lower() + ' ' if kind else ''}heroes ranked by win rate with 95% ranges and games played")
-        body = f"""<section><div class="wrap"><div class="head tiers-head"><h1 class="page-title">{pre}Dota 2 hero tier list, patch {e(S['scope']['patch'])}</h1>
+        body = f"""<section><div class="wrap"><div class="head tiers-head"><h1 class="page-title">{pre}Dota 2 hero win rates, patch {e(S['scope']['patch'])}</h1>
 <p>{intro} Each win rate has a 95% likely range.</p>
 <div class="tools" data-tier-search hidden><label class="tool-search"><span class="sr">Filter heroes</span><input type="search" placeholder="Filter heroes" autocomplete="off"></label>
 <span class="faint num" data-count aria-live="polite"></span></div>
@@ -2822,7 +2829,7 @@ def build_tiers() -> None:
         page(f"{TIERS_PATH}role/{role_slug(role)}/" if role else tier_path(attr), title,
              f"{about}. Tiers only where the ranges separate. Patch {S['scope']['patch']}, {S['scope']['rank']}.",
              body, active="tiers", image=image,
-             image_alt=f"Hero tier list: {c['above']} clearly above average, {c['avg']} about average, {c['below']} clearly below, patch {S['scope']['patch']}")
+             image_alt=f"Hero win rates: {c['above']} clearly above average, {c['avg']} about average, {c['below']} clearly below, patch {S['scope']['patch']}")
 # (position, address, name, what the page title calls them)
 POS_TIERS = [("1", "carry", "Carry"), ("2", "mid", "Mid"), ("3", "offlane", "Offlane"), ("4", "support", "Soft support"),
              ("5", "hard-support", "Hard support")]
@@ -2841,7 +2848,7 @@ def pos_tier_nav(current: str = "") -> str:
     if not hb_has_positions():
         return ""
     links = "".join(f'<a href="{pos_tier_path(p)}"{CURRENT if p == current else ""}>{label}</a>' for p, _, label in POS_TIERS)
-    return f'<nav class="jump" aria-label="Tier lists by position"><span class="faint">By position:</span> {links}</nav>'
+    return f'<nav class="jump" aria-label="Win rates by position"><span class="faint">By position:</span> {links}</nav>'
 
 
 def role_tag_note(role: str) -> str:
@@ -2849,7 +2856,7 @@ def role_tag_note(role: str) -> str:
     if not hb_has_positions():
         return ""
     match = {"Carry": ["1"], "Support": ["4", "5"]}.get(role, [p for p, *_ in POS_TIERS])
-    links = ", ".join(f'<a href="{pos_tier_path(p)}">{label.lower()} tier list</a>' for p, _, label in POS_TIERS if p in match)
+    links = ", ".join(f'<a href="{pos_tier_path(p)}">{label.lower()} win rates</a>' for p, _, label in POS_TIERS if p in match)
     return (f'<p class="faint">&#8220;{e(role)}&#8221; is Valve&#8217;s hero tag, not where players put the hero. '
             f'By the position actually played: {links}.</p>')
 
@@ -2902,12 +2909,12 @@ def build_pos_tiers() -> list[str]:
             sections.append(f'<section><div class="wrap"><div class="head" id="thin"><h2>Not enough games <span class="faint">({len(thin)})</span></h2>'
                             f'<p>Under {MIN} games in this position. No win rate or verdict.</p></div><ul class="plain-list">{links}</ul></div></section>')
         count = {k: sum(1 for r in rows if r["tier"] == k) for k in ("above", "unsure", "below", "thin")}
-        body = f"""<section><div class="wrap"><div class="head tiers-head"><h1 class="page-title">Dota 2 {label.lower()} tier list, patch {e(patch)}</h1>
+        body = f"""<section><div class="wrap"><div class="head tiers-head"><h1 class="page-title">Dota 2 {label.lower()} win rates, patch {e(patch)}</h1>
 <p>Heroes at position {pos} in ranked games ({e(rank)}), patch {e(patch)}, games up to {e(until)}. Ranked by the low end of each
 hero's 95% likely range, a cautious number, so a high win rate from few games does not jump to the top.</p>
 {next_step(f"/draft/?pos={pos}", f"Playing {label.lower()}? See your counter items")}
 <p>This is win rate in the position, not win chance added (ΔW). Player skill and the draft are mixed into it.
-Only heroes that play {POS_SHARE}% or more of their games here are listed. <a href="{tier_path()}">All heroes tier list</a></p>
+Only heroes that play {POS_SHARE}% or more of their games here are listed. <a href="{tier_path()}">All hero win rates</a></p>
 {pos_tier_nav(pos)}</div></div></section>
 {''.join(sections)}"""
         image = ""
@@ -2915,15 +2922,15 @@ Only heroes that play {POS_SHARE}% or more of their games here are listed. <a hr
             # "Highest" and "Lowest" are by win rate, not by the table's low-end order
             picks = sorted([(r["hero"]["name"], r["wr"]) for r in rows if r["tier"] == "above"], key=lambda p: -p[1])[:3]
             low = sorted([(r["hero"]["name"], r["wr"]) for r in rows if r["tier"] == "below"], key=lambda p: p[1])[:3]
-            facts = {"title": f"{label} tier list", "middle": "Too close to call", "min": MIN, "top": picks, "bottom": low,
+            facts = {"title": f"{label} win rates", "middle": "Too close to call", "min": MIN, "top": picks, "bottom": low,
                      "counts": {"above": count["above"], "avg": count["unsure"], "below": count["below"], "thin": count["thin"]}}
             image = path + "share-card.png"
             share_card.cached("tiers", facts, f"Patch {patch} · {rank} · games up to {until}", NAME, FONTS,
                               OUT / image.lstrip("/"), CARD_CACHE)
         page(path, fit_title(f"Best {label.lower()} heroes, Dota 2 patch {patch}", ": tier list", f" | {NAME}"),
              f"Dota 2 {label.lower()} heroes (position {pos}) ranked by win rate with 95% ranges and games. Patch {patch}, {rank}.",
-             body, active="tiers", extra_head=crumbs_ld(("Hero tiers", TIERS_PATH), (label, path)), image=image,
-             image_alt=f"{label} tier list: {count['above']} clearly above average, {count['unsure']} too close to call, "
+             body, active="tiers", extra_head=crumbs_ld(("Hero win rates", TIERS_PATH), (label, path)), image=image,
+             image_alt=f"{label} win rates: {count['above']} clearly above average, {count['unsure']} too close to call, "
                        f"{count['below']} clearly below, patch {patch}", scope=hb_scope())
         paths.append(path)
     return paths
@@ -2960,7 +2967,7 @@ def dota_grid_block() -> str:
     (OUT / "data").mkdir(parents=True, exist_ok=True)
     (OUT / GRID_FILE.lstrip("/")).write_text(json.dumps(dota_grid(), separators=(",", ":")), encoding="utf-8")
     return f"""<section id="hero-grid"><div class="wrap"><div class="head"><h2>Hero grid for Dota 2</h2>
-<p>Our tier lists by position (Carry to Hard support) as a file for the Dota 2 hero pick screen: a row per position, a box per tier.</p>
+<p>Our win rates by position (Carry to Hard support) as a file for the Dota 2 hero pick screen: a row per position, a box per tier.</p>
 <p><a class="btn primary" href="{GRID_FILE}" download="hero_grid_config.json">Download hero_grid_config.json</a></p></div>
 <div class="prose"><ol>
 <li>Close Dota 2.</li>
@@ -3252,7 +3259,7 @@ The items below are the most bought, not the best: the ΔW next to each says how
 {compare_table(fa, fb)}
 <p class="qa-go"><a class="btn primary" href="{GRADE_PATH}">Grade your game</a></p>
 <p>{note}</p>
-<p class="faint"><a href="{COMPARE_PATH}">Compare another pair</a> or see the <a href="{TIERS_PATH}">tier list</a>.</p></div></section>"""
+<p class="faint"><a href="{COMPARE_PATH}">Compare another pair</a> or see <a href="{TIERS_PATH}">hero win rates</a>.</p></div></section>"""
         page(compare_path(a, b), compare_title(a["name"], b["name"], S["scope"]["patch"]),
              f"{a['name']} against {b['name']} in Dota 2: win rates with 95% ranges, sample sizes, top core items and head to head. Patch {S['scope']['patch']}.",
              body, active="compare", extra_head=COPY_LINK_JS)
@@ -3426,7 +3433,8 @@ PAIRS_BUILT: list[tuple[dict, dict]] = []  # every pair page of this build, for 
 def icompare_links(key: str) -> str:
     """An item page's links to the pair pages that item is in."""
     links = [f'<a href="{icompare_path(a, b)}">{e(a["name"])} vs {e(b["name"])}</a>' for a, b in PAIRS_BUILT if key in (a["key"], b["key"])]
-    return f'<p class="more">Compare: {" · ".join(links)}</p>' if links else ""
+    return (f'<details class="ifold"><summary>Compare with another item</summary><p class="more">{" · ".join(links)}</p></details>'
+            if links else "")
 
 
 def build_item_compare(heroes: list[dict]) -> list[str]:

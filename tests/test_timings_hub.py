@@ -76,5 +76,5 @@ def test_hero_page_links_exactly_its_roles(site):
     paths = {pos: f"/tiers/{slug}/" for pos, slug, _ in bs.POS_TIERS}
     for href, row in rows(site):
         page = read(site, href.removesuffix("timing/"))
-        links = re.findall(r'href="(/tiers/[a-z-]+/)">[A-Za-z ]+ tier list</a>', page)
+        links = re.findall(r'href="(/tiers/[a-z-]+/)">[A-Za-z ]+ win rates</a>', page)
         assert links == [paths[p] for p in re.search(r'<tr data-v="([^"]*)"', row)[1].split()], href

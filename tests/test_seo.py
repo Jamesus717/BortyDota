@@ -27,7 +27,7 @@ def test_item_page_answers_first_and_folds_the_rest_without_hiding_anchor_target
     assert page.index("<h1>") < page.index('class="itop"') < page.index('class="ifold"')
     assert len(folds) == 3 and not any("id=" in summary for summary, _ in folds)
     for anchor in ("when", "report-card", "by-hero"):
-        assert f'href="#{anchor}"' in page and page.index(f'id="{anchor}"') > page.index('class="ifold"')
+        assert page.index(f'id="{anchor}"') > page.index('class="itop"')  # no jump grid, the ids stay for links
     assert page.count("<details") == page.count("</details>")
 
 

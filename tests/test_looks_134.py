@@ -20,6 +20,6 @@ def test_timings_has_one_short_line_on_top_and_the_whole_caveat_below(full_site)
 
 def test_compare_links_follow_the_verdict(full_site):
     linked = [p.read_text(encoding="utf-8") for p in (full_site / "items").glob("*/index.html")]
-    linked = [p for p in linked if 'class="more">Compare: ' in p and 'class="iv-eg"' in p]
-    assert all(p.index('class="iv-eg"') < p.index('class="more">Compare: ') for p in linked)
+    linked = [p for p in linked if 'Compare with another item' in p and 'class="iv-eg"' in p]
+    assert all(p.index('class="iv-eg"') < p.index('Compare with another item') for p in linked)
     assert linked  # or the check above proves nothing

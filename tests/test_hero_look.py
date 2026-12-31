@@ -24,4 +24,4 @@ def test_hero_page_long_lists_are_open_without_js_and_shut_on_phones():
     page = (bs.SITE / "build_site.py").read_text(encoding="utf-8")
     fold = '<details class="cfold" open data-wide-open data-shut-narrow>'
     assert fold + "<summary><h2>Situational</h2></summary>" in card
-    assert 'id="heroes">' + fold in page
+    assert 'hb_fold("about", f"More about {name}"' in page and 'id="heroes"><h2>More heroes</h2>' in page
