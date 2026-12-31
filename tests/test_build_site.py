@@ -701,7 +701,7 @@ def test_me_page_has_steam_sign_in_sign_out_and_stays_out_of_search(out):
     page = (out / "me" / "index.html").read_text(encoding="utf-8")
     assert 'href="/auth/steam/login"' in page and "Sign in with Steam" in page
     assert '<form method="post" action="/auth/logout">' in page   # sign out is a POST, never a link
-    assert "Discord: coming soon" in page and 'name="robots" content="noindex"' in page
+    assert "Discord: coming soon" not in page and 'name="robots" content="noindex"' in page
     assert re.search(r'<script src="/assets/me\.js\?v=\w+" defer>', page)   # versioned so deploys reach returning visitors
     assert 'class="signin" aria-current="page" href="/me/" data-signin' in page   # the nav entry, marked current here
 

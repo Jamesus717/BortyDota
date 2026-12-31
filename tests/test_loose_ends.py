@@ -10,12 +10,10 @@ def css(name):
     return (STATIC / name).read_text(encoding="utf-8")
 
 
-def test_home_questions_and_grade_are_cards():
-    row = bs.insights.home_row([{"path": "/insights/a/", "question": "A?", "short": "Yes"}])
-    assert 'class="paths asks"' in row and '<li><a href="/insights/a/"><b>A?</b><span>Yes</span></a></li>' in row
+def test_home_start_cards():
     start = bs.home_paths()
-    assert start.count("<li>") == 6 and '<a href="/grade/"><b>Grade a game</b>' in start and 'class="more"' not in start
-    assert f"<b>Counter build</b><span><span data-free-limit>{bs.FREE_DRAFTS} free a day. </span>" in start and "premium" not in start
+    assert start.count("<li>") == 4 and '<a href="/grade/"><b>Grade a game</b>' in start and 'class="more"' not in start
+    assert f"<b>Counter items</b><span><span data-free-limit>{bs.FREE_DRAFTS} free a day. </span>" in start and "premium" not in start
 
 
 def test_hero_and_premium_layout_rules():

@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 const SITE_JS = readFileSync(new URL("../site/static/site.js", import.meta.url), "utf8");
 const COUNTER_JS = readFileSync(new URL("../site/static/counter.js", import.meta.url), "utf8");
-const CODE = SITE_JS.slice(SITE_JS.indexOf("/* clear first */"), SITE_JS.indexOf("/* A long list starts short")) + COUNTER_JS.slice(COUNTER_JS.indexOf("/* Counter picks:"));
+const CODE = SITE_JS.slice(SITE_JS.indexOf("/* clear first */"), SITE_JS.indexOf("/* A long list starts short")) + COUNTER_JS.slice(COUNTER_JS.indexOf("/* Counter heroes:"));
 
 // Just enough of the DOM for the counter form.
 function node(tag, more = {}) {

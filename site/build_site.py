@@ -4,7 +4,7 @@
 
 Reads web/public/stats/site.json (made by web/scripts/export_data.py),
 web/public/stats/draft.json (src/export_draft.py) and data/constants/heroes.json,
-and writes site/dist/: one page per hero and per item, the items list, the counter build
+and writes site/dist/: one page per hero and per item, the items list, the Counter items
 draft tool, premium, a method page (/how-it-works/), a plain-English ΔW page (/how-dw-works/), sitemap.xml, robots.txt and Cloudflare Pages _headers.
 Settings (name, URL, ads, premium) live in site/site_config.json.
 
@@ -54,7 +54,7 @@ from herobuild import data as hb
 from sitekit.config import (  # noqa: F401 - re-exported
     ATTR, BASE, BLURBS, BLURBS_PATH, CARD_H, CARD_W, CF_TOKEN, COUNTER_MAX, COUNTER_PATH, COUNTER_ROWS, CURRENT, DATA_DIR,
     DEFAULT_STALE_DAYS, DRAFT, DW5, FONTS, FONT_FILES, FRESHNESS_CONFIG, GLOSSARY_PATH, HERO_CONSTANTS, HERO_ROLES,
-    HOME_MIN_BUYS, HOME_SKIP, ITEM_BLURBS, ITEM_BLURBS_PATH, ITEM_TIER_LIST_PATH, LABEL, MATCHUPS_PATH, MATCHUP_LABEL,
+    HOME_MIN_BUYS, ITEM_BLURBS, ITEM_BLURBS_PATH, ITEM_TIER_LIST_PATH, LABEL, MATCHUPS_PATH, MATCHUP_LABEL,
     MATCHUP_ROWS, MIN, MYTH_BUYS, MYTH_GAP, NAME, ORDINAL, PHASES, PRIVACY_PATH, ROLES_PATH, ROOT, S, SITE, STATES, STATS,
     TODAY, cfg, e,
 )
@@ -65,7 +65,7 @@ from sitekit.markup import (  # noqa: F401 - re-exported
 from sitekit.chrome import (  # noqa: F401 - re-exported
     ASSET_REF, BRAND_SPACED, HOME_PICKS, INTRO_BOOT_FILE, INTRO_CFG, LOGO_SVG, NAV_MAIN, NAV_MORE, NEW_HERO,
     FREE_DRAFTS, NEW_HERO_PATH, OPEN_WIDE, PREMIUM_NAV, SEARCH_BOOT, SPONSOR, THEME_BOOT, TOUR_PATH, WORDMARK, _ASSET_V, asset_version,
-    brand_lockup, crumbs_ld, fit, home_item_link, home_paths, home_search, intro_boot, intro_head, new_hero_band,
+    brand_lockup, crumbs_ld, fit, home_paths, home_search, intro_boot, intro_head, new_hero_band,
     new_hero_img, path_words, sponsor_badge, web_manifest, website_ld, wordmark,
 )
 from sitekit.hero import (  # noqa: F401 - re-exported
@@ -177,14 +177,13 @@ def myth_rows(min_buys: int) -> tuple[list[dict], list[dict], str]:
     return [s for s in S["overall"] if s["n"] >= min_buys and verdict(s) != "thin"], S["overall"], "first core item"
 
 
-def myth_lists(min_buys: int = MYTH_BUYS, skip: frozenset[str] = frozenset(), fold: bool = False) -> str:
+def myth_lists(min_buys: int = MYTH_BUYS, fold: bool = False) -> str:
     """Win rate against ΔW: the items where the two disagree. fold: the lists sit in a <details> (closed on phones;
     site.js opens it on wider screens)."""
     rows, pool, what = myth_rows(min_buys)
     if not pool:
         return ""
     judge = verdict if pool is S["overall"] else hb.verdict
-    rows = [r for r in rows if r["key"] not in skip]
     average = sum(s["wr"] * s["n"] for s in pool) / sum(s["n"] for s in pool)
     over = sorted((s for s in rows if s["wr"] > average + MYTH_GAP and judge(s) != "helps"), key=lambda s: -s["wr"])[:5]
     under = sorted((s for s in rows if s["wr"] < average - MYTH_GAP and judge(s) == "helps"), key=lambda s: s["wr"])[:5]
@@ -274,13 +273,14 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
                 f'<meta property="og:image:type" content="image/png"><meta name="twitter:card" content="summary_large_image">'
                 f'<meta name="twitter:image" content="{BASE}{image}"><meta name="twitter:image:alt" content="{e(image_alt)}">') if image else '<meta name="twitter:card" content="summary">'
     nav = "".join(
-        (f'<a class="nav-prem" href="{href}"{CURRENT if key == active else ""} title="{FREE_DRAFTS} free a day, Founders get unlimited counter builds">{label}'
+        (f'<a class="nav-prem" href="{href}"{CURRENT if key == active else ""} title="{FREE_DRAFTS} free a day, Founders get unlimited Counter items">{label}'
          f' <span class="prem-star" data-free-limit>{FREE_DRAFTS} free<span class="sr"> a day</span></span></a>' if key in PREMIUM_NAV else
          f'<a href="{href}"{CURRENT if key == active else ""}>{label}</a>')
         for key, href, label in NAV_MAIN
     )
     more = "".join(f'<a href="{href}"{CURRENT if key == active else ""}>{label}</a>' for key, href, label in NAV_MORE
                    if key != "proof" or proof_body(PROOF_JSON))
+    more_open = " open" if active in [k for k, _h, _l in NAV_MORE] else ""
     prem = (f'<a class="prem" data-nav-prem{CURRENT if active in ("premium", "founders") else ""} href="{FOUNDERS_PATH if founders_cfg()["enabled"] else "/premium/"}">'
             f'{e(founder_label()) if founders_cfg()["enabled"] else "Premium"}</a>')
     doc = f"""<!doctype html>
@@ -323,12 +323,11 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
 </form>
 {prem}
 <nav aria-label="Main">{nav}</nav>
-<nav class="nav-more" aria-label="More">{more}</nav>
+<nav class="nav-more" aria-label="More"><details{more_open}><summary>More</summary>{more}<a class="tourbtn" href="{TOUR_PATH}" data-tour-open>Site tour</a></details></nav>
 <div class="side-foot">
 <a class="signin"{CURRENT if active == "me" else ""} href="/me/" data-signin><span>Sign in</span></a>
 {prem}
-<div class="side-duo"><button class="theme" type="button" data-theme-toggle aria-pressed="false">Light theme</button>
-<a class="tourbtn" href="{TOUR_PATH}" data-tour-open>Site tour</a></div>
+<button class="theme" type="button" data-theme-toggle aria-pressed="false">Light theme</button>
 {sponsor_badge()}
 </div>
 </div>
@@ -338,7 +337,7 @@ def page(path: str, title: str, desc: str, body: str, active: str = "", extra_he
 <main id="main">{body}</main>
 <footer><div class="wrap">
 <span><span translate="no">{e(NAME)}</span> ranks Dota 2 items by the win chance they add. Ranked All Pick, {e(S['scope']['rank'])}, patch {e(S['scope']['patch'])}.</span>
-<span class="flinks"><a href="/how-it-works/">How it works</a> · <a href="/how-dw-works/">How ΔW works</a> · <a href="/tiers/">Hero tiers</a>{timings_foot()}{neutral_foot()} · <a href="/compare/">Compare heroes</a> · <a href="/compare-items/">Compare items</a> · <a href="/counter/">Counter picks</a> · <a href="/daily/">Daily question</a> · <a href="/quiz/">Item quiz</a> · <a href="/glossary/">Glossary</a>{f' · <a href="{insights.PATH}">Insights</a>' if stories() else ""} · <a href="/draft/">Counter build</a> · <a href="{GRADE_PATH}">Grade a game</a> · <a href="/premium/">{"Free vs Founder" if founders_cfg()["enabled"] else "Premium"}</a>{_founders_foot()} · <a href="/privacy/">Privacy</a></span>
+<span class="flinks"><a href="/how-it-works/">How it works</a> · <a href="/how-dw-works/">How ΔW works</a> · <a href="/tiers/">Hero tiers</a>{timings_foot()}{neutral_foot()} · <a href="/compare/">Compare heroes</a> · <a href="/compare-items/">Compare items</a> · <a href="/counter/">Counter heroes</a> · <a href="/daily/">Daily question</a> · <a href="/quiz/">Item quiz</a> · <a href="/glossary/">Glossary</a>{f' · <a href="{insights.PATH}">Insights</a>' if stories() else ""} · <a href="/draft/">Counter items</a> · <a href="{GRADE_PATH}">Grade a game</a> · <a href="/premium/">{"Free vs Founder" if founders_cfg()["enabled"] else "Premium"}</a>{_founders_foot()} · <a href="/privacy/">Privacy</a></span>
 <span class="credit">Powered by <a href="https://stratz.com/" rel="noopener">STRATZ</a> and <a href="https://www.opendota.com/" rel="noopener">OpenDota</a>. Dota 2 and its art belong to Valve. Not affiliated with Valve.</span>
 </div></footer>
 </div>
@@ -428,7 +427,7 @@ def search_index(heroes: list[dict]) -> list[list]:
         rows.append(["Grade a game", GRADE_PATH, "Page"])
     rows.append(["Compare heroes", COMPARE_PATH, "Page"])
     rows.append(["Compare items", ICOMPARE_PATH, "Page"])
-    rows.append(["Counter picks", COUNTER_PATH, "Page"])
+    rows.append(["Counter heroes", COUNTER_PATH, "Page"])
     rows += [[f"{a['name']} vs {b['name']}", icompare_path(a, b), "Page"] for a, b in NAMED_BUILT]
     rows.append(["Glossary", GLOSSARY_PATH, "Page"])
     rows += item_stats.search_rows(stat_rankings())
@@ -527,98 +526,8 @@ def link_item_tips() -> None:
     path.write_text(json.dumps(tips, ensure_ascii=False, separators=(",", ":")), encoding="utf-8", newline="\n")
 
 
-def home_board(pages: set[str], limit: int = 6) -> str:
-    """The first thing on the site: items adding the most win chance right now (v1.2 export, 5-minute ΔW).
-    Only items with SOLID+ buys whose likely range stays above zero, so the list never shows a thin number."""
-    if not HB:
-        return ""
-    rows = [r for r in (HB.index.get("items") or []) if r.get("dw5") is not None
-            and (r.get("buys") or r.get("n") or 0) >= HOME_MIN_BUYS
-            and hb.verdict(dict(r, n=r.get("buys") or r.get("n") or 0)) == "helps"]
-    rows = sorted(rows, key=lambda r: -r["dw5"])[:limit]
-    if not rows:
-        return ""
-    top = rows[0]["dw5"]
-    li = "".join(
-        f'<li><span class="rk num">{i}</span><img src="{e(HB.item(r["key"]).get("img", ""))}" alt="" width="44" height="32" loading="lazy">'
-        f'<span class="bn">{home_item_link(r["key"], HB.item_name(r["key"]), pages)}'
-        f'<span class="faint num">{(r.get("buys") or r.get("n") or 0):,} {hb.count_word()}</span></span>'
-        f'<span class="bb" aria-hidden="true"><i style="--w:{max(4, r["dw5"] / top * 100):.0f}%"></i></span>'
-        f'<b class="num">{e(hb.dwp(r["dw5"]))}</b></li>'
-        for i, r in enumerate(rows, 1))
-    return (f'<div class="board"><div class="board-head"><h2>Adding the most win chance</h2>'
-            f'<p class="faint">Win chance gained in the 5 minutes after the buy, vs where the buyer already was. All heroes. '
-            f'Only items that clearly help, with {HOME_MIN_BUYS}+ {hb.count_word()}.</p></div>'
-            f'<ol class="board-list">{li}</ol><p class="board-more"><a href="/items/">Every item, ranked</a></p></div>')
-
-
-# The first screen's main button. site_config.json "games_report_live": false points it at the free counter build
-# while the /me/ games report is down (STRATZ blocks Cloudflare Workers); true brings back Steam sign-in.
+# site_config.json "games_report_live": false while the /me/ games report is down; the site tour words follow it.
 GAMES_REPORT_LIVE = bool(cfg.get("games_report_live"))
-
-
-def home_cta() -> str:
-    """Steam sign-in to grade your games when the report works (site.js swaps it to /me/ once signed in), else the draft."""
-    # an outline button: the home's one yellow action is the hero build (v2, 2026-12-15: three yellow buttons competed)
-    if GAMES_REPORT_LIVE:
-        return (f'<a class="btn line steam" href="/auth/steam/login" data-games-cta>{STEAM_SVG}'
-                f'<span>Sign in with Steam to grade your games</span></a>')
-    return '<a class="btn line steam" href="/draft/"><span>Try the free counter build</span></a>'
-
-
-def home_hook() -> list[dict]:
-    """The first screen's proof: three items a plain win rate can't tell you about, every number read from the export.
-    A row is left out when the export no longer backs its claim (its likely range must be clear of zero)."""
-    if not HB:
-        return []
-
-    def item(key: str) -> dict:
-        return HB.item_file(key) or {}
-
-    def state(f: dict, name: str) -> dict:
-        return next((c for c in f.get("context") or [] if c.get("state") == name), {})
-
-    def up(r: dict) -> bool:
-        return r.get("dw5") is not None and r.get("lo") is not None and r["lo"] > 0
-
-    rows = []
-    f = item("rapier")
-    behind, ahead = state(f, "behind"), state(f, "ahead")
-    if up(behind) and ahead.get("hi") is not None and ahead["hi"] < 0:
-        rows.append({"key": "rapier", "name": HB.item_name("rapier"), "word": "from behind", "dw": behind["dw5"],
-                     "note": f"While ahead: {hb.dwp(ahead['dw5'])}"})
-    f = item("refresher")
-    behind = state(f, "behind")
-    if up(behind) and f.get("wr") is not None and f.get("w0") is not None:
-        rows.append({"key": "refresher", "name": HB.item_name("refresher"), "word": "from behind", "dw": behind["dw5"],
-                     "note": f'<span class="num">{f["wr"]:.1f}%</span> win rate, but buyers were already at {f["w0"]:.1f}%'})
-    first = (item("dagon").get("timing") or [{}])[0]
-    if up(first) and first.get("tier") == "solid":
-        rows.append({"key": "dagon", "name": HB.item_name("dagon"), "word": f"by {first['to']} min", "dw": first["dw5"],
-                     "note": f"Bought at minute {first['from']} to {first['to']}"})
-    return rows
-
-
-def hook_row(s: dict, scale: float) -> str:
-    """One item in the hook: when it was bought, and what that buy changed (ΔW)."""
-    width = max(6, abs(s["dw"]) / scale * 50)
-    return (f'<li class="hk-row helps"><img src="{e(myth_item(s["key"])[1])}" alt="" width="58" height="42" loading="lazy">'
-            f'<a class="hk-name" href="{item_url(s["key"])}">{e(s["name"])}</a>'
-            f'<p class="hk-wr">{s["note"]}</p>'
-            f'<p class="hk-dw"><span class="hk-word">{e(s["word"])}</span> <b class="num">{e(hb.dwp(s["dw"]))}</b> win chance</p>'
-            f'<span class="hk-bar" aria-hidden="true"><i style="--w:{width:.0f}%"></i></span></li>')
-
-
-def home_hook_card(caption: bool = True) -> str:
-    """caption=False: the home says the same thing in the text beside the card."""
-    rows = home_hook()
-    if not rows:
-        return ""
-    scale = max(abs(s["dw"]) for s in rows)
-    cap = ('<figcaption>One win rate per item can&#8217;t show this: when you buy it, and whether you&#8217;re ahead, change what it '
-           'does. ΔW only counts what changes in the 5 minutes after the buy. '
-           '<a href="/how-dw-works/">How ΔW works</a></figcaption>') if caption else ""
-    return f'<figure class="hook"><ol class="hk-list">{"".join(hook_row(s, scale) for s in rows)}</ol>{cap}</figure>'
 
 
 def home_preview(h: dict, pages: set[str]) -> tuple[str, str]:
@@ -670,47 +579,6 @@ def home_pick(heroes: list[dict], total: int, pages: set[str]) -> tuple[str, str
             f'<p class="pick-note">Most played first, with the games in our data (all roles). More games, sharper answers.</p></div>', preview)
 
 
-def home_trust(games: int, buys: int, acc: float) -> str:
-    steps = (
-        ("Real games", f'<b class="num" data-count="{games}">{games:,}</b> ranked {e(S["scope"]["rank"])} games on patch '
-                       f'{e(S["scope"]["patch"])}, <b class="num" data-count="{buys}">{buys:,}</b> item buys.'),
-        ("A win chance for every minute", f'A model reads each game state and calls the winner '
-                                          f'<b class="num">{round(acc)}%</b> of the time.'),
-        ("Before and after the buy", "ΔW is the buyer's win chance 5 minutes after the buy, minus where they already were."),
-    )
-    lis = "".join(f'<li><h3>{t}</h3><p>{body}</p></li>' for t, body in steps)
-    return (f'<div class="trust-how"><div class="head"><h2>How it works</h2>'
-            f'<p>Not a win rate: a before and after for every buy.</p></div><details class="myth-fold" data-wide-open>'
-            f'<summary>The {len(steps)} steps</summary><ol class="hsteps">{lis}</ol></details>{OPEN_WIDE}'
-            f'<p class="more"><a href="/how-dw-works/">How ΔW works</a>{proof_link(" · ", "Can you trust it?")}</p>'
-            f'</div>')
-
-
-def home_founders() -> str:
-    """The founder offer beside the proof: price, what stays free, the founder features (Live or Coming soon in
-    words, each linking to its section on /go-premium/). Links only: nothing on the home charges."""
-    f = founders_cfg()
-    if not f["enabled"]:
-        return ""
-    live = go_premium.live_features(SITE / "static")
-    feats = "".join(
-        f'<li><a href="{go_premium.PATH}#{anchor}">{e(name)}</a>{go_premium.state(fid in live)}<span>{e(founder)}</span></li>'
-        for fid, name, _ex, _free, founder, anchor in go_premium.FEATURES)
-    return (f'<div class="fnd"><h2>Founders: {e(f["price"])}, first {f["limit"]}</h2>'
-            f'<p>Every site page stays free. Founders get their full games report, no ads, and the price locked.</p>'
-            f'<ul class="fnd-list">{feats}</ul>'
-            f'<p class="more"><a href="{FOUNDERS_PATH}">What founders get</a> · <a href="{go_premium.PATH}">See all {len(go_premium.FEATURES)} up close</a></p></div>')
-
-
-def home_why(hook: str) -> str:
-    """The hook (items a win rate gets wrong) beside what it means, then the second actions: your own games, rankings."""
-    act = f'<div class="lead-cta">{home_cta()}<a class="lead-alt" href="/items/">See the item rankings</a></div>'
-    if not hook:
-        return f'<section class="tight"><div class="wrap">{act}</div></section>'
-    return (f'<section class="why"><div class="wrap why-duo"><div class="why-text"><h2>A win rate can&#8217;t show this</h2>'
-            f'<p>When you buy an item, and whether you&#8217;re ahead or behind, change what it does. A win rate mixes all of '
-            f'that into one number. ΔW only counts what changes in the 5 minutes after each buy.</p>'
-            f'<p class="more"><a href="/how-dw-works/">How ΔW works</a></p>{act}</div>{hook}</div></section>')
 SLOGAN = brand.SLOGAN
 
 
@@ -748,9 +616,7 @@ def tour_steps() -> list[dict]:
         {"h": "When to buy it",
          "t": "The minute beside each core item is when players usually get it. A hero's page shows how the win chance "
               "changes when it comes later.",
-         "at": [[".pg-home [data-hp-box] .hp-pane:not([hidden]) .r-core", ""],
-                [".pg-home .hook", "Timing changes what an item does. These items help most at a certain minute, or "
-                                   "from behind. A hero's page shows each item's timing."]]},
+         "at": [[".pg-home [data-hp-box] .hp-pane:not([hidden]) .r-core", ""]]},
     ]
     live = go_premium.live_features(SITE / "static")
     if GAMES_REPORT_LIVE:
@@ -758,13 +624,13 @@ def tour_steps() -> list[dict]:
                 "“Black King Bar 5\u00a0min past its best time”. Free.") if "card" in live else (
                 "Sign in with Steam to see your own item buys next to the ΔW numbers. Game grades are coming soon.")
         steps.append({"h": "Your games, graded", "t": card,
-                      "at": [[".pg-home [data-games-cta]", ""], [".side-foot .signin", ""],
+                      "at": [[".side-foot .signin", ""],
                              [".side [data-menu]", card.replace("Sign in with Steam", "Sign in with Steam (in the menu)", 1)]]})
     f = founders_cfg()
     if f["enabled"]:
         prem = (f"Every page on the site stays free. Founders ({f['price']}, first {f['limit']}) get their full games "
                 f"report, no ads, and the price locked.")
-        prem_at = [[".pg-home .fnd", ""], ["[data-nav-prem]", ""]]
+        prem_at = [[".pg-home .fnd-line", ""], ["[data-nav-prem]", ""]]
         prem_h = "Free, or founder"
     else:
         p = cfg.get("premium") or {}
@@ -773,11 +639,11 @@ def tour_steps() -> list[dict]:
         prem_h = "Free, or premium"
     steps.append({"h": prem_h, "t": prem, "at": prem_at})
     steps.append({"h": "Find your way around",
-                  "t": "Search, heroes, items, tier lists and the counter build are all in this sidebar. Site tour, at "
-                       "the bottom, plays this again.",
+                  "t": "Search, heroes, items, tier lists and Counter items are all in this sidebar. Site tour, under "
+                       "More, plays this again.",
                   "at": [[".side .side-panel", ""],
-                         [".side [data-menu]", "Heroes, items, tier lists and the counter build are in the menu. "
-                                               "Site tour, in the menu, plays this again."]]})
+                         [".side [data-menu]", "Heroes, items, tier lists and Counter items are in the menu. "
+                                               "Site tour, under More, plays this again."]]})
     return steps
 
 
@@ -795,10 +661,15 @@ def intro_overlay() -> str:
     return (intro_layer() if INTRO_CFG["enabled"] else "") + tour_data()
 
 
+def home_founders() -> str:
+    f = founders_cfg()
+    if not f["enabled"]:
+        return ""
+    return (f'<p class="more fnd-line">Founders: {e(f["price"])}, first {f["limit"]}. Every page on the site stays free. <a href="{FOUNDERS_PATH}">What founders get</a></p>')
+
+
 def build_home(heroes: list[dict]) -> None:
-    """v2 (2026-12-15): the main job first (pick a hero, see what to build next), then related blocks side by side on
-    wide screens: the hook with what it means, the top items with where win rate lies, the proof with the founder
-    offer. Phones get the same order in one column."""
+    """Headline, promise, search, pick a hero, then the build preview, four tools and the links that explain the numbers."""
     t = S["totals"]
     m = (HB.meta if HB else {}) or {}
     games, buys = site_matches(), m.get("buys") or t["buys"]  # games: same count as the scope bar on every page
@@ -809,18 +680,16 @@ def build_home(heroes: list[dict]) -> None:
     body = f"""<section class="lead"><div class="wrap home-lead{" has-hp" if preview else ""}">
 <div class="hl-main"><h1><s>Win rate</s> lies.</h1>
 <p class="lede">See what to build next on your hero. Dota 2 items ranked by the win chance they add after the buy, not by win rate.</p>
-{proof_link(f'<p class="faint small">Our model calls the winner {round(acc)}% of the time. ', "Can you trust it?", "</p>")}
 {home_search(button="btn line")}</div>
 {pick}
 {preview}
 </div></section>
 {new_hero_band()}
-{home_why(home_hook_card(caption=False))}
 {ad('home-top')}
-{insights.home_row(stories())}
-<section><div class="wrap duo">{home_board(pages)}<div class="duo-myths">{myth_lists(HOME_MIN_BUYS, HOME_SKIP, fold=True)}</div></div></section>
-<section class="tight"><div class="wrap">{home_paths()}</div></section>
-<section class="trust"><div class="wrap proof-duo">{home_trust(games, buys, acc)}{home_founders()}</div></section>
+<section class="tight"><div class="wrap">{home_paths()}
+<p class="more"><a href="{METHOD_PATH}">Why not win rate?</a></p>
+{proof_link(f'<p class="more">Our model calls the winner {round(acc)}% of the time. ', "Can you trust it?", "</p>")}
+{home_founders()}</div></section>
 {ad('home-bottom')}"""
     page("/", f"{NAME}: Dota 2 items ranked by win chance added, patch {S['scope']['patch']}",
          f"Which Dota 2 items gain the most win chance? {buys:,} item buys from {games:,} ranked "
@@ -1247,7 +1116,7 @@ def matchups_answer(h: dict) -> str:
     usual = (f'<p class="faint">Edge is against {e(h["name"])}&#8217;s usual {rows[0]["base"]:.1f}% win rate. '
              f'{OWN_USUAL} Win rate, not ΔW: a hint, not a rule.</p>') if rows else ""
     return (f'<div class="mu-answer"><h2 class="sr-only">Matchups at a glance</h2>{matchup_peek_html(h, "#matchups", worst_first=True)}{usual}'
-            f'<a class="btn primary" href="/draft/?vs={h["slug"]}">Counter build against {e(h["name"])}</a></div>')
+            f'<a class="btn primary" href="/draft/?vs={h["slug"]}">Counter items against {e(h["name"])}</a></div>')
 
 
 def counters_line(h: dict, buys: bool) -> str:
@@ -1302,7 +1171,7 @@ def vs_avg() -> dict[str, int]:
 
 @functools.cache
 def vs_net() -> dict[str, dict[str, tuple[int, int]]]:
-    """draft.json's item-vs-enemy numbers with the enemy's average taken off, as the Counter build page shows them."""
+    """draft.json's item-vs-enemy numbers with the enemy's average taken off, as the Counter items page shows them."""
     if not DRAFT_VS.get("vs"):
         return {}
     avg = vs_avg()
@@ -1358,7 +1227,7 @@ def buy_against_body(h: dict) -> str:
 
     found = (f'<div class="mpeek">{col("Did better than usual", better, "helps")}{col("Did worse than usual", worse, "hurts")}</div>'
              if better or worse else f"<p>No item has done clearly better or worse than usual against {name} yet.</p>")
-    return f'{found}<p><a class="btn line" href="/draft/?vs={h["slug"]}">Counter build against {name}</a></p>'
+    return f'{found}<p><a class="btn line" href="/draft/?vs={h["slug"]}">Counter items against {name}</a></p>'
 
 
 def item_against(key: str) -> tuple[list[tuple[int, int, int]], list[tuple[int, int, int]]]:
@@ -1522,8 +1391,8 @@ def build_hero_v2(h: dict, neighbours: list[dict], mods: dict) -> list[str]:
                 at = '<p class="hbanswer' if '<p class="hbanswer' in head else "</div></section>"
                 head = head.replace(at, matchups_answer(h) + way_on() + at, 1)
                 head = head.replace("</h1>", "</h1>" + counters_line(h, bool(buy_against(h["id"])[0])), 1)
-            back = f'<a href="/draft/?hero={slug}">Counter build with {e(name)}</a>'
-            if sub == "matchups/":  # win rates, not ΔW; it already links the counter build, so end back at the build
+            back = f'<a href="/draft/?hero={slug}">Counter items for {e(name)}</a>'
+            if sub == "matchups/":  # win rates, not ΔW; it already links Counter items, so end back at the build
                 why, back = "", f'<a href="{base}">{e(name)} build and items</a>'
             end = "" if sub == "" else f'<section><div class="wrap">{why}<p class="more">{back}</p></div></section>'
             body = f"""{head}
@@ -2540,7 +2409,7 @@ Under the old rule (1,900+ gold plus a few cheaper items), {rule['moved']:.0%} o
     parts = f"<p>On hero pages: {e(pn[0].lower() + pn[1:])}</p>" if pn else ""
     tiers = "".join(f"<li><b>{t}</b>: {d}.</li>" for t, d in ITEM_TIERS)
     body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">How ΔW works</h1>
-<p>Item verdicts, tiers and build advice on {e(NAME)} come from ΔW. Hero tiers, counter picks and hero compare use plain win rate instead, and say so. Here is what ΔW means, how sure we are about it, and how item tiers are set. No maths needed.</p>
+<p>Item verdicts, tiers and build advice on {e(NAME)} come from ΔW. Hero tiers, Counter heroes and hero compare use plain win rate instead, and say so. Here is what ΔW means, how sure we are about it, and how item tiers are set. No maths needed.</p>
 <p>This page explains the numbers. For short definitions, see the <a href="/glossary/">glossary</a>. For how the win chance model is built and checked, see <a href="/how-it-works/">How it works</a>.</p></div>
 {jump_links([("what", "What ΔW means"), ("sizes", "Sample sizes"), ("core", "Core items"), ("grades-cut", "Tiers")])}</div></section>
 <section><div class="wrap prose" id="what"><h2 class="bone">What ΔW means</h2>
@@ -2702,7 +2571,7 @@ def draft_share_image() -> tuple[str, str]:
     if not rows or rows[0]["up"] <= 0:
         return "", ""
     top = rows[0]
-    facts = {"tag": "Counter build", "question": "Enemy picked 5 heroes? See what to buy",
+    facts = {"tag": "Counter items", "question": "Enemy picked 5 heroes? See what to buy",
              "big": f"{hb.level_name(top['key'], d['items'][top['key']][0])} {top['score']}",
              "caption": f"Win chance added on {hero} against {', '.join(vs)}. {top['buys']} buys."}
     url = "/draft/share-card.png"
@@ -2764,10 +2633,10 @@ def build_draft() -> None:
                 (OUT / "data" / "ingame" / f"{hero_id}.json").write_text(json.dumps(ingame_slim(hero), separators=(",", ":")), encoding="utf-8")
     free = int(cfg["premium"].get("free_draft_uses_per_day", 3))
     role_buttons = "".join(f'<button type="button" data-pos="{p}" aria-pressed="false">Pos {p} {e(n)}</button>' for p, n in DRAFT_ROLES)
-    body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Counter build</h1>
+    body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Counter items</h1>
 <p>Pick your hero, your role and up to five enemies. We rank your items by the win chance they add on your hero in that role,
 adjusted for each enemy.</p></div>
-<noscript><p>Counter build needs JavaScript. Without it, each <a href="/heroes/">hero page</a> has its own build, all items and matchups.</p>
+<noscript><p>Counter items needs JavaScript. Without it, each <a href="/heroes/">hero page</a> has its own build, all items and matchups.</p>
 <style>#draft {{ display: none; }}</style></noscript>
 <div class="draft-lay"><script>if (location.search) document.currentScript.parentNode.classList.add("loading"); if (["hero", "pos", "vs"].every(k => new URLSearchParams(location.search).get(k))) document.currentScript.parentNode.classList.add("full")</script><div class="draft" id="draft" data-free="{free}" data-founders="{FOUNDERS_PATH if founders_cfg()["enabled"] else "/premium/"}">
 <div class="pick"><h2>Your hero</h2><div id="mine" class="chips"></div>
@@ -2784,17 +2653,17 @@ adjusted for each enemy.</p></div>
 <p class="faint draft-from">Numbers come from {d['totals']['buys']:,} core-item buys in {d['totals']['matches']:,} ranked games with a scored buy, a slightly different sample from the rest of the site.</p>
 </div>{draft_example(d, roles, d_all)}</div>
 <div id="out" class="out" aria-live="polite"></div>
-<div id="limit" class="premium" hidden><div><h2 id="limit-h" tabindex="-1" aria-describedby="limit-what limit-back">That's today's free counter builds</h2>
+<div id="limit" class="premium" hidden><div><h2 id="limit-h" tabindex="-1" aria-describedby="limit-what limit-back">That's today's free uses</h2>
 <p id="limit-what"></p><p id="limit-back"></p>
-<p>{FOUNDER_BADGE} gives unlimited counter builds, your full games report and no ads, ever. {e(price_line())}.</p></div>
+<p>{FOUNDER_BADGE} gives unlimited Counter items, your full games report and no ads, ever. {e(price_line())}.</p></div>
 {f'<a class="btn" href="{FOUNDERS_PATH}">{e(founder_label())}</a>' if founders_cfg()["enabled"] else '<a class="btn" href="/premium/">See Premium</a>'}
 <div class="limit-more"><h3>Free on this matchup</h3><ul id="limit-free"></ul>
 <button id="limit-eg" class="btn line" type="button">See an example</button></div></div>
 </div></section>{ad('draft-bottom')}
 <script src="/assets/usual.js" defer></script><script src="/assets/draft.js" defer></script><script src="/assets/guide.js" defer></script>{GUIDE_CSS}"""
     image, image_alt = draft_share_image()
-    page("/draft/", f"Dota 2 counter build: what to buy against their team | {NAME}",
-         "Put in your Dota 2 hero, your role and the five enemy heroes. Get items ranked by the win chance they add against that lineup, with honest sample sizes.",
+    page("/draft/", f"Dota 2 counter items: what to buy against their team | {NAME}",
+         "Dota 2 counter build: enter your hero, role and five enemies to get items ranked by the win chance they add, with honest sample sizes.",
          body, active="draft", image=image, image_alt=image_alt)
 
 
@@ -3033,7 +2902,7 @@ def build_pos_tiers() -> list[str]:
         body = f"""<section><div class="wrap"><div class="head tiers-head"><h1 class="page-title">Dota 2 {label.lower()} tier list, patch {e(patch)}</h1>
 <p>Heroes at position {pos} in ranked games ({e(rank)}), patch {e(patch)}, games up to {e(until)}. Ranked by the low end of each
 hero's 95% likely range, a cautious number, so a high win rate from few games does not jump to the top.</p>
-{next_step(f"/draft/?pos={pos}", f"Playing {label.lower()}? Get a counter build")}
+{next_step(f"/draft/?pos={pos}", f"Playing {label.lower()}? See your counter items")}
 <p>This is win rate in the position, not win chance added (ΔW). Player skill and the draft are mixed into it.
 Only heroes that play {POS_SHARE}% or more of their games here are listed. <a href="{tier_path()}">All heroes tier list</a></p>
 {pos_tier_nav(pos)}</div></div></section>
@@ -3302,7 +3171,7 @@ def compare_table(fa: dict, fb: dict) -> str:
 
 
 def compare_answer(fa: dict, fb: dict) -> str:
-    """The pair page's answer: head to head, the overall verdict, both heroes on one win rate scale, then counter build."""
+    """The pair page's answer: head to head, the overall verdict, both heroes on one win rate scale, then Counter items."""
     a, b = fa["hero"], fb["hero"]
     h = compare_h2h(a, b)
     bars = [compare_bar(f) for f in (fa, fb)]
@@ -3314,7 +3183,7 @@ def compare_answer(fa: dict, fb: dict) -> str:
                         lead=f'<p class="qa-vs">Head to head: {compare_head(a, b)} {h2h_tag(a, b, h) if h else ""}</p>'
                              f'<p class="qa-verdict"><strong>{compare_verdict(fa, fb)}</strong></p>')
     go = (f'<p class="qa-go"><a class="btn line" href="/draft/?hero={a["slug"]}&amp;vs={b["slug"]}">'
-          f'Counter build against {e(b["name"])}</a></p></div>')
+          f'Counter items against {e(b["name"])}</a></p></div>')
     return html.removesuffix("</div>").replace('class="qa"', 'class="qa qa-pair qa-heroes"', 1) + go
 
 
@@ -3471,7 +3340,7 @@ def build_counter(heroes: list[dict]) -> list[str]:
     """/counter/: pick up to 5 enemy heroes and see who does best against them together. Reads /assets/compare-data.json
     (aggregates, already shipped for hero compare). Without JS: a plain list linking to each hero's matchup section."""
     if not MATCHUPS:
-        print("No matchups.json (run src/export_matchups.py); skipping counter picks")
+        print("No matchups.json (run src/export_matchups.py); skipping Counter heroes")
         return []
     have = [h for h in sorted(heroes, key=lambda h: h["name"]) if h["id"] in MATCHUPS.get("hero", {})]
     scope = f"{e(S['scope']['rank'])}, patch {e(S['scope']['patch'])}"
@@ -3483,7 +3352,7 @@ def build_counter(heroes: list[dict]) -> list[str]:
                           f"Edge = how many points more often the hero wins against that enemy than it usually does. "
                           f"Named only with {MIN}+ games and the whole range above 0. {OWN_USUAL} {dw_line(EDGE_NOT_DW)}",
                           f"No hero has a clear one-on-one edge with {MIN}+ games yet.")
-    body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Counter picks</h1>
+    body = f"""<section><div class="wrap"><div class="head"><h1 class="page-title">Counter heroes</h1>
 </div>
 <p>Pick up to {COUNTER_MAX} enemy heroes. We list the heroes that do best against them all together, best first. Ranked games, {scope}.</p>
 <form data-counter hidden>
@@ -3514,7 +3383,7 @@ Otherwise it says {gl("not-sure-yet", "Not sure yet")}.</p>
 <button class="btn line" type="button" data-show-all hidden>Show all {len(have)} heroes</button>
 </div></section>"""
     image, image_alt = draft_share_image()
-    page(COUNTER_PATH, fit_title("Dota 2 counter picks: best heroes against your enemy team", f", patch {S['scope']['patch']}", f" | {NAME}"),
+    page(COUNTER_PATH, fit_title("Dota 2 counter heroes: who to pick against your enemy team", f", patch {S['scope']['patch']}", f" | {NAME}"),
          f"Pick up to {COUNTER_MAX} enemy heroes and see which Dota 2 heroes have the best combined matchups against them. 95% ranges, {MIN}+ games, patch {S['scope']['patch']}.", body, active="counter", image=image, image_alt=image_alt,
          extra_head='<script src="/assets/counter.js" defer></script><script src="/assets/newhero.js" defer></script>')
     return [COUNTER_PATH]
@@ -3686,21 +3555,21 @@ def build_premium() -> None:
 {sample}
 <div class="head gap"><h2>{"Free and founder, side by side" if on else "Free and Premium, side by side"}</h2></div>
 <div class="plans-wrap"><table class="plans"><thead><tr><th scope="col">What you get</th><th scope="col" class="r">Free</th><th scope="col" class="r">{FOUNDER_BADGE if on else "Premium"}</th></tr></thead><tbody>
-{row("Counter build: what to buy against these enemies", f"{free} a day", "Unlimited")}
+{row("Counter items: what to buy against these enemies", f"{free} a day", "Unlimited")}
 {row("Your games report: your own buys scored by ΔW", "1 game", "Up to 20 games + summary")}
 {feature_rows}
 {row("Ads", "None yet", "None, ever")}
 {row(f"Price locked at {e(f['price'])}", no, yes)}
-{row("Hero, item, tier and compare pages, item timings and counter picks", yes, yes)}
+{row("Hero, item, tier and compare pages, item timings and Counter heroes", yes, yes)}
 </tbody></table></div>
 <p class="faint plans-note">Build to Dota 2: {"founders get" if on else "Premium gets"} the standard build plus the items that gain most against your 5 enemies. Timing goals: free is one suggested goal, checked on your latest game; {"founders' goals" if on else "Premium goals"} run week by week. Week by week progress: grades by week.</p>
 {more}
-<div class="premium gap"><div><h2>What about Premium?</h2><p>Premium comes later at {e(p['price'])}. Some things that are free today, like item timings and counter picks, may move into it. Founders keep them.</p></div>
+<div class="premium gap"><div><h2>What about Premium?</h2><p>Premium comes later at {e(p['price'])}. Some things that are free today, like item timings and Counter heroes, may move into it. Founders keep them.</p></div>
 {cta}</div>
 {f'<p class="faint">{cancel_how()}</p>' if on else ''}
 </div></section>"""
     page("/premium/", f"{'Free vs Founder' if on else 'Premium'}: what you get | {NAME}",
-         f"What's free on {NAME} and what founders get: unlimited counter builds and your full games report. {price_line()}.", body, active="premium",
+         f"What's free on {NAME} and what founders get: unlimited Counter items and your full games report. {price_line()}.", body, active="premium",
          extra_head=go_premium.CSS, body_class="pg-wide", hooks=False)
 
 
@@ -3730,9 +3599,9 @@ def build_founders() -> None:
 <ul class="fd-gets">
 <li><b>Your games report</b> {go_premium.state(True)}<span>Your item buys in up to 20 of your latest analysed ranked games, scored by ΔW against the heroes you faced. <a href="{ME_PATH}">On your profile</a>.</span></li>
 {gets}
-<li><b>Unlimited counter builds</b> {go_premium.state(True)}<span>Free accounts get 3 a day.</span></li>
+<li><b>Unlimited Counter items</b> {go_premium.state(True)}<span>Free accounts get 3 a day.</span></li>
 <li><b>No ads</b><span>Ever, on any page.</span></li>
-<li><b>The price locked</b><span>At {e(f['price'])} for as long as you stay, even when Premium costs more. Everything Premium gets arrives at your price. Item timings and counter picks are free for everyone today.</span></li>
+<li><b>The price locked</b><span>At {e(f['price'])} for as long as you stay, even when Premium costs more. Everything Premium gets arrives at your price. Item timings and Counter heroes are free for everyone today.</span></li>
 </ul>
 <h2>What's ready now?</h2>
 <p>The hero, item and draft pages are live and free. Your games report is on your profile: free accounts see one game, founders see up to 20 of them
@@ -3788,7 +3657,7 @@ def build_guides() -> int:
     draft = hb.read_json(DRAFT) if DRAFT.exists() else {}
     raw = hb.read_json(HB.folder / "constants.json")  # HB.const has the site's slugs
     (OUT / "data" / "builds").mkdir(parents=True, exist_ok=True)
-    if draft.get("vs"):   # draft.js's own averages, so the guide takes off what the Counter build page does
+    if draft.get("vs"):   # draft.js's own averages, so the guide takes off what the Counter items page does
         draft["vsAvg"] = vs_avg()
     for hid in raw.get("heroes") or {}:
         hero = HB.hero(hid)
@@ -3824,7 +3693,7 @@ def report_block() -> str:
 <li><b>Patterns</b><span>: your strongest buys, the swaps that keep coming up and your timings.</span></li>
 <li><b>Hero pool coach</b><span>: which heroes and roles to keep and which builds to fix, from up to 200 games this patch.</span></li>
 {more}<li><b>Habit games and enemies</b><span>: which games your habit shows up in, and your top 5 enemies.</span></li>
-<li><b>Unlimited counter builds</b><span>: free accounts get {int(cfg["premium"].get("free_draft_uses_per_day", 3))} a day.</span></li>
+<li><b>Unlimited Counter items</b><span>: free accounts get {int(cfg["premium"].get("free_draft_uses_per_day", 3))} a day.</span></li>
 </ul>
 {price}</div>{cta}</div>
 </div>
@@ -3866,7 +3735,6 @@ def build_me() -> None:
 <div class="me-panel" data-me-state="out" hidden>
 <div class="me-signin">
 <a class="btn primary me-steam" href="/auth/steam/login">{STEAM_SVG}<span>Sign in with Steam</span></a>
-<button class="btn line" type="button" disabled>Discord: coming soon</button>
 </div>
 <p class="faint">Steam only tells us your Steam ID, name and avatar. We never see your password or email.</p>
 {me_example()}
@@ -3966,12 +3834,12 @@ def build_privacy() -> None:
 <p>You can read every page without an account. We don't use advertising or tracking cookies.</p>
 <p>Your browser keeps a few settings and records on your own device (localStorage): light or dark theme, which table view you picked,
 the heroes in "My heroes", your daily question answer and streak, your best quiz score, your timing goals,
-how many free counter builds you've used today and the heroes in your last one, the hero and role you last picked for a counter build,
+how many free Counter items uses you've had today and the heroes in your last one, the hero and role you last picked for Counter items,
 and whether "Keep screen on" is switched on. For each Steam account it also keeps when you saw your games report
 and when the newest game it showed started, for this visit and the one before. If you come back from paying for founder access,
 it keeps your Steam ID and the time, so the page knows your payment may still be being confirmed.</p>
 <p>While a tab is open it also remembers a few things that go when you close it (sessionStorage): your sign-in name and avatar,
-your place and ticked items on a counter build, and that you were signing up as a founder or had just paid.</p>
+your place and ticked items on Counter items, and that you were signing up as a founder or had just paid.</p>
 <p>Only one of these values is sent to us: the start time of the newest game you were shown on your visit before, to count your new games. The rest stays in your browser.
 We don't save what is sent in our database. It is part of the web address, so our host's request logs may hold it. Clear your site data to remove what your browser keeps.</p>
 <h2>Analytics</h2>

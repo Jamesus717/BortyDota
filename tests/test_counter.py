@@ -70,7 +70,7 @@ def test_skipped_without_matchups(out, monkeypatch):
 
 def test_full_build_has_sitemap_search_a11y_and_no_new_data_file(full_site):
     assert f"{bs.BASE}/counter/</loc>" in (full_site / "sitemap.xml").read_text(encoding="utf-8")
-    assert '["Counter picks","/counter/","Page"]' in (full_site / "assets" / "search-index.json").read_text(encoding="utf-8")
+    assert '["Counter heroes","/counter/","Page"]' in (full_site / "assets" / "search-index.json").read_text(encoding="utf-8")
     assert not (full_site / "assets" / "counter-data.json").exists()   # reuses compare-data.json
     assert "match_id" not in (full_site / "assets" / "compare-data.json").read_text(encoding="utf-8")
     assert '"/counter/"' in (bs.ROOT / "web" / "scripts" / "check-a11y-mobile.mjs").read_text(encoding="utf-8")

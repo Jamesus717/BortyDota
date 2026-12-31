@@ -48,7 +48,6 @@ ITEM_BLURBS_PATH = SITE / "item_blurbs.json"
 ITEM_BLURBS = json.loads(ITEM_BLURBS_PATH.read_text(encoding="utf-8")) if ITEM_BLURBS_PATH.exists() else {}
 CURRENT = ' aria-current="page"'  # kept out of f-strings for Python < 3.12
 MYTH_GAP = 1.0    # win rate points from average before an item counts as over/underrated
-HOME_SKIP = frozenset({"soul_booster", "bfury"})  # Borty: too familiar for the home page; /items/ keeps them
 MYTH_BUYS = 300   # solid samples only (wpa_breakdown.SOLID_BUYS): a wide range isn't "no gain", just noise
 HOME_MIN_BUYS = hb.HEADLINE_BUYS  # home page lists (top board, at a glance, win rate lies): only well-sampled items can rank there
 MATCHUP_ROWS = 5  # best and worst this many each

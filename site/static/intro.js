@@ -200,8 +200,16 @@ if (typeof document !== "undefined") (() => {
   const placeSoon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; place(); }); };
   function bring(el) {
     // centre the spotlit part on wide screens; on phones put it under the sticky header, above the docked prompt.
-    // The sidebar (fixed) and the phone top bar (sticky) are always on screen: no scroll for those.
-    if (el.closest(".side")) return;
+    // The sidebar (fixed) and the phone top bar (sticky) are always on screen: no page scroll for those.
+    // With "More" open the sidebar can be taller than the window, so scroll inside it.
+    if (el.closest(".side")) {
+      const panel = el.closest(".side-panel");
+      if (!panel) return;
+      const s = panel.getBoundingClientRect(), e = el.getBoundingClientRect();
+      if (e.bottom > s.bottom - 12) panel.scrollTop += e.bottom - s.bottom + 12;
+      else if (e.top < s.top + 12) panel.scrollTop -= s.top + 12 - e.top;
+      return;
+    }
     const r = el.getBoundingClientRect();
     let y;
     if (innerWidth < 640) {

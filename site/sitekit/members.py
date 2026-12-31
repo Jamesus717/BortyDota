@@ -104,7 +104,7 @@ def founder_box() -> str:
         return ""
     live = go_premium.live_features(SITE / "static")
     gets = "".join(f"<li>{e(name)} {go_premium.state(fid in live)}</li>" for fid, name, *_ in go_premium.FEATURES)
-    return (f'<div class="premium gap"><div><h2>{e(founder_label())}</h2><ul>{gets}</ul><p>Also unlimited counter builds, no ads, and the price '
+    return (f'<div class="premium gap"><div><h2>{e(founder_label())}</h2><ul>{gets}</ul><p>Also unlimited Counter items, no ads, and the price '
             f'locked. {e(price_line())}. <a href="{FOUNDERS_PATH}">What founders get</a></p></div>{founder_cta("me")}</div>')
 
 

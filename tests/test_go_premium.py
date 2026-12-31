@@ -70,7 +70,7 @@ def test_unmerged_features_say_coming_soon_not_a_link(tmp_path, out, monkeypatch
     page = gp.body(live=live, cta="<a>x</a>", price_line="p", me_path="/me/", draft_path="/draft/",
                    founders_path="/founders/", free_drafts=3, manage="")
     assert "Coming soon</span>" not in page and "aren't live yet" not in page
-    assert 'href="/me/">See your games' in page and 'href="/draft/">Open Counter build' in page
+    assert 'href="/me/">See your games' in page and 'href="/draft/">Open Counter items' in page
 
 
 def test_payment_panel_only_with_a_publishable_key(out, monkeypatch):
@@ -99,7 +99,7 @@ def test_premium_and_founders_pages_link_here(out):
 
 def test_locked_box_on_me_lists_what_it_adds(out):
     box = bs.report_block()
-    for line in ("Build to Dota 2", "Timing goals", "Week by week progress", "Habit games and enemies", "Unlimited counter builds"):
+    for line in ("Build to Dota 2", "Timing goals", "Week by week progress", "Habit games and enemies", "Unlimited Counter items"):
         assert f"<b>{line}</b><span>: " in box, line
 
 

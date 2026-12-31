@@ -2,7 +2,7 @@
 
 "use strict";
 
-/* Counter picks: up to 5 enemy heroes, best combined matchups from /assets/compare-data.json (aggregates only).
+/* Counter heroes: up to 5 enemy heroes, best combined matchups from /assets/compare-data.json (aggregates only).
    Same rule as counter_scores() in build_site.py: average the per-enemy edges, need data on at least half the picks. */
 document.querySelectorAll("[data-counter]").forEach(form => {
   const out = document.querySelector("[data-counter-result]");

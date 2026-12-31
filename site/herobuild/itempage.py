@@ -209,7 +209,7 @@ def _best_on(stats: Stats, item: dict, key: str, anchor: str, total: int) -> str
         more = f' <a href="{anchor}">{"All heroes" if anchor == "#by-hero" else "Best and worst heroes"}</a></p>'
     return (f'<div><h2>Heroes it clearly helps</h2>{body}'
             f'<p class="sub">The all-heroes number is not true of every hero.{often}{more}'
-            '<a class="inext" href="/draft/">Facing a draft? Open counter build</a></div>')
+            '<a class="inext" href="/draft/">Facing a draft? Open Counter items</a></div>')
 
 
 def _best_when(item: dict) -> str:

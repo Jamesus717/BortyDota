@@ -106,13 +106,13 @@ test("a retry does not take focus when it wasn't on Try again", async () => {
 });
 
 for (const [name, data] of [["private matches", { private: true, total: 0 }], ["no games", { total: 0 }]]) {
-  test(`${name}: Grade a game is offered after Open Counter build, in the second-rank style`, async () => {
+  test(`${name}: Grade a game is offered after Open Counter items, in the second-rank style`, async () => {
     const p = await page(() => [true, { plan: "free", games: [], ...data }]);
     const grade = p.find("Grade a game");
     assert.ok(grade);
     assert.equal(grade.href, "/grade/");
     assert.equal(grade.className, "btn line");
-    assert.equal(p.find("Open Counter build").nextElementSibling, grade);
+    assert.equal(p.find("Open Counter items").nextElementSibling, grade);
   });
 }
 

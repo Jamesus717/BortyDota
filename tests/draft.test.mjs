@@ -252,9 +252,9 @@ test("phones: Recommend does not stick over the enemy picker, even with no enemi
 
 test("a shared link with no free uses left, or no JavaScript, says why there is no build", () => {
   const src = readFileSync(new URL("../site/static/draft.js", import.meta.url), "utf8");
-  assert.match(src, /left\(\) > 0 \? [^:]+: "No free counter builds left today"/);
+  assert.match(src, /left\(\) > 0 \? [^:]+: "No free uses left today"/);
   const py = readFileSync(new URL("../site/build_site.py", import.meta.url), "utf8");
-  assert.match(py, /<noscript><p>Counter build needs JavaScript\./);
+  assert.match(py, /<noscript><p>Counter items needs JavaScript\./);
 });
 
 test("usually bought first: the earliest shown item by usual minute, only when it isn't #1", () => {
