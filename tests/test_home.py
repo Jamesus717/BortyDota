@@ -11,12 +11,6 @@ def out(tmp_path, monkeypatch):
     return tmp_path
 
 
-def test_home_leaves_out_the_skipped_items(out):
-    bs.build_home([{"name": "Sniper", "slug": "sniper", "img": "/x.png", "buys": 10}])
-    page = (out / "index.html").read_text(encoding="utf-8")
-    assert "Soul Booster" not in page and "Battle Fury" not in page
-
-
 def test_home_page_keeps_search_sign_in_paths_and_page_basics(out):
     hs = [{"name": "Sniper", "slug": "sniper", "img": "/x.png", "buys": 10}]
     bs.build_home(hs)

@@ -319,7 +319,7 @@ if (typeof document !== "undefined" && document.getElementById("draft")) (async 
     const more = el("a");
     more.href = "/premium/";
     more.append(star(), " Founders: unlimited");   // star inside, so the two never wrap apart
-    quota.replaceChildren((left() > 0 ? `${left()} of ${FREE} free Counter items uses left today` : "No free Counter items uses left today") + " · ",
+    quota.replaceChildren((left() > 0 ? `${left()} of ${FREE} free uses left today` : "No free uses left today") + " · ",
                           more);
   };
   // Only ask /api/me when the wpa_hint cookie says a session exists. Always fresh (not the 5-minute nav cache),
