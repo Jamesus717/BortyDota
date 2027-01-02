@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 import pytest
 
 import build_site as bs
+from sitekit import config
 
 
 @pytest.fixture
@@ -54,6 +55,7 @@ def test_base_url_is_one_config_value():
         got = subprocess.run([sys.executable, "-c", code], cwd=bs.SITE.parent, env={**env, **extra},
                              capture_output=True, text=True, check=True).stdout.strip()
         assert got == want.rstrip("/")
+    assert bs.BASE == config.BASE  # the pages are built with that same value
     hosts = [urlparse(bs.cfg[k]).netloc for k in ("base_url", "next_base_url")] + bs.cfg["old_hosts"]
     assert all(hosts)
     for path in bs.SITE.rglob("*.py"):
