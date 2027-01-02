@@ -21,7 +21,9 @@ def test_index_is_names_and_urls_only(built):
     raw = (out / "assets" / "search-index.json").read_text(encoding="utf-8")
     idx = json.loads(raw)
     # one row per hero and item page, then the pages this data builds: no more, no fewer
-    pages = [bs.NEW_HERO_PATH, bs.TIERS_PATH, bs.COMPARE_PATH, bs.ICOMPARE_PATH, bs.COUNTER_PATH, bs.GLOSSARY_PATH, "/daily/", "/quiz/"]
+    pages = [bs.TIERS_PATH, bs.COMPARE_PATH, bs.ICOMPARE_PATH, bs.COUNTER_PATH, bs.GLOSSARY_PATH, "/daily/", "/quiz/"]
+    if not bs.new_hero_full():  # else the full hero page is among the heroes
+        pages.append(bs.NEW_HERO_PATH)
     if bs.neutral_rows()[0]:
         pages.append(bs.NEUTRAL_PATH)
     if bs.hb_has_positions():
