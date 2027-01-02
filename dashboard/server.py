@@ -124,6 +124,7 @@ class Job:
         self.steps: list[str] = []
         self.current: str | None = None
         self.lines: list[str] = []
+        self.dropped = 0  # lines trimmed off the front
         self.status = "idle"  # idle | running | done | failed | stopped
         self.progress: int | None = None
         self.started = self.finished = None
@@ -168,7 +169,9 @@ class Job:
                     elif pulled:
                         self.progress = min(100, 100 * int(pulled.group(1)) // max(1, int(pulled.group(2))))
                     self.lines.append(line)
-                    del self.lines[:-4000]  # keep memory bounded on long pulls
+                    extra = max(0, len(self.lines) - 4000)  # keep memory bounded on long pulls
+                    del self.lines[:extra]
+                    self.dropped += extra
             code = proc.wait()
             with self.lock:
                 if self.status == "stopped":
@@ -194,7 +197,8 @@ class Job:
             return {"id": self.id, "steps": self.steps, "current": self.current,
                     "status": self.status, "progress": self.progress,
                     "started": self.started, "finished": self.finished,
-                    "line_count": len(self.lines), "lines": self.lines[since:]}
+                    "line_count": self.dropped + len(self.lines),
+                    "lines": self.lines[max(0, since - self.dropped):]}
 
 
 JOB = Job()
