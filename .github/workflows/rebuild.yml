@@ -62,7 +62,14 @@ jobs:
         run: python pipeline/run_daily.py --add "$MATCHES" --budget "$MAX_CALLS"
       - name: Show the pipeline log
         if: always()
-        run: tail -n 200 data/logs/pipeline-*.log || true
+        run: |
+          # Same folder as pipeline/run_daily.py: DATA_DIR, else the private repo's data beside this checkout.
+          logs="${DATA_DIR:-../BortyDota-private/data}/logs"
+          if compgen -G "$logs/pipeline-*.log" > /dev/null; then
+            tail -n 200 "$logs"/pipeline-*.log
+          else
+            echo "No pipeline log in $logs (the run stopped before writing one)."
+          fi
       - name: Check the site was built
         run: |
           if [ ! -f site/dist/index.html ]; then

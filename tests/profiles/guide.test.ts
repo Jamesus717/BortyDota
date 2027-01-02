@@ -135,6 +135,7 @@ describe("the lineup blocks", () => {
     const D = { items: Object.fromEntries(Object.keys(file.draft).map((k) => [k, [k]])), hero: { [file.id]: file.draft }, vs: file.vs };
     const page = new Map(draft.scoreDraft(D, file.id, [1]).map((r: { key: string; score: number; base: number }) => [r.key, r.score - r.base]));
     const { against, weaker } = lineupBlocks({ ...file, vsAvg: draft.vsAverages(file.vs) }, "all", [1]);
+    expect(against.length).toBeGreaterThan(0);
     for (const r of [...against, ...weaker]) expect(r.score - r.base).toBe(page.get(r.key));
   });
   it("leaves the standard items identical for 10 heroes", () => {
