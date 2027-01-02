@@ -98,9 +98,10 @@ OUT = Path(os.environ.get("DOTAWPA_SITE_OUT") or SITE / "dist")  # "" counts as 
 # Made-up test stats (tests/make_fixture_stats.py) must never be built into a real site.
 if (S.get("fixture") or (HB and HB.meta.get("fixture"))) and not os.environ.get("DOTAWPA_FIXTURE"):
     raise SystemExit("these are made-up test stats, not real results: refusing to build (web/public/stats, site/mock/out)")
-# Items site.json's short list lacks but the export has enough buys of: they get pages from the export alone.
+# Items missing from site.json's first-core list that the export has enough buys of: they get pages from the export alone.
+_FIRST_CORE = {s["key"] for s in S["overall"]}
 EXPORT_ONLY = [r["key"] for r in ((HB.index.get("items") or []) if HB else [])
-               if r["key"] not in S["items"] and not r.get("is_new") and (r.get("buys") or 0) >= MIN
+               if r["key"] not in _FIRST_CORE and not r.get("is_new") and (r.get("buys") or 0) >= MIN
                and None not in (r.get("dw5"), r.get("wr")) and (HB.folder / "items" / f"{r['key']}.json").exists()]
 S["items"].update({k: {f: HB.item(k).get(f) for f in ("name", "img", "cost")} for k in EXPORT_ONLY})
 for _k, _it in S["items"].items():
