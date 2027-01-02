@@ -39,7 +39,7 @@ Steam sign-in lives on the same domain as the static site. Code came from the ol
 - Session cookie: `steamId.expiry.HMAC-SHA256`, HttpOnly, Secure, SameSite=Lax, 30 days. `SESSION_SECRET` must be 32+ characters or every route returns 500.
 - `wpa_hint=1` is a readable cookie with nothing in it. It only tells static pages that `/api/me` is worth calling.
 - Friends lookups go to D1 in chunks of 100 (D1's bound-parameter limit), at most 2,000 friends (Steam's own maximum).
-- The root `functions/_middleware.ts` (301s to the canonical address) runs before every Function and, through `site/dist/_routes.json`, before the static pages (not `/assets/*`), so static pages do use up Functions requests.
+- The root `functions/_middleware.ts` (301s to the canonical address) runs before every Function and, through `site/dist/_routes.json`, before the static pages (not `/assets/*`, the favicons or the web manifest), so static pages do use up Functions requests.
 
 ## Local dev
 ```

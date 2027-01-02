@@ -298,6 +298,9 @@ test("usually bought first: said under a list with no core items, until a game m
   assert.match(p.$("#out").textContent, /Usually bought first: Bbb, around 12 min\./);
   await p.$(".clock").kids.at(-1).click();
   assert.doesNotMatch(p.$("#out").textContent, /Usually bought first/);
+  const core = await open(LINK, { data: FOUR, split: { all: { 8: { g: 100, i: { d: 90 } } } } });
+  assert.match(core.$("#out").textContent, /What players usually buy/);
+  assert.doesNotMatch(core.$("#out").textContent, /Usually bought first/);   // a core list is already in buying order
 });
 
 test("answer strip: Behind re-ranks the strip and the list together, and the folded panel shows the choice", async () => {
