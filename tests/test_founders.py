@@ -1,6 +1,9 @@
 """Founders page and button, and the single base URL."""
 
 import re
+import subprocess
+import sys
+from urllib.parse import urlparse
 
 import pytest
 
@@ -45,9 +48,17 @@ def test_founders_off_hides_it(out, monkeypatch):
 
 
 def test_base_url_is_one_config_value():
-    assert bs.BASE == (bs.os.environ.get("DOTAWPA_BASE_URL") or bs.cfg["base_url"]).rstrip("/")
-    src = (bs.SITE / "build_site.py").read_text(encoding="utf-8")
-    assert "dotawpa.pages.dev" not in src
+    code = "import sys; sys.path[:0] = ['site', 'src', 'pipeline']; from sitekit import config; print(config.BASE)"
+    env = {k: v for k, v in bs.os.environ.items() if k != "DOTAWPA_BASE_URL"}
+    for extra, want in (({}, bs.cfg["base_url"]), ({"DOTAWPA_BASE_URL": "https://example.test/"}, "https://example.test")):
+        got = subprocess.run([sys.executable, "-c", code], cwd=bs.SITE.parent, env={**env, **extra},
+                             capture_output=True, text=True, check=True).stdout.strip()
+        assert got == want.rstrip("/")
+    hosts = [urlparse(bs.cfg[k]).netloc for k in ("base_url", "next_base_url")] + bs.cfg["old_hosts"]
+    assert all(hosts)
+    for path in bs.SITE.rglob("*.py"):
+        src = path.read_text(encoding="utf-8")
+        assert not [h for h in hosts if h in src], path
 
 
 def test_price_wording_is_the_same_everywhere(out, monkeypatch):

@@ -1,5 +1,6 @@
 """Item tooltips: slim bundled JSON (exact in-game text, keyed by icon name), loaded lazily by itemtip.js."""
 import json
+import re
 
 import pytest
 import sys
@@ -35,9 +36,10 @@ def test_stat_lines_and_short_notes():
     assert t["no"] == ["Short hint."] and "lore" not in t
 
 
-def test_every_page_loads_the_script_not_the_data():
-    src = (ROOT / "site/build_site.py").read_text(encoding="utf-8")
-    assert '<script src="/assets/itemtip.js" defer></script>' in src
+def test_every_page_loads_the_script_not_the_data(full_site):
+    for path in ("index.html", "items/black-king-bar/index.html", "heroes/nevermore/index.html"):
+        page = (full_site / path).read_text(encoding="utf-8")
+        assert re.search(r'<script src="/assets/itemtip\.js(\?v=\w+)?" defer></script>', page), path
     assert "item-tips.json" in (ROOT / "site/static/itemtip.js").read_text(encoding="utf-8")
 
 

@@ -1,5 +1,6 @@
 """Link-preview cards for hero build pages: the card says what the page's quick build says."""
 
+import copy
 import html
 import re
 
@@ -92,11 +93,16 @@ def test_levels_of_one_item_take_one_row():
     assert card._one_row_per_item(two) == two
 
 
-def test_thin_role_pages_keep_the_site_card(built):
+def test_thin_role_pages_keep_the_site_card(built, monkeypatch):
     pages, facts, _ = built
-    for h in heroes():
-        build(h)
+    h = heroes()[0]
+    hero = copy.deepcopy(bs.HB.hero(h["id"]))  # the mock has no thin role, so make one: pos 5 counted, not exported
+    hero["positions"].pop("5", None)
+    monkeypatch.setattr(bs.HB, "hero", lambda _id: hero)
+    monkeypatch.setitem(bs.HB.index, "heroes", [{**bs.index_hero(h["id"]), "id": h["id"], "positions": {"5": 1}}])
+    build(h)
     thin = [(p, kw) for p, (_b, kw) in pages.items() if "noindex" in kw.get("extra_head", "")]
+    assert thin
     for path, kw in thin:
         assert not kw.get("image") and path.strip("/") not in facts
 

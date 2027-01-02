@@ -91,9 +91,9 @@ def test_mock_sweep():
     st = data.Stats(MOCK)
     keys = [p.stem for p in (MOCK / "items").glob("*.json")]
     assert keys
-    for k in keys:
-        html = itempage.render(st, k)
-        assert html == "" or 'id="when"' in html
+    pages = [itempage.render(st, k) for k in keys]
+    assert any(pages)
+    assert all(html == "" or 'id="when"' in html for html in pages)
 
 
 class TopStats(FakeStats):
