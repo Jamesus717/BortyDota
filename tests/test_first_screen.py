@@ -39,7 +39,7 @@ def test_item_line_sits_before_the_first_h2_and_matches_the_tables(dist):
             seen["minute"] += 1
             assert f"median buy {said[1]}m<" in page, f
         assert "helps when bought" not in line, f  # said once, in "When it has helped" below
-        if said := re.search(r"Most buys( of the heroes below)?: (.*?)\.$", line):
+        if said := re.search(r"Most (?:buys|games)( of the heroes below)?: (.*?)\.$", line):
             seen["most"] += 1
             names = split_names(said[2])
             assert 1 <= len(names) <= 3, f
