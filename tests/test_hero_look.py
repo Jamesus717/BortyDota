@@ -19,9 +19,12 @@ def test_item_hero_tables_fit_a_375px_phone():
     assert ".hbitem .iheroes th:last-child .sort-mark { position: static; }" in css("hb-item.css")
 
 
-def test_hero_page_long_lists_are_open_without_js_and_shut_on_phones():
-    card = (bs.SITE / "herobuild" / "card.py").read_text(encoding="utf-8")
-    page = (bs.SITE / "build_site.py").read_text(encoding="utf-8")
+def test_hero_page_long_lists_are_open_without_js_and_shut_on_phones(full_site):
+    pages = [p.read_text(encoding="utf-8") for p in sorted(full_site.glob("heroes/*/index.html"))]
+    situational = [p for p in pages if 'class="hbsit"' in p]
+    assert situational
     fold = '<details class="cfold" open data-wide-open data-shut-narrow>'
-    assert fold + "<summary><h2>Situational</h2></summary>" in card
-    assert 'hb_fold("about", f"More about {name}"' in page and 'id="heroes"><h2>More heroes</h2>' in page
+    for page in situational:
+        assert fold + "<summary><h2>Situational</h2></summary>" in page
+        assert '<details class="hbblock hbfold" id="about"><summary><h2>More about ' in page
+        assert 'id="heroes"><h2>More heroes</h2>' in page

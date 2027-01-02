@@ -163,12 +163,15 @@ def _headers(tbl):
 @pytest.mark.parametrize("sid", ["situational", "starting", "early", "items", "slots"])
 def test_dw_column_before_win_rate(sid):
     s = section(html(), sid)
-    for tbl in re.findall(r"<table.*?</table>", s, re.S):
+    tables_found = re.findall(r"<table.*?</table>", s, re.S)
+    assert tables_found
+    for tbl in tables_found:
         heads = _headers(tbl)
         dw = [i for i, h in enumerate(heads) if "ΔW" in h and "end" not in h]
         win = [i for i, h in enumerate(heads) if h == "Win %"]
-        if win:
-            assert dw and dw[0] < win[0], heads
+        assert dw, heads
+        if sid != "slots" or win:  # the 6-slot table has no Win % column
+            assert win and dw[0] < win[0], heads
 
 
 def test_starting_collapses_duplicates():

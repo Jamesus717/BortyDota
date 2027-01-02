@@ -92,8 +92,11 @@ def test_svg_curve_scales_points_inside_the_box():
     assert 'class="zero"' in svg                             # the 0 line is always in range
 
 
-def test_hero_page_toggles_between_core_items_and_first_item_bought(out):
+def test_hero_page_toggles_between_core_items_and_first_item_bought(out, monkeypatch):
     h = next(h for h in bs.S["heroes"] if h["slug"] == "nevermore")
+    part = bs.BUILD["first_item"]["by_hero"]  # give the old table a cheap item, whatever the data holds
+    key = next(k for k in bs.S["items"] if bs.under_core_cost(k) and all(r["key"] != k for r in part[h["id"]]))
+    monkeypatch.setitem(part, h["id"], [*part[h["id"]], {**max(part[h["id"]], key=lambda r: r["n"]), "key": key}])
     bs.build_hero(h, {}, [h])
     page = (out / "heroes" / "nevermore" / "index.html").read_text(encoding="utf-8")
     assert "data-view-toggle hidden" in page                    # shown by site.js, so no-JS pages show both views
@@ -104,8 +107,7 @@ def test_hero_page_toggles_between_core_items_and_first_item_bought(out):
     old = page.split('data-view="first"')[1].split("</section>")[0]
     cheap = [f'{bs.e(it["name"])}</a>' for k, it in bs.S["items"].items() if bs.under_core_cost(k)]
     rows = [r for r in cheap if r in old]                        # table rows, not the note
-    if not rows:
-        pytest.skip("no item under the core cost on this hero's old table")
+    assert f'{bs.e(bs.S["items"][key]["name"])}</a>' in rows
     assert all(r not in core for r in rows)                     # under the core cost: the rule drops them
 
 

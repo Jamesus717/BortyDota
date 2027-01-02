@@ -50,8 +50,8 @@ def test_draft_share_card_is_a_top_pick_against_five(draft, monkeypatch):
     assert bs.draft_share_image() == ("", "")
 
 
-def test_timings_tools_take_their_space_before_the_table_is_drawn():
+def test_timings_tools_take_their_space_before_the_table_is_drawn(full_site):
     """site.js unhiding them later pushed the table down 219px on phones (layout shift 0.108)."""
-    src = (bs.SITE / "build_site.py").read_text(encoding="utf-8")
+    page = (full_site / "timings" / "index.html").read_text(encoding="utf-8")
     assert re.search(r'data-count aria-live="polite"></span></div>'
-                     r'<script>document\.currentScript\.previousElementSibling\.hidden = false</script>\s*<table class="thub"', src)
+                     r'<script>document\.currentScript\.previousElementSibling\.hidden = false</script>\s*<table class="thub"', page)

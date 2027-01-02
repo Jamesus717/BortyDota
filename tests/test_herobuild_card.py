@@ -425,8 +425,8 @@ def test_start_shows_the_next_starts_with_games_and_win():
 
 
 def test_dw_example_sits_in_each_panel_and_quotes_that_panels_chip():
-    paths = [{"path": ["bf", "manta", "abyss"], "n": 900, "wr": 50.0, "avg_min": [13, 20, 28], "dw5": [3.0, 0.1, 0.1],
-              "dw5_lo": [2.0, 0, 0], "dw5_hi": [4.0, 1, 1]},
+    paths = [{"path": ["bf", "manta", "abyss"], "n": 900, "wr": 50.0, "avg_min": [13, 20, 28], "dw5": [1.05, 0.1, 0.1],
+              "dw5_lo": [0.5, 0, 0], "dw5_hi": [2.0, 1, 1]},
              {"path": ["bf", "bkb", "abyss"], "n": 850, "wr": 55.0, "avg_min": [13, 21, 29], "dw5": [3.94, 3.0, 2.0],
               "dw5_lo": [2.0, 2.0, 1.0], "dw5_hi": [5.0, 4.0, 3.0]}]
     both = parts(hero(core_builds=paths))
@@ -441,7 +441,7 @@ def test_dw_example_sits_in_each_panel_and_quotes_that_panels_chip():
         where, cls = (top, "r-n") if pid == "best" else (panel, "hbq-name")
         chips = re.findall(rf'{cls}">{name}</span></a>.*?<b class="num">([^<]+)</b>', where)
         assert val == chips[0] and res == f"{50 + float(val[1:-1]):.1f}%"
-    assert "+3.9%" in out.split('id="hbp-1-all-most"')[0] and "+3.0%" in out.split('id="hbp-1-all-most"')[1]
+    assert "+3.9%" in out.split('id="hbp-1-all-most"')[0] and "+1.1%" in out.split('id="hbp-1-all-most"')[1]
 
 
 def test_page_without_role_tabs_still_names_itself():

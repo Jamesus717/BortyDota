@@ -457,7 +457,7 @@ def test_collapse_reads_the_recipe_tree_from_item_data_for_any_item():
     import pytest
     from export_v2 import collapsed_components
 
-    path = Path(__file__).resolve().parents[1] / "data" / "constants" / "items.json"
+    path = Path(os.environ.get("DATA_DIR") or Path(__file__).resolve().parents[1] / "data") / "constants" / "items.json"
     if not path.exists():
         pytest.skip("no OpenDota constants in data/constants")
     items = json.loads(path.read_text(encoding="utf-8"))
