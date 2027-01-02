@@ -46,6 +46,7 @@ ACTIONS = DATA_DIR / "wpa" / "actions.csv"
 SITE_STATS = ROOT / "web" / "public" / "stats" / "site.json"
 CONSTANTS = DATA_DIR / "constants" / "items.json"
 
+CDN = "https://cdn.cloudflare.steamstatic.com"   # same as web/scripts/export_data.py
 ORDERS = (1, 2, 3)
 MIN_ROW_BUYS = 15        # same floor as export_data.MIN_HERO_ITEM_BUYS
 MIN_POINT_BUYS = 50      # a curve point needs this many buys
@@ -191,6 +192,17 @@ def build(frame: pd.DataFrame, rule: dict | None = None) -> dict:
     return out
 
 
+def add_missing_items(items: dict, rows: list[dict], constants: Path) -> None:
+    """Name, cost and picture for core items site.json doesn't list. export_data.py only lists items that
+    were somebody's first core item, which an item built from counted parts (Octarine Core) never is."""
+    known = json.loads(Path(constants).read_text(encoding="utf-8"))
+    for key in (r["key"] for r in rows if r["n"] >= MIN_ROW_BUYS):
+        meta = known.get(key) or {}
+        if key not in items and meta.get("dname"):
+            img = meta.get("img")
+            items[key] = {"name": meta["dname"], "cost": meta.get("cost"), "img": CDN + img.split("?")[0] if img else None}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--scored", default=str(SCORED))
@@ -204,6 +216,7 @@ def main() -> int:
     site = json.loads(stats_path.read_text(encoding="utf-8"))
     rule = core_rule(args.min_cost)
     data = build(load(Path(args.scored), Path(args.actions), item_costs(Path(args.constants)), rule), rule)
+    add_missing_items(site["items"], data["any"], Path(args.constants))
     # Curves only for items the site knows (it has names and pictures for those).
     known = set(site["items"])
     for part in (data["curves"], data["curves"]["edges"]):

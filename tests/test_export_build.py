@@ -95,6 +95,16 @@ def test_main_adds_build_and_keeps_the_rest(tmp_path, monkeypatch):
     assert "match_id" not in stats.read_text()
 
 
+def test_core_items_that_were_never_first_get_a_name(tmp_path):
+    (tmp_path / "items.json").write_text(json.dumps({
+        "octarine_core": {"dname": "Octarine Core", "cost": 5100, "img": "/o.png?t=1"}, "rare": {"dname": "Rare"}, "odd": {}}))
+    items = {"blink": {"name": "kept"}}
+    rows = [{"key": k, "n": n} for k, n in (("blink", 99), ("octarine_core", 99), ("rare", 2), ("odd", 99))]
+    eb.add_missing_items(items, rows, tmp_path / "items.json")
+    assert items == {"blink": {"name": "kept"},
+                     "octarine_core": {"name": "Octarine Core", "cost": 5100, "img": eb.CDN + "/o.png"}}
+
+
 def test_curve_edges_follow_the_points_and_leave_them_alone():
     n = eb.MIN_POINT_BUYS
     f = eb.prepare(pd.concat([buys(n, 1, minute=m, start=i * n) for i, m in enumerate((5, 21, 70))]))
