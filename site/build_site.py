@@ -351,6 +351,21 @@ NEW_HERO_COUNT = STATS.parent / "new_hero.json"
 NEW_HERO_ITEMS = STATS.parent / "new_hero_items.json"  # early item builds (pipeline/export_new_hero.py)
 
 
+def new_hero_full() -> dict | None:
+    """The new hero's row once this build gives it a normal hero page (the same rule as main()), else None."""
+    hid = NEW_HERO["id"]
+    if not (S["by_hero"].get(hid) or (HB and HB.hero(hid))):
+        return None
+    c = HB.const["heroes"].get(hid) if HB else None
+    return next((h for h in S["heroes"] if h["id"] == hid), None) or ({"id": hid, **c} if c else None)
+
+
+def searchable_heroes(heroes: list[dict]) -> list[dict]:
+    """heroes, plus the new hero's full page when only the export knows it."""
+    full = new_hero_full()
+    return [*heroes, full] if full and all(h["id"] != full["id"] for h in heroes) else heroes
+
+
 def new_hero_games() -> int:
     """Games collected so far; 0 (shown as no number at all) when the file is missing or unreadable."""
     try:
@@ -408,14 +423,17 @@ def search_aliases() -> dict[str, list[str]]:
     dead = sorted(set(aliases) - known)
     if dead:
         raise ValueError(f"search_aliases.json: no hero or item called {', '.join(dead)}")
+    if full := new_hero_full():  # the names the holding page went by still find the hero
+        aliases[full["name"]] = [*aliases.get(full["name"], []), "bogg", "bex&bogg"]
     return aliases
 
 
 def search_index(heroes: list[dict]) -> list[list]:
     """Names and page URLs only, as [name, url, kind] plus [aliases] where there are any. No match data."""
-    rows = [[h["name"], f"/heroes/{h['slug']}/", "Hero"] for h in sorted(heroes, key=lambda h: h["name"])]
+    rows = [[h["name"], f"/heroes/{h['slug']}/", "Hero"] for h in sorted(searchable_heroes(heroes), key=lambda h: h["name"])]
     items = {k: S["items"].get(k, {}).get("name") or HB.item_name(k) for k in sorted(home_pages())}
-    rows.append([NEW_HERO["name"], NEW_HERO_PATH, "Hero"])
+    if not new_hero_full():
+        rows.append([NEW_HERO["name"], NEW_HERO_PATH, "Hero"])
     rows += [[name, item_url(k), "Item"] for k, name in sorted(items.items(), key=lambda kv: kv[1].lower())]
     rows.append(["Hero win rates", TIERS_PATH, "Page", ["tier", "tierlist"]])
     if neutral_rows()[0]:
@@ -461,7 +479,7 @@ def build_search(heroes: list[dict]) -> None:
 
 def search_box(heroes: list[dict]) -> str:
     aliases = search_aliases()
-    data = json.dumps([[h["name"], h["slug"], h["img"], aliases.get(h["name"], [])] for h in [NEW_HERO, *heroes]],
+    data = json.dumps([[h["name"], h["slug"], h["img"], aliases.get(h["name"], [])] for h in (searchable_heroes(heroes) if new_hero_full() else [NEW_HERO, *heroes])],
                       separators=(",", ":")).replace("<", "\\u003c")
     return f"""<div class="search" data-hero-search>
 <label class="faint" for="q">Find your hero</label>
@@ -685,7 +703,7 @@ def build_home(heroes: list[dict]) -> None:
 {pick}
 {preview}
 </div></section>
-{new_hero_band()}
+{new_hero_band(new_hero_full(), index_hero(NEW_HERO["id"]).get("games") or 0)}
 {ad('home-top')}
 <section class="tight"><div class="wrap">{home_paths()}
 <p class="more"><a href="{METHOD_PATH}">Why not win rate?</a></p>
@@ -3988,8 +4006,12 @@ def build_extras(paths: list[str]) -> None:
         encoding="utf-8")
     # Which requests run Functions. functions/_middleware.ts makes Pages default to every path; the redirect only
     # needs the pages, so cache-forever assets skip it (fewer Function invocations on the free plan).
-    (OUT / "_routes.json").write_text(
-        json.dumps({"version": 1, "include": ["/*"], "exclude": ["/assets/*", "/favicon.svg", "/favicon.ico", "/site.webmanifest"]}), encoding="utf-8")
+    skip = ["/assets/*", "/favicon.svg", "/favicon.ico", "/site.webmanifest"]
+    if full := new_hero_full():  # the holding page's address moves to the full page
+        old = NEW_HERO_PATH.rstrip("/")
+        (OUT / "_redirects").write_text("".join(f"{p} /heroes/{full['slug']}/ 301\n" for p in (old, f"{old}/*")), encoding="utf-8")
+        skip += [old, f"{old}/*"]  # Pages ignores _redirects on requests that go through Functions (the middleware)
+    (OUT / "_routes.json").write_text(json.dumps({"version": 1, "include": ["/*"], "exclude": skip}), encoding="utf-8")
     (OUT / "site.webmanifest").write_text(web_manifest(), encoding="utf-8")
     (OUT / "favicon.svg").write_text(
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="9" fill="#000"/>'
@@ -4148,7 +4170,7 @@ def main() -> None:
     by_data = sorted(page_heroes, key=lambda h: -hero_games(h))
 
     build_home(heroes)
-    new_hero_path = build_new_hero()
+    new_hero_paths = [] if new_hero_full() else [build_new_hero()]
     build_heroes_index(heroes)
     pos_paths = build_heroes_pos(hb_mod("indexpage")) if hb_mod("indexpage") else []
     build_items()
@@ -4204,7 +4226,7 @@ def main() -> None:
         paths += [tier_path(a) for a in [""] + [a for a, _ in ATTR_PAGES]]
         paths += [f"{TIERS_PATH}role/{role_slug(r)}/" for r in site_roles(heroes)]
     paths += build_pos_tiers() + build_new_items() + build_item_stats() + build_timings(by_data) + build_neutral_items() + [daily_path, build_quiz()]
-    paths += grade_paths + compare_paths + tier_list_paths + [new_hero_path] + build_insights()
+    paths += grade_paths + compare_paths + tier_list_paths + new_hero_paths + build_insights()
     build_extras(paths)
     web_images.use_webp(OUT, SITE / "static", IMG_CACHE)
     size = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())

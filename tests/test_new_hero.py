@@ -18,5 +18,6 @@ def test_new_hero_games(tmp_path, monkeypatch):
     assert build_site.new_hero_games() == 42
 
 
-def test_new_hero_is_searchable():
+def test_new_hero_is_searchable(monkeypatch):
+    monkeypatch.setattr(build_site, "new_hero_full", lambda: None)  # while there is no full hero page
     assert ["Bex & Bogg", "/heroes/bex-and-bogg/", "Hero"] in build_site.search_index([])
