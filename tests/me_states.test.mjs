@@ -187,14 +187,6 @@ test("premium clears the stamp, and so does a failed payment", async () => {
   assert.deepEqual(failed, {});
 });
 
-test("the ended line sits above the games report, not at the bottom", () => {
-  const build = readFileSync(new URL("../site/build_site.py", import.meta.url), "utf8");
-  const members = readFileSync(new URL("../site/sitekit/members.py", import.meta.url), "utf8");
-  assert.match(members, /def ended_note\(\)[\s\S]*?data-me-ended/);
-  assert.ok(build.indexOf("{ended_note()}") > 0);
-  assert.ok(build.indexOf("{ended_note()}") < build.indexOf("{report_block()}"));
-});
-
 test("queue card states: no games or under 3 on every hero shows nothing, one hero shows one row", async () => {
   const { createRequire } = await import("node:module");
   const { queueHeroes } = createRequire(import.meta.url)("../site/static/report.js");

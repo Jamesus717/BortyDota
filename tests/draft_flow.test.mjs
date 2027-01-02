@@ -208,6 +208,7 @@ test("the guide box sits under the details fold and three redraws leave one", as
   }
   assert.equal(p.$("#out").querySelectorAll(".dg").length, 1);
   assert.equal(p.guides.length, 1);
+  assert.match(p.$(".clock").textContent, /Minute \d+/);   // the clicks did redraw
   assert.equal(kids().indexOf("dg-slot"), kids().indexOf("xp") + 2);   // fold, announcer, guide
 });
 
@@ -292,6 +293,13 @@ test("answer strip: the top three of the list in the list's order, and a tap goe
   assert.equal(row.scrolled, true);
 });
 
+test("usually bought first: said under a list with no core items, until a game minute is set", async () => {
+  const p = await open(LINK, { data: FOUR });
+  assert.match(p.$("#out").textContent, /Usually bought first: Bbb, around 12 min\./);
+  await p.$(".clock").kids.at(-1).click();
+  assert.doesNotMatch(p.$("#out").textContent, /Usually bought first/);
+});
+
 test("answer strip: Behind re-ranks the strip and the list together, and the folded panel shows the choice", async () => {
   const ing = { all: { a: [40, { behind: [500, -10] }], d: [10, { behind: [500, 90] }] } };
   const p = await open(LINK, { data: FOUR, ing });
@@ -353,6 +361,7 @@ test("the free quota line links Founders to /premium/, at the limit too", async 
     const a = p.$("#quota a");
     assert.equal(a.textContent, " Founders: unlimited");
     assert.equal(a.href, "/premium/");
+    assert.match(p.$("#quota").textContent, state === FOURTH ? /^No free uses left today/ : /^2 of 3 free uses left today/);   // this build spent one
   }
 });
 

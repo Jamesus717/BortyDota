@@ -49,7 +49,8 @@ test("data that never answers: picker shown at once, the rest of the page after 
   assert.equal(out.style.minHeight, "49vh");   // the result's space is held before the page below is shown
 });
 
-test("data late after 8 s: a message with Try again; data that still arrives replaces it", async () => {
+/** The picker run with a request that hasn't answered, past the 8 s message. */
+function late() {
   const block = compareJs.slice(compareJs.indexOf("/* Hero compare"));
   const node = tag => ({ tag, style: {}, children: [], on: {}, append(...x) { this.children.push(...x); }, addEventListener(t, f) { this.on[t] = f; } });
   const out = Object.assign(node("div"), { nextElementSibling: null, replaceChildren(...x) { this.children = x; } });
@@ -62,6 +63,18 @@ test("data late after 8 s: a message with Try again; data that still arrives rep
   assert.equal(out.children.length, 0);
   timers.find(t => t[1] === 8000)[0]();
   assert.equal(out.children[0].children[0].textContent, "Try again");
+  return { out, answers };
+}
+
+test("data late after 8 s: data that still arrives replaces the message", async () => {
+  const { out, answers } = late();
+  answers.forEach(ok => ok({ json: () => ({ heroes: {} }) }));
+  await new Promise(r => setImmediate(r));
+  assert.equal(out.children.length, 0);
+});
+
+test("data late after 8 s: a message with Try again, which asks again", async () => {
+  const { out, answers } = late();
   out.children[0].children[0].on.click();
   assert.equal(answers.length, 4);   // asked for both files again
   answers.slice(0, 2).forEach(ok => ok({ json: () => ({ heroes: {} }) }));

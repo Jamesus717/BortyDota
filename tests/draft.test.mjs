@@ -250,9 +250,8 @@ test("phones: Recommend does not stick over the enemy picker, even with no enemi
   assert.equal(unpinned(600), false);
 });
 
-test("a shared link with no free uses left, or no JavaScript, says why there is no build", () => {
+test("without JavaScript a shared link says why there is no build", () => {
   const src = readFileSync(new URL("../site/static/draft.js", import.meta.url), "utf8");
-  assert.match(src, /left\(\) > 0 \? [^:]+: "No free uses left today"/);
   const py = readFileSync(new URL("../site/build_site.py", import.meta.url), "utf8");
   assert.match(py, /<noscript><p>Counter items needs JavaScript\./);
 });
@@ -268,11 +267,9 @@ test("usually bought first: the earliest shown item by usual minute, only when i
   assert.equal(buyFirst(rows(null, 33, 15)).key, "i2");                 // #1 has no minute
 });
 
-test("usually bought first: from the main list without owned items, hidden once a game minute is set, as text", () => {
+test("usually bought first: from the main list without owned items, not from owned items", () => {
   const src = readFileSync(new URL("../site/static/draft.js", import.meta.url), "utf8");
   assert.match(src, /applyState\(scored\.filter\(r => !game\.bought\.includes\(r\.key\)\)[^;]*;\s*const \{ core, best, rare \} = groupRows\(rows\)/);
-  assert.match(src, /game\.minute == null && !core\.length && buyFirst\(best\)/);
-  assert.match(src, /el\("p", "muted", `Usually bought first: /);
 });
 
 // Axe pos 3 shaped data: share = buys / games of the same numbers

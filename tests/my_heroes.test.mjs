@@ -33,7 +33,11 @@ const DATA = {
     "1|5": [300, 44, 40, 48], "2|5": [300, 45, 41, 49], "3|5": [300, 50, 45, 55] },
 };
 
-async function open({ saved, blocked = false } = {}) {
+// 21 more heroes, enough to pass the limit of 20 saved ones.
+const MANY = Array.from({ length: 21 }, (_, i) => String(101 + i));
+
+async function open({ saved, blocked = false, many = false } = {}) {
+  const data = many ? { ...DATA, heroes: { ...DATA.heroes, ...Object.fromEntries(MANY.map(id => [id, HERO(`H${id}`, 50)])) } } : DATA;
   const store = saved === undefined ? {} : { "dotawpa-my-heroes": saved };
   const storage = {
     getItem: k => { if (blocked) throw new Error("blocked"); return store[k] ?? null; },
@@ -43,7 +47,7 @@ async function open({ saved, blocked = false } = {}) {
   const box = node("div", { querySelector: s => parts[s] || parts[s.replace(/^\[data-pool-|\]$/g, "")] });
   const enemy = Object.fromEntries(["input", "ul", "[data-enemy-chips]", "[data-enemy-count]", "button[type=submit]"].map(k => [k, node("div")]));
   const form = node("form", { querySelector: s => enemy[s] }), out = node("div");
-  const links = Object.keys(DATA.heroes).map(id => node("a", { dataset: { id }, querySelector: () => ({ getAttribute: () => "/h.png" }) }));
+  const links = Object.keys(data.heroes).map(id => node("a", { dataset: { id }, querySelector: () => ({ getAttribute: () => "/h.png" }) }));
   const document = {
     createElement: node,
     querySelector: s => (s === "[data-pool]" ? box : out),
@@ -54,7 +58,7 @@ async function open({ saved, blocked = false } = {}) {
   let focused = null;
   enemy["button[type=submit]"].focus = () => { focused = "Find counters"; combo.said.textContent = ""; };   // as the input's blur does
   new Function("document", "localStorage", "fetch", "signedNum", "FRESH", "combo", "heroRow", "searchMatches", CODE)(
-    document, storage, async () => ({ json: async () => DATA }), v => String(v), {},
+    document, storage, async () => ({ json: async () => data }), v => String(v), {},
     combo, h => [h.name], list => list);
   await new Promise(r => setImmediate(r));
   const [picker, enemies] = pickers;
@@ -169,7 +173,12 @@ test("add, remove, clear, limit of 20", async () => {
   p.parts.clear.fire("click");
   assert.equal(p.store["dotawpa-my-heroes"], "[]");
   assert.equal(p.parts.clear.hidden, true);
-  assert.match(SITE_JS, /POOL_MAX = 20/);
+
+  const full = await open({ many: true });
+  MANY.forEach(full.add);
+  assert.deepEqual(JSON.parse(full.store["dotawpa-my-heroes"]), MANY.slice(0, 20));
+  assert.match(full.parts.note.textContent, /That is 20 heroes, the most/);
+  assert.match((await open({ many: true, saved: JSON.stringify(MANY) })).parts.count.textContent, /\(20\)/);   // a longer saved list is cut
 });
 
 test("the search knows which heroes are already in the pool", async () => {
