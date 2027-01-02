@@ -3610,7 +3610,7 @@ def build_founders() -> None:
 <ul class="fd-gets">
 <li><b>Your games report</b> {go_premium.state(True)}<span>Your item buys in up to 20 of your latest analysed ranked games, scored by ΔW against the heroes you faced. <a href="{ME_PATH}">On your profile</a>.</span></li>
 {gets}
-<li><b>Unlimited Counter items</b> {go_premium.state(True)}<span>Free accounts get 3 a day.</span></li>
+<li><b>Unlimited Counter items</b> {go_premium.state(True)}<span>Free accounts get {FREE_DRAFTS} a day.</span></li>
 <li><b>No ads</b><span>Ever, on any page.</span></li>
 <li><b>The price locked</b><span>At {e(f['price'])} for as long as you stay, even when Premium costs more. Everything Premium gets arrives at your price. Item timings and Counter heroes are free for everyone today.</span></li>
 </ul>

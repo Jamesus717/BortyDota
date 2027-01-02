@@ -133,3 +133,9 @@ def test_grade_claims_state_the_latest_20_limit(out):
     assert "Every game graded" not in page and "a grade for every game" not in page
     assert "Your latest 20 games graded" in page
     assert "a grade for each of their latest 20 games" in page
+
+
+def test_founders_page_says_the_configured_free_uses(out, monkeypatch):
+    monkeypatch.setattr(bs, "FREE_DRAFTS", 7)
+    bs.build_founders()
+    assert "Free accounts get 7 a day." in (out / "founders" / "index.html").read_text(encoding="utf-8")
