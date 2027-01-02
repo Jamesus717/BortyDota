@@ -75,7 +75,8 @@ def test_item_page_falls_back_to_game_end_numbers_without_build_data(out, monkey
                                         ("assault", "Assault Cuirass (AC)"), ("yasha_and_kaya", "Yasha and Kaya (YnK)"),
                                         ("blink", "Blink Dagger")])  # "blink" is a cut-off word, not a short name
 def test_item_page_names_the_short_name_in_title_description_and_h1(out, key, shown):
-    bs.build_item(key, [], next(s for s in bs.S["overall"] if s["key"] == key))
+    rows = bs.S["overall"] + bs.items_now()  # items built from parts may never be a first core item
+    bs.build_item(key, [], next(s for s in rows if s["key"] == key))
     page = (out / "items" / bs.item_url(key).split("/")[2] / "index.html").read_text(encoding="utf-8")
     assert f"<title>{shown} Dota 2" in page and f"<h1>{shown}: which heroes" in page
     assert shown in re.search(r'<meta name="description" content="([^"]*)"', page)[1]

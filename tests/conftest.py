@@ -53,6 +53,15 @@ def no_network(monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", _refuse)
 
 
+@pytest.fixture(autouse=True)
+def count_word_is_buys(monkeypatch):
+    """The stats in the folder decide if pages say "buys" or "games" (herobuild.data.count_word). Tests with
+    made-up rows expect "buys" whatever stats are there; test_count_words.py checks both words."""
+    data = sys.modules.get("herobuild.data")
+    if data:
+        monkeypatch.setattr(data, "_count_words", ("buy", "buys"))
+
+
 @pytest.fixture(scope="session")
 def full_site(tmp_path_factory):
     """One full site build (no share images), shared by every test that only reads it.
